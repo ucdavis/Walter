@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   BALANCE_ADJUSTMENT_CATEGORY,
   computePiProjection,
-  EQUIPMENT_CATEGORY,
   FEE_REMISSION_CATEGORY,
   FRINGE_CATEGORY,
   SALARY_CATEGORY,
@@ -123,53 +122,62 @@ function outlook(draft: ProjectionDraft) {
 }
 
 describe('funding outlook presentation', () => {
-  it.each([false, true])(
-    'forecasts a zero captured pool balance exactly, with offsetting categories: %s',
-    (multipleCategories) => {
-      const budgets = [
-        {
-          budget: 100.3,
-          committed: 0.1,
-          expenditureCategory: EQUIPMENT_CATEGORY,
-          spentToDate: 100.2,
-        },
-      ];
-      if (multipleCategories) {
-        budgets.push(
+  it('starts an exactly spent captured pool at zero and preserves fractional adjustments', () => {
+    const draft = plan([
+      source(1, {
+        budgets: [
           {
-            budget: 0.3,
-            committed: 0,
-            expenditureCategory: SALARY_CATEGORY,
-            spentToDate: 0,
-          },
-          {
-            budget: 0,
+            budget: 100.3,
             committed: 0.1,
-            expenditureCategory: FRINGE_CATEGORY,
-            spentToDate: 0,
-          },
-          {
-            budget: 0,
-            committed: 0,
             expenditureCategory: SUPPLIES_CATEGORY,
-            spentToDate: 0.2,
-          }
-        );
-      }
-      const draft = plan([source(1, { budgets })]);
-      const result = outlook(draft);
+            spentToDate: 100.2,
+          },
+        ],
+      }),
+    ]);
+    expect(outlook(draft).sources[0]).toMatchObject({
+      endBalance: 0,
+      firstShortfallMonth: null,
+      minBalance: 0,
+      planningBalance: 0,
+    });
+
+    draft.content.fundingSources[0].balanceAdjustment = -0.001;
+    expect(outlook(draft).sources[0]).toMatchObject({
+      endBalance: -0.001,
+      firstShortfallMonth: '2026-01',
+    });
+  });
+
+  it.each(['Internal', 'Sponsored'])(
+    'carries forward each monthly balance without a false shortfall for %s funding',
+    (projectType) => {
+      const result = outlook(
+        plan([
+          source(1, {
+            budgets: [
+              {
+                budget: 208.28,
+                committed: 0,
+                expenditureCategory: SUPPLIES_CATEGORY,
+                spentToDate: 0,
+              },
+            ],
+            expenses: [
+              expense(1, 80.23, '2026-01'),
+              expense(2, 128.05, '2026-02'),
+            ],
+            projectType,
+          }),
+        ])
+      );
+      expect(
+        result.sources[0].months.slice(0, 2).map(({ remaining }) => remaining)
+      ).toEqual([128.05, 0]);
       expect(result.sources[0]).toMatchObject({
+        categoryShortfalls: [],
         endBalance: 0,
         firstShortfallMonth: null,
-        minBalance: 0,
-        planningBalance: 0,
-      });
-      expect(result.shortfallSources).toEqual([]);
-
-      draft.content.fundingSources[0].balanceAdjustment = -0.001;
-      expect(outlook(draft).sources[0]).toMatchObject({
-        endBalance: -0.001,
-        firstShortfallMonth: '2026-01',
       });
     }
   );

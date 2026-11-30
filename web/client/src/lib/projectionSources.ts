@@ -12,7 +12,7 @@ import type {
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import { isPlanningDate } from '@/lib/date.ts';
 export interface SourceInputs {
-  balance?: number;
+  balance: number;
   categoryAdjustments?: CategoryBudgetAdjustment[];
   endDate: string | null;
   name: string;
@@ -80,11 +80,11 @@ export function sourcesOverlap(a: SourceIdentity, b: SourceIdentity) {
   );
 }
 
-function validation(inputs: SourceInputs, balance: number, planned: boolean) {
+function validation(inputs: SourceInputs, planned: boolean) {
   if (!inputs.name.trim() || inputs.name.trim().length > 200) {
     return 'Enter a funding source name of 1 to 200 characters.';
   }
-  if (!Number.isFinite(balance)) {
+  if (!Number.isFinite(inputs.balance)) {
     return 'Enter a finite available balance.';
   }
   if (
@@ -123,8 +123,7 @@ export function editProjectionSource<T extends ProjectionDraft>(
       ok: false,
     };
   }
-  const balance = inputs.balance ?? sourcePlanningBalance(source);
-  const error = validation(inputs, balance, source.sourceKind === 'Planned');
+  const error = validation(inputs, source.sourceKind === 'Planned');
   if (error) {
     return { error, ok: false };
   }
@@ -150,7 +149,7 @@ export function editProjectionSource<T extends ProjectionDraft>(
     sourceCapturedBalance(source) +
     source.initialPlannedBalance +
     categoryAdjustments.reduce((sum, row) => sum + row.amount, 0);
-  if (categoryBasis && balance !== revisedCategoryTotal) {
+  if (categoryBasis && inputs.balance !== revisedCategoryTotal) {
     return {
       error: 'Adjust a financial category to change this source total.',
       ok: false,
@@ -158,9 +157,9 @@ export function editProjectionSource<T extends ProjectionDraft>(
   }
   const balanceAdjustment = categoryBasis
     ? 0
-    : inputs.balance === undefined
+    : inputs.balance === sourcePlanningBalance(source)
       ? source.balanceAdjustment
-      : balance - revisedCategoryTotal;
+      : inputs.balance - revisedCategoryTotal;
   if (!Number.isFinite(balanceAdjustment)) {
     return { error: 'Enter a finite available balance.', ok: false };
   }
@@ -199,8 +198,7 @@ export function addPlannedSource<T extends ProjectionDraft>(
   inputs: PlannedSourceInputs,
   financialCategories: string[] = []
 ): SourceOperationResult<T> {
-  const balance = inputs.balance ?? Number.NaN;
-  const error = validation(inputs, balance, true);
+  const error = validation(inputs, true);
   if (error) {
     return { error, ok: false };
   }
@@ -226,7 +224,7 @@ export function addPlannedSource<T extends ProjectionDraft>(
   const initialTotal = sumCategoryBudgets(inputs.initialCategoryBudgets);
   if (
     inputs.plannedBudgetMode === 'Categories' &&
-    balance !== initialTotal
+    inputs.balance !== initialTotal
   ) {
     return {
       error: 'The planned total must equal its category budgets.',
@@ -256,7 +254,7 @@ export function addPlannedSource<T extends ProjectionDraft>(
     historicalExpenseOverrides: [],
     id,
     initialPlannedBalance:
-      inputs.plannedBudgetMode === 'GeneralPool' ? balance : 0,
+      inputs.plannedBudgetMode === 'GeneralPool' ? inputs.balance : 0,
     name: inputs.name.trim(),
     plannedBudgetMode: inputs.plannedBudgetMode,
     projectName: null,
@@ -297,7 +295,15 @@ export function addImportedSources<T extends ProjectionDraft>(
   const fundingSources = [...session.draft.content.fundingSources];
   let id = session.draft.content.lastFundingSourceId + 1;
   for (const source of sources) {
-    const error = validation(source, sourcePlanningBalance(source), false);
+    const error = validation(
+      {
+        balance: sourcePlanningBalance(source),
+        endDate: source.endDate,
+        name: source.name,
+        startDate: source.startDate,
+      },
+      false
+    );
     if (error) {
       return { error, ok: false };
     }

@@ -263,12 +263,7 @@ export function getFundingSourceOutlook(
 ) {
   const months = new Map<
     string,
-    {
-      actual: number;
-      balanceChange: number;
-      capturedRemainingCents: number;
-      forecast: number;
-    }
+    { actual: number; forecast: number; month: string; remaining: number }
   >();
   for (const row of rows) {
     if (row.fundingSourceId !== fundingSourceId) {
@@ -276,22 +271,14 @@ export function getFundingSourceOutlook(
     }
     const month = months.get(row.month) ?? {
       actual: 0,
-      balanceChange: 0,
-      capturedRemainingCents: 0,
       forecast: 0,
+      month: row.month,
+      remaining: 0,
     };
     month.actual += row.actualAmount;
-    month.balanceChange += row.balanceChange;
-    month.capturedRemainingCents += row.capturedRemainingCents;
     month.forecast += row.projectedAmount;
+    month.remaining += row.remaining;
     months.set(row.month, month);
   }
-  return [...months]
-    .map(([month, totals]) => ({
-      actual: totals.actual,
-      forecast: totals.forecast,
-      month,
-      remaining: totals.capturedRemainingCents / 100 + totals.balanceChange,
-    }))
-    .sort((a, b) => a.month.localeCompare(b.month));
+  return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
 }

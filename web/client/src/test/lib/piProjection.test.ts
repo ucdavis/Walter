@@ -310,7 +310,7 @@ describe('computePiProjection', () => {
     const captured = structuredClone(p);
     expect(
       computePiProjection(p).rows.filter((row) => row.month === '2026-10')
-    ).toMatchObject([
+    ).toEqual([
       {
         actualAmount: -100,
         expenditureCategory: SALARY_CATEGORY,

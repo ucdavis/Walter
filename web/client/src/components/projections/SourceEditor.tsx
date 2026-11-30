@@ -102,10 +102,15 @@ export function SourceEditor<T extends ProjectionDraft>({
   const [budgetVersion, setBudgetVersion] = useState(0);
   const [budgetError, setBudgetError] = useState<string | null>(null);
   const budgetHeadingRef = useRef<HTMLDivElement>(null);
+  const initialBalance = source ? sourcePlanningBalance(source) : null;
+  const roundedBalance = initialBalance?.toFixed(2) ?? '';
   const inputRef = useRef<HTMLInputElement>(null);
   const form = useAppForm({
     defaultValues: {
-      balance: source ? sourcePlanningBalance(source).toFixed(2) : '',
+      balance:
+        initialBalance !== null && Number(roundedBalance) !== initialBalance
+          ? String(initialBalance)
+          : roundedBalance,
       endDate: source?.endDate ?? '',
       name: source?.name ?? '',
       plannedBudgetMode:
@@ -113,37 +118,25 @@ export function SourceEditor<T extends ProjectionDraft>({
         ('GeneralPool' as 'GeneralPool' | 'Categories'),
       startDate: source?.startDate ?? '',
     },
-    onSubmit: ({ formApi, value }) => {
-      const result = onApply(
-        inputsFrom(value, formApi.getFieldMeta('balance')?.isDirty ?? false),
-        categories
-      );
+    onSubmit: ({ value }) => {
+      const result = onApply(inputsFrom(value), categories);
       if (result.ok) {
         onClose();
       }
     },
   });
   const values = useStore(form.store, (state) => state.values);
-  const balanceEdited = useStore(
-    form.store,
-    (state) => state.fieldMeta.balance?.isDirty ?? false
-  );
   const categoryMode = source
     ? getSourceFundingBasis(source) === 'categories'
     : values.plannedBudgetMode === 'Categories';
-  function inputsFrom(
-    value: typeof values,
-    balanceEdited: boolean
-  ): PlannedSourceInputs {
+  function inputsFrom(value: typeof values): PlannedSourceInputs {
     const amount = value.balance.trim() ? Number(value.balance) : Number.NaN;
     return {
       balance: categoryMode
         ? budgetSource
           ? sourcePlanningBalance(budgetSource)
           : sumCategoryBudgets(initialBudgets)
-        : source && !balanceEdited
-          ? undefined
-          : amount,
+        : amount,
       categoryAdjustments: budgetSource?.categoryAdjustments,
       endDate: value.endDate || null,
       initialCategoryBudgets:
@@ -153,7 +146,7 @@ export function SourceEditor<T extends ProjectionDraft>({
       startDate: value.startDate || null,
     };
   }
-  const inputs = inputsFrom(values, balanceEdited);
+  const inputs = inputsFrom(values);
   const validation = source
     ? editProjectionSource(session, source.id, inputs, categories)
     : addPlannedSource(session, inputs, categories);
