@@ -194,11 +194,12 @@ function useSession(
       return saved;
     } catch (error_) {
       logFailure('reload', error_);
-      setError(
-        'The saved plan could not be loaded. Your changes are still here. Try Discard and reload again.'
-      );
       if (conflictCode(error_) === 'deleted') {
         setConflict('deleted');
+      } else {
+        setError(
+          'The saved plan could not be loaded. Your changes are still here. Try Discard and reload again.'
+        );
       }
       return null;
     } finally {

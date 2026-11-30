@@ -284,6 +284,23 @@ describe('projection saving through the workspace', () => {
     }
   );
 
+  it('keeps the draft without suggesting a retry when the plan is deleted before reload', async () => {
+    const { server, user } = openWorkspace();
+    await applySalary(user, '132000');
+    act(() => server.editRemotely());
+    await user.click(saveButton());
+    await screen.findByRole('dialog', { name: 'This plan has changed' });
+
+    act(() => server.deleteRemotely());
+    await user.click(
+      screen.getByRole('button', { name: 'Discard and reload' })
+    );
+    await screen.findByRole('dialog', { name: 'This plan was deleted' });
+    expect(screen.queryByText(/try discard and reload/i)).toBeNull();
+    expect(read().draft.content.appointments[0].monthlySalary).toBe(11_000);
+    expect(read().dirty).toBe(true);
+  });
+
   it('discards by fetching the latest document and retaining a valid section and source', async () => {
     const { server, user } = openWorkspace();
     await applySalary(user, '132000');
