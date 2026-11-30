@@ -1,6 +1,4 @@
 import {
-  addFundingAmounts,
-  capturedBudgetBalanceCents,
   getSourceFundingBasis,
   sumCategoryBudgets,
   validateCategoryBudgets,
@@ -34,20 +32,16 @@ export type SourceOperation = <T extends ProjectionDraft>(
   session: ProjectionSession<T>
 ) => SourceOperationResult<T>;
 
-/** Captured financials use cents. Scenario adjustments can retain fractional cents. */
-export function sourceCapturedBalance(source: ProjectionFundingSource) {
-  const capturedCents = source.budgets.reduce(
-    (total, budget) => total + capturedBudgetBalanceCents(budget),
+export const sourceCapturedBalance = (source: ProjectionFundingSource) =>
+  source.budgets.reduce(
+    (total, row) => total + row.budget - row.spentToDate - row.committed,
     0
   );
-  return capturedCents / 100;
-}
 
 export const sourcePlanningBalance = (source: ProjectionFundingSource) =>
-  addFundingAmounts(
-    sourceCapturedBalance(source) + source.initialPlannedBalance,
-    source.balanceAdjustment
-  ) +
+  sourceCapturedBalance(source) +
+  source.initialPlannedBalance +
+  source.balanceAdjustment +
   source.categoryAdjustments.reduce((sum, row) => sum + row.amount, 0);
 
 export const sourceLabel = (source: ProjectionFundingSource) =>
@@ -159,9 +153,7 @@ export function editProjectionSource<T extends ProjectionDraft>(
   }
   const balanceAdjustment = categoryBasis
     ? 0
-    : inputs.balance === sourcePlanningBalance(source)
-      ? source.balanceAdjustment
-      : addFundingAmounts(inputs.balance, -revisedCategoryTotal);
+    : inputs.balance - revisedCategoryTotal;
   if (!Number.isFinite(balanceAdjustment)) {
     return { error: 'Enter a finite available balance.', ok: false };
   }

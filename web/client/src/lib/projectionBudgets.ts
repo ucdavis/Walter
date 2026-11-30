@@ -1,6 +1,5 @@
 import type {
   CategoryBudgetAdjustment,
-  ProjectionBudget,
   ProjectionFundingSource,
 } from '@/queries/projections.ts';
 
@@ -40,34 +39,6 @@ export function hasSourceCategoryBudget(
       ({ expenditureCategory }) => expenditureCategory === category
     )
   );
-}
-
-export function capturedBudgetBalanceCents({
-  budget,
-  committed,
-  spentToDate,
-}: ProjectionBudget) {
-  return (
-    Math.round(budget * 100) -
-    Math.round(spentToDate * 100) -
-    Math.round(committed * 100)
-  );
-}
-
-export function addFundingAmounts(left: number, right: number) {
-  const leftCents = Math.round(left * 100);
-  const rightCents = Math.round(right * 100);
-  const totalCents = leftCents + rightCents;
-  if (
-    Number.isSafeInteger(leftCents) &&
-    Number.isSafeInteger(rightCents) &&
-    Number.isSafeInteger(totalCents) &&
-    leftCents / 100 === left &&
-    rightCents / 100 === right
-  ) {
-    return totalCents / 100;
-  }
-  return left + right;
 }
 
 /** Sum integer cents so a category budget total does not depend on row order. */

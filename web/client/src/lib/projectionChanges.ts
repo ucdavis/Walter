@@ -1,10 +1,11 @@
 import { compareAllocationSchedules } from '@/lib/projectionAllocations.ts';
-import {
-  addFundingAmounts,
-  sumCategoryBudgets,
-} from '@/lib/projectionBudgets.ts';
+import { sumCategoryBudgets } from '@/lib/projectionBudgets.ts';
 import { buildSourceFundingBalance } from '@/lib/projectionFundingBalances.ts';
-import { sourceCapturedBalance, sourceKey } from '@/lib/projectionSources.ts';
+import {
+  sourceCapturedBalance,
+  sourceKey,
+  sourcePlanningBalance,
+} from '@/lib/projectionSources.ts';
 import { formatCurrency } from '@/lib/currency.ts';
 import type {
   CapturedAppointment,
@@ -110,8 +111,10 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
   }
 
   const categories: BudgetChange[] = [];
-  const balances = buildSourceFundingBalance(source, []).categories;
+  const { basis, categories: balances } = buildSourceFundingBalance(source, []);
+  let original = 0;
   for (const row of balances) {
+    original += row.capturedAvailable;
     // The general-pool adjustment belongs to the source total, not to a financial category.
     if (row.isBalanceAdjustment) {
       continue;
@@ -126,18 +129,34 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
       });
     }
   }
+  let hasBalanceAdjustment = source.balanceAdjustment !== 0;
+  let adjustment =
+    sumCategoryBudgets(source.categoryAdjustments) + source.balanceAdjustment;
+  let revised = original + adjustment;
+  if (!plannedSource && basis === 'general') {
+    const capturedCents = source.budgets.reduce(
+      (total, { budget, committed, spentToDate }) =>
+        total +
+        Math.round(budget * 100) -
+        Math.round(spentToDate * 100) -
+        Math.round(committed * 100),
+      0
+    );
+    original = capturedCents / 100;
+    hasBalanceAdjustment &&=
+      source.balanceAdjustment !== original - sourceCapturedBalance(source);
+    revised = hasBalanceAdjustment ? sourcePlanningBalance(source) : original;
+    adjustment = revised - original;
+  }
   if (
     !plannedSource &&
     !categories.length &&
-    source.balanceAdjustment === 0 &&
+    !hasBalanceAdjustment &&
     source.capturedStartDate === source.startDate &&
     source.capturedEndDate === source.endDate
   ) {
     return null;
   }
-  const adjustment =
-    sumCategoryBudgets(source.categoryAdjustments) + source.balanceAdjustment;
-  const original = sourceCapturedBalance(source) + source.initialPlannedBalance;
   return {
     capturedAt: source.capturedAt,
     categories,
@@ -151,7 +170,7 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
       adjustment,
       category: 'Source total',
       original,
-      revised: addFundingAmounts(original, adjustment),
+      revised,
     },
   };
 }

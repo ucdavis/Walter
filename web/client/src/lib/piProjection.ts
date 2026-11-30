@@ -5,10 +5,6 @@ import type {
   ProjectionExpenseKind,
 } from '@/queries/projections.ts';
 import type { AllocationShare } from '@/lib/projectionAllocations.ts';
-import {
-  addFundingAmounts,
-  capturedBudgetBalanceCents,
-} from '@/lib/projectionBudgets.ts';
 import { getHistoricalExpenseRows } from '@/lib/projectionExpenses.ts';
 export interface PiProjectionRow {
   actualAmount: number;
@@ -530,7 +526,7 @@ export function computePiProjection(projection: ProjectionDraft): {
         (b) => b.expenditureCategory === category
       );
       const capturedRemaining = budget
-        ? capturedBudgetBalanceCents(budget) / 100
+        ? budget.budget - budget.spentToDate - budget.committed
         : 0;
       const startRemaining =
         capturedRemaining +
@@ -538,10 +534,7 @@ export function computePiProjection(projection: ProjectionDraft): {
           (row) => row.expenditureCategory === category
         )?.amount ?? 0) +
         (category === BALANCE_ADJUSTMENT_CATEGORY
-          ? addFundingAmounts(
-              source.initialPlannedBalance,
-              source.balanceAdjustment
-            )
+          ? source.initialPlannedBalance + source.balanceAdjustment
           : 0);
       const actual = (m: number) =>
         m <= lastEligibleMonth ? (actuals.get(category)?.get(m) ?? 0) : 0;

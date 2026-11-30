@@ -103,14 +103,11 @@ export function SourceEditor<T extends ProjectionDraft>({
   const [budgetError, setBudgetError] = useState<string | null>(null);
   const budgetHeadingRef = useRef<HTMLDivElement>(null);
   const initialBalance = source ? sourcePlanningBalance(source) : null;
-  const roundedBalance = initialBalance?.toFixed(2) ?? '';
+  const initialDisplay = initialBalance?.toFixed(2) ?? '';
   const inputRef = useRef<HTMLInputElement>(null);
   const form = useAppForm({
     defaultValues: {
-      balance:
-        initialBalance !== null && Number(roundedBalance) !== initialBalance
-          ? String(initialBalance)
-          : roundedBalance,
+      balance: initialDisplay,
       endDate: source?.endDate ?? '',
       name: source?.name ?? '',
       plannedBudgetMode:
@@ -136,7 +133,9 @@ export function SourceEditor<T extends ProjectionDraft>({
         ? budgetSource
           ? sourcePlanningBalance(budgetSource)
           : sumCategoryBudgets(initialBudgets)
-        : amount,
+        : initialBalance !== null && amount === Number(initialDisplay)
+          ? initialBalance
+          : amount,
       categoryAdjustments: budgetSource?.categoryAdjustments,
       endDate: value.endDate || null,
       initialCategoryBudgets:
@@ -146,10 +145,9 @@ export function SourceEditor<T extends ProjectionDraft>({
       startDate: value.startDate || null,
     };
   }
-  const inputs = inputsFrom(values);
   const validation = source
-    ? editProjectionSource(session, source.id, inputs, categories)
-    : addPlannedSource(session, inputs, categories);
+    ? editProjectionSource(session, source.id, inputsFrom(values), categories)
+    : addPlannedSource(session, inputsFrom(values), categories);
   const validationMessage =
     budgetMismatch ?? budgetError ?? (validation.ok ? null : validation.error);
   const previewDraft = validation.ok ? validation.session.draft : session.draft;

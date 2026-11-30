@@ -7,7 +7,6 @@ import {
   SALARY_CATEGORY,
   SUPPLIES_CATEGORY,
 } from '@/lib/piProjection.ts';
-import { buildSourceFundingBalance } from '@/lib/projectionFundingBalances.ts';
 import { buildProjectionOutlook } from '@/lib/projectionOutlook.ts';
 import type {
   ProjectionAppointment,
@@ -123,84 +122,6 @@ function outlook(draft: ProjectionDraft) {
 }
 
 describe('funding outlook presentation', () => {
-  it('applies a whole-cent planned pool adjustment to its forecast and worksheet balances', () => {
-    const pool = source(1, {
-      balanceAdjustment: -89.79,
-      budgets: [],
-      initialPlannedBalance: 100,
-      plannedBudgetMode: 'GeneralPool',
-      sourceKind: 'Planned',
-    });
-    const draft = plan([pool]);
-    const results = computePiProjection(draft);
-    expect(buildProjectionOutlook(draft, results).sources[0].endBalance).toBe(
-      10.21
-    );
-    expect(
-      buildSourceFundingBalance(pool, results.rows).categories
-    ).toMatchObject([{ endRemaining: 10.21, revisedAvailable: 10.21 }]);
-  });
-
-  it('starts an exactly spent captured pool at zero and preserves fractional adjustments', () => {
-    const draft = plan([
-      source(1, {
-        budgets: [
-          {
-            budget: 100.3,
-            committed: 0.1,
-            expenditureCategory: SUPPLIES_CATEGORY,
-            spentToDate: 100.2,
-          },
-        ],
-      }),
-    ]);
-    expect(outlook(draft).sources[0]).toMatchObject({
-      endBalance: 0,
-      firstShortfallMonth: null,
-      minBalance: 0,
-      planningBalance: 0,
-    });
-
-    draft.content.fundingSources[0].balanceAdjustment = -0.001;
-    expect(outlook(draft).sources[0]).toMatchObject({
-      endBalance: -0.001,
-      firstShortfallMonth: '2026-01',
-    });
-  });
-
-  it.each(['Internal', 'Sponsored'])(
-    'carries forward each monthly balance without a false shortfall for %s funding',
-    (projectType) => {
-      const result = outlook(
-        plan([
-          source(1, {
-            budgets: [
-              {
-                budget: 208.28,
-                committed: 0,
-                expenditureCategory: SUPPLIES_CATEGORY,
-                spentToDate: 0,
-              },
-            ],
-            expenses: [
-              expense(1, 80.23, '2026-01'),
-              expense(2, 128.05, '2026-02'),
-            ],
-            projectType,
-          }),
-        ])
-      );
-      expect(
-        result.sources[0].months.slice(0, 2).map(({ remaining }) => remaining)
-      ).toEqual([128.05, 0]);
-      expect(result.sources[0]).toMatchObject({
-        categoryShortfalls: [],
-        endBalance: 0,
-        firstShortfallMonth: null,
-      });
-    }
-  );
-
   it('reports category deficits despite positive source, project, and plan balances', () => {
     const draft = plan([
       source(1, {

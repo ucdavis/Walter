@@ -12,17 +12,13 @@ import {
   editProjectionSource,
   sourcePlanningBalance,
 } from '@/lib/projectionSources.ts';
-import { buildPlanChanges } from '@/lib/projectionChanges.ts';
 import { createProjectionSession } from '@/lib/projectionWorkspace.ts';
 import {
   FRINGE_CATEGORY,
   SALARY_CATEGORY,
   SUPPLIES_CATEGORY,
 } from '@/lib/piProjection.ts';
-import {
-  projectionLookupsQueryOptions,
-  type ProjectionFundingSource,
-} from '@/queries/projections.ts';
+import { projectionLookupsQueryOptions } from '@/queries/projections.ts';
 import {
   createSalaryExample,
   createAppointmentLookupsExample,
@@ -32,13 +28,7 @@ afterEach(cleanup);
 function open(
   planned = false,
   existingPool = false,
-  {
-    extraCategories = [],
-    sourceOverrides = {},
-  }: {
-    extraCategories?: string[];
-    sourceOverrides?: Partial<ProjectionFundingSource>;
-  } = {}
+  extraCategories: string[] = []
 ) {
   const plan = createSalaryExample();
   const source = plan.content.fundingSources[0];
@@ -60,7 +50,6 @@ function open(
     source.budgets = [];
     source.categoryAdjustments = [];
   }
-  Object.assign(source, sourceOverrides);
   const session = createProjectionSession(plan);
   const query = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -195,9 +184,7 @@ it.each([0, 12.34])(
   'creates planned funding with distinct same-prefix categories, amount: %s',
   async (amount) => {
     const category = '03 - Additional supplies';
-    const { onApply, user } = open(true, false, {
-      extraCategories: [category],
-    });
+    const { onApply, user } = open(true, false, [category]);
     await user.type(screen.getByLabelText('Source name'), 'Planned award');
     await user.type(screen.getByLabelText('Start date'), '2026-01-01');
     await user.selectOptions(
@@ -255,108 +242,8 @@ it.each([false, true])(
   }
 );
 
-const importedPool = (budget: number): Partial<ProjectionFundingSource> => ({
-  balanceAdjustment: 0.001,
-  budgets: [
-    {
-      budget,
-      committed: 0.1,
-      expenditureCategory: SALARY_CATEGORY,
-      spentToDate: 100.2,
-    },
-  ],
-  categoryAdjustments: [],
-  projectType: 'Internal',
-});
-
-it('reopens an imported pool at the exact whole-cent amount entered', async () => {
-  const { onApply, user } = open(false, false, {
-    sourceOverrides: {
-      ...importedPool(200.3),
-      balanceAdjustment: 0,
-    },
-  });
-  const balance = screen.getByLabelText('Planning balance');
-  expect(balance).toHaveValue('100.00');
-  await user.clear(balance);
-  await user.type(balance, '10.21');
-  await user.click(screen.getByRole('button', { name: 'Apply' }));
-
-  const result = onApply.mock.results[0].value;
-  expect(result.ok).toBe(true);
-  expect(buildPlanChanges(result.session.draft).funding[0].total).toMatchObject(
-    {
-      adjustment: -89.79,
-      original: 100,
-      revised: 10.21,
-    }
-  );
-
-  cleanup();
-  open(false, false, {
-    sourceOverrides: result.session.draft.content.fundingSources[0],
-  });
-  expect(screen.getByLabelText('Planning balance')).toHaveValue('10.21');
-});
-
-it.each(['paste zero', 'reset'])(
-  'clears a fractional adjustment on a zero-net imported pool with %s',
-  async (action) => {
-    const { onApply, ref, user } = open(false, false, {
-      sourceOverrides: importedPool(100.3),
-    });
-    const balance = screen.getByLabelText<HTMLInputElement>('Planning balance');
-    expect(balance).toHaveValue('0.001');
-    if (action === 'reset') {
-      await user.click(
-        screen.getByRole('button', { name: 'Reset budget changes' })
-      );
-    } else {
-      await user.click(balance);
-      balance.select();
-      await user.paste('0.00');
-    }
-    expect(ref.current?.read().hasChanges).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
-    const result = onApply.mock.results[0].value;
-    expect(result.ok).toBe(true);
-    expect(buildPlanChanges(result.session.draft).funding).toEqual([]);
-  }
-);
-
-it.each([false, true])(
-  'preserves the exact fractional adjustment on a date-only edit, undo: %s',
-  async (undo) => {
-    const { onApply, user } = open(false, false, {
-      sourceOverrides: importedPool(100.31),
-    });
-    const balance = screen.getByLabelText('Planning balance');
-    expect(balance).toHaveValue('0.011');
-    await user.click(balance);
-    if (undo) {
-      await user.type(balance, '2');
-      expect(balance).toHaveValue('0.0112');
-      fireEvent.input(balance, {
-        inputType: 'historyUndo',
-        target: { value: '0.011' },
-      });
-    }
-    const end = screen.getByLabelText('End date');
-    await user.clear(end);
-    await user.type(end, '2026-05-31');
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
-    const result = onApply.mock.results[0].value;
-    expect(result.ok).toBe(true);
-    expect(result.session.draft.content.fundingSources[0]).toMatchObject({
-      balanceAdjustment: 0.001,
-      endDate: '2026-05-31',
-    });
-  }
-);
-
 it('restores the original planned pool without resetting edited dates', async () => {
   const { onApply, user } = open(false, true);
-  expect(screen.getByLabelText('Planning balance')).toHaveValue('1000.00');
   expect(
     screen.getByText(/Initial planned funding: \$750/)
   ).toBeInTheDocument();

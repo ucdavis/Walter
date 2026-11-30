@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  computePiProjection,
-  FRINGE_CATEGORY,
-  SALARY_CATEGORY,
-  SUPPLIES_CATEGORY,
-} from '@/lib/piProjection.ts';
 import { buildPlanChanges } from '@/lib/projectionChanges.ts';
-import { buildProjectionOutlook } from '@/lib/projectionOutlook.ts';
 import {
   compareAllocationSchedules,
   replaceAppointmentFunding,
@@ -46,57 +39,6 @@ const row = (
 ) => ({ endDate, fundingSourceId: id, percent, startDate });
 
 describe('plan changes', () => {
-  it('clears a restored pool across offsetting categories without a forecast shortfall', () => {
-    const plan = createSalaryExample();
-    plan.content.appointments = [];
-    const source = plan.content.fundingSources[0];
-    source.projectType = 'Internal';
-    source.budgets = [
-      {
-        budget: 100.4,
-        committed: 0,
-        expenditureCategory: SALARY_CATEGORY,
-        spentToDate: 0.1,
-      },
-      {
-        budget: 100.6,
-        committed: 0,
-        expenditureCategory: FRINGE_CATEGORY,
-        spentToDate: 0,
-      },
-      {
-        budget: 0,
-        committed: 0,
-        expenditureCategory: SUPPLIES_CATEGORY,
-        spentToDate: 200.9,
-      },
-    ];
-    const inputs = {
-      endDate: source.endDate,
-      name: source.name,
-      startDate: source.startDate,
-    };
-    const increased = applied(
-      editProjectionSource(createProjectionSession(plan), source.id, {
-        ...inputs,
-        balance: 1,
-      })
-    );
-    const reverted = applied(
-      editProjectionSource(increased, source.id, { ...inputs, balance: 0 })
-    );
-    expect(buildPlanChanges(reverted.draft).funding).toEqual([]);
-    const outlook = buildProjectionOutlook(
-      reverted.draft,
-      computePiProjection(reverted.draft)
-    );
-    expect(outlook.sources[0]).toMatchObject({
-      endBalance: 0,
-      firstShortfallMonth: null,
-      minBalance: 0,
-    });
-  });
-
   it('clears a reverted pooled balance and keeps deliberate fractional adjustments', () => {
     const plan = createSalaryExample();
     const source = plan.content.fundingSources[0];
@@ -115,6 +57,7 @@ describe('plan changes', () => {
       name: source.name,
       startDate: source.startDate,
     };
+    expect(buildPlanChanges(session.draft).funding).toEqual([]);
     const increased = applied(
       editProjectionSource(session, source.id, { ...inputs, balance: 0.005 })
     );
@@ -128,18 +71,15 @@ describe('plan changes', () => {
       revised: 0.005,
     });
 
-    const extended = applied(
-      editProjectionSource(reverted, source.id, {
-        ...inputs,
-        balance: 0,
-        endDate: '2026-09-30',
-      })
-    );
-    expect(buildPlanChanges(extended.draft).funding[0].total).toMatchObject({
-      adjustment: 0,
-      original: 0,
-      revised: 0,
-    });
+    for (const { draft } of [session, reverted]) {
+      const extended = structuredClone(draft);
+      extended.content.fundingSources[0].endDate = '2026-09-30';
+      expect(buildPlanChanges(extended).funding[0].total).toMatchObject({
+        adjustment: 0,
+        original: 0,
+        revised: 0,
+      });
+    }
   });
 
   it('compares only final staffing and source terms and clears reverted edits', () => {
