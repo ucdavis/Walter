@@ -1,3 +1,4 @@
+import { PlanChanges } from '@/components/projections/PlanChanges.tsx';
 import { DuplicateProjectionButton } from '@/components/projections/DuplicateProjectionButton.tsx';
 import type { Projection } from '@/queries/projections.ts';
 import { useFundingSummaryMotion } from '@/components/projections/useFundingSummaryMotion.ts';
@@ -9,6 +10,7 @@ import {
   BanknotesIcon,
   ChartBarIcon,
   Cog6ToothIcon,
+  DocumentTextIcon,
   ExclamationTriangleIcon,
   ListBulletIcon,
   UserGroupIcon,
@@ -267,7 +269,7 @@ export function ProjectionWorkspace({
           <div className="flex flex-wrap items-center gap-2">
             <button
               aria-label="Edit plan details"
-              className="btn btn-outline"
+              className="btn"
               onClick={() => setEditingDetails(true)}
               type="button"
             >
@@ -321,7 +323,7 @@ export function ProjectionWorkspace({
         <ProjectionSaveFeedback onNavigate={onNavigate} search={search} />
 
         <nav aria-label="Plan sections" className="mb-6 overflow-x-auto">
-          <div className="join flex w-full">
+          <div className="join flex w-full min-w-max">
             {(
               [
                 {
@@ -340,17 +342,22 @@ export function ProjectionWorkspace({
                   label: 'Expenses',
                   section: 'expenses',
                 },
+                {
+                  Icon: DocumentTextIcon,
+                  label: 'Plan changes',
+                  section: 'changes',
+                },
               ] as const
             ).map(({ Icon, label, section }) => (
               <button
                 aria-current={location.section === section ? 'page' : undefined}
-                className={`btn join-item flex-1 gap-2 px-3 text-base whitespace-nowrap ${location.section === section ? 'btn-primary' : 'btn-outline border-main-border'}`}
+                className={`btn join-item flex-1 gap-2 px-3 text-base whitespace-nowrap ${location.section === section ? 'btn-primary' : ''}`}
                 key={section}
                 onClick={() =>
                   onNavigate(
-                    section === 'funding' || section === 'expenses'
-                      ? { section }
-                      : { ...sourceSearch, section }
+                    section === 'overview' || section === 'staffing'
+                      ? { ...sourceSearch, section }
+                      : { section }
                   )
                 }
                 type="button"
@@ -376,7 +383,7 @@ export function ProjectionWorkspace({
               </p>
             ))}
             <button
-              className="btn btn-outline mt-4"
+              className="btn mt-4"
               onClick={() => onNavigate({ section: 'overview' }, true)}
               type="button"
             >
@@ -447,6 +454,8 @@ export function ProjectionWorkspace({
               }}
             />
           </section>
+        ) : location.section === 'changes' ? (
+          <PlanChanges draft={draft} />
         ) : (
           <section>
             <ExpensesEditor

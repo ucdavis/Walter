@@ -411,10 +411,10 @@ describe('projection creation and copies', () => {
       expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
       release();
       await screen.findByRole('searchbox', {
-        name: 'Choose from your projects',
+        name: 'Search funding sources',
       });
       expect(
-        screen.getByText('Your selected funding sources will appear here.')
+        screen.getByText('0 sources across 0 projects')
       ).toBeInTheDocument();
       expect(screen.getByLabelText('Plan name')).toHaveValue(
         'Typed while loading'
@@ -514,11 +514,13 @@ describe('projection creation and copies', () => {
     try {
       await user.click(await screen.findByRole('button', { name: 'New plan' }));
       await screen.findByRole('searchbox', {
-        name: 'Choose from your projects',
+        name: 'Search funding sources',
       });
       expect(
-        screen.queryByRole('checkbox', { name: /^Include / })
-      ).not.toBeInTheDocument();
+        screen.getByRole('checkbox', {
+          name: 'Include all sources for Project A',
+        })
+      ).not.toBeChecked();
       expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Cancel setup' }));
       await screen.findByRole('button', { name: 'New plan' });
@@ -784,7 +786,10 @@ describe('projection creation and copies', () => {
       await screen.findByRole('button', { name: '✓ Saved' });
       expect(api.updates).toHaveLength(1);
       expect(api.updates[0]).toMatchObject({
-        content: { appointments: [{ monthlySalary: 12_000 }] },
+        content: {
+          appointments: [{ monthlySalary: 12_000 }],
+          comparison: { appointments: [{ monthlySalary: 10_000 }] },
+        },
         expectedSeededAt: api.seed.seededAt,
         expectedUpdatedAt: '2026-02-01T00:00:00.0000001Z',
       });
@@ -866,7 +871,7 @@ describe('projection creation and copies', () => {
       expect(screen.getByLabelText('View expenses for')).toHaveValue('');
       await user.click(
         screen.getByRole('button', {
-          name: `Edit historical amount for ${category}`,
+          name: `Edit projected amount for ${category}`,
         })
       );
       await user.clear(screen.getByLabelText('Monthly amount'));
