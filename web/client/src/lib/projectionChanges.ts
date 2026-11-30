@@ -1,7 +1,7 @@
 import { compareAllocationSchedules } from '@/lib/projectionAllocations.ts';
 import { sumCategoryBudgets } from '@/lib/projectionBudgets.ts';
 import { buildSourceFundingBalance } from '@/lib/projectionFundingBalances.ts';
-import { sourceKey } from '@/lib/projectionSources.ts';
+import { sourceCapturedBalance, sourceKey } from '@/lib/projectionSources.ts';
 import { formatCurrency } from '@/lib/currency.ts';
 import type {
   CapturedAppointment,
@@ -108,9 +108,7 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
 
   const categories: BudgetChange[] = [];
   const balances = buildSourceFundingBalance(source, []).categories;
-  let original = 0;
   for (const row of balances) {
-    original += row.capturedAvailable;
     // The general-pool adjustment belongs to the source total, not to a financial category.
     if (row.isBalanceAdjustment) {
       continue;
@@ -136,6 +134,7 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
   }
   const adjustment =
     sumCategoryBudgets(source.categoryAdjustments) + source.balanceAdjustment;
+  const original = sourceCapturedBalance(source) + source.initialPlannedBalance;
   return {
     capturedAt: source.capturedAt,
     categories,

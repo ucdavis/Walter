@@ -32,11 +32,18 @@ export type SourceOperation = <T extends ProjectionDraft>(
   session: ProjectionSession<T>
 ) => SourceOperationResult<T>;
 
-export const sourceCapturedBalance = (source: ProjectionFundingSource) =>
-  source.budgets.reduce(
-    (total, row) => total + row.budget - row.spentToDate - row.committed,
+/** Captured financials use cents. Scenario adjustments can retain fractional cents. */
+export function sourceCapturedBalance(source: ProjectionFundingSource) {
+  const capturedCents = source.budgets.reduce(
+    (total, { budget, spentToDate, committed }) =>
+      total +
+      Math.round(budget * 100) -
+      Math.round(spentToDate * 100) -
+      Math.round(committed * 100),
     0
   );
+  return capturedCents / 100;
+}
 
 export const sourcePlanningBalance = (source: ProjectionFundingSource) =>
   sourceCapturedBalance(source) +

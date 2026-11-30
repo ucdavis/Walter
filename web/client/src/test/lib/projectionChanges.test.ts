@@ -17,6 +17,7 @@ import {
 import {
   addImportedSources,
   addPlannedSource,
+  editProjectionSource,
   removeProjectionSource,
 } from '@/lib/projectionSources.ts';
 import { createSalaryExample } from '@/test/fixtures/projections.ts';
@@ -38,6 +39,51 @@ const row = (
 ) => ({ endDate, fundingSourceId: id, percent, startDate });
 
 describe('plan changes', () => {
+  it('clears a reverted pooled balance and keeps deliberate fractional adjustments', () => {
+    const plan = createSalaryExample();
+    const source = plan.content.fundingSources[0];
+    source.projectType = 'Internal';
+    source.budgets = [
+      {
+        budget: 100.3,
+        committed: 0.1,
+        expenditureCategory: source.budgets[0].expenditureCategory,
+        spentToDate: 100.2,
+      },
+    ];
+    const session = createProjectionSession(plan);
+    const inputs = {
+      endDate: source.endDate,
+      name: source.name,
+      startDate: source.startDate,
+    };
+    const increased = applied(
+      editProjectionSource(session, source.id, { ...inputs, balance: 0.005 })
+    );
+    const reverted = applied(
+      editProjectionSource(increased, source.id, { ...inputs, balance: 0 })
+    );
+    expect(buildPlanChanges(reverted.draft).funding).toEqual([]);
+    expect(buildPlanChanges(increased.draft).funding[0].total).toMatchObject({
+      adjustment: 0.005,
+      original: 0,
+      revised: 0.005,
+    });
+
+    const extended = applied(
+      editProjectionSource(reverted, source.id, {
+        ...inputs,
+        balance: 0,
+        endDate: '2026-09-30',
+      })
+    );
+    expect(buildPlanChanges(extended.draft).funding[0].total).toMatchObject({
+      adjustment: 0,
+      original: 0,
+      revised: 0,
+    });
+  });
+
   it('compares only final staffing and source terms and clears reverted edits', () => {
     const plan = createSalaryExample();
     const appointment = plan.content.appointments[0];
