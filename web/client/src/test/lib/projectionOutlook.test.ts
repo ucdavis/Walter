@@ -7,6 +7,7 @@ import {
   SALARY_CATEGORY,
   SUPPLIES_CATEGORY,
 } from '@/lib/piProjection.ts';
+import { buildSourceFundingBalance } from '@/lib/projectionFundingBalances.ts';
 import { buildProjectionOutlook } from '@/lib/projectionOutlook.ts';
 import type {
   ProjectionAppointment,
@@ -122,6 +123,24 @@ function outlook(draft: ProjectionDraft) {
 }
 
 describe('funding outlook presentation', () => {
+  it('applies a whole-cent planned pool adjustment to its forecast and worksheet balances', () => {
+    const pool = source(1, {
+      balanceAdjustment: -89.79,
+      budgets: [],
+      initialPlannedBalance: 100,
+      plannedBudgetMode: 'GeneralPool',
+      sourceKind: 'Planned',
+    });
+    const draft = plan([pool]);
+    const results = computePiProjection(draft);
+    expect(buildProjectionOutlook(draft, results).sources[0].endBalance).toBe(
+      10.21
+    );
+    expect(
+      buildSourceFundingBalance(pool, results.rows).categories
+    ).toMatchObject([{ endRemaining: 10.21, revisedAvailable: 10.21 }]);
+  });
+
   it('starts an exactly spent captured pool at zero and preserves fractional adjustments', () => {
     const draft = plan([
       source(1, {

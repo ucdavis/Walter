@@ -54,6 +54,22 @@ export function capturedBudgetBalanceCents({
   );
 }
 
+export function addFundingAmounts(left: number, right: number) {
+  const leftCents = Math.round(left * 100);
+  const rightCents = Math.round(right * 100);
+  const totalCents = leftCents + rightCents;
+  if (
+    Number.isSafeInteger(leftCents) &&
+    Number.isSafeInteger(rightCents) &&
+    Number.isSafeInteger(totalCents) &&
+    leftCents / 100 === left &&
+    rightCents / 100 === right
+  ) {
+    return totalCents / 100;
+  }
+  return left + right;
+}
+
 /** Sum integer cents so a category budget total does not depend on row order. */
 export function sumCategoryBudgets(rows: CategoryBudgetAdjustment[]) {
   return rows.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;

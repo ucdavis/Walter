@@ -1,5 +1,8 @@
 import { compareAllocationSchedules } from '@/lib/projectionAllocations.ts';
-import { sumCategoryBudgets } from '@/lib/projectionBudgets.ts';
+import {
+  addFundingAmounts,
+  sumCategoryBudgets,
+} from '@/lib/projectionBudgets.ts';
 import { buildSourceFundingBalance } from '@/lib/projectionFundingBalances.ts';
 import { sourceCapturedBalance, sourceKey } from '@/lib/projectionSources.ts';
 import { formatCurrency } from '@/lib/currency.ts';
@@ -148,7 +151,7 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
       adjustment,
       category: 'Source total',
       original,
-      revised: original + adjustment,
+      revised: addFundingAmounts(original, adjustment),
     },
   };
 }

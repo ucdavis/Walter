@@ -2,6 +2,7 @@ import {
   computePiProjection,
   type PiProjectionRow,
 } from '@/lib/piProjection.ts';
+import { addFundingAmounts } from '@/lib/projectionBudgets.ts';
 import type { Projection, ProjectionDraft } from '@/queries/projections.ts';
 import { isPlanningDate } from '@/lib/date.ts';
 
@@ -277,7 +278,7 @@ export function getFundingSourceOutlook(
     };
     month.actual += row.actualAmount;
     month.forecast += row.projectedAmount;
-    month.remaining += row.remaining;
+    month.remaining = addFundingAmounts(month.remaining, row.remaining);
     months.set(row.month, month);
   }
   return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));

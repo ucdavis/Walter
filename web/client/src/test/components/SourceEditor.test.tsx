@@ -195,7 +195,9 @@ it.each([0, 12.34])(
   'creates planned funding with distinct same-prefix categories, amount: %s',
   async (amount) => {
     const category = '03 - Additional supplies';
-    const { onApply, user } = open(true, false, { extraCategories: [category] });
+    const { onApply, user } = open(true, false, {
+      extraCategories: [category],
+    });
     await user.type(screen.getByLabelText('Source name'), 'Planned award');
     await user.type(screen.getByLabelText('Start date'), '2026-01-01');
     await user.selectOptions(
@@ -265,6 +267,36 @@ const importedPool = (budget: number): Partial<ProjectionFundingSource> => ({
   ],
   categoryAdjustments: [],
   projectType: 'Internal',
+});
+
+it('reopens an imported pool at the exact whole-cent amount entered', async () => {
+  const { onApply, user } = open(false, false, {
+    sourceOverrides: {
+      ...importedPool(200.3),
+      balanceAdjustment: 0,
+    },
+  });
+  const balance = screen.getByLabelText('Planning balance');
+  expect(balance).toHaveValue('100.00');
+  await user.clear(balance);
+  await user.type(balance, '10.21');
+  await user.click(screen.getByRole('button', { name: 'Apply' }));
+
+  const result = onApply.mock.results[0].value;
+  expect(result.ok).toBe(true);
+  expect(buildPlanChanges(result.session.draft).funding[0].total).toMatchObject(
+    {
+      adjustment: -89.79,
+      original: 100,
+      revised: 10.21,
+    }
+  );
+
+  cleanup();
+  open(false, false, {
+    sourceOverrides: result.session.draft.content.fundingSources[0],
+  });
+  expect(screen.getByLabelText('Planning balance')).toHaveValue('10.21');
 });
 
 it.each(['paste zero', 'reset'])(
