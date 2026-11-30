@@ -42,11 +42,11 @@ Open a saved plan from Your plans. Duplicate copies its saved version after
 pending changes are saved. Plan details contains the permanent Delete action,
 which requires confirmation. Scenario edits do not change upstream accounting.
 
-Open **Plan changes** beside **Plan details** for a read-only comparison with the
-captured inputs. The report shows the capture date and counts affected
-appointments and funding sources. It uses applied draft edits and shows **Plan
-has unsaved edits** when the draft differs from the saved plan. Restoring a
-captured value clears its change from the report.
+Open the **Plan changes** tab after **Expenses** for a read-only comparison with
+the captured inputs. The report shows the capture date and counts affected
+appointments and funding sources. It uses applied draft edits; the plan header
+indicates whether those edits have been saved. Restoring a captured value clears
+its change from the report.
 
 **Staffing** shows changes to appointment assumptions, including full-time base
 salary, FTE, dates, benefits, and fees. It also lists proposed appointments and

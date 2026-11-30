@@ -33,6 +33,14 @@ describe('salary workspace operations without React', () => {
       issues: [],
       section: 'funding',
     });
+    expect(readProjectionLocation({ section: 'changes' }, plan)).toEqual({
+      appointmentId: null,
+      fundingDate: null,
+      fundingMonth: null,
+      fundingSourceId: null,
+      issues: [],
+      section: 'changes',
+    });
   });
 
   it('opens allocation months only for a valid appointment target', () => {

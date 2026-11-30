@@ -1,4 +1,4 @@
-import { PlanChangesDialog } from '@/components/projections/PlanChangesDialog.tsx';
+import { PlanChanges } from '@/components/projections/PlanChanges.tsx';
 import { DuplicateProjectionButton } from '@/components/projections/DuplicateProjectionButton.tsx';
 import type { Projection } from '@/queries/projections.ts';
 import { useFundingSummaryMotion } from '@/components/projections/useFundingSummaryMotion.ts';
@@ -30,7 +30,6 @@ import {
   type ExpensesEditorHandle,
 } from '@/components/projections/ExpensesEditor.tsx';
 import {
-  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -96,7 +95,6 @@ export function ProjectionWorkspace({
     saving,
     session,
   } = useProjectionSession();
-  const [showChanges, setShowChanges] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const summaryId = useId();
   const deletionConfirmed = useRef(false);
@@ -127,8 +125,6 @@ export function ProjectionWorkspace({
   const location = readProjectionLocation(search, draft);
   const [editingDetails, setEditingDetails] = useState(false);
   const detailsEditorRef = useRef<PlanDetailsEditorHandle>(null);
-  const planChangesButton = useRef<HTMLButtonElement>(null);
-  const returnToPlanChanges = useCallback(() => planChangesButton.current, []);
   const editorRef = useRef<StaffingEditorHandle>(null);
   const expenseEditorRef = useRef<ExpensesEditorHandle>(null);
   const sourceEditorRef = useRef<FundingSourcesEditorHandle>(null);
@@ -280,18 +276,6 @@ export function ProjectionWorkspace({
               <Cog6ToothIcon aria-hidden="true" className="size-5 shrink-0" />
               Plan details
             </button>
-            <button
-              className="btn"
-              onClick={() => setShowChanges(true)}
-              ref={planChangesButton}
-              type="button"
-            >
-              <DocumentTextIcon
-                aria-hidden="true"
-                className="size-5 shrink-0"
-              />
-              Plan changes
-            </button>
             <ProjectionSaveControls />
             {iamId && onDuplicated && (
               <DuplicateProjectionButton
@@ -312,14 +296,6 @@ export function ProjectionWorkspace({
             )}
           </div>
         </header>
-        {showChanges && (
-          <PlanChangesDialog
-            dirty={isProjectionDirty(session)}
-            draft={draft}
-            onClose={() => setShowChanges(false)}
-            returnFocusTo={returnToPlanChanges}
-          />
-        )}
         {editingDetails && (
           <PlanDetailsEditor
             deleteDisabled={saving || reloading || duplicating}
@@ -347,7 +323,7 @@ export function ProjectionWorkspace({
         <ProjectionSaveFeedback onNavigate={onNavigate} search={search} />
 
         <nav aria-label="Plan sections" className="mb-6 overflow-x-auto">
-          <div className="join flex w-full">
+          <div className="join flex w-full min-w-max">
             {(
               [
                 {
@@ -366,6 +342,11 @@ export function ProjectionWorkspace({
                   label: 'Expenses',
                   section: 'expenses',
                 },
+                {
+                  Icon: DocumentTextIcon,
+                  label: 'Plan changes',
+                  section: 'changes',
+                },
               ] as const
             ).map(({ Icon, label, section }) => (
               <button
@@ -374,9 +355,9 @@ export function ProjectionWorkspace({
                 key={section}
                 onClick={() =>
                   onNavigate(
-                    section === 'funding' || section === 'expenses'
-                      ? { section }
-                      : { ...sourceSearch, section }
+                    section === 'overview' || section === 'staffing'
+                      ? { ...sourceSearch, section }
+                      : { section }
                   )
                 }
                 type="button"
@@ -473,6 +454,8 @@ export function ProjectionWorkspace({
               }}
             />
           </section>
+        ) : location.section === 'changes' ? (
+          <PlanChanges draft={draft} />
         ) : (
           <section>
             <ExpensesEditor
