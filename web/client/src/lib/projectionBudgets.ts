@@ -1,5 +1,6 @@
 import type {
   CategoryBudgetAdjustment,
+  ProjectionBudget,
   ProjectionFundingSource,
 } from '@/queries/projections.ts';
 
@@ -38,6 +39,18 @@ export function hasSourceCategoryBudget(
     source.categoryAdjustments.some(
       ({ expenditureCategory }) => expenditureCategory === category
     )
+  );
+}
+
+export function capturedBudgetBalanceCents({
+  budget,
+  committed,
+  spentToDate,
+}: ProjectionBudget) {
+  return (
+    Math.round(budget * 100) -
+    Math.round(spentToDate * 100) -
+    Math.round(committed * 100)
   );
 }
 

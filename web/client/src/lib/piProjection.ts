@@ -5,9 +5,12 @@ import type {
   ProjectionExpenseKind,
 } from '@/queries/projections.ts';
 import type { AllocationShare } from '@/lib/projectionAllocations.ts';
+import { capturedBudgetBalanceCents } from '@/lib/projectionBudgets.ts';
 import { getHistoricalExpenseRows } from '@/lib/projectionExpenses.ts';
 export interface PiProjectionRow {
   actualAmount: number;
+  balanceChange: number;
+  capturedRemainingCents: number;
   expenditureCategory: string;
   fundingSourceId: number;
   kind: 'blended' | 'projected';
@@ -525,11 +528,10 @@ export function computePiProjection(projection: ProjectionDraft): {
       const budget = source.budgets.find(
         (b) => b.expenditureCategory === category
       );
-      const capturedRemaining = budget
-        ? budget.budget - budget.spentToDate - budget.committed
+      const capturedRemainingCents = budget
+        ? capturedBudgetBalanceCents(budget)
         : 0;
-      const startRemaining =
-        capturedRemaining +
+      let balanceChange =
         (source.categoryAdjustments.find(
           (row) => row.expenditureCategory === category
         )?.amount ?? 0) +
@@ -540,20 +542,21 @@ export function computePiProjection(projection: ProjectionDraft): {
         m <= lastEligibleMonth ? (actuals.get(category)?.get(m) ?? 0) : 0;
       const planned = (m: number) => sourceCharges.get(category)?.get(m) ?? 0;
 
-      let remaining = startRemaining;
       for (let m = firstForecast; m <= horizonEnd; m++) {
         // The snapshot balance already includes its booked actuals.
         // After source end, carry its final balance to the common comparison month without new costs.
         const additionalActual = m === sourceIndex ? 0 : actual(m);
-        remaining -= additionalActual + planned(m);
+        balanceChange -= additionalActual + planned(m);
         rows.push({
           actualAmount: actual(m),
+          balanceChange,
+          capturedRemainingCents,
           expenditureCategory: category,
           fundingSourceId: source.id,
           kind: m === sourceIndex ? 'blended' : 'projected',
           month: toMonth(m),
           projectedAmount: planned(m),
-          remaining,
+          remaining: capturedRemainingCents / 100 + balanceChange,
         });
       }
     }

@@ -25,6 +25,8 @@ const row = (
   projectedAmount = 0
 ): PiProjectionRow => ({
   actualAmount: 0,
+  balanceChange: remaining,
+  capturedRemainingCents: 0,
   expenditureCategory,
   fundingSourceId,
   kind: 'projected',

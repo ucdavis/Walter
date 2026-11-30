@@ -1,4 +1,5 @@
 import {
+  capturedBudgetBalanceCents,
   getSourceFundingBasis,
   hasSourceCategoryBudget,
   type SourceFundingBasis,
@@ -119,7 +120,7 @@ export function buildSourceFundingBalance(
       const isBalanceAdjustment =
         expenditureCategory === BALANCE_ADJUSTMENT_CATEGORY;
       const capturedAvailable =
-        (budget ? budget.budget - budget.spentToDate - budget.committed : 0) +
+        (budget ? capturedBudgetBalanceCents(budget) / 100 : 0) +
         (isBalanceAdjustment ? source.initialPlannedBalance : 0);
       const adjustment = isBalanceAdjustment
         ? source.balanceAdjustment

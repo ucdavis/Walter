@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BALANCE_ADJUSTMENT_CATEGORY,
   computePiProjection,
+  EQUIPMENT_CATEGORY,
   FEE_REMISSION_CATEGORY,
   FRINGE_CATEGORY,
   SALARY_CATEGORY,
@@ -122,6 +123,57 @@ function outlook(draft: ProjectionDraft) {
 }
 
 describe('funding outlook presentation', () => {
+  it.each([false, true])(
+    'forecasts a zero captured pool balance exactly, with offsetting categories: %s',
+    (multipleCategories) => {
+      const budgets = [
+        {
+          budget: 100.3,
+          committed: 0.1,
+          expenditureCategory: EQUIPMENT_CATEGORY,
+          spentToDate: 100.2,
+        },
+      ];
+      if (multipleCategories) {
+        budgets.push(
+          {
+            budget: 0.3,
+            committed: 0,
+            expenditureCategory: SALARY_CATEGORY,
+            spentToDate: 0,
+          },
+          {
+            budget: 0,
+            committed: 0.1,
+            expenditureCategory: FRINGE_CATEGORY,
+            spentToDate: 0,
+          },
+          {
+            budget: 0,
+            committed: 0,
+            expenditureCategory: SUPPLIES_CATEGORY,
+            spentToDate: 0.2,
+          }
+        );
+      }
+      const draft = plan([source(1, { budgets })]);
+      const result = outlook(draft);
+      expect(result.sources[0]).toMatchObject({
+        endBalance: 0,
+        firstShortfallMonth: null,
+        minBalance: 0,
+        planningBalance: 0,
+      });
+      expect(result.shortfallSources).toEqual([]);
+
+      draft.content.fundingSources[0].balanceAdjustment = -0.001;
+      expect(outlook(draft).sources[0]).toMatchObject({
+        endBalance: -0.001,
+        firstShortfallMonth: '2026-01',
+      });
+    }
+  );
+
   it('reports category deficits despite positive source, project, and plan balances', () => {
     const draft = plan([
       source(1, {

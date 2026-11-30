@@ -55,7 +55,23 @@ const update = (
 };
 
 const costs = (value: ReturnType<typeof computePiProjection>) =>
-  value.rows.map(({ remaining: _, ...row }) => row);
+  value.rows.map(
+    ({
+      actualAmount,
+      expenditureCategory,
+      fundingSourceId,
+      kind,
+      month,
+      projectedAmount,
+    }) => ({
+      actualAmount,
+      expenditureCategory,
+      fundingSourceId,
+      kind,
+      month,
+      projectedAmount,
+    })
+  );
 
 describe('scenario category budgets', () => {
   it.each([0, 12.34])(

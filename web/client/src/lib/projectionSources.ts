@@ -1,4 +1,5 @@
 import {
+  capturedBudgetBalanceCents,
   getSourceFundingBasis,
   sumCategoryBudgets,
   validateCategoryBudgets,
@@ -11,7 +12,7 @@ import type {
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import { isPlanningDate } from '@/lib/date.ts';
 export interface SourceInputs {
-  balance: number;
+  balance?: number;
   categoryAdjustments?: CategoryBudgetAdjustment[];
   endDate: string | null;
   name: string;
@@ -35,11 +36,7 @@ export type SourceOperation = <T extends ProjectionDraft>(
 /** Captured financials use cents. Scenario adjustments can retain fractional cents. */
 export function sourceCapturedBalance(source: ProjectionFundingSource) {
   const capturedCents = source.budgets.reduce(
-    (total, { budget, spentToDate, committed }) =>
-      total +
-      Math.round(budget * 100) -
-      Math.round(spentToDate * 100) -
-      Math.round(committed * 100),
+    (total, budget) => total + capturedBudgetBalanceCents(budget),
     0
   );
   return capturedCents / 100;
@@ -83,11 +80,11 @@ export function sourcesOverlap(a: SourceIdentity, b: SourceIdentity) {
   );
 }
 
-function validation(inputs: SourceInputs, planned: boolean) {
+function validation(inputs: SourceInputs, balance: number, planned: boolean) {
   if (!inputs.name.trim() || inputs.name.trim().length > 200) {
     return 'Enter a funding source name of 1 to 200 characters.';
   }
-  if (!Number.isFinite(inputs.balance)) {
+  if (!Number.isFinite(balance)) {
     return 'Enter a finite available balance.';
   }
   if (
@@ -126,7 +123,8 @@ export function editProjectionSource<T extends ProjectionDraft>(
       ok: false,
     };
   }
-  const error = validation(inputs, source.sourceKind === 'Planned');
+  const balance = inputs.balance ?? sourcePlanningBalance(source);
+  const error = validation(inputs, balance, source.sourceKind === 'Planned');
   if (error) {
     return { error, ok: false };
   }
@@ -152,7 +150,7 @@ export function editProjectionSource<T extends ProjectionDraft>(
     sourceCapturedBalance(source) +
     source.initialPlannedBalance +
     categoryAdjustments.reduce((sum, row) => sum + row.amount, 0);
-  if (categoryBasis && inputs.balance !== revisedCategoryTotal) {
+  if (categoryBasis && balance !== revisedCategoryTotal) {
     return {
       error: 'Adjust a financial category to change this source total.',
       ok: false,
@@ -160,7 +158,9 @@ export function editProjectionSource<T extends ProjectionDraft>(
   }
   const balanceAdjustment = categoryBasis
     ? 0
-    : inputs.balance - revisedCategoryTotal;
+    : inputs.balance === undefined
+      ? source.balanceAdjustment
+      : balance - revisedCategoryTotal;
   if (!Number.isFinite(balanceAdjustment)) {
     return { error: 'Enter a finite available balance.', ok: false };
   }
@@ -199,7 +199,8 @@ export function addPlannedSource<T extends ProjectionDraft>(
   inputs: PlannedSourceInputs,
   financialCategories: string[] = []
 ): SourceOperationResult<T> {
-  const error = validation(inputs, true);
+  const balance = inputs.balance ?? Number.NaN;
+  const error = validation(inputs, balance, true);
   if (error) {
     return { error, ok: false };
   }
@@ -225,7 +226,7 @@ export function addPlannedSource<T extends ProjectionDraft>(
   const initialTotal = sumCategoryBudgets(inputs.initialCategoryBudgets);
   if (
     inputs.plannedBudgetMode === 'Categories' &&
-    inputs.balance !== initialTotal
+    balance !== initialTotal
   ) {
     return {
       error: 'The planned total must equal its category budgets.',
@@ -255,7 +256,7 @@ export function addPlannedSource<T extends ProjectionDraft>(
     historicalExpenseOverrides: [],
     id,
     initialPlannedBalance:
-      inputs.plannedBudgetMode === 'GeneralPool' ? inputs.balance : 0,
+      inputs.plannedBudgetMode === 'GeneralPool' ? balance : 0,
     name: inputs.name.trim(),
     plannedBudgetMode: inputs.plannedBudgetMode,
     projectName: null,
@@ -296,15 +297,7 @@ export function addImportedSources<T extends ProjectionDraft>(
   const fundingSources = [...session.draft.content.fundingSources];
   let id = session.draft.content.lastFundingSourceId + 1;
   for (const source of sources) {
-    const error = validation(
-      {
-        balance: sourcePlanningBalance(source),
-        endDate: source.endDate,
-        name: source.name,
-        startDate: source.startDate,
-      },
-      false
-    );
+    const error = validation(source, sourcePlanningBalance(source), false);
     if (error) {
       return { error, ok: false };
     }
