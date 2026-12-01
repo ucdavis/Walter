@@ -71,7 +71,7 @@ function capturePuts(status = 200) {
 const openEditor = async (user: ReturnType<typeof userEvent.setup>) =>
   user.click(
     screen.getByRole('button', {
-      name: /Edit (Project Name|nickname) for Official Project Name/,
+      name: /Edit (Display Name|nickname) for Official Project Name/,
     })
   );
 
@@ -91,12 +91,12 @@ it('saves a nickname', async () => {
   renderEditor();
   await openEditor(user);
   expect(
-    screen.getByRole('dialog', { name: 'Edit Project Name' })
+    screen.getByRole('dialog', { name: 'Edit Display Name' })
   ).toBeInTheDocument();
-  expect(screen.getByLabelText('Project name')).toHaveValue(
+  expect(screen.getByLabelText('Display name')).toHaveValue(
     'Official Project Name'
   );
-  await user.type(screen.getByLabelText('Project name'), ' Updated');
+  await user.type(screen.getByLabelText('Display name'), ' Updated');
   await user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -122,7 +122,7 @@ it('prefills the current nickname and clears it with Use official name', async (
   const bodies = capturePuts();
   renderEditor({ rows: [existing] });
   await openEditor(user);
-  expect(screen.getByLabelText('Project name')).toHaveValue('Smith startup');
+  expect(screen.getByLabelText('Display name')).toHaveValue('Smith startup');
   await user.click(screen.getByRole('button', { name: 'Use official name' }));
   await waitFor(() => expect(bodies).toHaveLength(1));
   expect(bodies[0].nickname).toBe('');
@@ -205,7 +205,7 @@ it('limits input to 40 characters', async () => {
   const user = userEvent.setup();
   renderEditor();
   await openEditor(user);
-  expect(screen.getByLabelText('Project name')).toHaveAttribute(
+  expect(screen.getByLabelText('Display name')).toHaveAttribute(
     'maxlength',
     '40'
   );
@@ -216,16 +216,16 @@ it('cancels without saving', async () => {
   const bodies = capturePuts();
   renderEditor();
   await openEditor(user);
-  expect(screen.getByLabelText('Project name')).toHaveFocus();
-  await user.type(screen.getByLabelText('Project name'), 'Draft');
+  expect(screen.getByLabelText('Display name')).toHaveFocus();
+  await user.type(screen.getByLabelText('Display name'), 'Draft');
   fireEvent(
-    screen.getByRole('dialog', { name: 'Edit Project Name' }),
+    screen.getByRole('dialog', { name: 'Edit Display Name' }),
     new Event('cancel', { cancelable: true })
   );
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(
     screen.getByRole('button', {
-      name: 'Edit Project Name for Official Project Name',
+      name: 'Edit Display Name for Official Project Name',
     })
   ).toHaveFocus();
   expect(bodies).toHaveLength(0);
@@ -236,11 +236,11 @@ it('keeps the editor open and shows an error when the save fails', async () => {
   capturePuts(403);
   renderEditor();
   await openEditor(user);
-  await user.clear(screen.getByLabelText('Project name'));
-  await user.type(screen.getByLabelText('Project name'), 'Smith startup');
+  await user.clear(screen.getByLabelText('Display name'));
+  await user.type(screen.getByLabelText('Display name'), 'Smith startup');
   await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not save nickname.'
   );
-  expect(screen.getByLabelText('Project name')).toHaveValue('Smith startup');
+  expect(screen.getByLabelText('Display name')).toHaveValue('Smith startup');
 });

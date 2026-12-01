@@ -141,7 +141,7 @@ describe('project detail page', () => {
         expect(screen.getAllByText('Smith startup').length).toBeGreaterThan(1);
         expect(
           await screen.findByRole('button', {
-            name: 'Edit Project Name for Test Project',
+            name: 'Edit Display Name for Test Project',
           })
         ).toBeInTheDocument();
         expect(
@@ -164,7 +164,7 @@ describe('project detail page', () => {
         await screen.findByRole('heading', { level: 1, name: /Smith startup/ });
         await screen.findByText('T001');
         expect(
-          screen.queryByRole('button', { name: /Edit (Project Name|nickname)/ })
+          screen.queryByRole('button', { name: /Edit (Display Name|nickname)/ })
         ).not.toBeInTheDocument();
       } finally {
         cleanup();
@@ -179,7 +179,7 @@ describe('project detail page', () => {
         await screen.findByRole('heading', { level: 1, name: 'Test Project' });
         expect(screen.queryByText('Smith startup')).not.toBeInTheDocument();
         expect(
-          screen.queryByRole('button', { name: /Edit (Project Name|nickname)/ })
+          screen.queryByRole('button', { name: /Edit (Display Name|nickname)/ })
         ).not.toBeInTheDocument();
       } finally {
         cleanup();

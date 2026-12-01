@@ -39,7 +39,7 @@ function EnabledNicknameEditor({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const title = taskNumber ? 'Edit Task Name' : 'Edit Project Name';
+  const title = taskNumber ? 'Edit Task Name' : 'Edit Display Name';
   const { data: editInfo } = useQuery({
     ...nicknameEditInfoQueryOptions(projectNumber, taskNumber),
     enabled: open && Boolean(current),
@@ -63,7 +63,7 @@ function EnabledNicknameEditor({
   return (
     <>
       <button
-        aria-label={`${taskNumber ? 'Edit nickname' : 'Edit Project Name'} for ${officialName}`}
+        aria-label={`${taskNumber ? 'Edit nickname' : 'Edit Display Name'} for ${officialName}`}
         className={
           taskNumber
             ? 'btn btn-ghost btn-xs btn-square text-base-content/70'
@@ -74,11 +74,11 @@ function EnabledNicknameEditor({
           save.reset();
           setOpen(true);
         }}
-        title={taskNumber ? 'Edit nickname' : 'Edit Project Name'}
+        title={taskNumber ? 'Edit nickname' : 'Edit Display Name'}
         type="button"
       >
         <PencilIcon aria-hidden="true" className="h-4 w-4" />
-        {!taskNumber && 'Edit Project Name'}
+        {!taskNumber && 'Edit Display Name'}
       </button>
       {open && (
         <ProjectionDialog
@@ -96,7 +96,7 @@ function EnabledNicknameEditor({
           >
             <label className="block">
               <span className="mb-2 block text-sm font-semibold">
-                {taskNumber ? 'Task name' : 'Project name'}
+                {taskNumber ? 'Task name' : 'Display name'}
               </span>
               <input
                 className="input w-full"
