@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
 import { staffingLine } from '@/test/fixtures/staffingList.ts';
+import { whatIfStorageKey } from '@/lib/staffingWhatIfStorage.ts';
 
 const user = (roles: string[]) => ({
   email: 'viewer@example.com',
@@ -40,7 +41,7 @@ const departments = [
   { code: 'ADNO001', level: 'Leaf', name: "Dean's Office" },
 ];
 
-const useHandlers = (roles = ['DepartmentViewer']) => {
+const mockStaffingApi = (roles = ['DepartmentViewer']) => {
   const bodies: unknown[] = [];
   server.use(
     http.get('/api/user/me', () => HttpResponse.json(user(roles))),
@@ -63,9 +64,22 @@ const useHandlers = (roles = ['DepartmentViewer']) => {
 
 const totalsPanel = () => screen.getByRole('region', { name: 'Totals by fund' });
 
+const openDepartment = async () => {
+  mockStaffingApi();
+  const route = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+  const smith = await screen.findByRole('article', { name: 'Smith,Pat' });
+  return { ...route, smith };
+};
+
+const setPercent = async (smith: HTMLElement, fund: string, value: string) => {
+  const input = within(smith).getByRole('spinbutton', { name: `New % for ${fund}` });
+  await userEvent.clear(input);
+  await userEvent.type(input, value);
+};
+
 describe('staffing list route', () => {
   it('shows a prompt and no list until something is picked', async () => {
-    const bodies = useHandlers();
+    const bodies = mockStaffingApi();
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
 
     try {
@@ -80,7 +94,7 @@ describe('staffing list route', () => {
   });
 
   it('loads the list for a department and shows fund totals', async () => {
-    const bodies = useHandlers();
+    const bodies = mockStaffingApi();
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
 
     try {
@@ -97,7 +111,7 @@ describe('staffing list route', () => {
   });
 
   it('hides outside lines by default, marks the person, and shows them with the switch', async () => {
-    useHandlers();
+    mockStaffingApi();
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
 
     try {
@@ -120,7 +134,7 @@ describe('staffing list route', () => {
   });
 
   it('opens the employee lookup from "All funding for this person"', async () => {
-    useHandlers();
+    mockStaffingApi();
     const { cleanup, router } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
 
     try {
@@ -136,7 +150,7 @@ describe('staffing list route', () => {
   });
 
   it('loads an employee lookup without the switch', async () => {
-    const bodies = useHandlers();
+    const bodies = mockStaffingApi();
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?employees=10000001' });
 
     try {
@@ -151,8 +165,136 @@ describe('staffing list route', () => {
     }
   });
 
+  describe('what-if', () => {
+    const storageKey = whatIfStorageKey('user-1', { codes: ['ADNO001'], kind: 'departments' });
+    const smithInside = '10000001|40000001|A|';
+
+    beforeEach(() => {
+      localStorage.clear();
+    });
+
+    it('edits a line percent and shows current, what-if and change in the totals', async () => {
+      const { cleanup, smith } = await openDepartment();
+
+      try {
+        await setPercent(smith, '13U00', '40');
+
+        const row = within(totalsPanel()).getByRole('row', { name: /13U00/ });
+        expect(row).toHaveTextContent('$198,000.00');
+        expect(row).toHaveTextContent('$162,000.00');
+        expect(row).toHaveTextContent('-$36,000.00');
+        const line = within(smith).getByRole('spinbutton', { name: 'New % for 13U00' }).closest('tr');
+        expect(line).toHaveTextContent('$108,000.00');
+        expect(line).toHaveTextContent('$72,000.00');
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('adds a funding line and removes it', async () => {
+      const { cleanup, smith } = await openDepartment();
+
+      try {
+        await userEvent.click(within(smith).getByRole('button', { name: 'Add funding line' }));
+        await userEvent.type(within(smith).getByRole('combobox', { name: 'Fund' }), '75172');
+        await userEvent.type(within(smith).getByRole('spinbutton', { name: 'Percent of pay' }), '20');
+        await userEvent.click(within(smith).getByRole('button', { name: 'Add' }));
+
+        expect(within(totalsPanel()).getByRole('row', { name: /75172/ })).toHaveTextContent(
+          '+$36,000.00'
+        );
+
+        await userEvent.click(within(smith).getByRole('button', { name: 'Remove 75172' }));
+        expect(within(totalsPanel()).queryByRole('row', { name: /75172/ })).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('flags an edited position that does not add to 100%', async () => {
+      const { cleanup, smith } = await openDepartment();
+
+      try {
+        await setPercent(smith, '13U00', '40');
+
+        expect(within(smith).getByText('80% of pay, 20% short')).toBeInTheDocument();
+        expect(
+          within(totalsPanel()).getByText('1 position in the what-if does not add up to 100% of pay.')
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows every line of an edited position, outside ones included', async () => {
+      const { cleanup, smith } = await openDepartment();
+
+      try {
+        expect(within(smith).queryByText('Other Unit')).not.toBeInTheDocument();
+        await setPercent(smith, '13U00', '40');
+        expect(within(smith).getByText('Other Unit')).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('keeps what-if after reload and says when stale edits were dropped', async () => {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ added: [], percents: { '99|99|Z|': 5, [smithInside]: 40 } })
+      );
+      const { cleanup, smith } = await openDepartment();
+
+      try {
+        expect(
+          await within(smith).findByRole('spinbutton', { name: 'New % for 13U00' })
+        ).toHaveValue(40);
+        expect(
+          screen.getByText('1 what-if change no longer matches current funding and was removed.')
+        ).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem(storageKey) ?? '{}')).toEqual({
+          added: [],
+          percents: { [smithInside]: 40 },
+        });
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('reset all clears the what-if', async () => {
+      localStorage.setItem(storageKey, JSON.stringify({ added: [], percents: { [smithInside]: 40 } }));
+      const { cleanup, smith } = await openDepartment();
+
+      try {
+        const input = await within(smith).findByRole('spinbutton', { name: 'New % for 13U00' });
+        await waitFor(() => expect(input).toHaveValue(40));
+
+        await userEvent.click(within(totalsPanel()).getByRole('button', { name: 'Reset all' }));
+
+        expect(within(smith).getByRole('spinbutton', { name: 'New % for 13U00' })).toHaveValue(60);
+        expect(localStorage.getItem(storageKey)).toBeNull();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('labels the what-if as a private draft', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        expect(
+          within(totalsPanel()).getByText(
+            'This what-if is a private draft on this computer. It changes nothing in UCPath.'
+          )
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+  });
+
   it('redirects users without DepartmentViewer', async () => {
-    useHandlers(['ProjectManager']);
+    mockStaffingApi(['ProjectManager']);
     server.use(
       http.get('/api/project/by-iam/:iamId', () => HttpResponse.json([])),
       http.get('/api/project/personnel', () => HttpResponse.json([]))

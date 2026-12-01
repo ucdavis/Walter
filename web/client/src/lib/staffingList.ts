@@ -150,6 +150,35 @@ export const isUnbalanced = (position: StaffingPosition, state: WhatIfState) => 
   );
 };
 
+/** Sets a line's what-if percent; setting it back to the current percent clears the edit. */
+export function setLinePercent(state: WhatIfState, line: StaffingLine, percent: number): WhatIfState {
+  const key = lineKey(line);
+  const current = lineSharePercent(line);
+  const percents = Object.fromEntries(Object.entries(state.percents).filter(([k]) => k !== key));
+  if (current === null || Math.abs(percent - current) >= 0.0001) {
+    percents[key] = percent;
+  }
+  return { ...state, percents };
+}
+
+export const addWhatIfLine = (state: WhatIfState, line: AddedLine): WhatIfState => ({
+  ...state,
+  added: [...state.added, line],
+});
+
+export const removeWhatIfLine = (state: WhatIfState, id: string): WhatIfState => ({
+  ...state,
+  added: state.added.filter((a) => a.id !== id),
+});
+
+export function resetPosition(state: WhatIfState, position: StaffingPosition): WhatIfState {
+  const keys = new Set(position.lines.map(lineKey));
+  return {
+    added: state.added.filter((a) => a.positionKey !== position.key),
+    percents: Object.fromEntries(Object.entries(state.percents).filter(([k]) => !keys.has(k))),
+  };
+}
+
 /** Lines a view counts: in-selection only by default, everything with includeOutside. */
 export const countsInView = (line: StaffingLine, includeOutside: boolean) =>
   includeOutside || line.inSelection;

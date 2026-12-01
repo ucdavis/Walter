@@ -1,10 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { format, parseISO } from 'date-fns';
 import { ExportDataButton } from '@/components/ExportDataButton.tsx';
 import { FundTotalsPanel } from '@/components/staffingList/FundTotalsPanel.tsx';
 import { StaffingPicker } from '@/components/staffingList/StaffingPicker.tsx';
 import { StaffingTable } from '@/components/staffingList/StaffingTable.tsx';
+import {
+  LineWhatIfCells,
+  PositionWhatIf,
+  type FundOption,
+} from '@/components/staffingList/WhatIfControls.tsx';
 import { joinCodeList, parseCodeList } from '@/lib/departmentBalances.ts';
 import {
   EMPTY_WHAT_IF,
@@ -14,11 +19,18 @@ import {
   fundTotals,
   groupPositions,
   staffingExportRows,
+  type WhatIfState,
 } from '@/lib/staffingList.ts';
+import { loadWhatIf, pruneStale, saveWhatIf, whatIfStorageKey } from '@/lib/staffingWhatIfStorage.ts';
 import type { RouterContext } from '@/main.tsx';
-import { useStaffingListQuery, type StaffingSelection } from '@/queries/staffingList.ts';
+import {
+  useStaffingListQuery,
+  type StaffingLine,
+  type StaffingSelection,
+} from '@/queries/staffingList.ts';
 import { meQueryOptions } from '@/queries/user.ts';
 import { canAccessStaffingList } from '@/shared/auth/roleAccess.ts';
+import { useUser } from '@/shared/auth/UserContext.tsx';
 
 interface StaffingSearch {
   depts?: string;
@@ -69,10 +81,50 @@ function RouteComponent() {
   const mode = selection?.kind ?? 'departments';
   const includeOutside = mode === 'employees' || search.outside === true;
 
-  const { data: lines = [], isError, isFetching } = useStaffingListQuery(selection);
+  const { data, isError, isFetching } = useStaffingListQuery(selection);
+  const lines = useMemo(() => data ?? [], [data]);
   const positions = useMemo(() => groupPositions(lines), [lines]);
   const shown = useMemo(() => filterPositions(positions, filterText), [positions, filterText]);
-  const state = EMPTY_WHAT_IF;
+
+  const userId = useUser().id;
+  const storageKey = selection ? whatIfStorageKey(userId, selection) : null;
+  const [draft, setDraft] = useState<{
+    data: StaffingLine[] | undefined;
+    dropped: number;
+    key: string | null;
+    state: WhatIfState;
+  }>({ data: undefined, dropped: 0, key: null, state: EMPTY_WHAT_IF });
+
+  // Restore the saved draft when the selection or its data changes, dropping edits to lines that are gone.
+  if (draft.key !== storageKey || draft.data !== data) {
+    const pruned =
+      storageKey && data !== undefined
+        ? pruneStale(loadWhatIf(storageKey), groupPositions(data))
+        : { dropped: 0, state: EMPTY_WHAT_IF };
+    setDraft({ data, dropped: pruned.dropped, key: storageKey, state: pruned.state });
+  }
+  const { dropped, state } = draft;
+
+  // Only save once data is loaded, so an empty pre-load state never wipes the saved draft.
+  useEffect(() => {
+    if (draft.key && draft.data !== undefined) {
+      saveWhatIf(draft.key, draft.state);
+    }
+  }, [draft]);
+
+  const updateState = (next: WhatIfState) => {
+    setDraft((current) => ({ ...current, state: next }));
+  };
+
+  const fundOptions = useMemo<FundOption[]>(() => {
+    const byCode = new Map<string, FundOption>();
+    for (const line of lines) {
+      if (line.fundCode && !byCode.has(line.fundCode)) {
+        byCode.set(line.fundCode, { code: line.fundCode, description: line.fundDescription });
+      }
+    }
+    return [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code));
+  }, [lines]);
   const totals = useMemo(
     () => fundTotals(shown, { includeOutside, state }),
     [shown, includeOutside, state]
@@ -162,10 +214,44 @@ function RouteComponent() {
               mode={mode}
               onOpenEmployee={(id) => setSearch({ employees: id })}
               positions={shown}
+              renderLineWhatIf={(position, line) => (
+                <LineWhatIfCells
+                  line={line}
+                  onChange={updateState}
+                  position={position}
+                  state={state}
+                />
+              )}
+              renderWhatIf={(position) => (
+                <PositionWhatIf
+                  fundOptions={fundOptions}
+                  onChange={updateState}
+                  position={position}
+                  state={state}
+                />
+              )}
               state={state}
             />
           </div>
           <FundTotalsPanel includeOutside={includeOutside} mode={mode} totals={totals}>
+            <p className="w-full text-sm text-base-content/70">
+              This what-if is a private draft on this computer. It changes nothing in UCPath.
+            </p>
+            {dropped > 0 ? (
+              <p className="w-full text-sm text-warning" role="status">
+                {dropped === 1
+                  ? '1 what-if change no longer matches current funding and was removed.'
+                  : `${dropped} what-if changes no longer match current funding and were removed.`}
+              </p>
+            ) : null}
+            <button
+              className="btn btn-sm"
+              disabled={state.added.length === 0 && Object.keys(state.percents).length === 0}
+              onClick={() => updateState(EMPTY_WHAT_IF)}
+              type="button"
+            >
+              Reset all
+            </button>
             <ExportDataButton
               columns={STAFFING_EXPORT_COLUMNS}
               data={staffingExportRows(shown, state, includeOutside)}
