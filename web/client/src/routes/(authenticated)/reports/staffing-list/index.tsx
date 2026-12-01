@@ -19,15 +19,10 @@ import {
   type WhatIfState,
 } from '@/lib/staffingList.ts';
 import {
-  PILLS,
-  SORTS,
-  applyPill,
+  isOffHundred,
   plural,
-  sortPositions,
   summarizePositions,
   whatIfChangeCount,
-  type PillFilter,
-  type SortKey,
 } from '@/lib/staffingListView.ts';
 import { loadWhatIf, pruneStale, saveWhatIf, whatIfStorageKey } from '@/lib/staffingWhatIfStorage.ts';
 import type { RouterContext } from '@/main.tsx';
@@ -77,8 +72,7 @@ function RouteComponent() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [filterText, setFilterText] = useState('');
-  const [pill, setPill] = useState<PillFilter>('all');
-  const [sort, setSort] = useState<SortKey>('name');
+  const [offHundredOnly, setOffHundredOnly] = useState(false);
 
   const departments = useMemo(() => parseCodeList(search.depts), [search.depts]);
   const employees = useMemo(() => parseCodeList(search.employees), [search.employees]);
@@ -136,8 +130,8 @@ function RouteComponent() {
     return [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code));
   }, [lines]);
   const listed = useMemo(
-    () => sortPositions(applyPill(shown, pill, state), sort, state),
-    [shown, pill, sort, state]
+    () => (offHundredOnly ? shown.filter((p) => isOffHundred(p, state)) : shown),
+    [shown, offHundredOnly, state]
   );
   const summary = useMemo(() => summarizePositions(positions), [positions]);
   const unsaved = whatIfChangeCount(positions, state);
@@ -261,33 +255,14 @@ function RouteComponent() {
                   placeholder="Filter by name, employee ID, title or job code"
                   value={filterText}
                 />
-                <div className="flex flex-wrap gap-1">
-                  {PILLS.map((p) => (
-                    <button
-                      aria-pressed={pill === p.key}
-                      className={`btn btn-xs ${pill === p.key ? 'btn-neutral' : 'btn-outline'}`}
-                      key={p.key}
-                      onClick={() => setPill(p.key)}
-                      type="button"
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  Sort
-                  <select
-                    className="select select-sm select-bordered"
-                    onChange={(e) => setSort(e.target.value as SortKey)}
-                    value={sort}
-                  >
-                    {SORTS.map((s) => (
-                      <option key={s.key} value={s.key}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <button
+                  aria-pressed={offHundredOnly}
+                  className={`btn btn-xs ${offHundredOnly ? 'btn-neutral' : 'btn-outline'}`}
+                  onClick={() => setOffHundredOnly((v) => !v)}
+                  type="button"
+                >
+                  Not at 100%
+                </button>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm text-base-content/60">
                 <span>

@@ -6,10 +6,9 @@ import {
   type WhatIfState,
 } from '@/lib/staffingList.ts';
 import {
-  applyPill,
+  isOffHundred,
   positionFunds,
   setAddedPercent,
-  sortPositions,
   summarizePositions,
   whatIfChangeCount,
 } from '@/lib/staffingListView.ts';
@@ -50,60 +49,16 @@ describe('positionFunds', () => {
   });
 });
 
-describe('applyPill', () => {
-  it('keeps everything for all', () => {
-    expect(applyPill(positions(), 'all', EMPTY_WHAT_IF)).toHaveLength(2);
-  });
-
-  it('keeps edited positions for changed', () => {
-    const list = positions();
-    const state: WhatIfState = { added: [], percents: { [lineKey(list[1].lines[0])]: 40 } };
-
-    expect(applyPill(list, 'changed', state).map((p) => p.name)).toEqual(['Smith,Pat']);
-  });
-
-  it('keeps positions split across 3 or more funds', () => {
-    expect(applyPill(positions(), 'split', EMPTY_WHAT_IF).map((p) => p.name)).toEqual(['Smith,Pat']);
-  });
-
-  it('keeps positions whose what-if distribution is not 100%', () => {
+describe('isOffHundred', () => {
+  it('flags a position whose what-if distribution is not 100%', () => {
     const list = positions();
     const state: WhatIfState = { added: [], percents: { [lineKey(list[0].lines[0])]: 90 } };
 
-    expect(applyPill(list, 'unbalanced', state).map((p) => p.name)).toEqual(['Lee,Sam']);
-  });
-});
-
-describe('sortPositions', () => {
-  it('sorts by name', () => {
-    expect(sortPositions(positions(), 'name', EMPTY_WHAT_IF).map((p) => p.name)).toEqual([
-      'Lee,Sam',
-      'Smith,Pat',
-    ]);
+    expect(list.filter((p) => isOffHundred(p, state)).map((p) => p.name)).toEqual(['Lee,Sam']);
   });
 
-  it('sorts by total cost, highest first', () => {
-    expect(sortPositions(positions(), 'cost', EMPTY_WHAT_IF).map((p) => p.name)).toEqual([
-      'Smith,Pat',
-      'Lee,Sam',
-    ]);
-  });
-
-  it('sorts by most funding lines', () => {
-    expect(sortPositions(positions(), 'lines', EMPTY_WHAT_IF).map((p) => p.name)).toEqual([
-      'Smith,Pat',
-      'Lee,Sam',
-    ]);
-  });
-
-  it('puts changed positions first, then by name', () => {
-    const list = positions();
-    const state: WhatIfState = { added: [added(list[1].key, 'x')], percents: {} };
-
-    expect(sortPositions(list, 'changed', state).map((p) => p.name)).toEqual([
-      'Smith,Pat',
-      'Lee,Sam',
-    ]);
+  it('does not flag positions at 100%', () => {
+    expect(positions().filter((p) => isOffHundred(p, EMPTY_WHAT_IF))).toEqual([]);
   });
 });
 

@@ -154,9 +154,15 @@ describe('staffing list route', () => {
     const { cleanup } = await openDepartment();
 
     try {
-      expect(fundTotal('13U00')).toHaveTextContent('$198,000');
-      expect(fundTotal('13U00')).toHaveTextContent('now $198,000');
+      expect(fundTotal('13U00')).toHaveTextContent('$198,000$198,000no change');
       expect(queryFundTotal('13U02')).not.toBeInTheDocument();
+      expect(within(totalsPanel()).getByText('Current')).toBeInTheDocument();
+      expect(within(totalsPanel()).getByText('What-if')).toBeInTheDocument();
+      expect(within(totalsPanel()).getByText('Change in cost')).toBeInTheDocument();
+      expect(
+        within(totalsPanel()).getByText('+ means more salary and benefits charged to the fund.')
+      ).toBeInTheDocument();
+      expect(within(totalsPanel()).queryByText(/now /)).not.toBeInTheDocument();
       expect(within(totalsPanel()).getByText('Selected departments only')).toBeInTheDocument();
       expect(within(totalsPanel()).getByText('All funds').parentElement).toHaveTextContent('$198,000');
     } finally {
@@ -249,26 +255,6 @@ describe('staffing list route', () => {
     }
   });
 
-  it('sorts by total cost', async () => {
-    const { cleanup } = await openDepartment();
-
-    try {
-      const firstName = () =>
-        within(screen.getByRole('table', { name: 'Staffing list positions' }))
-          .getAllByRole('button', { name: /^Show funding for / })[0]
-          .getAttribute('aria-label');
-      expect(firstName()).toBe('Show funding for Lee,Sam');
-
-      await userEvent.selectOptions(
-        screen.getByRole('combobox', { name: 'Sort' }),
-        'Total cost, high to low'
-      );
-      expect(firstName()).toBe('Show funding for Smith,Pat');
-    } finally {
-      cleanup();
-    }
-  });
-
   describe('what-if', () => {
     const storageKey = whatIfStorageKey('user-1', { codes: ['ADNO001'], kind: 'departments' });
     const smithInside = '10000001|40000001|A|';
@@ -285,9 +271,7 @@ describe('staffing list route', () => {
           .closest('tr');
         expect(line).toHaveTextContent('$108,000.00');
         expect(line).toHaveTextContent('$72,000.00');
-        expect(fundTotal('13U00')).toHaveTextContent('$162,000');
-        expect(fundTotal('13U00')).toHaveTextContent('-$36,000');
-        expect(fundTotal('13U00')).toHaveTextContent('now $198,000');
+        expect(fundTotal('13U00')).toHaveTextContent('$198,000$162,000-$36,000');
         expect(screen.getByText('1 unsaved change · 1 position')).toBeInTheDocument();
         expect(positionRow('Smith,Pat')).toHaveTextContent('Edited');
       } finally {
@@ -341,7 +325,11 @@ describe('staffing list route', () => {
         const table = await openEditor('Smith,Pat');
         await setPercent(table, '13U00', '40');
 
+        expect(screen.queryByRole('button', { name: 'Changed' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
+
         const pill = screen.getByRole('button', { name: 'Not at 100%' });
+        expect(pill).toHaveAttribute('aria-pressed', 'false');
         await userEvent.click(pill);
 
         expect(pill).toHaveAttribute('aria-pressed', 'true');
