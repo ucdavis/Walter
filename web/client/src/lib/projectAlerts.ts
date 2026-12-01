@@ -10,7 +10,13 @@ export interface Alert {
   id: string;
   message: string;
   severity: 'accent' | 'error' | 'info' | 'success' | 'warning';
-  type: 'award-ended' | 'negative-balance' | 'low-budget' | 'ending-soon';
+  type:
+    | 'award-ended'
+    | 'negative-balance'
+    | 'low-budget'
+    | 'ending-soon'
+    | 'reconciliation-issue'
+    | 'reconciliation-balanced';
 }
 
 export function getAwardEndedAlert(
