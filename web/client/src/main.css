@@ -488,3 +488,12 @@
 .personnel-job-details-col-description {
   width: 25.6%;
 }
+
+/* Scoped CAES AI assistant theme; the package reads these from the wrapper, not :root. */
+.walter-assistant {
+  --caes-ai-assistant-accent: var(--color-primary-color);
+  --caes-ai-assistant-accent-strong: var(--color-primary-color);
+  --caes-ai-assistant-surface: #ffffff;
+  --caes-ai-assistant-border: var(--color-main-border);
+  --caes-ai-assistant-width: 28rem;
+}
