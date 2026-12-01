@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+import {
+  EMPTY_WHAT_IF,
+  filterPositions,
+  fundTotals,
+  groupPositions,
+  lineKey,
+  lineSharePercent,
+  positionBalance,
+  type WhatIfState,
+} from '@/lib/staffingList.ts';
+import { staffingLine } from '@/test/fixtures/staffingList.ts';
+
+const edit = (percents: Record<string, number>, added: WhatIfState['added'] = []): WhatIfState => ({
+  added,
+  percents,
+});
+
+describe('groupPositions', () => {
+  it('groups lines by employee and position and costs the whole position', () => {
+    const positions = groupPositions([
+      staffingLine({ accountCode: 'A', distributionPercent: 60 }),
+      staffingLine({ accountCode: 'B', distributionPercent: 40, fundCode: '13U02' }),
+      staffingLine({ accountCode: 'C', positionNumber: '40000002' }),
+    ]);
+
+    expect(positions).toHaveLength(2);
+    expect(positions[0]).toMatchObject({
+      annualBenefits: 60_000,
+      annualSalary: 120_000,
+      key: '10000001|40000001',
+      totalCost: 180_000,
+    });
+    expect(positions[0].lines).toHaveLength(2);
+  });
+
+  it('sorts by name, then position number', () => {
+    const positions = groupPositions([
+      staffingLine({ employeeId: '2', name: 'Zed,A' }),
+      staffingLine({ employeeId: '1', name: 'Abe,B', positionNumber: '9' }),
+      staffingLine({ employeeId: '1', name: 'Abe,B', positionNumber: '1' }),
+    ]);
+
+    expect(positions.map((p) => p.key)).toEqual(['1|1', '1|9', '2|40000001']);
+  });
+
+  it('marks positions with outside lines', () => {
+    const [position] = groupPositions([
+      staffingLine({ accountCode: 'A', distributionPercent: 60 }),
+      staffingLine({ accountCode: 'B', distributionPercent: 40, inSelection: false }),
+    ]);
+
+    expect(position.hasOutsideLines).toBe(true);
+  });
+});
+
+describe('lineSharePercent', () => {
+  it('folds earn code share into the line percent', () => {
+    expect(lineSharePercent(staffingLine({ distributionPercent: 50, earnCodeShare: 0.4 }))).toBeCloseTo(20);
+  });
+
+  it('returns null for Unsplit lines', () => {
+    expect(
+      lineSharePercent(staffingLine({ earnCodeShare: null, earnCodeStatus: 'Unsplit' }))
+    ).toBeNull();
+  });
+});
+
+describe('lineKey', () => {
+  it('keys a line by employee, position, combo code and earn code', () => {
+    expect(lineKey(staffingLine({ earnCode: 'REG' }))).toBe('10000001|40000001|COMBO1|REG');
+  });
+});
+
+const insideOutside = () =>
+  groupPositions([
+    staffingLine({ accountCode: 'A', distributionPercent: 60 }),
+    staffingLine({
+      accountCode: 'B',
+      distributionPercent: 40,
+      fundCode: '13U02',
+      inSelection: false,
+    }),
+  ]);
+
+describe('fundTotals', () => {
+
+  it('counts only in-selection lines by default', () => {
+    const totals = fundTotals(insideOutside(), { includeOutside: false, state: EMPTY_WHAT_IF });
+
+    expect(totals.rows).toEqual([
+      { change: 0, current: 108_000, fundCode: '13U00', fundDescription: 'Core', whatIf: 108_000 },
+    ]);
+    expect(totals.current).toBe(108_000);
+  });
+
+  it('counts every line with includeOutside', () => {
+    const totals = fundTotals(insideOutside(), { includeOutside: true, state: EMPTY_WHAT_IF });
+
+    expect(totals.rows.map((r) => [r.fundCode, r.current])).toEqual([
+      ['13U00', 108_000],
+      ['13U02', 72_000],
+    ]);
+    expect(totals.current).toBe(180_000);
+  });
+
+  it('leaves Unsplit lines out of totals', () => {
+    const positions = groupPositions([
+      staffingLine({ accountCode: 'A' }),
+      staffingLine({
+        accountCode: 'B',
+        earnCodeShare: null,
+        earnCodeStatus: 'Unsplit',
+        fundCode: '19977',
+      }),
+    ]);
+
+    const totals = fundTotals(positions, { includeOutside: true, state: EMPTY_WHAT_IF });
+
+    expect(totals.rows.map((r) => r.fundCode)).toEqual(['13U00']);
+  });
+
+  it('counts a person with no CBR in missingRateCount and still costs salary', () => {
+    const positions = groupPositions([staffingLine({ compositeBenefitRate: null })]);
+
+    const totals = fundTotals(positions, { includeOutside: false, state: EMPTY_WHAT_IF });
+
+    expect(positions[0].annualBenefits).toBeNull();
+    expect(positions[0].totalCost).toBe(120_000);
+    expect(totals.current).toBe(120_000);
+    expect(totals.missingRateCount).toBe(1);
+  });
+
+  it('computes what-if totals and change from edited percents and added lines', () => {
+    const positions = groupPositions([staffingLine({ accountCode: 'A', distributionPercent: 60 })]);
+    const [line] = positions[0].lines;
+    const state = edit({ [lineKey(line)]: 40 }, [
+      {
+        activity: null,
+        fundCode: '13U02',
+        fundDescription: null,
+        id: 'x',
+        percent: 20,
+        positionKey: positions[0].key,
+      },
+    ]);
+
+    const totals = fundTotals(positions, { includeOutside: false, state });
+
+    expect(totals.rows).toEqual([
+      { change: -36_000, current: 108_000, fundCode: '13U00', fundDescription: 'Core', whatIf: 72_000 },
+      { change: 36_000, current: 0, fundCode: '13U02', fundDescription: null, whatIf: 36_000 },
+    ]);
+    expect(totals.whatIf).toBe(108_000);
+  });
+
+  it('counts added lines as inside the selection', () => {
+    const positions = insideOutside();
+    const state = edit({}, [
+      { activity: null, fundCode: '75172', fundDescription: null, id: 'x', percent: 10, positionKey: positions[0].key },
+    ]);
+
+    const totals = fundTotals(positions, { includeOutside: false, state });
+
+    expect(totals.rows.find((r) => r.fundCode === '75172')?.whatIf).toBe(18_000);
+  });
+
+  it('counts unbalanced edited positions only', () => {
+    const positions = groupPositions([
+      staffingLine({ accountCode: 'A', distributionPercent: 60 }),
+      staffingLine({ accountCode: 'B', distributionPercent: 30, fundCode: '13U02' }),
+    ]);
+
+    expect(fundTotals(positions, { includeOutside: true, state: EMPTY_WHAT_IF }).unbalancedCount).toBe(0);
+
+    const state = edit({ [lineKey(positions[0].lines[0])]: 50 });
+    expect(fundTotals(positions, { includeOutside: true, state }).unbalancedCount).toBe(1);
+  });
+});
+
+describe('positionBalance', () => {
+  it('sums what-if percents including added lines', () => {
+    const [position] = groupPositions([staffingLine({ accountCode: 'A', distributionPercent: 100 })]);
+    const state = edit({ [lineKey(position.lines[0])]: 70 }, [
+      { activity: null, fundCode: '13U02', fundDescription: null, id: 'x', percent: 20, positionKey: position.key },
+    ]);
+
+    expect(positionBalance(position, state)).toEqual({ checkable: true, sum: 90 });
+  });
+
+  it('is not checkable when a line is Unsplit', () => {
+    const [position] = groupPositions([
+      staffingLine({ accountCode: 'A', distributionPercent: 60 }),
+      staffingLine({ accountCode: 'B', earnCodeShare: null, earnCodeStatus: 'Unsplit' }),
+    ]);
+    const state = edit({ [lineKey(position.lines[0])]: 50 });
+
+    expect(positionBalance(position, state).checkable).toBe(false);
+    expect(fundTotals([position], { includeOutside: true, state }).unbalancedCount).toBe(0);
+  });
+});
+
+describe('filterPositions', () => {
+  const positions = groupPositions([
+    staffingLine({ employeeId: '11111111', jobCode: '007920', name: 'Smith,Pat', positionDescription: 'Analyst' }),
+    staffingLine({ employeeId: '22222222', jobCode: '004722', name: 'Lee,Sam', positionDescription: 'Director' }),
+  ]);
+
+  it.each([
+    ['smith', '11111111'],
+    ['2222', '22222222'],
+    ['director', '22222222'],
+    ['007920', '11111111'],
+  ])('matches %s', (text, employeeId) => {
+    expect(filterPositions(positions, text).map((p) => p.employeeId)).toEqual([employeeId]);
+  });
+
+  it('returns everything for blank text', () => {
+    expect(filterPositions(positions, '  ')).toHaveLength(2);
+  });
+});

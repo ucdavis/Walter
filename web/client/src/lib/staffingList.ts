@@ -1,0 +1,209 @@
+import type { StaffingLine } from '@/queries/staffingList.ts';
+
+export interface StaffingPosition {
+  annualBenefits: number | null;
+  annualSalary: number;
+  cbr: number | null;
+  employeeId: string;
+  fte: number;
+  hasOutsideLines: boolean;
+  jobCode: string | null;
+  key: string;
+  lines: StaffingLine[];
+  monthlyRate: number;
+  name: string;
+  positionDescription: string;
+  positionNumber: string;
+  /** Salary plus benefits for the whole position; a missing CBR counts as zero. */
+  totalCost: number;
+}
+
+/** A funding line that exists only in the what-if. */
+export interface AddedLine {
+  activity: string | null;
+  fundCode: string;
+  fundDescription: string | null;
+  id: string;
+  percent: number;
+  positionKey: string;
+}
+
+export interface WhatIfState {
+  added: AddedLine[];
+  /** What-if percent of position pay, by lineKey. */
+  percents: Record<string, number>;
+}
+
+export const EMPTY_WHAT_IF: WhatIfState = { added: [], percents: {} };
+
+export interface FundTotalRow {
+  change: number;
+  current: number;
+  fundCode: string;
+  fundDescription: string | null;
+  whatIf: number;
+}
+
+export interface FundTotals {
+  current: number;
+  missingRateCount: number;
+  rows: FundTotalRow[];
+  unbalancedCount: number;
+  whatIf: number;
+}
+
+const BALANCE_TOLERANCE = 0.005;
+
+export const positionKey = (line: Pick<StaffingLine, 'employeeId' | 'positionNumber'>) =>
+  `${line.employeeId}|${line.positionNumber}`;
+
+export const lineKey = (line: StaffingLine) =>
+  `${positionKey(line)}|${line.accountCode}|${line.earnCode ?? ''}`;
+
+/** Share of the position's pay on this line, as a percent; null when the line can't be costed (Unsplit). */
+export function lineSharePercent(line: StaffingLine): number | null {
+  if (line.earnCodeStatus === 'Unsplit' || line.earnCodeShare === null) {
+    return null;
+  }
+  return (line.earnCodeShare ?? 1) * line.distributionPercent;
+}
+
+export function groupPositions(lines: StaffingLine[]): StaffingPosition[] {
+  const byKey = new Map<string, StaffingLine[]>();
+  for (const line of lines) {
+    const key = positionKey(line);
+    byKey.set(key, [...(byKey.get(key) ?? []), line]);
+  }
+
+  return [...byKey.entries()]
+    .map(([key, group]) => {
+      const [first] = group;
+      const annualSalary = first.monthlyRate * first.fte * 12;
+      const cbr = first.compositeBenefitRate ?? null;
+      const annualBenefits = cbr === null ? null : annualSalary * cbr;
+      return {
+        annualBenefits,
+        annualSalary,
+        cbr,
+        employeeId: first.employeeId,
+        fte: first.fte,
+        hasOutsideLines: group.some((l) => !l.inSelection),
+        jobCode: first.jobCode,
+        key,
+        lines: group,
+        monthlyRate: first.monthlyRate,
+        name: first.name,
+        positionDescription: first.positionDescription,
+        positionNumber: first.positionNumber,
+        totalCost: annualSalary + (annualBenefits ?? 0),
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        a.positionNumber.localeCompare(b.positionNumber, undefined, { numeric: true })
+    );
+}
+
+export function filterPositions(positions: StaffingPosition[], text: string) {
+  const needle = text.trim().toLowerCase();
+  if (!needle) {
+    return positions;
+  }
+  return positions.filter((p) =>
+    [p.name, p.employeeId, p.positionDescription, p.jobCode ?? ''].some((v) =>
+      v.toLowerCase().includes(needle)
+    )
+  );
+}
+
+export function whatIfPercent(line: StaffingLine, state: WhatIfState): number | null {
+  const current = lineSharePercent(line);
+  if (current === null) {
+    return null;
+  }
+  return state.percents[lineKey(line)] ?? current;
+}
+
+export const addedLinesFor = (position: StaffingPosition, state: WhatIfState) =>
+  state.added.filter((a) => a.positionKey === position.key);
+
+export const isPositionEdited = (position: StaffingPosition, state: WhatIfState) =>
+  position.lines.some((l) => lineKey(l) in state.percents) ||
+  state.added.some((a) => a.positionKey === position.key);
+
+export function positionBalance(position: StaffingPosition, state: WhatIfState) {
+  const percents = position.lines.map((l) => whatIfPercent(l, state));
+  const sum =
+    percents.reduce<number>((total, p) => total + (p ?? 0), 0) +
+    addedLinesFor(position, state).reduce((total, a) => total + a.percent, 0);
+  return { checkable: percents.every((p) => p !== null), sum };
+}
+
+export const isUnbalanced = (position: StaffingPosition, state: WhatIfState) => {
+  const balance = positionBalance(position, state);
+  return (
+    isPositionEdited(position, state) &&
+    balance.checkable &&
+    Math.abs(balance.sum - 100) > BALANCE_TOLERANCE
+  );
+};
+
+/** Lines a view counts: in-selection only by default, everything with includeOutside. */
+export const countsInView = (line: StaffingLine, includeOutside: boolean) =>
+  includeOutside || line.inSelection;
+
+export function fundTotals(
+  positions: StaffingPosition[],
+  options: { includeOutside: boolean; state: WhatIfState }
+): FundTotals {
+  const { includeOutside, state } = options;
+  const byFund = new Map<string, FundTotalRow>();
+  const add = (fundCode: string | null, description: string | null, current: number, whatIf: number) => {
+    const code = fundCode ?? '';
+    const row = byFund.get(code) ?? {
+      change: 0,
+      current: 0,
+      fundCode: code,
+      fundDescription: description,
+      whatIf: 0,
+    };
+    row.current += current;
+    row.whatIf += whatIf;
+    row.fundDescription ??= description;
+    byFund.set(code, row);
+  };
+
+  for (const position of positions) {
+    for (const line of position.lines) {
+      const current = lineSharePercent(line);
+      if (current === null || !countsInView(line, includeOutside)) {
+        continue;
+      }
+      const next = whatIfPercent(line, state) ?? current;
+      add(
+        line.fundCode,
+        line.fundDescription,
+        (position.totalCost * current) / 100,
+        (position.totalCost * next) / 100
+      );
+    }
+    for (const added of addedLinesFor(position, state)) {
+      add(added.fundCode, added.fundDescription, 0, (position.totalCost * added.percent) / 100);
+    }
+  }
+
+  const rows = [...byFund.values()]
+    .map((row) => ({ ...row, change: row.whatIf - row.current }))
+    .sort((a, b) => b.current - a.current || a.fundCode.localeCompare(b.fundCode));
+
+  return {
+    current: rows.reduce((total, r) => total + r.current, 0),
+    missingRateCount: new Set(
+      positions.filter((p) => p.cbr === null).map((p) => p.employeeId)
+    ).size,
+    rows,
+    unbalancedCount: positions.filter((p) => isUnbalanced(p, state)).length,
+    whatIf: rows.reduce((total, r) => total + r.whatIf, 0),
+  };
+}
