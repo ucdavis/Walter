@@ -18,10 +18,10 @@ export const compactProjectionCurrency = (value: number) =>
 const colors = [
   'var(--color-primary)',
   '#2d806e',
-  '#b76522',
+  '#aa5a13',
   '#7854a2',
   '#ae4e66',
-  '#487e95',
+  '#40768c',
 ];
 
 /** Keep each source's palette color when the displayed list is filtered. */

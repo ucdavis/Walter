@@ -9,10 +9,10 @@
   --color-main-border: #dfdfdf;
 
   --color-primary-color: #2459a6;
-  --color-secondary-color: #b76522;
+  --color-secondary-color: #aa5a13;
   --color-accent-color: #a34272;
   --color-error-color: #a51d2d;
-  --color-info-color: #487e95;
+  --color-info-color: #40768c;
   --color-success-color: #24734b;
   --color-warning-color: #c18b00;
   --color-neutral-color: #4b5563;
@@ -82,7 +82,16 @@
   @apply mb-20;
 }
 .alert {
+  border-width: 0;
+  border-inline-start: 6px solid var(--alert-color, var(--color-neutral));
+  border-radius: var(--radius-sm);
   font-weight: 600;
+}
+.alert-primary {
+  --alert-color: var(--color-primary);
+}
+.alert-secondary {
+  --alert-color: var(--color-secondary);
 }
 .home-search .input {
   height: 60px;
@@ -184,8 +193,6 @@
 
 .walter-table th {
   padding: 8px;
-  border-top: 1px solid var(--color-main-border);
-  border-bottom: 1px solid var(--color-main-border);
   font-size: 0.9rem;
   font-family: var(--font-sans);
   font-weight: 700;
@@ -193,7 +200,13 @@
   white-space: normal;
 }
 
-.walter-table td {
+.walter-table th:not([scope='row']) {
+  border-top: 1px solid var(--color-main-border);
+  border-bottom: 1px solid var(--color-main-border);
+}
+
+.walter-table td,
+.walter-table th[scope='row'] {
   padding: 12px 8px;
   color: var(--color-dark-font);
   white-space: normal;

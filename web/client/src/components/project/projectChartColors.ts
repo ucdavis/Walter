@@ -2,7 +2,7 @@
 export const PROJECT_SERIES_COLORS = {
   'All Expenses': 'var(--color-primary)',
   'Non-Personnel': '#278675',
-  Personnel: '#b76522',
+  Personnel: '#aa5a13',
 } as const;
 
 export const PROJECT_EXPENDITURE_CATEGORY_COLORS = {
