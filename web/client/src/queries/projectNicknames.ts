@@ -10,6 +10,8 @@ export interface ProjectNicknameDto {
 }
 
 export interface NicknameLookup {
+  /** True only for projects where the signed-in user is a PI or PM. */
+  canEdit: (projectNumber: string | null | undefined) => boolean;
   /** False when the feature is off; both lookups then return undefined. */
   enabled: boolean;
   project: (projectNumber: string | null | undefined) => string | undefined;
@@ -28,6 +30,14 @@ export const projectNicknamesQueryOptions = (enabled: boolean) => ({
   staleTime: 60_000,
 });
 
+/** Project numbers the signed-in user may nickname (their PI and PM projects). */
+export const editableNicknameProjectsQueryOptions = (enabled: boolean) => ({
+  enabled,
+  queryFn: () => fetchJson<string[]>('/api/project/nicknames/editable'),
+  queryKey: ['project-nicknames-editable'] as const,
+  staleTime: 5 * 60_000,
+});
+
 const normalize = (value: string | null | undefined) =>
   (value ?? '').trim().toUpperCase();
 
@@ -36,8 +46,12 @@ const keyOf = (projectNumber: string, taskNumber: string) =>
 
 export function buildNicknameLookup(
   rows: ProjectNicknameDto[],
-  enabled: boolean
+  enabled: boolean,
+  editableProjectNumbers: string[] = []
 ): NicknameLookup {
+  const editable = new Set(
+    enabled ? editableProjectNumbers.map(normalize) : []
+  );
   const byKey = new Map<string, string>();
   if (enabled) {
     for (const row of rows) {
@@ -49,6 +63,7 @@ export function buildNicknameLookup(
   }
 
   return {
+    canEdit: (projectNumber) => editable.has(normalize(projectNumber)),
     enabled,
     project: (projectNumber) => byKey.get(keyOf(normalize(projectNumber), '')),
     task: (projectNumber, taskNumber) => {
@@ -96,7 +111,6 @@ export const useProjectNicknames = () => useContext(NicknamesContext);
 
 /** A non-empty nickname sets it; an empty one reverts to the official name. */
 export const upsertProjectNickname = (input: {
-  iamId: string;
   nickname: string;
   projectNumber: string;
   taskNumber?: string;

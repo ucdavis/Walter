@@ -20,23 +20,21 @@ namespace server.tests.Controllers;
 
 public sealed class ProjectNicknamesControllerTests
 {
-    private static readonly SearchablePersonRecord TargetPi =
-        new() { IamId = "IAM-PI", EmployeeId = "EPI", Name = "Target PI" };
-
     [Fact]
-    public async Task Upsert_creates_then_updates_then_clears_for_financial_viewer()
+    public async Task Upsert_creates_then_updates_then_clears_for_project_pi()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-        var controller = MakeController(ctx, CreateUser([Role.Names.FinancialViewer]));
+        var controller = MakePiController(ctx);
 
-        (await Put(controller, null, "SP001", null, "Smith startup")).Should().BeOfType<OkObjectResult>();
+        (await Put(controller, "SP001", null, "Smith startup")).Should().BeOfType<OkObjectResult>();
         ctx.ProjectNicknames.Should().ContainSingle(n =>
-            n.ProjectNumber == "SP001" && n.TaskNumber == "" && n.Nickname == "Smith startup");
+            n.ProjectNumber == "SP001" && n.TaskNumber == "" && n.Nickname == "Smith startup"
+            && n.UpdatedBy == "testuser");
 
-        (await Put(controller, null, "SP001", null, "Lab funds")).Should().BeOfType<OkObjectResult>();
+        (await Put(controller, "SP001", null, "Lab funds")).Should().BeOfType<OkObjectResult>();
         ctx.ProjectNicknames.Should().ContainSingle(n => n.Nickname == "Lab funds");
 
-        (await Put(controller, null, "SP001", null, "   ")).Should().BeOfType<NoContentResult>();
+        (await Put(controller, "SP001", null, "   ")).Should().BeOfType<NoContentResult>();
         ctx.ProjectNicknames.Should().BeEmpty();
     }
 
@@ -44,10 +42,10 @@ public sealed class ProjectNicknamesControllerTests
     public async Task Upsert_keeps_project_and_task_nicknames_separate()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-        var controller = MakeController(ctx, CreateUser([Role.Names.FinancialViewer]));
+        var controller = MakePiController(ctx);
 
-        await Put(controller, null, "SP001", null, "A");
-        await Put(controller, null, "SP001", "TASK01", "B");
+        await Put(controller, "SP001", null, "A");
+        await Put(controller, "SP001", "TASK01", "B");
 
         ctx.ProjectNicknames.Should().HaveCount(2);
     }
@@ -56,10 +54,10 @@ public sealed class ProjectNicknamesControllerTests
     public async Task Upsert_normalizes_numbers_so_case_and_padding_hit_the_same_row()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-        var controller = MakeController(ctx, CreateUser([Role.Names.FinancialViewer]));
+        var controller = MakePiController(ctx);
 
-        await Put(controller, null, "SP001", "TASK01", "A");
-        await Put(controller, null, " sp001 ", "task01 ", "B");
+        await Put(controller, "SP001", "TASK01", "A");
+        await Put(controller, " sp001 ", "task01 ", "B");
 
         ctx.ProjectNicknames.Should().ContainSingle(n =>
             n.ProjectNumber == "SP001" && n.TaskNumber == "TASK01" && n.Nickname == "B");
@@ -69,10 +67,10 @@ public sealed class ProjectNicknamesControllerTests
     public async Task Upsert_accepts_40_characters_and_rejects_41()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-        var controller = MakeController(ctx, CreateUser([Role.Names.FinancialViewer]));
+        var controller = MakePiController(ctx);
 
-        (await Put(controller, null, "SP001", null, new string('x', 40))).Should().BeOfType<OkObjectResult>();
-        (await Put(controller, null, "SP002", null, new string('x', 41))).Should().BeOfType<BadRequestObjectResult>();
+        (await Put(controller, "SP001", null, new string('x', 40))).Should().BeOfType<OkObjectResult>();
+        (await Put(controller, "SP002", null, new string('x', 41))).Should().BeOfType<BadRequestObjectResult>();
 
         ctx.ProjectNicknames.Should().ContainSingle(n => n.ProjectNumber == "SP001");
     }
@@ -81,64 +79,68 @@ public sealed class ProjectNicknamesControllerTests
     public async Task Upsert_rejects_blank_project_number()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-        var controller = MakeController(ctx, CreateUser([Role.Names.FinancialViewer]));
+        var controller = MakePiController(ctx);
 
-        (await Put(controller, null, "  ", null, "A")).Should().BeOfType<BadRequestObjectResult>();
+        (await Put(controller, "  ", null, "A")).Should().BeOfType<BadRequestObjectResult>();
     }
 
     [Fact]
-    public async Task Upsert_allows_project_manager_of_target_pi_for_project_in_that_portfolio()
+    public async Task Upsert_allows_project_manager_of_the_project()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
         var requester = SeedUser(ctx, "EPM");
         var controller = MakeController(ctx, CreateUser([], requester.Id), [PiProject("SP001", pm: "EPM")]);
 
-        (await Put(controller, "IAM-PI", "SP001", null, "Smith startup")).Should().BeOfType<OkObjectResult>();
-
-        ctx.ProjectNicknames.Should().ContainSingle(n => n.UpdatedBy == "testuser");
+        (await Put(controller, "SP001", null, "Smith startup")).Should().BeOfType<OkObjectResult>();
     }
 
     [Fact]
-    public async Task Upsert_allows_pm_on_one_project_to_nickname_another_project_of_the_same_pi()
+    public async Task Upsert_forbids_pm_on_another_project_of_the_same_pi()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
         var requester = SeedUser(ctx, "EPM");
         var controller = MakeController(ctx, CreateUser([], requester.Id),
             [PiProject("SP001", pm: "EPM"), PiProject("SP002", pm: "EOTHERPM")]);
 
-        (await Put(controller, "IAM-PI", "SP002", null, "Other one")).Should().BeOfType<OkObjectResult>();
+        (await Put(controller, "SP002", null, "Nope")).Should().BeOfType<ForbidResult>();
+        ctx.ProjectNicknames.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task Upsert_forbids_project_outside_the_named_portfolio()
+    [Theory]
+    [InlineData(Role.Names.FinancialViewer)]
+    [InlineData(Role.Names.Admin)]
+    public async Task Upsert_forbids_elevated_role_that_is_not_pi_or_pm(string role)
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-        var requester = SeedUser(ctx, "EPM");
-        var controller = MakeController(ctx, CreateUser([], requester.Id), [PiProject("SP001", pm: "EPM")]);
+        var requester = SeedUser(ctx, "ESTAFF");
+        var controller = MakeController(ctx, CreateUser([role], requester.Id), [PiProject("SP001", pm: "EPM")]);
 
-        (await Put(controller, "IAM-PI", "OTHER999", null, "Nope")).Should().BeOfType<ForbidResult>();
+        (await Put(controller, "SP001", null, "Nope")).Should().BeOfType<ForbidResult>();
         ctx.ProjectNicknames.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Upsert_forbids_requester_with_no_role_on_the_pi_portfolio()
+    public async Task Upsert_forbids_caller_without_a_user_record()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-        var requester = SeedUser(ctx, "ESTRANGER");
-        var controller = MakeController(ctx, CreateUser([], requester.Id), [PiProject("SP001", pm: "EPM")]);
+        var controller = MakeController(ctx, CreateUser([]), [PiProject("SP001", pm: "EPM")]);
 
-        (await Put(controller, "IAM-PI", "SP001", null, "Nope")).Should().BeOfType<ForbidResult>();
-        ctx.ProjectNicknames.Should().BeEmpty();
+        (await Put(controller, "SP001", null, "Nope")).Should().BeOfType<ForbidResult>();
     }
 
     [Fact]
-    public async Task Upsert_forbids_non_financial_caller_without_iam_id()
+    public async Task GetEditable_lists_only_projects_where_caller_is_pi_or_pm()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
         var requester = SeedUser(ctx, "EPM");
-        var controller = MakeController(ctx, CreateUser([], requester.Id), [PiProject("SP001", pm: "EPM")]);
+        var controller = MakeController(ctx, CreateUser([], requester.Id),
+            [PiProject("SP001", pm: "EPM"), PiProject("SP002", pm: "EOTHERPM")]);
 
-        (await Put(controller, null, "SP001", null, "Nope")).Should().BeOfType<ForbidResult>();
+        var result = await controller.GetEditableAsync(CancellationToken.None);
+
+        result.Result.Should().BeOfType<OkObjectResult>().Which.Value
+            .Should().BeAssignableTo<IReadOnlyCollection<string>>()
+            .Which.Should().BeEquivalentTo("SP001");
     }
 
     [Fact]
@@ -166,9 +168,9 @@ public sealed class ProjectNicknamesControllerTests
     }
 
     private static Task<IActionResult> Put(
-        ProjectNicknamesController controller, string? iamId, string? project, string? task, string? nickname)
+        ProjectNicknamesController controller, string? project, string? task, string? nickname)
         => controller.UpsertAsync(
-            new ProjectNicknamesController.UpsertNicknameRequest(iamId, project, task, nickname),
+            new ProjectNicknamesController.UpsertNicknameRequest(project, task, nickname),
             CancellationToken.None);
 
     private static FakeFinancialProject PiProject(string number, string pm)
@@ -181,17 +183,17 @@ public sealed class ProjectNicknamesControllerTests
             ],
             AwardPersonnel: []);
 
+    /// <summary>A controller whose caller is the PI on SP001 and SP002.</summary>
+    private static ProjectNicknamesController MakePiController(AppDbContext ctx)
+        => MakeController(ctx, CreateUser([], SeedUser(ctx, "EPI").Id),
+            [PiProject("SP001", pm: "EPM"), PiProject("SP002", pm: "EPM")]);
+
     private static ProjectNicknamesController MakeController(
         AppDbContext ctx, ClaimsPrincipal user, IReadOnlyList<FakeFinancialProject>? projects = null)
     {
         projects ??= [];
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddAuthorizationPolicies();
         return new ProjectNicknamesController(
             ctx,
-            new FakeDatamartService(TargetPi),
-            services.BuildServiceProvider().GetRequiredService<IAuthorizationService>(),
             new UserService(NullLogger<UserService>.Instance, ctx),
             new PpmPortfolioService(
                 new FakeFinancialApiService([], null, projects),

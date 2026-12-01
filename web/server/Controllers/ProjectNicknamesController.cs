@@ -16,30 +16,24 @@ namespace Server.Controllers;
 public sealed class ProjectNicknamesController : ApiControllerBase
 {
     private readonly AppDbContext _ctx;
-    private readonly IDatamartService _datamartService;
-    private readonly PortfolioAccess _portfolioAccess;
+    private readonly IUserService _userService;
     private readonly PpmPortfolioService _portfolioService;
 
     public ProjectNicknamesController(
         AppDbContext ctx,
-        IDatamartService datamartService,
-        IAuthorizationService authorizationService,
         IUserService userService,
         PpmPortfolioService portfolioService)
     {
         _ctx = ctx;
-        _datamartService = datamartService;
-        _portfolioAccess = new PortfolioAccess(authorizationService, userService, portfolioService);
+        _userService = userService;
         _portfolioService = portfolioService;
     }
 
     // Everyone can read this list, so it leaves out who edited each nickname.
     public sealed record NicknameResponse(string ProjectNumber, string TaskNumber, string Nickname);
 
-    /// <param name="IamId">Owner of the portfolio page the caller is editing from.</param>
     /// <param name="TaskNumber">Blank to nickname the project itself.</param>
-    public sealed record UpsertNicknameRequest(
-        string? IamId, string? ProjectNumber, string? TaskNumber, string? Nickname);
+    public sealed record UpsertNicknameRequest(string? ProjectNumber, string? TaskNumber, string? Nickname);
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<NicknameResponse>>> GetAsync(CancellationToken cancellationToken)
@@ -50,6 +44,11 @@ public sealed class ProjectNicknamesController : ApiControllerBase
             .ToListAsync(cancellationToken);
         return Ok(nicknames);
     }
+
+    /// <summary>Project numbers the caller may nickname, so the client knows where to offer editing.</summary>
+    [HttpGet("editable")]
+    public async Task<ActionResult<IReadOnlyCollection<string>>> GetEditableAsync(CancellationToken cancellationToken)
+        => Ok(await GetEditableProjectNumbersAsync(cancellationToken));
 
     // Upsert by project + task: a non-empty nickname sets it, an empty one reverts to the
     // official name. Last write wins.
@@ -81,7 +80,7 @@ public sealed class ProjectNicknamesController : ApiControllerBase
             return BadRequest($"Nickname exceeds {ProjectNickname.NicknameMaxLength} characters.");
         }
 
-        if (!await CallerCanOpenProjectAsync(request.IamId, projectNumber, cancellationToken))
+        if (!(await GetEditableProjectNumbersAsync(cancellationToken)).Contains(projectNumber))
         {
             return Forbid();
         }
@@ -114,29 +113,34 @@ public sealed class ProjectNicknamesController : ApiControllerBase
     }
 
     /// <summary>
-    /// True when the caller could open this project's page: financial viewers, or anyone who
-    /// can open the portfolio of <paramref name="iamId"/> when the project is in that portfolio.
+    /// Projects where the caller is a PI or PM. Only they may edit nicknames; financial
+    /// roles alone do not grant it.
     /// </summary>
-    private async Task<bool> CallerCanOpenProjectAsync(
-        string? iamId, string projectNumber, CancellationToken cancellationToken)
+    private async Task<HashSet<string>> GetEditableProjectNumbersAsync(CancellationToken cancellationToken)
     {
-        if (await _portfolioAccess.CanViewFinancialsAsync(User))
+        var editable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        Guid userId;
+        try
         {
-            return true;
+            userId = User.GetUserId();
+        }
+        catch (InvalidOperationException)
+        {
+            return editable;
         }
 
-        if (string.IsNullOrWhiteSpace(iamId))
+        var employeeId = (await _userService.GetByIdAsync(userId, cancellationToken))?.EmployeeId;
+        if (string.IsNullOrWhiteSpace(employeeId))
         {
-            return false;
+            return editable;
         }
 
-        var owner = await _datamartService.GetSearchablePersonByIamIdAsync(iamId, cancellationToken);
-        if (owner is null || !await _portfolioAccess.CanOpenPortfolioAsync(User, owner.EmployeeId, cancellationToken))
-        {
-            return false;
-        }
+        var piTask = _portfolioService.GetEmployeeProjectsAsync(employeeId, PpmRole.PrincipalInvestigator, cancellationToken);
+        var pmTask = _portfolioService.GetEmployeeProjectsAsync(employeeId, PpmRole.ProjectManager, cancellationToken);
+        await Task.WhenAll(piTask, pmTask);
 
-        var portfolio = await _portfolioService.GetPortfolioProjectsAsync(owner.EmployeeId, cancellationToken);
-        return portfolio.ProjectNumbers.Contains(projectNumber, StringComparer.OrdinalIgnoreCase);
+        editable.UnionWith((await piTask).Concat(await pmTask).Select(p => p.ProjectNumber.Trim()));
+        return editable;
     }
 }

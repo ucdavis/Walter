@@ -217,9 +217,8 @@ export function TaskBreakdown({
                     />
                   </div>
                 )}
-                {iamId && info.row.original.taskNum && (
+                {info.row.original.taskNum && (
                   <NicknameEditor
-                    iamId={iamId}
                     officialName={`task ${info.row.original.taskNum}`}
                     projectNumber={projectNumber}
                     taskNumber={info.row.original.taskNum}

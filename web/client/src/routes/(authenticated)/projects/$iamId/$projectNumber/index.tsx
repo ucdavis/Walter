@@ -128,7 +128,6 @@ function ProjectContent({
             />
           </h1>
           <NicknameEditor
-            iamId={iamId}
             officialName={summary.displayName}
             projectNumber={summary.projectNumber}
           />

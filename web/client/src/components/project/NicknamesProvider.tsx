@@ -3,17 +3,21 @@ import { useQuery } from '@tanstack/react-query';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import {
   buildNicknameLookup,
+  editableNicknameProjectsQueryOptions,
   NicknamesContext,
   projectNicknamesQueryOptions,
 } from '@/queries/projectNicknames.ts';
 
-/** Loads the shared nicknames once, and only when the nicknames feature is on. */
+/** Loads the nicknames and the user's editable projects once, only when the feature is on. */
 export function NicknamesProvider({ children }: { children: ReactNode }) {
   const enabled = useFeatureFlagsQuery().data?.nicknamesEnabled ?? false;
   const { data } = useQuery(projectNicknamesQueryOptions(enabled));
+  const { data: editable } = useQuery(
+    editableNicknameProjectsQueryOptions(enabled)
+  );
   const lookup = useMemo(
-    () => buildNicknameLookup(data ?? [], enabled),
-    [data, enabled]
+    () => buildNicknameLookup(data ?? [], enabled, editable ?? []),
+    [data, editable, enabled]
   );
 
   return (

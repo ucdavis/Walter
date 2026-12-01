@@ -10,21 +10,21 @@ import {
 const NICKNAME_MAX_LENGTH = 40;
 
 interface NicknameEditorProps {
-  /** Owner of the portfolio page being viewed; the server checks access against it. */
-  iamId: string;
   officialName: string;
   projectNumber: string;
   /** Omit to nickname the project itself. */
   taskNumber?: string;
 }
 
+/** Renders nothing unless the signed-in user is a PI or PM on the project. */
 export function NicknameEditor(props: NicknameEditorProps) {
   const nicknames = useProjectNicknames();
-  return nicknames.enabled ? <EnabledNicknameEditor {...props} /> : null;
+  return nicknames.canEdit(props.projectNumber) ? (
+    <EnabledNicknameEditor {...props} />
+  ) : null;
 }
 
 function EnabledNicknameEditor({
-  iamId,
   officialName,
   projectNumber,
   taskNumber,
@@ -40,7 +40,6 @@ function EnabledNicknameEditor({
   const save = useMutation({
     mutationFn: (nickname: string) =>
       upsertProjectNickname({
-        iamId,
         nickname,
         projectNumber,
         ...(taskNumber ? { taskNumber } : {}),

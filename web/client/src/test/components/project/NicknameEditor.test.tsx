@@ -20,15 +20,17 @@ const existing: ProjectNicknameDto = {
 };
 
 function renderEditor({
+  editable = ['SP001'],
   enabled = true,
   rows = [] as ProjectNicknameDto[],
   taskNumber = undefined as string | undefined,
 } = {}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NicknamesContext.Provider value={buildNicknameLookup(rows, enabled)}>
+      <NicknamesContext.Provider
+        value={buildNicknameLookup(rows, enabled, editable)}
+      >
         <NicknameEditor
-          iamId="IAM-PI"
           officialName="Official Project Name"
           projectNumber="SP001"
           taskNumber={taskNumber}
@@ -64,6 +66,11 @@ it('renders nothing when the flag is off', () => {
   expect(container).toBeEmptyDOMElement();
 });
 
+it('renders nothing when the user is not a PI or PM on the project', () => {
+  const { container } = renderEditor({ editable: ['OTHER'] });
+  expect(container).toBeEmptyDOMElement();
+});
+
 it('saves a nickname', async () => {
   const user = userEvent.setup();
   const bodies = capturePuts();
@@ -75,7 +82,7 @@ it('saves a nickname', async () => {
     expect(screen.queryByLabelText('Nickname')).not.toBeInTheDocument()
   );
   expect(bodies).toEqual([
-    { iamId: 'IAM-PI', nickname: 'Smith startup', projectNumber: 'SP001' },
+    { nickname: 'Smith startup', projectNumber: 'SP001' },
   ]);
 });
 

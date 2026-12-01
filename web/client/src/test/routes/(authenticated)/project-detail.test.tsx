@@ -104,8 +104,11 @@ const setupHandlers = (
   );
 };
 
-const serveNicknames = (enabled: boolean) =>
+const serveNicknames = (enabled: boolean, editable: string[] = ['P1']) =>
   server.use(
+    http.get('/api/project/nicknames/editable', () =>
+      HttpResponse.json(editable)
+    ),
     http.get('/api/system/features', () =>
       HttpResponse.json({ nicknamesEnabled: enabled })
     ),
@@ -137,13 +140,32 @@ describe('project detail page', () => {
         // Title plus sidebar entry.
         expect(screen.getAllByText('Smith startup').length).toBeGreaterThan(1);
         expect(
-          screen.getByRole('button', { name: 'Edit nickname for Test Project' })
+          await screen.findByRole('button', {
+            name: 'Edit nickname for Test Project',
+          })
         ).toBeInTheDocument();
         expect(
           await screen.findByRole('button', {
             name: 'Edit nickname for task T001',
           })
         ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows the nickname without pencils to a viewer who is not PI or PM', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [
+        createProject({ projectType: 'Internal' }),
+      ]);
+      serveNicknames(true, []);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        await screen.findByRole('heading', { level: 1, name: /Smith startup/ });
+        await screen.findByText('T001');
+        expect(
+          screen.queryByRole('button', { name: /Edit nickname/ })
+        ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }

@@ -74,7 +74,7 @@ the period preserves entered source, appointment, allocation, and expense dates.
 _Avoid_: History window, source lifetime
 
 **Nickname**:
-A short, shared name for a project or for one project and task pair, set by anyone who can open the project. It is shown ahead of the official name and never replaces it; reverting a nickname restores the official name as the lead.
+A short, shared name for a project or for one project and task pair, set only by a PI or PM on that project and visible to everyone who can see the project. It is shown ahead of the official name and never replaces it; reverting a nickname restores the official name as the lead.
 _Avoid_: Alias, label, display name
 
 **Funding Source**:

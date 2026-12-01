@@ -162,3 +162,18 @@ describe('useProjectNicknames', () => {
     expect(screen.getByTestId('enabled')).toHaveTextContent('true');
   });
 });
+
+describe('canEdit', () => {
+  it('is true only for the editable projects, ignoring case and padding', () => {
+    const lookup = buildNicknameLookup([], true, ['SP001']);
+    expect(lookup.canEdit(' sp001 ')).toBe(true);
+    expect(lookup.canEdit('SP002')).toBe(false);
+    expect(lookup.canEdit(null)).toBe(false);
+  });
+
+  it('is false when the feature is off', () => {
+    expect(buildNicknameLookup([], false, ['SP001']).canEdit('SP001')).toBe(
+      false
+    );
+  });
+});
