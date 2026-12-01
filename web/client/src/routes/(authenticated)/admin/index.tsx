@@ -63,7 +63,7 @@ function RouteComponent() {
           {showUsersPageLink ? (
             <Link
               aria-label="User Management"
-              className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               to="/admin/users"
             >
               <div className="flex h-full flex-col gap-4">
@@ -86,7 +86,7 @@ function RouteComponent() {
             <>
               <Link
                 aria-label="Site Notification"
-                className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 to="/admin/notification"
               >
                 <div className="flex h-full flex-col gap-4">
@@ -106,7 +106,7 @@ function RouteComponent() {
               </Link>
               <Link
                 aria-label="Email Preview"
-                className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 to="/admin/email-preview"
               >
                 <div className="flex h-full flex-col gap-4">

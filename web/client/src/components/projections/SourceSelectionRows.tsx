@@ -191,9 +191,9 @@ export function SourceSelectionRows({
                     <span
                       className={
                         first.projectType === 'Internal'
-                          ? 'text-accent'
+                          ? 'text-info'
                           : first.projectType
-                            ? 'text-info'
+                            ? 'text-secondary'
                             : undefined
                       }
                     >

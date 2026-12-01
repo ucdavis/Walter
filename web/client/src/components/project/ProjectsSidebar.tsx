@@ -101,14 +101,14 @@ const linkClasses = (isActive: boolean, isInternal?: boolean) => {
     isInternal === undefined
       ? 'border-l-primary bg-primary/10'
       : isInternal
-        ? 'border-l-secondary bg-secondary/10'
-        : 'border-l-info bg-info/10';
+        ? 'border-l-info bg-info/10'
+        : 'border-l-secondary bg-secondary/10';
   const hoverClasses =
     isInternal === undefined
       ? 'hover:bg-primary/5'
       : isInternal
-        ? 'hover:bg-secondary/5'
-        : 'hover:bg-info/5';
+        ? 'hover:bg-info/5'
+        : 'hover:bg-secondary/5';
 
   return [
     'block mb-0 border-b border-l-4 border-l-transparent border-main-border px-3 py-2 text-left transition-colors',
@@ -117,7 +117,7 @@ const linkClasses = (isActive: boolean, isInternal?: boolean) => {
 };
 
 const projectNumberClasses = (isInternal: boolean) =>
-  isInternal ? 'text-secondary' : 'text-info';
+  isInternal ? 'text-info' : 'text-secondary';
 
 export function ProjectsSidebar() {
   const user = useUser();

@@ -106,7 +106,7 @@ const projectColumns: ColumnDef<SampleProject>[] = [
     accessorKey: 'type',
     cell: ({ row }) => (
       <span
-        className={`badge badge-soft ${row.original.type === 'Internal' ? 'badge-secondary' : 'badge-info'}`}
+        className={`badge badge-soft ${row.original.type === 'Internal' ? 'badge-info' : 'badge-secondary'}`}
       >
         {row.original.type}
       </span>
@@ -129,7 +129,7 @@ const projectColumns: ColumnDef<SampleProject>[] = [
     accessorKey: 'balance',
     cell: ({ row }) => (
       <span
-        className={`tabular-nums ${row.original.balance < 0 ? 'text-error' : row.original.type === 'Internal' ? 'text-secondary' : 'text-info'}`}
+        className={`tabular-nums ${row.original.balance < 0 ? 'text-error' : row.original.type === 'Internal' ? 'text-info' : 'text-secondary'}`}
       >
         {formatCurrency(row.original.balance)}
       </span>
@@ -198,13 +198,13 @@ function RouteComponent() {
               const internal = type === 'Internal';
               return (
                 <div
-                  className={`border-l-4 bg-base-200 p-5 ${internal ? 'border-secondary' : 'border-info'}`}
+                  className={`border-l-4 bg-base-200 p-5 ${internal ? 'border-info' : 'border-secondary'}`}
                   key={type}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="text-lg font-semibold">{type} projects</h3>
                     <span
-                      className={`badge badge-soft ${internal ? 'badge-secondary' : 'badge-info'}`}
+                      className={`badge badge-soft ${internal ? 'badge-info' : 'badge-secondary'}`}
                     >
                       {type}
                     </span>
@@ -216,7 +216,7 @@ function RouteComponent() {
                   <dl className="mt-4">
                     <dt className="stat-label">Available balance</dt>
                     <dd
-                      className={`text-3xl font-semibold tabular-nums ${internal ? 'text-secondary' : 'text-info'}`}
+                      className={`text-3xl font-semibold tabular-nums ${internal ? 'text-info' : 'text-secondary'}`}
                     >
                       {formatCurrency(internal ? 45_000 : 82_500)}
                     </dd>
@@ -352,7 +352,7 @@ function RouteComponent() {
           <div className="grid gap-4 md:grid-cols-3">
             {adminTools.map(({ description, Icon, title, to }) => (
               <Link
-                className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 key={title}
                 to={to}
               >

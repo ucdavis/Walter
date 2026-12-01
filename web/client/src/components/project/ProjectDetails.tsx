@@ -21,8 +21,8 @@ interface ProjectDetailsProps {
 }
 
 const displayValue = (value: string | null) => value ?? 'Not provided';
-const INTERNAL_PROJECT_COLOR = 'var(--color-secondary)';
-const SPONSORED_PROJECT_COLOR = 'var(--color-info)';
+const INTERNAL_PROJECT_COLOR = 'var(--color-info)';
+const SPONSORED_PROJECT_COLOR = 'var(--color-secondary)';
 
 const hasProjectDates = (summary: ProjectSummary) =>
   Boolean(summary.projectStartDate || summary.projectEndDate);
@@ -149,8 +149,8 @@ export function ProjectDetails({ actions, summary }: ProjectDetailsProps) {
     summary.totals.balance < 0
       ? 'text-error'
       : summary.isInternal
-        ? 'text-secondary'
-        : 'text-info'
+        ? 'text-info'
+        : 'text-secondary'
   }`;
   const renderBalanceDetail = (className = 'flex flex-col') => (
     <div className={className}>

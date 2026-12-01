@@ -95,7 +95,7 @@ describe('ProjectDetails', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(screen.getByText('$4,000.00').closest('dd')).toHaveClass(
-      'text-info'
+      'text-secondary'
     );
     expect(screen.getAllByText('$10,000.00')[0]).toBeInTheDocument();
     expect(screen.getByText('$5,000.00')).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('ProjectDetails', () => {
       ) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(progressBar.firstElementChild).toHaveStyle({
-      backgroundColor: 'var(--color-info)',
+      backgroundColor: 'var(--color-secondary)',
     });
     expect(screen.queryByText('All Expenses')).not.toBeInTheDocument();
     expect(screen.getByText('Project Start')).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('ProjectDetails', () => {
     expect(screen.getByText('Project Manager')).toBeInTheDocument();
     expect(screen.getByText('Balance')).toBeInTheDocument();
     expect(screen.getByText('$4,000.00').closest('dd')).toHaveClass(
-      'text-secondary'
+      'text-info'
     );
     expect(screen.getByText('Balance').closest('div')).toHaveClass(
       'lg:col-start-4'

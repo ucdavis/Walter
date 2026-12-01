@@ -118,7 +118,7 @@
   }
 
   .tooltip-trigger {
-    @apply inline-flex items-center cursor-help focus:outline-none focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-primary/30;
+    @apply inline-flex items-center cursor-help focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
 
   .tooltip-label {

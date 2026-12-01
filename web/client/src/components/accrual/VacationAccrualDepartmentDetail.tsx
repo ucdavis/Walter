@@ -564,7 +564,7 @@ export function VacationAccrualDepartmentDetail({
                       aria-expanded={isDepartmentMenuOpen}
                       aria-haspopup="listbox"
                       aria-label={`Department: ${data.departmentName}`}
-                      className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-xs text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                      className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       onClick={() =>
                         setIsDepartmentMenuOpen((current) => !current)
                       }

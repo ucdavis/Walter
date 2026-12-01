@@ -35,7 +35,7 @@ export function getAwardEndedAlert(
     ? {
         id: `award-ended-${summary.projectNumber}`,
         message: `Award ended on ${format(endDate, 'MM/dd/yyyy')}`,
-        severity: summary.isInternal ? 'secondary' : 'info',
+        severity: summary.isInternal ? 'info' : 'secondary',
         type: 'award-ended',
       }
     : null;

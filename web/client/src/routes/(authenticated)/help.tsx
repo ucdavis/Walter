@@ -58,7 +58,7 @@ function RouteComponent() {
             <section key={link.label}>
               <a
                 aria-label={`Open ${link.label}`}
-                className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 href={link.href}
                 rel="noopener noreferrer"
                 target="_blank"
