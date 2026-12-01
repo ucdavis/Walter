@@ -64,9 +64,10 @@ const mockStaffingApi = (roles = ['DepartmentViewer']) => {
 };
 
 const totalsPanel = () => screen.getByRole('region', { name: 'Totals by fund' });
-const fundTotal = (code: string) => within(totalsPanel()).getByRole('listitem', { name: code });
+const fundTotal = (code: string) =>
+  within(totalsPanel()).getByRole('rowheader', { name: code }).closest('tr') as HTMLElement;
 const queryFundTotal = (code: string) =>
-  within(totalsPanel()).queryByRole('listitem', { name: code });
+  within(totalsPanel()).queryByRole('rowheader', { name: code });
 const disclosure = (name: string) => screen.getByRole('button', { name: `Show funding for ${name}` });
 const positionRow = (name: string) => disclosure(name).closest('tr') as HTMLElement;
 const editor = (name: string) => screen.getByRole('table', { name: `Funding for ${name}` });
@@ -156,9 +157,12 @@ describe('staffing list route', () => {
     try {
       expect(fundTotal('13U00')).toHaveTextContent('$198,000$198,000no change');
       expect(queryFundTotal('13U02')).not.toBeInTheDocument();
-      expect(within(totalsPanel()).getByText('Current')).toBeInTheDocument();
-      expect(within(totalsPanel()).getByText('What-if')).toBeInTheDocument();
-      expect(within(totalsPanel()).getByText('Change in cost')).toBeInTheDocument();
+      expect(
+        within(totalsPanel())
+          .getAllByRole('columnheader')
+          .map((h) => h.textContent)
+      ).toEqual(['Fund', 'Current', 'What-if', 'Change in cost']);
+      expect(within(totalsPanel()).getByRole('rowheader', { name: 'All funds' })).toBeInTheDocument();
       expect(
         within(totalsPanel()).getByText('+ means more salary and benefits charged to the fund.')
       ).toBeInTheDocument();

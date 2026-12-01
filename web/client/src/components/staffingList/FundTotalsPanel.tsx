@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { FundTotals } from '@/lib/staffingList.ts';
 import type { StaffingMode } from '@/components/staffingList/StaffingTable.tsx';
 
@@ -20,6 +21,19 @@ export const formatWholeDollars = (value: number) =>
 const signedDollars = (value: number) =>
   Math.abs(value) < 0.5 ? '$0' : `${value > 0 ? '+' : '-'}${wholeDollars.format(Math.abs(value))}`;
 
+function ChangeCell({ value }: { value: number }) {
+  const moved = Math.abs(value) >= 0.5;
+  return (
+    <td
+      className={`whitespace-nowrap pt-2 pl-3 text-right tabular-nums ${
+        moved ? 'font-bold' : 'text-xs text-base-content/50'
+      }`}
+    >
+      {moved ? signedDollars(value) : 'no change'}
+    </td>
+  );
+}
+
 export function FundTotalsPanel({ includeOutside, mode, totals }: FundTotalsPanelProps) {
   const viewLabel =
     mode === 'departments' && !includeOutside
@@ -35,56 +49,65 @@ export function FundTotalsPanel({ includeOutside, mode, totals }: FundTotalsPane
       <h2 className="font-sans text-lg font-bold">Totals by fund</h2>
       <p className="mb-3 text-xs text-base-content/60">{viewLabel}</p>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 border-b border-base-300 pb-1 text-xs text-base-content/60">
-        <span>Fund</span>
-        <span className="w-20 text-right">Current</span>
-        <span className="w-20 text-right">What-if</span>
-        <span className="w-24 text-right">Change in cost</span>
-      </div>
-      <ul className="flex flex-col divide-y divide-base-200">
-        {totals.rows.map((row) => {
-          const code = row.fundCode || 'No fund';
-          const moved = Math.abs(row.change) >= 0.5;
-          return (
-            <li aria-label={code} className="py-2" key={code}>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-3">
-                <span className="font-semibold">{code}</span>
-                <span className="w-20 text-right tabular-nums text-base-content/70">
-                  {formatWholeDollars(row.current)}
-                </span>
-                <span className="w-20 text-right font-semibold tabular-nums">
-                  {formatWholeDollars(row.whatIf)}
-                </span>
-                <span
-                  className={`w-24 text-right tabular-nums ${
-                    moved ? 'font-bold' : 'text-xs text-base-content/50'
-                  }`}
-                >
-                  {moved ? signedDollars(row.change) : 'no change'}
-                </span>
-              </div>
-              <div className="truncate text-xs text-base-content/60">{row.fundDescription}</div>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-3 border-t border-base-300 pt-2">
-        <span className="font-semibold">All funds</span>
-        <span className="w-20 text-right tabular-nums text-base-content/70">
-          {formatWholeDollars(totals.current)}
-        </span>
-        <span className="w-20 text-right font-semibold tabular-nums">
-          {formatWholeDollars(totals.whatIf)}
-        </span>
-        <span
-          className={`w-24 text-right tabular-nums ${
-            Math.abs(change) >= 0.5 ? 'font-bold' : 'text-xs text-base-content/50'
-          }`}
-        >
-          {Math.abs(change) >= 0.5 ? signedDollars(change) : 'no change'}
-        </span>
-      </div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-base-300 text-xs text-base-content/60">
+            <th className="pb-1 text-left font-normal" scope="col">
+              Fund
+            </th>
+            <th className="pb-1 pl-3 text-right font-normal" scope="col">
+              Current
+            </th>
+            <th className="pb-1 pl-3 text-right font-normal" scope="col">
+              What-if
+            </th>
+            <th className="pb-1 pl-3 text-right font-normal" scope="col">
+              Change in cost
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {totals.rows.map((row) => {
+            const code = row.fundCode || 'No fund';
+            return (
+              <Fragment key={code}>
+                <tr>
+                  <th className="whitespace-nowrap pt-2 text-left font-semibold" scope="row">
+                    {code}
+                  </th>
+                  <td className="whitespace-nowrap pt-2 pl-3 text-right tabular-nums text-base-content/70">
+                    {formatWholeDollars(row.current)}
+                  </td>
+                  <td className="whitespace-nowrap pt-2 pl-3 text-right font-semibold tabular-nums">
+                    {formatWholeDollars(row.whatIf)}
+                  </td>
+                  <ChangeCell value={row.change} />
+                </tr>
+                <tr className="border-b border-base-200">
+                  <td className="pb-2 text-xs text-base-content/60" colSpan={4}>
+                    {/* Zero width so a long fund name never widens the table; it truncates instead. */}
+                    <div className="w-0 min-w-full truncate">{row.fundDescription}</div>
+                  </td>
+                </tr>
+              </Fragment>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-base-300">
+            <th className="whitespace-nowrap pt-2 text-left font-semibold" scope="row">
+              All funds
+            </th>
+            <td className="whitespace-nowrap pt-2 pl-3 text-right tabular-nums text-base-content/70">
+              {formatWholeDollars(totals.current)}
+            </td>
+            <td className="whitespace-nowrap pt-2 pl-3 text-right font-semibold tabular-nums">
+              {formatWholeDollars(totals.whatIf)}
+            </td>
+            <ChangeCell value={change} />
+          </tr>
+        </tfoot>
+      </table>
       <p className="mt-2 text-xs text-base-content/60">
         + means more salary and benefits charged to the fund.
       </p>
