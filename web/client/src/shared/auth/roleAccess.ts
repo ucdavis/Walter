@@ -72,6 +72,10 @@ export const canAccessReportsNav = (roles: readonly string[]) =>
 export const canAccessDepartmentBalances = (roles: readonly string[]) =>
   hasAdminRole(roles) || roles.includes(ROLE_NAMES.departmentViewer);
 
+// Same audience as GL Balance Review for now; give it its own role here and on the server to split them.
+export const canAccessStaffingList = (roles: readonly string[]) =>
+  canAccessDepartmentBalances(roles);
+
 export const canViewProjectDiscrepancy = (
   roles: readonly string[],
   projectPmEmployeeId: string | null,

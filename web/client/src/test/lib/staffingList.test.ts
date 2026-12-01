@@ -7,6 +7,7 @@ import {
   lineKey,
   lineSharePercent,
   positionBalance,
+  staffingExportRows,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
 import { staffingLine } from '@/test/fixtures/staffingList.ts';
@@ -217,5 +218,43 @@ describe('filterPositions', () => {
 
   it('returns everything for blank text', () => {
     expect(filterPositions(positions, '  ')).toHaveLength(2);
+  });
+});
+
+describe('staffingExportRows', () => {
+  it('emits one row per shown line plus one per added line', () => {
+    const positions = insideOutside();
+    const [inside] = positions[0].lines;
+    const state = edit({ [lineKey(inside)]: 50 }, [
+      { activity: null, fundCode: '75172', fundDescription: null, id: 'x', percent: 10, positionKey: positions[0].key },
+    ]);
+
+    const rows = staffingExportRows(positions, state, false);
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      addedInWhatIf: false,
+      currentAmount: 108_000,
+      currentPercent: 60,
+      fundCode: '13U00',
+      totalCost: 180_000,
+      whatIfAmount: 90_000,
+      whatIfPercent: 50,
+    });
+    expect(rows[1]).toMatchObject({
+      addedInWhatIf: true,
+      currentAmount: null,
+      currentPercent: null,
+      fundCode: '75172',
+      whatIfAmount: 18_000,
+      whatIfPercent: 10,
+    });
+  });
+
+  it('includes outside lines with includeOutside', () => {
+    expect(staffingExportRows(insideOutside(), EMPTY_WHAT_IF, true).map((r) => r.fundCode)).toEqual([
+      '13U00',
+      '13U02',
+    ]);
   });
 });

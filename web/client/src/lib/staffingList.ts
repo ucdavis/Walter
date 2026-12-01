@@ -1,3 +1,4 @@
+import type { CsvColumn } from '@/lib/csv.ts';
 import type { StaffingLine } from '@/queries/staffingList.ts';
 
 export interface StaffingPosition {
@@ -207,3 +208,107 @@ export function fundTotals(
     whatIf: rows.reduce((total, r) => total + r.whatIf, 0),
   };
 }
+
+export interface StaffingExportRow {
+  activity: string | null;
+  addedInWhatIf: boolean;
+  annualBenefits: number | null;
+  annualSalary: number;
+  currentAmount: number | null;
+  currentPercent: number | null;
+  employeeId: string;
+  financialDept: string | null;
+  fte: number;
+  fundCode: string;
+  fundDescription: string | null;
+  jobCode: string | null;
+  name: string;
+  positionDescription: string;
+  positionNumber: string;
+  totalCost: number;
+  whatIfAmount: number | null;
+  whatIfPercent: number | null;
+}
+
+const amountAt = (position: StaffingPosition, percent: number | null) =>
+  percent === null ? null : (position.totalCost * percent) / 100;
+
+export function staffingExportRows(
+  positions: StaffingPosition[],
+  state: WhatIfState,
+  includeOutside: boolean
+): StaffingExportRow[] {
+  return positions.flatMap((position) => {
+    const person = {
+      annualBenefits: position.annualBenefits,
+      annualSalary: position.annualSalary,
+      employeeId: position.employeeId,
+      fte: position.fte,
+      jobCode: position.jobCode,
+      name: position.name,
+      positionDescription: position.positionDescription,
+      positionNumber: position.positionNumber,
+      totalCost: position.totalCost,
+    };
+    const lines = position.lines
+      .filter((line) => countsInView(line, includeOutside))
+      .map((line) => {
+        const current = lineSharePercent(line);
+        const next = whatIfPercent(line, state);
+        return {
+          ...person,
+          activity: line.activity,
+          addedInWhatIf: false,
+          currentAmount: amountAt(position, current),
+          currentPercent: current,
+          financialDept: line.financialDept,
+          fundCode: line.fundCode ?? '',
+          fundDescription: line.fundDescription,
+          whatIfAmount: amountAt(position, next),
+          whatIfPercent: next,
+        };
+      });
+    const added = addedLinesFor(position, state).map((a) => ({
+      ...person,
+      activity: a.activity,
+      addedInWhatIf: true,
+      currentAmount: null,
+      currentPercent: null,
+      financialDept: null,
+      fundCode: a.fundCode,
+      fundDescription: a.fundDescription,
+      whatIfAmount: amountAt(position, a.percent),
+      whatIfPercent: a.percent,
+    }));
+    return [...lines, ...added];
+  });
+}
+
+export const STAFFING_EXPORT_COLUMNS: CsvColumn<StaffingExportRow>[] = [
+  { header: 'Name', key: 'name' },
+  { header: 'Employee ID', key: 'employeeId' },
+  { header: 'Position', key: 'positionNumber' },
+  { header: 'Title', key: 'positionDescription' },
+  { header: 'Job Code', key: 'jobCode' },
+  { header: 'FTE', key: 'fte' },
+  { format: 'currency', header: 'Annual Salary', key: 'annualSalary' },
+  { format: 'currency', header: 'Annual Benefits', key: 'annualBenefits' },
+  { format: 'currency', header: 'Total Cost', key: 'totalCost' },
+  { header: 'Fund', key: 'fundCode' },
+  { header: 'Fund Name', key: 'fundDescription' },
+  { header: 'Activity', key: 'activity' },
+  { header: 'Financial Department', key: 'financialDept' },
+  { header: 'Current %', key: 'currentPercent' },
+  { format: 'currency', header: 'Current $', key: 'currentAmount' },
+  { header: 'What-if %', key: 'whatIfPercent' },
+  { format: 'currency', header: 'What-if $', key: 'whatIfAmount' },
+  { header: 'Added in What-if', key: 'addedInWhatIf' },
+];
+
+export const FUND_TOTALS_EXPORT_COLUMNS: CsvColumn<FundTotalRow>[] = [
+  { header: 'Fund', key: 'fundCode' },
+  { header: 'Fund Name', key: 'fundDescription' },
+  { format: 'currency', header: 'Current', key: 'current' },
+  { format: 'currency', header: 'What-if', key: 'whatIf' },
+  { format: 'currency', header: 'Change', key: 'change' },
+];
