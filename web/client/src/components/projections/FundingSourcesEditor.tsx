@@ -157,13 +157,13 @@ export function FundingSourcesEditor<T extends ProjectionDraft>({
             <>
               {(window.isBeyondForecast ||
                 window.startMonth > window.endMonth) && (
-                <span className="text-xs text-base-content/80">
+                <span className="text-xs text-base-content/70">
                   Outside this forecast
                 </span>
               )}
               <button
                 aria-haspopup="dialog"
-                aria-label={`Edit ${sourceLabel(source)}`}
+                aria-label={`Edit details for ${sourceLabel(source)}`}
                 className="btn btn-ghost btn-sm text-primary"
                 onClick={() =>
                   sourceTarget

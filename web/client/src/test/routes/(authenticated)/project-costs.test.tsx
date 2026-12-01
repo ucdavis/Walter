@@ -16,6 +16,25 @@ vi.mock('@/lib/csv.ts', async (importOriginal) => {
   };
 });
 
+vi.mock(
+  '@/components/project/projectChartColors.ts',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@/components/project/projectChartColors.ts')
+      >();
+    return {
+      ...actual,
+      projectExpenditureCategoryColor: (category: string) => {
+        // jsdom drops hex colors in border shorthands; normalize the same color to RGB.
+        const style = document.createElement('span').style;
+        style.color = actual.projectExpenditureCategoryColor(category);
+        return style.color;
+      },
+    };
+  }
+);
+
 beforeEach(() => {
   vi.mocked(downloadExcelCsv).mockClear();
 });
