@@ -24,10 +24,11 @@ export function FundTotalsPanel({ children, includeOutside, mode, totals }: Fund
   return (
     <section
       aria-label="Totals by fund"
-      className="border-main-border sticky top-4 rounded-sm border bg-base-100 p-4"
+      className="border-main-border sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-sm border bg-base-100 p-4"
     >
       <h2 className="font-sans text-xl font-bold">Totals by fund</h2>
       <p className="mb-3 text-sm text-base-content/70">{viewLabel}</p>
+      {children ? <div className="mb-3 flex flex-wrap gap-2">{children}</div> : null}
       <table className="table table-sm">
         <thead>
           <tr>
@@ -79,7 +80,6 @@ export function FundTotalsPanel({ children, includeOutside, mode, totals }: Fund
       <p className="mt-2 text-xs text-base-content/60">
         Benefits use the composite benefit rate only; supplemental add-ons are not included yet.
       </p>
-      {children ? <div className="mt-3 flex flex-wrap gap-2">{children}</div> : null}
     </section>
   );
 }

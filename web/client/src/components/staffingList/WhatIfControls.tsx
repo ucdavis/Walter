@@ -21,6 +21,8 @@ export interface FundOption {
   description: string | null;
 }
 
+const displayPercent = (value: number) => String(Math.round(value * 100) / 100);
+
 const parsePercent = (text: string) => {
   const value = Number(text);
   return text.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
@@ -36,11 +38,11 @@ function PercentInput({
   onCommit: (value: number) => void;
   value: number;
 }) {
-  const [text, setText] = useState(String(value));
+  const [text, setText] = useState(displayPercent(value));
 
   useEffect(() => {
-    if (parsePercent(text) !== value) {
-      setText(String(value));
+    if (parsePercent(text) !== value && text !== displayPercent(value)) {
+      setText(displayPercent(value));
     }
     // Sync only when the committed value changes from outside (reset, reload).
     // eslint-disable-next-line react-hooks/exhaustive-deps

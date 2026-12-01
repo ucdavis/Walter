@@ -222,7 +222,7 @@ describe('filterPositions', () => {
 });
 
 describe('staffingExportRows', () => {
-  it('emits one row per shown line plus one per added line', () => {
+  it('emits one row per line of an edited position plus one per added line', () => {
     const positions = insideOutside();
     const [inside] = positions[0].lines;
     const state = edit({ [lineKey(inside)]: 50 }, [
@@ -231,7 +231,7 @@ describe('staffingExportRows', () => {
 
     const rows = staffingExportRows(positions, state, false);
 
-    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.fundCode)).toEqual(['13U00', '13U02', '75172']);
     expect(rows[0]).toMatchObject({
       addedInWhatIf: false,
       currentAmount: 108_000,
@@ -241,7 +241,7 @@ describe('staffingExportRows', () => {
       whatIfAmount: 90_000,
       whatIfPercent: 50,
     });
-    expect(rows[1]).toMatchObject({
+    expect(rows[2]).toMatchObject({
       addedInWhatIf: true,
       currentAmount: null,
       currentPercent: null,
@@ -255,6 +255,33 @@ describe('staffingExportRows', () => {
     expect(staffingExportRows(insideOutside(), EMPTY_WHAT_IF, true).map((r) => r.fundCode)).toEqual([
       '13U00',
       '13U02',
+    ]);
+  });
+});
+
+describe('null text from the 391', () => {
+  it('groups and filters positions whose name or title is null', () => {
+    const positions = groupPositions([
+      staffingLine({ employeeId: '1', name: null as unknown as string }),
+      staffingLine({ employeeId: '2', positionDescription: null as unknown as string }),
+    ]);
+
+    expect(positions.map((p) => p.name)).toEqual(['', 'Smith,Pat']);
+    expect(filterPositions(positions, 'smith').map((p) => p.employeeId)).toEqual(['2']);
+  });
+});
+
+describe('staffingExportRows for edited positions', () => {
+  it('includes outside lines of an edited position in the default view', () => {
+    const positions = insideOutside();
+    const [, outside] = positions[0].lines;
+    const state = edit({ [lineKey(outside)]: 50 });
+
+    const rows = staffingExportRows(positions, state, false);
+
+    expect(rows.map((r) => [r.fundCode, r.whatIfPercent])).toEqual([
+      ['13U00', 60],
+      ['13U02', 50],
     ]);
   });
 });

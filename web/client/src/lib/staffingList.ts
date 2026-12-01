@@ -93,8 +93,8 @@ export function groupPositions(lines: StaffingLine[]): StaffingPosition[] {
         key,
         lines: group,
         monthlyRate: first.monthlyRate,
-        name: first.name,
-        positionDescription: first.positionDescription,
+        name: first.name ?? '',
+        positionDescription: first.positionDescription ?? '',
         positionNumber: first.positionNumber,
         totalCost: annualSalary + (annualBenefits ?? 0),
       };
@@ -279,8 +279,10 @@ export function staffingExportRows(
       positionNumber: position.positionNumber,
       totalCost: position.totalCost,
     };
+    // Edited positions export every line, as they are shown, so their what-if percents add up.
+    const edited = isPositionEdited(position, state);
     const lines = position.lines
-      .filter((line) => countsInView(line, includeOutside))
+      .filter((line) => edited || countsInView(line, includeOutside))
       .map((line) => {
         const current = lineSharePercent(line);
         const next = whatIfPercent(line, state);

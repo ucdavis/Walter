@@ -278,6 +278,38 @@ describe('staffing list route', () => {
       }
     });
 
+    it('puts the what-if controls above the totals table so they are reachable', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const reset = within(totalsPanel()).getByRole('button', { name: 'Reset all' });
+        const table = within(totalsPanel()).getByRole('table');
+        expect(reset.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('rounds the prefilled New % to two decimals', async () => {
+      mockStaffingApi();
+      server.use(
+        http.post('/api/staffinglist/query', () =>
+          HttpResponse.json([staffingLine({ distributionPercent: 100, earnCodeShare: 0.07 })])
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        const smith = await screen.findByRole('article', { name: 'Smith,Pat' });
+        expect(within(smith).getByRole('spinbutton', { name: 'New % for 13U00' })).toHaveValue(7);
+        expect(
+          (within(smith).getByRole('spinbutton', { name: 'New % for 13U00' }) as HTMLInputElement).value
+        ).toBe('7');
+      } finally {
+        cleanup();
+      }
+    });
+
     it('labels the what-if as a private draft', async () => {
       const { cleanup } = await openDepartment();
 
