@@ -28,7 +28,10 @@ import { buildFinjectorUrl } from '@/lib/finjector.ts';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
+  ArrowsRightLeftIcon,
+  CheckCircleIcon,
   ClipboardDocumentListIcon,
+  ExclamationTriangleIcon,
   PresentationChartLineIcon,
   TableCellsIcon,
 } from '@heroicons/react/24/outline';
@@ -92,16 +95,14 @@ function ProjectContent({
     summary.pmEmployeeId,
     user.employeeId
   );
+  const showReconciliation =
+    (summary.isInternal || summary.isCapital) && canSeeDiscrepancy;
   const reconciliationState = useProjectDiscrepancyState(
-    (summary.isInternal || summary.isCapital) && canSeeDiscrepancy
-      ? [summary.projectNumber]
-      : []
+    showReconciliation ? [summary.projectNumber] : []
   );
-  const reconciliationStatus = reconciliationState.hasData
-    ? reconciliationState.discrepancies.has(summary.projectNumber)
-      ? 'discrepancy'
-      : 'balanced'
-    : undefined;
+  const hasReconciliationDiscrepancy =
+    reconciliationState.hasData &&
+    reconciliationState.discrepancies.has(summary.projectNumber);
   const finjectorUrl = buildFinjectorUrl(
     summary.projectNumber,
     summary.taskNum,
@@ -168,20 +169,15 @@ function ProjectContent({
             needed. Contact your fiscal officer with any questions.
           </div>
         )}
-        <div className="mt-6">
-          <ProjectAlerts
-            iamId={iamId}
-            reconciliationStatus={reconciliationStatus}
-            summary={summary}
-          />
-        </div>
+        <ProjectAlerts iamId={iamId} summary={summary} />
       </section>
 
       <ProjectDetails
         actions={
           summary.isInternal ||
           showProjectBurndown ||
-          showProjectCosts ? (
+          showProjectCosts ||
+          showReconciliation ? (
             <>
               {summary.isInternal ? (
                 <Link
@@ -212,6 +208,36 @@ function ProjectContent({
                 >
                   <TableCellsIcon className="h-4 w-4" />
                   Project Costs
+                </Link>
+              ) : null}
+              {showReconciliation ? (
+                <Link
+                  className="btn btn-lg"
+                  params={{ projectNumber: summary.projectNumber }}
+                  to="/reports/reconciliation/$projectNumber/"
+                >
+                  <ArrowsRightLeftIcon aria-hidden="true" className="h-4 w-4" />
+                  Reconciliation
+                  {reconciliationState.isSuccess ? (
+                    <span
+                      className={`badge badge-sm badge-soft gap-1 ${hasReconciliationDiscrepancy ? 'badge-warning text-base-content' : 'badge-success'}`}
+                    >
+                      {hasReconciliationDiscrepancy ? (
+                        <ExclamationTriangleIcon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                      ) : (
+                        <CheckCircleIcon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                      )}
+                      {hasReconciliationDiscrepancy
+                        ? 'Needs review'
+                        : 'Balanced'}
+                    </span>
+                  ) : null}
                 </Link>
               ) : null}
             </>

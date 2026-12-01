@@ -1502,7 +1502,7 @@ describe('project detail page', () => {
     }
   });
 
-  describe('GL/PPM reconciliation alert gating', () => {
+  describe('GL/PPM reconciliation navigation', () => {
     const discrepantReconciliation = [
       {
         activityCode: null,
@@ -1558,7 +1558,7 @@ describe('project detail page', () => {
       );
     };
 
-    it('shows balanced reconciliation alert for authorized project managers on internal project details', async () => {
+    it('shows a neutral reconciliation button beside project costs for authorized project managers on internal project details', async () => {
       const projectNumber = 'P-Internal';
       const projects = [
         createProject({
@@ -1586,24 +1586,30 @@ describe('project detail page', () => {
           await screen.findByText('Project Manager', {}, { timeout: 3000 })
         ).toBeInTheDocument();
 
-        const message = await screen.findByText(
-          'GL/PPM is Balanced. Click here to view.',
-          {},
-          { timeout: 3000 }
+        const button = await screen.findByRole('link', {
+          name: 'Reconciliation Balanced',
+        });
+        expect(button).toHaveClass('btn', 'btn-lg');
+        expect(button).not.toHaveClass('btn-warning');
+        expect(within(button).getByText('Balanced')).toHaveClass(
+          'badge-success'
         );
-        const alert = message.closest('[role="alert"]');
-
-        expect(alert).toHaveClass('alert-success');
-        expect(message.closest('a')).toHaveAttribute(
+        expect(button).toHaveAttribute(
           'href',
           `/reports/reconciliation/${projectNumber}`
         );
+        expect(
+          screen.getByRole('link', { name: 'Project Costs' }).nextElementSibling
+        ).toBe(button);
+        expect(
+          screen.queryByText('GL/PPM is Balanced. Click here to view.')
+        ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
     });
 
-    it('hides balanced reconciliation alert on sponsored project details', async () => {
+    it('hides the reconciliation button on balanced sponsored project details', async () => {
       const projects = [
         createProject({
           pmEmployeeId: '1000',
@@ -1625,14 +1631,14 @@ describe('project detail page', () => {
       try {
         await screen.findByText('Project Manager');
         expect(
-          screen.queryByText('GL/PPM is Balanced. Click here to view.')
+          screen.queryByRole('link', { name: /Reconciliation/ })
         ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
     });
 
-    it('hides discrepancy reconciliation alert on sponsored project details', async () => {
+    it('hides the reconciliation button on sponsored projects with discrepancies', async () => {
       const projects = [
         createProject({
           pmEmployeeId: '1000',
@@ -1654,14 +1660,14 @@ describe('project detail page', () => {
       try {
         await screen.findByText('Project Manager');
         expect(
-          screen.queryByText(/has a gl\/ppm reconciliation discrepancy/i)
+          screen.queryByRole('link', { name: /Reconciliation/ })
         ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
     });
 
-    it('hides reconciliation alert for project managers on Sponsored Capital project details', async () => {
+    it('hides the reconciliation button for project managers on Sponsored Capital project details', async () => {
       const projects = [
         createProject({
           pmEmployeeId: '1000',
@@ -1678,17 +1684,16 @@ describe('project detail page', () => {
 
       try {
         await screen.findByText('Project Manager');
-        // Wait out the fetch so a late alert would be caught.
-        await expect(
-          screen.findByText(/gl\/ppm/i, {}, { timeout: 500 })
-        ).rejects.toThrow();
+        expect(
+          screen.queryByRole('link', { name: /Reconciliation/ })
+        ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
     });
 
     it.each(['Capital', 'Fabrication'])(
-      'shows balanced reconciliation alert for authorized project managers on %s project details',
+      'shows a neutral reconciliation button for authorized project managers on %s project details',
       async (projectType) => {
         const projects = [createProject({ pmEmployeeId: '1000', projectType })];
         setupDetailHandlers({
@@ -1700,15 +1705,15 @@ describe('project detail page', () => {
         const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
 
         try {
-          const message = await screen.findByText(
-            'GL/PPM is Balanced. Click here to view.',
-            {},
-            { timeout: 3000 }
+          const button = await screen.findByRole('link', {
+            name: 'Reconciliation Balanced',
+          });
+          expect(button).toHaveClass('btn', 'btn-lg');
+          expect(button).not.toHaveClass('btn-warning');
+          expect(within(button).getByText('Balanced')).toHaveClass(
+            'badge-success'
           );
-          expect(message.closest('[role="alert"]')).toHaveClass(
-            'alert-success'
-          );
-          expect(message.closest('a')).toHaveAttribute(
+          expect(button).toHaveAttribute(
             'href',
             '/reports/reconciliation/P1'
           );
@@ -1718,34 +1723,101 @@ describe('project detail page', () => {
       }
     );
 
-    it('shows discrepancy reconciliation alert for authorized project managers on capital project details', async () => {
-      const projects = [
-        createProject({ pmEmployeeId: '1000', projectType: 'Capital' }),
-      ];
+    it.each(['Internal', 'Capital', 'Fabrication'])(
+      'shows a needs-review badge on a neutral reconciliation button for %s projects with discrepancies',
+      async (projectType) => {
+        const projects = [createProject({ pmEmployeeId: '1000', projectType })];
+        setupDetailHandlers({
+          projects,
+          reconciliation: discrepantReconciliation,
+          user: { employeeId: '1000', name: 'PM User', roles: [] },
+        });
+
+        const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+
+        try {
+          const button = await screen.findByRole('link', {
+            name: 'Reconciliation Needs review',
+          });
+          expect(button).not.toHaveClass('btn-warning');
+          expect(within(button).getByText('Needs review')).toHaveClass(
+            'badge-warning'
+          );
+          expect(button).toHaveAttribute(
+            'href',
+            '/reports/reconciliation/P1'
+          );
+          expect(
+            screen.queryByText(/has a gl\/ppm reconciliation discrepancy/i)
+          ).not.toBeInTheDocument();
+        } finally {
+          cleanup();
+        }
+      }
+    );
+
+    it('waits for reconciliation data before showing a status badge', async () => {
       setupDetailHandlers({
-        projects,
-        reconciliation: discrepantReconciliation,
+        projects: [createProject({ pmEmployeeId: '1000', projectType: 'Internal' })],
         user: { employeeId: '1000', name: 'PM User', roles: [] },
       });
+      let finishRequest = () => {};
+      const responseReady = new Promise<void>((resolve) => {
+        finishRequest = resolve;
+      });
+      server.use(
+        http.get('/api/project/gl-ppm-reconciliation', async () => {
+          await responseReady;
+          return HttpResponse.json(discrepantReconciliation);
+        })
+      );
 
       const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
 
       try {
-        const message = await screen.findByText(
-          /has a gl\/ppm reconciliation discrepancy/i,
-          {},
-          { timeout: 3000 }
+        const button = await screen.findByRole('link', { name: 'Reconciliation' });
+        expect(within(button).queryByText('Balanced')).not.toBeInTheDocument();
+        expect(within(button).queryByText('Needs review')).not.toBeInTheDocument();
+
+        finishRequest();
+        expect(
+          await screen.findByRole('link', { name: 'Reconciliation Needs review' })
+        ).toBeInTheDocument();
+      } finally {
+        finishRequest();
+        cleanup();
+      }
+    });
+
+    it('keeps the button available without a status badge when reconciliation fails', async () => {
+      setupDetailHandlers({
+        projects: [createProject({ pmEmployeeId: '1000', projectType: 'Internal' })],
+        user: { employeeId: '1000', name: 'PM User', roles: [] },
+      });
+      server.use(
+        http.get('/api/project/gl-ppm-reconciliation', () =>
+          HttpResponse.json({ message: 'Reconciliation unavailable' }, { status: 500 })
+        )
+      );
+
+      const { cleanup, queryClient } = renderRoute({ initialPath: '/projects/1000/P1' });
+
+      try {
+        await waitFor(() =>
+          expect(queryClient.getQueryState(['gl-ppm-reconciliation', 'P1'])?.status)
+            .toBe('error')
         );
-        expect(message.closest('a')).toHaveAttribute(
-          'href',
-          '/reports/reconciliation/P1'
-        );
+        const button = screen.getByRole('link', { name: 'Reconciliation' });
+        expect(button).toHaveAttribute('href', '/reports/reconciliation/P1');
+        expect(button).not.toHaveClass('btn-warning');
+        expect(within(button).queryByText('Balanced')).not.toBeInTheDocument();
+        expect(within(button).queryByText('Needs review')).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
     });
 
-    it('hides reconciliation alert for PI viewing own capital project', async () => {
+    it('hides the reconciliation button for a PI viewing their own capital project', async () => {
       const projects = [
         createProject({ pmEmployeeId: '2000', projectType: 'Capital' }),
       ];
@@ -1766,13 +1838,15 @@ describe('project detail page', () => {
       try {
         await screen.findByText('Task Breakdown');
         expect(reconciliationRequested).toBe(false);
-        expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('link', { name: /Reconciliation/ })
+        ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
     });
 
-    it('hides reconciliation alert for PI viewing own internal project', async () => {
+    it('hides the reconciliation button for a PI viewing their own internal project', async () => {
       const projects = [
         createProject({ pmEmployeeId: '2000', projectType: 'Internal' }),
       ];
@@ -1786,10 +1860,7 @@ describe('project detail page', () => {
       try {
         await screen.findByText('Project Manager');
         expect(
-          screen.queryByText(/has a gl\/ppm reconciliation discrepancy/i)
-        ).not.toBeInTheDocument();
-        expect(
-          screen.queryByText(/gl ppm is balanced/i)
+          screen.queryByRole('link', { name: /Reconciliation/ })
         ).not.toBeInTheDocument();
       } finally {
         cleanup();

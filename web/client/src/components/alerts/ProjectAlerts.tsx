@@ -7,27 +7,19 @@ import {
 import type { ProjectSummary } from '@/lib/projectSummary.ts';
 import {
   CalendarIcon,
-  CheckCircleIcon,
   ExclamationCircleIcon,
   ExclamationTriangleIcon,
 } from '@heroicons/react/24/outline';
 import { Link } from '@tanstack/react-router';
 
 function AlertIcon({ type }: { type: Alert['type'] }) {
-  if (type === 'reconciliation-balanced') {
-    return <CheckCircleIcon className="h-5 w-5" />;
-  }
   if (type === 'award-ended' || type === 'ending-soon') {
     return <CalendarIcon className="h-5 w-5" />;
   }
-  if (type === 'negative-balance' || type === 'reconciliation-issue') {
+  if (type === 'negative-balance') {
     return <ExclamationCircleIcon className="h-5 w-5" />;
   }
   return <ExclamationTriangleIcon className="h-5 w-5" />;
-}
-
-function isReconciliationAlert(type: Alert['type']) {
-  return type === 'reconciliation-issue' || type === 'reconciliation-balanced';
 }
 
 interface AlertCardProps {
@@ -51,19 +43,6 @@ export function AlertCard({ alert, balance, linkParams }: AlertCardProps) {
   );
 
   if (linkParams) {
-    if (isReconciliationAlert(alert.type)) {
-      return (
-        <Link
-          className={`alert alert-${alert.severity} alert-soft`}
-          params={{ projectNumber: linkParams.projectNumber }}
-          role="alert"
-          to="/reports/reconciliation/$projectNumber/"
-        >
-          {content}
-        </Link>
-      );
-    }
-
     return (
       <Link
         className={`alert alert-${alert.severity} alert-soft`}
@@ -86,40 +65,15 @@ export function AlertCard({ alert, balance, linkParams }: AlertCardProps) {
 interface ProjectAlertsProps {
   iamId?: string;
   prefix?: string;
-  reconciliationStatus?: 'balanced' | 'discrepancy';
   summary: ProjectSummary;
 }
 
-export function ProjectAlerts({
-  iamId,
-  prefix,
-  reconciliationStatus,
-  summary,
-}: ProjectAlertsProps) {
+export function ProjectAlerts({ iamId, prefix, summary }: ProjectAlertsProps) {
   const alerts = getAlertsForProject(summary, prefix);
   const awardEndedAlert = getAwardEndedAlert(summary);
-  const showReconciliationStatus = summary.isInternal || summary.isCapital;
 
   if (awardEndedAlert) {
     alerts.unshift(awardEndedAlert);
-  }
-
-  if (showReconciliationStatus && reconciliationStatus === 'discrepancy') {
-    alerts.push({
-      id: `reconciliation-issue-${summary.projectNumber}`,
-      message: `${prefix ?? 'This project '}has a GL/PPM reconciliation discrepancy. Click here to view details.`,
-      severity: 'warning',
-      type: 'reconciliation-issue',
-    });
-  }
-
-  if (showReconciliationStatus && reconciliationStatus === 'balanced') {
-    alerts.push({
-      id: `reconciliation-balanced-${summary.projectNumber}`,
-      message: `${prefix ?? ''}GL/PPM is Balanced. Click here to view.`,
-      severity: 'success',
-      type: 'reconciliation-balanced',
-    });
   }
 
   if (alerts.length === 0) {
@@ -131,7 +85,7 @@ export function ProjectAlerts({
     : undefined;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="mt-6 flex flex-col gap-3">
       {alerts.map((alert) => (
         <AlertCard
           alert={alert}
