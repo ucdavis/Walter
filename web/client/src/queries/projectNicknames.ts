@@ -9,6 +9,11 @@ export interface ProjectNicknameDto {
   taskNumber: string;
 }
 
+export interface NicknameEditInfo {
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
 export interface NicknameLookup {
   /** True only for projects where the signed-in user is a PI or PM. */
   canEdit: (projectNumber: string | null | undefined) => boolean;
@@ -22,6 +27,28 @@ export interface NicknameLookup {
 }
 
 export const projectNicknamesQueryKey = ['project-nicknames'] as const;
+
+export const nicknameEditInfoQueryOptions = (
+  projectNumber: string,
+  taskNumber?: string
+) => ({
+  queryFn: ({ signal }: { signal: AbortSignal }) => {
+    const task = taskNumber
+      ? `?taskNumber=${encodeURIComponent(taskNumber)}`
+      : '';
+    return fetchJson<NicknameEditInfo>(
+      `/api/project/nicknames/${encodeURIComponent(projectNumber)}/edit-info${task}`,
+      {},
+      signal
+    );
+  },
+  queryKey: [
+    ...projectNicknamesQueryKey,
+    'edit-info',
+    projectNumber,
+    taskNumber ?? '',
+  ],
+});
 
 export const projectNicknamesQueryOptions = (enabled: boolean) => ({
   enabled,

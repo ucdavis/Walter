@@ -167,6 +167,113 @@ public sealed class ProjectNicknamesControllerTests
             .Should().BeEquivalentTo("ProjectNumber", "TaskNumber", "Nickname");
     }
 
+    [Fact]
+    public async Task GetEditInfo_returns_last_name_change_with_editor_display_name_and_utc_time()
+    {
+        using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
+        var controller = MakePiController(ctx);
+        ctx.Users.Single().DisplayName = "Morgan Reed";
+        var savedAt = new DateTime(2026, 12, 1, 19, 30, 0);
+        ctx.ProjectNicknames.Add(new ProjectNickname
+        {
+            ProjectNumber = "SP001", Nickname = "Startup", UpdatedBy = "testuser", UpdatedAt = savedAt,
+        });
+        await ctx.SaveChangesAsync();
+
+        var result = await controller.GetEditInfoAsync(" sp001 ", null, CancellationToken.None);
+
+        var info = result.Result.Should().BeOfType<OkObjectResult>().Which.Value
+            .Should().BeOfType<ProjectNicknamesController.NicknameEditInfoResponse>().Which;
+        info.UpdatedBy.Should().Be("Morgan Reed");
+        info.UpdatedAt.Should().Be(savedAt);
+        info.UpdatedAt!.Value.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    [Fact]
+    public async Task GetEditInfo_keeps_project_and_task_changes_separate()
+    {
+        using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
+        var controller = MakePiController(ctx);
+        var projectTime = new DateTime(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc);
+        var taskTime = projectTime.AddDays(1);
+        ctx.ProjectNicknames.AddRange(
+            new ProjectNickname
+            {
+                ProjectNumber = "SP001", Nickname = "Project", UpdatedBy = "project-editor", UpdatedAt = projectTime,
+            },
+            new ProjectNickname
+            {
+                ProjectNumber = "SP001", TaskNumber = "TASK01", Nickname = "Task",
+                UpdatedBy = "task-editor", UpdatedAt = taskTime,
+            });
+        await ctx.SaveChangesAsync();
+
+        var result = await controller.GetEditInfoAsync("SP001", " task01 ", CancellationToken.None);
+
+        result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should()
+            .Be(new ProjectNicknamesController.NicknameEditInfoResponse(taskTime, "task-editor"));
+    }
+
+    [Fact]
+    public async Task GetEditInfo_has_no_details_when_no_saved_name_exists()
+    {
+        using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
+        var controller = MakePiController(ctx);
+
+        var result = await controller.GetEditInfoAsync("SP001", null, CancellationToken.None);
+
+        result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should()
+            .Be(new ProjectNicknamesController.NicknameEditInfoResponse(null, null));
+    }
+
+    [Theory]
+    [InlineData("former-user")]
+    [InlineData(null)]
+    public async Task GetEditInfo_preserves_the_saved_identifier_when_no_editor_name_can_be_resolved(string? editor)
+    {
+        using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
+        var controller = MakePiController(ctx);
+        ctx.Users.Single().DisplayName = "Current PI";
+        var savedAt = new DateTime(2026, 12, 1, 19, 30, 0, DateTimeKind.Utc);
+        ctx.ProjectNicknames.Add(new ProjectNickname
+        {
+            ProjectNumber = "SP001", Nickname = "Startup", UpdatedBy = editor, UpdatedAt = savedAt,
+        });
+        await ctx.SaveChangesAsync();
+
+        var result = await controller.GetEditInfoAsync("SP001", null, CancellationToken.None);
+
+        result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should()
+            .Be(new ProjectNicknamesController.NicknameEditInfoResponse(savedAt, editor));
+    }
+
+    [Theory]
+    [InlineData(Role.Names.FinancialViewer)]
+    [InlineData(Role.Names.Admin)]
+    public async Task GetEditInfo_forbids_roles_without_project_edit_access(string role)
+    {
+        using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
+        var requester = SeedUser(ctx, "ESTAFF");
+        var controller = MakeController(ctx, CreateUser([role], requester.Id), [PiProject("SP001", pm: "EPM")]);
+
+        var result = await controller.GetEditInfoAsync("SP001", null, CancellationToken.None);
+
+        result.Result.Should().BeOfType<ForbidResult>();
+    }
+
+    [Fact]
+    public async Task GetEditInfo_forbids_a_pm_on_another_project_of_the_same_pi()
+    {
+        using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
+        var requester = SeedUser(ctx, "EPM");
+        var controller = MakeController(ctx, CreateUser([], requester.Id),
+            [PiProject("SP001", pm: "EPM"), PiProject("SP002", pm: "EOTHERPM")]);
+
+        var result = await controller.GetEditInfoAsync("SP002", null, CancellationToken.None);
+
+        result.Result.Should().BeOfType<ForbidResult>();
+    }
+
     private static Task<IActionResult> Put(
         ProjectNicknamesController controller, string? project, string? task, string? nickname)
         => controller.UpsertAsync(

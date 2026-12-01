@@ -219,7 +219,9 @@ export function TaskBreakdown({
                 )}
                 {info.row.original.taskNum && (
                   <NicknameEditor
-                    officialName={`task ${info.row.original.taskNum}`}
+                    officialName={
+                      info.row.original.taskName || info.row.original.taskNum
+                    }
                     projectNumber={projectNumber}
                     taskNumber={info.row.original.taskNum}
                   />

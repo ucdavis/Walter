@@ -120,7 +120,7 @@ function ProjectContent({
   return (
     <main className="flex-1 min-w-0">
       <section className="mt-8 mb-2">
-        <div className="flex flex-wrap items-center gap-x-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="h1 max-w-4xl">
             <ProjectName
               name={summary.displayName}

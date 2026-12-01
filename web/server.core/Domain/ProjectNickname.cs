@@ -26,9 +26,11 @@ public class ProjectNickname
     [Required, MaxLength(NicknameMaxLength)]
     public string Nickname { get; set; } = "";
 
+    /// <summary>Kerberos ID or email of the user who last saved this nickname.</summary>
     [MaxLength(200)]
     public string? UpdatedBy { get; set; }
 
+    /// <summary>UTC time when this nickname was last saved.</summary>
     public DateTime UpdatedAt { get; set; }
 
     internal static void OnModelCreating(ModelBuilder modelBuilder)

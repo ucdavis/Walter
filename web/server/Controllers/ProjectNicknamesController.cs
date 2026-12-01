@@ -32,6 +32,8 @@ public sealed class ProjectNicknamesController : ApiControllerBase
     // Everyone can read this list, so it leaves out who edited each nickname.
     public sealed record NicknameResponse(string ProjectNumber, string TaskNumber, string Nickname);
 
+    public sealed record NicknameEditInfoResponse(DateTime? UpdatedAt, string? UpdatedBy);
+
     /// <param name="TaskNumber">Blank to nickname the project itself.</param>
     public sealed record UpsertNicknameRequest(string? ProjectNumber, string? TaskNumber, string? Nickname);
 
@@ -49,6 +51,42 @@ public sealed class ProjectNicknamesController : ApiControllerBase
     [HttpGet("editable")]
     public async Task<ActionResult<IReadOnlyCollection<string>>> GetEditableAsync(CancellationToken cancellationToken)
         => Ok(await GetEditableProjectNumbersAsync(cancellationToken));
+
+    /// <summary>Last name-change details, available only to the project's PI or PM.</summary>
+    [HttpGet("{projectNumber}/edit-info")]
+    public async Task<ActionResult<NicknameEditInfoResponse>> GetEditInfoAsync(
+        string projectNumber, [FromQuery] string? taskNumber, CancellationToken cancellationToken)
+    {
+        projectNumber = projectNumber.Trim().ToUpperInvariant();
+        taskNumber = (taskNumber ?? "").Trim().ToUpperInvariant();
+
+        // Keep editor identity out of the shared list and restricted to the project's editors.
+        if (!(await GetEditableProjectNumbersAsync(cancellationToken)).Contains(projectNumber))
+        {
+            return Forbid();
+        }
+
+        var row = await _ctx.ProjectNicknames.AsNoTracking().FirstOrDefaultAsync(
+            n => n.ProjectNumber == projectNumber && n.TaskNumber == taskNumber, cancellationToken);
+        if (row is null || row.UpdatedAt == default)
+        {
+            return Ok(new NicknameEditInfoResponse(null, null));
+        }
+
+        string? editorName = null;
+        if (!string.IsNullOrWhiteSpace(row.UpdatedBy))
+        {
+            editorName = await _ctx.Users.AsNoTracking()
+                .Where(u => u.Kerberos == row.UpdatedBy || u.Email == row.UpdatedBy)
+                .OrderByDescending(u => u.Kerberos == row.UpdatedBy)
+                .Select(u => u.DisplayName)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        return Ok(new NicknameEditInfoResponse(
+            DateTime.SpecifyKind(row.UpdatedAt, DateTimeKind.Utc),
+            string.IsNullOrWhiteSpace(editorName) ? row.UpdatedBy : editorName));
+    }
 
     // Upsert by project + task: a non-empty nickname sets it, an empty one reverts to the
     // official name. Last write wins.
