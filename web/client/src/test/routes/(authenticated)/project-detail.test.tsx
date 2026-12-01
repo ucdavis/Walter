@@ -1759,7 +1759,7 @@ describe('project detail page', () => {
         ],
         user: { employeeId: '1000', name: 'PM User', roles: [] },
       });
-      let finishRequest = () => {};
+      let finishRequest!: () => void;
       const responseReady = new Promise<void>((resolve) => {
         finishRequest = resolve;
       });
@@ -1773,7 +1773,7 @@ describe('project detail page', () => {
       const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
 
       try {
-        await screen.findByRole('heading', { name: 'Test Project', level: 1 });
+        await screen.findByRole('heading', { level: 1, name: 'Test Project' });
         expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();
 
         finishRequest();
