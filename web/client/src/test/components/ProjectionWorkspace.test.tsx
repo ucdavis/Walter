@@ -53,6 +53,211 @@ const editButton = () =>
   screen.getByRole('button', { name: 'Edit appointment for Alex Example' });
 
 describe('projection plan header', () => {
+  it('reports applied salary edits and clears a reversion across plan sections and history', async () => {
+    const plan = createSalaryExample();
+    plan.content.appointments[0].monthlySalary = 8000.01;
+    plan.content.comparison.appointments[0].monthlySalary = 8000.01;
+    const { history, user } = openWorkspace('?section=staffing', plan);
+    const navigation = await screen.findByRole('navigation', {
+      name: 'Plan sections',
+    });
+    const changes = within(navigation).getByRole('button', {
+      name: 'Plan changes',
+    });
+    const staffing = within(navigation).getByRole('button', {
+      name: 'Staffing',
+    });
+    await user.click(changes);
+    const report = () => screen.getByRole('region', { name: 'Plan changes' });
+    expect(report()).toHaveTextContent('No changes from captured inputs');
+    expect(changes).toHaveAttribute('aria-current', 'page');
+    expect(history.location.search).toBe('?section=changes');
+    expect(
+      screen.queryByRole('dialog', { name: 'Plan changes' })
+    ).not.toBeInTheDocument();
+    await user.click(staffing);
+    await user.click(editButton());
+    await user.clear(salaryInput());
+    await user.type(salaryInput(), '144000');
+    expect(read().draft.content.appointments[0].monthlySalary).toBe(8000.01);
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    changes.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    expect(report()).toHaveTextContent('$96,000.12 / year');
+    expect(report()).toHaveTextContent('$144,000.00 / year');
+    await act(async () => history.back());
+    await waitFor(() =>
+      expect(staffing).toHaveAttribute('aria-current', 'page')
+    );
+    expect(read().draft.content.appointments[0].monthlySalary).toBe(12_000);
+    await act(async () => history.forward());
+    expect(
+      await screen.findByRole('region', { name: 'Plan changes' })
+    ).toHaveTextContent('$144,000.00 / year');
+    await user.click(staffing);
+
+    await user.click(editButton());
+    await user.clear(salaryInput());
+    await user.type(salaryInput(), '96000.12');
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(changes);
+    expect(report()).toHaveTextContent(
+      '0 appointments and 0 funding sources affected'
+    );
+    expect(report()).toHaveTextContent('No changes from captured inputs');
+  });
+
+  it('clears overlapping allocation changes when both original displayed shares are reapplied', async () => {
+    const plan = createSalaryExample();
+    const shares = Array.from({ length: 2 }, () => ({
+      endDate: '2026-01-31',
+      fundingSourceId: 1,
+      percent: 0.123_456_789_012_34,
+      startDate: '2026-01-01',
+    }));
+    plan.content.appointments[0].allocations = structuredClone(shares);
+    plan.content.comparison.appointments[0].allocations = shares;
+    const { user } = openWorkspace('?section=staffing', plan);
+    const openAllocations = async () => {
+      await user.click(
+        await screen.findByRole('button', {
+          name: /Alex Example, Jan 2026:.*Edit allocations/,
+        })
+      );
+      return within(
+        screen.getByRole('dialog', { name: 'Alex Example funding' })
+      );
+    };
+    const applyShares = async (
+      editor: ReturnType<typeof within>,
+      values: string[]
+    ) => {
+      for (const [index, value] of values.entries()) {
+        const input = editor.getByRole('textbox', {
+          name: `Appointment share ${index + 1} (%)`,
+        });
+        await user.clear(input);
+        await user.type(input, value);
+      }
+      await user.click(editor.getByRole('button', { name: /^Replace / }));
+    };
+    const openReport = async () => {
+      await user.click(screen.getByRole('button', { name: 'Plan changes' }));
+      return screen.getByRole('region', { name: 'Plan changes' });
+    };
+
+    const editor = await openAllocations();
+    const originals = [1, 2].map(
+      (row) =>
+        editor.getByRole<HTMLInputElement>('textbox', {
+          name: `Appointment share ${row} (%)`,
+        }).value
+    );
+    await applyShares(editor, ['15', '16']);
+    const changed = await openReport();
+    expect(changed).toHaveTextContent(
+      '1 appointment and 1 funding source affected'
+    );
+    await user.click(screen.getByRole('button', { name: 'Staffing' }));
+
+    await applyShares(await openAllocations(), originals);
+    expect(await openReport()).toHaveTextContent(
+      'No changes from captured inputs'
+    );
+  });
+
+  it('shows dates and preserves subcent pool adjustments and balances', async () => {
+    const plan = createSalaryExample();
+    const [pooled, dateOnly] = plan.content.fundingSources;
+    pooled.budgets[0].budget = 2600;
+    pooled.balanceAdjustment = 99.999 - 100;
+    pooled.capturedAt = '2026-02-12T00:00:00Z';
+    dateOnly.endDate = '2026-07-31';
+    openWorkspace('?section=changes', plan);
+    const report = within(
+      await screen.findByRole('region', { name: 'Plan changes' })
+    );
+    expect(report.getByText('Plan inputs captured Jan 1, 2026')).toBeVisible();
+    const [first, second] = report
+      .getAllByRole('article')
+      .map((card) => within(card));
+    expect(
+      first.getByText('Source inputs captured Feb 12, 2026')
+    ).toBeVisible();
+    expect(
+      first.getByRole('table', { name: 'Overall funding decreased' })
+    ).toHaveTextContent('Source total$100.00$99.999-$0.001');
+    expect(
+      first.getByRole('table', { name: 'Funding dates' })
+    ).toHaveTextContent('Funding end dateJun 30, 2026Jun 30, 2026');
+    expect(
+      second.getByRole('table', { name: 'Available funding' })
+    ).toHaveTextContent('Source total$16,000.00$16,000.00$0.00');
+    expect(
+      second.getByRole('table', { name: 'Funding dates' })
+    ).toHaveTextContent('Funding end dateJun 30, 2026Jul 31, 2026');
+  });
+
+  it('shows unavailable original allocations for retained and excluded appointments', async () => {
+    const plan = createSalaryExample();
+    const original = plan.content.comparison.appointments[0];
+    original.allocations = null;
+    original.monthlySalary = null;
+    plan.content.comparison.appointments.push({
+      ...original,
+      id: 102,
+      name: 'Excluded appointment',
+    });
+    plan.content.lastAppointmentId = 102;
+    const { user } = openWorkspace('?section=overview', plan);
+    await user.click(
+      await screen.findByRole('button', { name: 'Plan changes' })
+    );
+    const report = within(screen.getByRole('region', { name: 'Plan changes' }));
+    const [retained, excluded] = report
+      .getAllByRole('article')
+      .map((card) => within(card));
+    expect(
+      retained.getByText(
+        'Original funding allocations were unavailable at capture.'
+      )
+    ).toBeVisible();
+    await user.click(retained.getByText('Funding allocation'));
+    expect(retained.getAllByText('Unavailable')).toHaveLength(2);
+    expect(retained.getAllByText('50%')).toHaveLength(2);
+    expect(excluded.getByText('Excluded from this plan')).toBeVisible();
+    expect(
+      excluded.getByText(
+        'Original funding allocations were unavailable at capture.'
+      )
+    ).toBeVisible();
+    expect(excluded.queryByText('Funding allocation')).toBeNull();
+  });
+
+  it('uses the plan header save status when only notes changed', async () => {
+    const { user } = openWorkspace('?section=overview');
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit plan details' })
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Plan notes (optional)' }),
+      'Review with the team'
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Apply plan details' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Plan changes' }));
+    const report = within(screen.getByRole('region', { name: 'Plan changes' }));
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    expect(
+      report.queryByText('Plan has unsaved edits')
+    ).not.toBeInTheDocument();
+    expect(
+      report.getByRole('heading', { name: 'No changes from captured inputs' })
+    ).toBeVisible();
+  });
+
   it('minimizes warnings beside the title across sections and restores them without changing the plan', async () => {
     const plan = createSalaryExample();
     plan.content.fundingSources[0].balanceAdjustment = -50_000;
@@ -185,7 +390,7 @@ describe('projection plan header', () => {
     const navigation = screen.getByRole('navigation', {
       name: 'Plan sections',
     });
-    expect(within(navigation).getAllByRole('button')).toHaveLength(4);
+    expect(within(navigation).getAllByRole('button')).toHaveLength(5);
     expect(
       within(navigation).getByRole('button', { name: 'Overview' })
     ).toHaveAttribute('aria-current', 'page');
@@ -194,13 +399,13 @@ describe('projection plan header', () => {
     ).toHaveTextContent('Plan details');
     expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
     await user.click(
-      within(navigation).getByRole('button', { name: 'Staffing' })
+      within(navigation).getByRole('button', { name: 'Plan changes' })
     );
     expect(
       screen.getAllByRole('region', { name: 'Funding summary' })
     ).toHaveLength(1);
     expect(
-      within(navigation).getByRole('button', { name: 'Staffing' })
+      within(navigation).getByRole('button', { name: 'Plan changes' })
     ).toHaveAttribute('aria-current', 'page');
     await user.click(
       within(summary).getByRole('button', { name: 'Explore Project A' })
@@ -232,7 +437,7 @@ describe('projection plan header', () => {
 });
 
 describe('category budget persistence', () => {
-  it('applies a budget move through the source route and preserves it after save and reopen', async () => {
+  it('applies a rebudget through the source route and preserves it after save and reopen', async () => {
     const plan = createSalaryExample();
     plan.content.fundingSources[0].projectType = 'Sponsored';
     plan.content.fundingSources[0].budgets.push({
@@ -246,18 +451,18 @@ describe('category budget persistence', () => {
       await screen.findByRole('button', { name: 'Edit funding source' })
     );
     await screen.findByRole('dialog', { name: 'Edit Project A' });
-    await user.click(screen.getByRole('button', { name: 'Move budget' }));
-    await user.selectOptions(
-      screen.getByLabelText('From category'),
-      SUPPLIES_CATEGORY
+    const supplies = screen.getByLabelText<HTMLInputElement>(
+      `Budget for ${SUPPLIES_CATEGORY}`
     );
-    await user.selectOptions(
-      screen.getByLabelText('To category'),
-      SALARY_CATEGORY
+    const salary = screen.getByLabelText<HTMLInputElement>(
+      `Budget for ${SALARY_CATEGORY}`
     );
-    await user.type(screen.getByLabelText('Amount'), '3000');
+    const salaryBudget = Number(salary.value) + 3000;
+    await user.clear(supplies);
+    await user.type(supplies, '2000');
     expect(read().pendingEditor?.hasChanges).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Move amount' }));
+    await user.clear(salary);
+    await user.type(salary, String(salaryBudget));
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect(read().draft.content.fundingSources[0].categoryAdjustments).toEqual([
       { amount: 3000, expenditureCategory: SALARY_CATEGORY },
@@ -274,11 +479,11 @@ describe('category budget persistence', () => {
     cleanup();
     openWorkspace('?section=funding&source=1', saved);
     await screen.findByRole('dialog', { name: 'Edit Project A' });
-    expect(screen.getByLabelText('Net budget changes')).toHaveTextContent(
-      '$3,000'
-    );
-    expect(screen.getByLabelText('Net budget changes')).toHaveTextContent(
-      '-$3,000'
+    expect(
+      screen.getByLabelText(`Budget for ${SUPPLIES_CATEGORY}`)
+    ).toHaveValue('2000.00');
+    expect(screen.getByLabelText(`Budget for ${SALARY_CATEGORY}`)).toHaveValue(
+      salaryBudget.toFixed(2)
     );
   });
 });

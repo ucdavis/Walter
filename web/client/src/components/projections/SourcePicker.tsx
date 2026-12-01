@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
-import { SourceSelection } from '@/components/projections/SourceSelection.tsx';
+import { SourceSelectionRows } from '@/components/projections/SourceSelectionRows.tsx';
 import type { SourceEditorHandle } from '@/components/projections/SourceEditor.tsx';
 import {
   addImportedSources,
@@ -21,6 +21,7 @@ import {
   type SourceOperationResult,
 } from '@/lib/projectionSources.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
+import { usePersonnelQuery } from '@/queries/personnel.ts';
 import {
   importProjectionSources,
   projectionSourceCatalogQueryOptions,
@@ -41,12 +42,17 @@ export function SourcePicker<T extends ProjectionDraft>({
   session: ProjectionSession<T>;
 }) {
   const catalog = useQuery(projectionSourceCatalogQueryOptions(iamId));
+  const personnel = usePersonnelQuery(
+    iamId,
+    [
+      ...new Set((catalog.data ?? []).map((source) => source.projectNumber)),
+    ].sort()
+  );
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const selectedKeys = new Set(selected);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
-  const selectionRef = useRef<SourceEditorHandle>(null);
   const busy = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -57,10 +63,7 @@ export function SourcePicker<T extends ProjectionDraft>({
   useImperativeHandle(ref, () => ({
     read: () => ({
       fundingSourceId: null,
-      hasChanges:
-        selected.length > 0 ||
-        pending ||
-        Boolean(selectionRef.current?.read().hasChanges),
+      hasChanges: selected.length > 0 || pending,
       kind: 'source',
       validationMessage: error,
     }),
@@ -69,6 +72,7 @@ export function SourcePicker<T extends ProjectionDraft>({
   const choices = (catalog.data ?? []).map((source) => {
     const names = nicknamedSource(nicknames, source);
     return {
+      balance: source.availableBalance,
       disabled: session.draft.content.fundingSources.some((existing) =>
         sourcesOverlap(existing, source)
       ),
@@ -80,15 +84,22 @@ export function SourcePicker<T extends ProjectionDraft>({
       ]
         .filter(Boolean)
         .join(' · '),
+      personnelIds: personnel.data
+        ?.filter(
+          (person) =>
+            person.projectId === source.projectNumber && !person.isFuture
+        )
+        .map((person) => person.employeeId),
       projectName: names.projectName,
       projectNumber: source.projectNumber,
+      projectType: source.projectType,
       searchText: names.officialText,
       taskName: names.taskName,
       taskNumber: source.taskNumber,
     };
   });
   async function add() {
-    if (busy.current || selectionRef.current?.read().hasChanges) {
+    if (busy.current) {
       return;
     }
     const sources = (catalog.data ?? [])
@@ -131,9 +142,9 @@ export function SourcePicker<T extends ProjectionDraft>({
     }
   }
   return (
-    <ProjectionDialog onClose={onClose} title="Add funding source" wide>
+    <ProjectionDialog onClose={onClose} title="Add funding sources" wide>
       <p className="mt-3 text-sm text-base-content/70">
-        Capture current financial inputs for selected tasks. Employees and their
+        Pick the projects and tasks this projection should cover. Employee
         allocations stay unchanged.
       </p>
       <div className="mt-4" inert={pending}>
@@ -145,7 +156,7 @@ export function SourcePicker<T extends ProjectionDraft>({
           <div className="mt-4">
             <p role="alert">Available sources could not be loaded.</p>
             <button
-              className="btn btn-outline mt-2"
+              className="btn btn-primary mt-2"
               onClick={() => void catalog.refetch()}
               type="button"
             >
@@ -154,10 +165,9 @@ export function SourcePicker<T extends ProjectionDraft>({
           </div>
         ) : (
           <div className="mt-4">
-            <SourceSelection
+            <SourceSelectionRows
               choices={choices}
               onChange={setSelected}
-              ref={selectionRef}
               selected={selected}
             />
           </div>
@@ -179,7 +189,9 @@ export function SourcePicker<T extends ProjectionDraft>({
           type="button"
         >
           <PlusIcon aria-hidden="true" className="size-4" />
-          {pending ? 'Adding sources...' : 'Add selected sources'}
+          {pending
+            ? 'Adding sources...'
+            : `Add ${selected.length} ${selected.length === 1 ? 'source' : 'sources'}`}
         </button>
       </div>
     </ProjectionDialog>

@@ -43,14 +43,14 @@ export interface ProjectionLocation {
   fundingMonth: string | null;
   fundingSourceId: number | null;
   issues: string[];
-  section: 'overview' | 'funding' | 'staffing' | 'expenses' | null;
+  section: 'overview' | 'funding' | 'staffing' | 'expenses' | 'changes' | null;
 }
 
 export interface ProjectionNavigation {
   appointment?: number;
   fundingDate?: string;
   fundingMonth?: string;
-  section: 'overview' | 'funding' | 'staffing' | 'expenses';
+  section: 'overview' | 'funding' | 'staffing' | 'expenses' | 'changes';
   source?: number;
 }
 
@@ -103,7 +103,8 @@ export function readProjectionLocation(
     section !== 'overview' &&
     section !== 'funding' &&
     section !== 'staffing' &&
-    section !== 'expenses'
+    section !== 'expenses' &&
+    section !== 'changes'
   ) {
     issues.push('This plan section does not exist.');
   }
@@ -132,7 +133,8 @@ export function readProjectionLocation(
       section === 'overview' ||
       section === 'funding' ||
       section === 'staffing' ||
-      section === 'expenses'
+      section === 'expenses' ||
+      section === 'changes'
         ? section
         : null,
   };
@@ -200,8 +202,17 @@ export interface ProjectionPersistenceStatus {
 }
 
 function serializeEditableProjection(plan: ProjectionDraft) {
+  // Captured originals and retired IDs do not make an otherwise reverted plan dirty.
+  const { appointments, forecastMonths, fundingSources, historyMonths, notes } =
+    plan.content;
   const document = {
-    content: plan.content,
+    content: {
+      appointments,
+      forecastMonths,
+      fundingSources,
+      historyMonths,
+      notes,
+    },
     name: plan.name,
   };
   return JSON.stringify(document, (_key, value) =>
