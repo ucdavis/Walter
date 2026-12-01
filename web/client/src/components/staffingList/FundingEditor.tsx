@@ -4,13 +4,15 @@ import { formatCurrency } from '@/lib/currency.ts';
 import {
   addWhatIfLine,
   addedLinesFor,
+  fundLineCurrent,
+  fundLineWhatIf,
+  fundLines,
   lineKey,
   lineSharePercent,
   positionBalance,
   removeWhatIfLine,
   resetPosition,
-  setLinePercent,
-  whatIfPercent,
+  setFundPercent,
   type StaffingPosition,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
@@ -89,29 +91,36 @@ export function FundingEditor({
           </tr>
         </thead>
         <tbody>
-          {position.lines.map((line) => {
-            const current = lineSharePercent(line);
-            const next = whatIfPercent(line, state);
-            const edited = lineKey(line) in state.percents;
-            const outside = mode === 'departments' && !line.inSelection;
+          {fundLines(position).map((fund) => {
+            const current = fundLineCurrent(fund);
+            const next = fundLineWhatIf(fund, state);
+            const edited = fund.lines.some((l) => lineKey(l) in state.percents);
+            const outsideLabel =
+              mode !== 'departments' || !fund.outside
+                ? null
+                : fund.inSelection
+                  ? 'Partly outside'
+                  : 'Outside';
             return (
-              <tr className={edited ? 'font-bold' : undefined} key={lineKey(line)}>
+              <tr className={edited ? 'font-bold' : undefined} key={fund.key}>
                 <td className="max-w-56">
-                  <div className="font-semibold">{line.fundCode}</div>
+                  <div className="font-semibold">{fund.fundCode}</div>
                   <div className="truncate text-xs font-normal text-base-content/60">
-                    {line.fundDescription}
+                    {fund.fundDescription}
                   </div>
                 </td>
-                <td>{line.activity}</td>
+                <td>{fund.activities.join(', ')}</td>
                 <td>
                   <div className="flex items-center gap-2">
-                    {line.financialDept}
-                    {outside ? (
-                      <span className="badge badge-outline badge-xs font-normal">Outside</span>
+                    {fund.departments.join(', ')}
+                    {outsideLabel ? (
+                      <span className="badge badge-outline badge-xs font-normal">
+                        {outsideLabel}
+                      </span>
                     ) : null}
                   </div>
                   <div className="text-xs font-normal text-base-content/60">
-                    {line.financialDeptDescription}
+                    {fund.departmentDescription}
                   </div>
                 </td>
                 <td className="text-right tabular-nums text-base-content/60">
@@ -124,8 +133,8 @@ export function FundingEditor({
                   {next === null ? null : (
                     <PercentInput
                       edited={edited}
-                      label={`What-if % for ${line.fundCode ?? 'this line'}`}
-                      onCommit={(value) => onChange(setLinePercent(state, line, value))}
+                      label={`What-if % for ${fund.fundCode || 'this fund'}`}
+                      onCommit={(value) => onChange(setFundPercent(state, fund, value))}
                       value={next}
                     />
                   )}

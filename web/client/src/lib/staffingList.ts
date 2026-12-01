@@ -179,6 +179,71 @@ export function resetPosition(state: WhatIfState, position: StaffingPosition): W
   };
 }
 
+/** A person's funding on one fund: every 391 line on that fund, whatever the rest of the chart string. */
+export interface FundLine {
+  activities: string[];
+  /** Department name when all lines share one department. */
+  departmentDescription: string | null;
+  departments: string[];
+  fundCode: string;
+  fundDescription: string | null;
+  /** Some line is charged inside the picked departments. */
+  inSelection: boolean;
+  key: string;
+  lines: StaffingLine[];
+  /** Some line is charged outside the picked departments. */
+  outside: boolean;
+}
+
+const distinct = (values: (string | null | undefined)[]) => [
+  ...new Set(values.filter(Boolean) as string[]),
+];
+
+export function fundLines(position: StaffingPosition): FundLine[] {
+  const byFund = new Map<string, StaffingLine[]>();
+  for (const line of position.lines) {
+    const code = line.fundCode ?? '';
+    byFund.set(code, [...(byFund.get(code) ?? []), line]);
+  }
+  return [...byFund.entries()].map(([fundCode, lines]) => {
+    const departments = distinct(lines.map((l) => l.financialDept));
+    return {
+      activities: distinct(lines.map((l) => l.activity)),
+      departmentDescription: departments.length === 1 ? lines[0].financialDeptDescription : null,
+      departments,
+      fundCode,
+      fundDescription: lines.find((l) => l.fundDescription)?.fundDescription ?? null,
+      inSelection: lines.some((l) => l.inSelection),
+      key: `${position.key}|${fundCode}`,
+      lines,
+      outside: lines.some((l) => !l.inSelection),
+    };
+  });
+}
+
+const sumPercents = (lines: StaffingLine[], pick: (line: StaffingLine) => number | null) => {
+  const values = lines.map(pick);
+  return values.includes(null) ? null : values.reduce<number>((t, v) => t + (v ?? 0), 0);
+};
+
+/** Current share of pay on the fund; null when any of its lines can't be costed. */
+export const fundLineCurrent = (fund: FundLine) => sumPercents(fund.lines, lineSharePercent);
+
+export const fundLineWhatIf = (fund: FundLine, state: WhatIfState) =>
+  sumPercents(fund.lines, (l) => whatIfPercent(l, state));
+
+/** Sets a fund's what-if percent, spread across its lines in proportion to their current split. */
+export function setFundPercent(state: WhatIfState, fund: FundLine, percent: number): WhatIfState {
+  const current = fundLineCurrent(fund);
+  if (current === null) {
+    return state;
+  }
+  return fund.lines.reduce((next, line, index) => {
+    const share = current > 0 ? (lineSharePercent(line) ?? 0) / current : Number(index === 0);
+    return setLinePercent(next, line, percent * share);
+  }, state);
+}
+
 /** Lines a view counts: in-selection only by default, everything with includeOutside. */
 export const countsInView = (line: StaffingLine, includeOutside: boolean) =>
   includeOutside || line.inSelection;
@@ -281,20 +346,20 @@ export function staffingExportRows(
     };
     // Edited positions export every line, as they are shown, so their what-if percents add up.
     const edited = isPositionEdited(position, state);
-    const lines = position.lines
-      .filter((line) => edited || countsInView(line, includeOutside))
-      .map((line) => {
-        const current = lineSharePercent(line);
-        const next = whatIfPercent(line, state);
+    const lines = fundLines(position)
+      .filter((fund) => edited || includeOutside || fund.inSelection)
+      .map((fund) => {
+        const current = fundLineCurrent(fund);
+        const next = fundLineWhatIf(fund, state);
         return {
           ...person,
-          activity: line.activity,
+          activity: fund.activities.join(', ') || null,
           addedInWhatIf: false,
           currentAmount: amountAt(position, current),
           currentPercent: current,
-          financialDept: line.financialDept,
-          fundCode: line.fundCode ?? '',
-          fundDescription: line.fundDescription,
+          financialDept: fund.departments.join(', ') || null,
+          fundCode: fund.fundCode,
+          fundDescription: fund.fundDescription,
           whatIfAmount: amountAt(position, next),
           whatIfPercent: next,
         };

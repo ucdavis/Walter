@@ -2,7 +2,6 @@ import { Fragment, useState } from 'react';
 import { ChevronRightIcon } from '@heroicons/react/20/solid';
 import { formatCurrency } from '@/lib/currency.ts';
 import {
-  addedLinesFor,
   isPositionEdited,
   type StaffingPosition,
   type WhatIfState,
@@ -27,7 +26,6 @@ const SHOWN_FUNDS = 3;
 
 function FundsCell({ position, state }: { position: StaffingPosition; state: WhatIfState }) {
   const funds = positionFunds(position, state);
-  const lines = position.lines.length + addedLinesFor(position, state).length;
   const extra = funds.length - SHOWN_FUNDS;
   return (
     <td>
@@ -35,9 +33,7 @@ function FundsCell({ position, state }: { position: StaffingPosition; state: Wha
         {funds.slice(0, SHOWN_FUNDS).join(', ')}
         {extra > 0 ? ` +${extra}` : ''}
       </div>
-      <div className="text-xs text-base-content/60">
-        {plural(lines, 'line')} · {plural(funds.length, 'fund')}
-      </div>
+      <div className="text-xs text-base-content/60">{plural(funds.length, 'fund')}</div>
     </td>
   );
 }

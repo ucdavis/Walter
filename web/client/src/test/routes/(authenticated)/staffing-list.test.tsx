@@ -129,7 +129,8 @@ describe('staffing list route', () => {
       const smith = positionRow('Smith,Pat');
       expect(smith).toHaveTextContent('Analyst · 007920 · Position 40000001 · ID 10000001');
       expect(smith).toHaveTextContent('13U00, 13U02');
-      expect(smith).toHaveTextContent('2 lines · 2 funds');
+      expect(smith).toHaveTextContent('2 funds');
+      expect(smith).not.toHaveTextContent('lines');
       expect(smith).toHaveTextContent('1.00');
       expect(smith).toHaveTextContent('$180,000.00');
       expect(disclosure('Smith,Pat')).toHaveAttribute('aria-expanded', 'false');
@@ -278,6 +279,40 @@ describe('staffing list route', () => {
         expect(fundTotal('13U00')).toHaveTextContent('$198,000$162,000-$36,000');
         expect(screen.getByText('1 unsaved change · 1 position')).toBeInTheDocument();
         expect(positionRow('Smith,Pat')).toHaveTextContent('Edited');
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows one editable line per fund, whatever the rest of the chart string', async () => {
+      mockStaffingApi();
+      server.use(
+        http.post('/api/staffinglist/query', () =>
+          HttpResponse.json([
+            staffingLine({ accountCode: 'A', activity: '202037', distributionPercent: 30 }),
+            staffingLine({ accountCode: 'B', activity: '900095', distributionPercent: 30 }),
+            staffingLine({ accountCode: 'C', distributionPercent: 40, fundCode: '13U02' }),
+          ])
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+        expect(positionRow('Smith,Pat')).toHaveTextContent('2 funds');
+
+        const table = await openEditor('Smith,Pat');
+        const inputs = within(table).getAllByRole('spinbutton', { name: 'What-if % for 13U00' });
+        expect(inputs).toHaveLength(1);
+        expect(inputs[0]).toHaveValue(60);
+        expect(inputs[0].closest('tr')).toHaveTextContent('202037, 900095');
+
+        await setPercent(table, '13U00', '40');
+        expect(
+          within(table.closest('td') as HTMLElement).getByText(
+            '! Distribution is 80%: payroll needs exactly 100%'
+          )
+        ).toBeInTheDocument();
       } finally {
         cleanup();
       }

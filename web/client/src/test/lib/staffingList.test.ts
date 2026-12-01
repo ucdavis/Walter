@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_WHAT_IF,
   filterPositions,
+  fundLineCurrent,
+  fundLineWhatIf,
+  fundLines,
   fundTotals,
   groupPositions,
   lineKey,
   lineSharePercent,
   positionBalance,
+  setFundPercent,
   staffingExportRows,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
@@ -283,5 +287,93 @@ describe('staffingExportRows for edited positions', () => {
       ['13U00', 60],
       ['13U02', 50],
     ]);
+  });
+});
+
+const sharedFund = () =>
+  groupPositions([
+    staffingLine({ accountCode: 'A', activity: '202037', distributionPercent: 30 }),
+    staffingLine({
+      accountCode: 'B',
+      activity: '900095',
+      distributionPercent: 30,
+      financialDept: 'ADNO999',
+      financialDeptDescription: 'Other Unit',
+      inSelection: false,
+    }),
+    staffingLine({ accountCode: 'C', distributionPercent: 40, fundCode: '13U02' }),
+  ])[0];
+
+describe('fundLines', () => {
+  it('collapses lines on the same fund into one line, whatever the rest of the chart string', () => {
+    const funds = fundLines(sharedFund());
+
+    expect(funds.map((f) => [f.fundCode, f.lines.length])).toEqual([
+      ['13U00', 2],
+      ['13U02', 1],
+    ]);
+    expect(funds[0]).toMatchObject({
+      activities: ['202037', '900095'],
+      departments: ['ADNO001', 'ADNO999'],
+      inSelection: true,
+      outside: true,
+    });
+  });
+
+  it('sums current and what-if percents across the fund', () => {
+    const [core] = fundLines(sharedFund());
+
+    expect(fundLineCurrent(core)).toBe(60);
+    expect(fundLineWhatIf(core, EMPTY_WHAT_IF)).toBe(60);
+  });
+
+  it('spreads a fund percent across its lines in proportion to their current split', () => {
+    const [core] = fundLines(sharedFund());
+
+    const state = setFundPercent(EMPTY_WHAT_IF, core, 40);
+
+    expect(state.percents).toEqual({
+      [lineKey(core.lines[0])]: 20,
+      [lineKey(core.lines[1])]: 20,
+    });
+    expect(fundLineWhatIf(core, state)).toBe(40);
+  });
+
+  it('clears the edit when the fund goes back to its current percent', () => {
+    const [core] = fundLines(sharedFund());
+
+    const state = setFundPercent(setFundPercent(EMPTY_WHAT_IF, core, 40), core, 60);
+
+    expect(state.percents).toEqual({});
+  });
+
+  it('cannot be edited when one of its lines is Unsplit', () => {
+    const [core] = fundLines(
+      groupPositions([
+        staffingLine({ accountCode: 'A', distributionPercent: 60 }),
+        staffingLine({ accountCode: 'B', earnCodeShare: null, earnCodeStatus: 'Unsplit' }),
+      ])[0]
+    );
+
+    expect(fundLineCurrent(core)).toBeNull();
+    expect(fundLineWhatIf(core, EMPTY_WHAT_IF)).toBeNull();
+  });
+});
+
+describe('staffingExportRows per fund', () => {
+  it('emits one row per person per fund', () => {
+    const positions = groupPositions([
+      staffingLine({ accountCode: 'A', activity: '202037', distributionPercent: 30 }),
+      staffingLine({ accountCode: 'B', activity: '900095', distributionPercent: 70 }),
+    ]);
+
+    const rows = staffingExportRows(positions, EMPTY_WHAT_IF, false);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      activity: '202037, 900095',
+      currentPercent: 100,
+      fundCode: '13U00',
+    });
   });
 });
