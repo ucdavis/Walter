@@ -210,7 +210,7 @@ function RouteComponent() {
                     </span>
                   </div>
                   <p className="mt-2 text-sm text-base-content/85">
-                    {internal ? 'Secondary' : 'Info'} · balances, chart labels,
+                    {internal ? 'Info' : 'Secondary'} · balances, chart labels,
                     and sidebar highlights
                   </p>
                   <dl className="mt-4">
