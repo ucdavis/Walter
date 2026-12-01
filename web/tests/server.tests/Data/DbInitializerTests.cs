@@ -41,6 +41,7 @@ public sealed class DbInitializerTests
                 Role.Names.FinancialViewer,
                 Role.Names.ProjectManager,
                 Role.Names.DepartmentViewer,
+                Role.Names.AssistantUser,
             ]);
 
         var permissions = await ctx.Permissions
