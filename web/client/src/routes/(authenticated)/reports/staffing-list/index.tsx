@@ -5,11 +5,8 @@ import { ExportDataButton } from '@/components/ExportDataButton.tsx';
 import { FundTotalsPanel } from '@/components/staffingList/FundTotalsPanel.tsx';
 import { StaffingPicker } from '@/components/staffingList/StaffingPicker.tsx';
 import { StaffingTable } from '@/components/staffingList/StaffingTable.tsx';
-import {
-  LineWhatIfCells,
-  PositionWhatIf,
-  type FundOption,
-} from '@/components/staffingList/WhatIfControls.tsx';
+import { SummaryStrip } from '@/components/staffingList/SummaryStrip.tsx';
+import type { FundOption } from '@/components/staffingList/WhatIfControls.tsx';
 import { joinCodeList, parseCodeList } from '@/lib/departmentBalances.ts';
 import {
   EMPTY_WHAT_IF,
@@ -21,6 +18,17 @@ import {
   staffingExportRows,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
+import {
+  PILLS,
+  SORTS,
+  applyPill,
+  plural,
+  sortPositions,
+  summarizePositions,
+  whatIfChangeCount,
+  type PillFilter,
+  type SortKey,
+} from '@/lib/staffingListView.ts';
 import { loadWhatIf, pruneStale, saveWhatIf, whatIfStorageKey } from '@/lib/staffingWhatIfStorage.ts';
 import type { RouterContext } from '@/main.tsx';
 import {
@@ -69,6 +77,8 @@ function RouteComponent() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [filterText, setFilterText] = useState('');
+  const [pill, setPill] = useState<PillFilter>('all');
+  const [sort, setSort] = useState<SortKey>('name');
 
   const departments = useMemo(() => parseCodeList(search.depts), [search.depts]);
   const employees = useMemo(() => parseCodeList(search.employees), [search.employees]);
@@ -81,7 +91,7 @@ function RouteComponent() {
   const mode = selection?.kind ?? 'departments';
   const includeOutside = mode === 'employees' || search.outside === true;
 
-  const { data, isError, isFetching } = useStaffingListQuery(selection);
+  const { data, isError, isFetching, refetch } = useStaffingListQuery(selection);
   const lines = useMemo(() => data ?? [], [data]);
   const positions = useMemo(() => groupPositions(lines), [lines]);
   const shown = useMemo(() => filterPositions(positions, filterText), [positions, filterText]);
@@ -125,6 +135,12 @@ function RouteComponent() {
     }
     return [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code));
   }, [lines]);
+  const listed = useMemo(
+    () => sortPositions(applyPill(shown, pill, state), sort, state),
+    [shown, pill, sort, state]
+  );
+  const summary = useMemo(() => summarizePositions(positions), [positions]);
+  const unsaved = whatIfChangeCount(positions, state);
   const totals = useMemo(
     () => fundTotals(shown, { includeOutside, state }),
     [shown, includeOutside, state]
@@ -141,15 +157,34 @@ function RouteComponent() {
 
   return (
     <main className="container">
-      <section className="mt-8 mb-6">
-        <h1 className="h1">Staffing List</h1>
-        <p className="mt-2 max-w-3xl text-base-content/70">
-          Everyone funded by the departments you pick, what they cost, and how their pay is
-          split across funds.
-        </p>
+      <section className="mt-8 mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="h1">Staffing List</h1>
+          <p className="mt-2 max-w-3xl text-base-content/70">
+            Everyone funded by the departments you pick, what they cost, and how their pay is
+            split across funds.
+          </p>
+          <p className="mt-1 text-sm text-base-content/60">
+            This what-if is a private draft on this computer. It changes nothing in UCPath.
+          </p>
+        </div>
+        {unsaved.changes > 0 ? (
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-semibold">
+              {plural(unsaved.changes, 'unsaved change')} · {plural(unsaved.positions, 'position')}
+            </span>
+            <button
+              className="btn btn-outline btn-sm"
+              onClick={() => updateState(EMPTY_WHAT_IF)}
+              type="button"
+            >
+              Discard
+            </button>
+          </div>
+        ) : null}
       </section>
 
-      <section className="border-main-border mb-6 rounded-sm border bg-base-100 p-4">
+      <section className="mb-6 flex flex-col gap-3 rounded-lg border border-base-300 bg-base-100 p-4">
         <StaffingPicker
           departments={departments}
           employeeNames={employeeNames}
@@ -159,7 +194,43 @@ function RouteComponent() {
           }
           onEmployeesChange={(ids) => setSearch({ employees: joinCodeList(ids) })}
         />
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          {selection?.kind === 'departments' ? (
+            <label className="label cursor-pointer gap-2 text-base-content">
+              <input
+                checked={includeOutside}
+                className="toggle toggle-sm"
+                onChange={(e) =>
+                  setSearch({
+                    depts: search.depts,
+                    outside: e.target.checked ? true : undefined,
+                  })
+                }
+                type="checkbox"
+              />
+              <span>
+                Include lines paid from funds <strong>outside</strong> these departments
+              </span>
+            </label>
+          ) : null}
+          {loadedAt ? (
+            <span className="text-base-content/60">
+              Funding entries as of {loadedAt} ·{' '}
+              <button className="link" onClick={() => void refetch()} type="button">
+                Refresh
+              </button>
+            </span>
+          ) : null}
+        </div>
       </section>
+
+      {dropped > 0 ? (
+        <p className="mb-4 text-sm font-semibold" role="status">
+          {dropped === 1
+            ? '1 what-if change no longer matches current funding and was removed.'
+            : `${dropped} what-if changes no longer match current funding and were removed.`}
+        </p>
+      ) : null}
 
       {selection === null ? (
         <p className="text-base-content/70">
@@ -178,93 +249,76 @@ function RouteComponent() {
             : 'No current funding was found for the selected employees.'}
         </p>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-4">
-              <input
-                aria-label="Filter by name, employee ID, title or job code"
-                className="input input-sm input-bordered w-72"
-                onChange={(e) => setFilterText(e.target.value)}
-                placeholder="Filter by name, employee ID, title or job code"
-                value={filterText}
-              />
-              {mode === 'departments' ? (
-                <label className="label cursor-pointer gap-2">
-                  <input
-                    checked={includeOutside}
-                    className="toggle toggle-sm"
-                    onChange={(e) =>
-                      setSearch({
-                        depts: search.depts,
-                        outside: e.target.checked ? true : undefined,
-                      })
-                    }
-                    type="checkbox"
-                  />
-                  <span>Include funding outside selected departments</span>
+        <div className="flex flex-col gap-6">
+          <SummaryStrip summary={summary} />
+          <div className="flex flex-wrap items-start gap-6">
+            <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  aria-label="Filter by name, employee ID, title or job code"
+                  className="input input-sm input-bordered w-72"
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="Filter by name, employee ID, title or job code"
+                  value={filterText}
+                />
+                <div className="flex flex-wrap gap-1">
+                  {PILLS.map((p) => (
+                    <button
+                      aria-pressed={pill === p.key}
+                      className={`btn btn-xs ${pill === p.key ? 'btn-neutral' : 'btn-outline'}`}
+                      key={p.key}
+                      onClick={() => setPill(p.key)}
+                      type="button"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                  Sort
+                  <select
+                    className="select select-sm select-bordered"
+                    onChange={(e) => setSort(e.target.value as SortKey)}
+                    value={sort}
+                  >
+                    {SORTS.map((s) => (
+                      <option key={s.key} value={s.key}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              ) : null}
-              <span className="text-sm text-base-content/60">
-                {shown.length} of {positions.length} positions
-                {loadedAt ? ` · Funding entries as of ${loadedAt}` : ''}
-              </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-base-content/60">
+                <span>
+                  {listed.length} of {positions.length} positions
+                </span>
+                <ExportDataButton
+                  className="btn-ghost ml-auto"
+                  columns={STAFFING_EXPORT_COLUMNS}
+                  data={staffingExportRows(listed, state, includeOutside)}
+                  filename="staffing-list.csv"
+                  label="Export list"
+                />
+                <ExportDataButton
+                  className="btn-ghost"
+                  columns={FUND_TOTALS_EXPORT_COLUMNS}
+                  data={totals.rows}
+                  filename="staffing-list-fund-totals.csv"
+                  label="Export fund totals"
+                />
+              </div>
+              <StaffingTable
+                fundOptions={fundOptions}
+                mode={mode}
+                onChange={updateState}
+                onOpenEmployee={(id) => setSearch({ employees: id })}
+                positions={listed}
+                state={state}
+              />
             </div>
-            <StaffingTable
-              includeOutside={includeOutside}
-              mode={mode}
-              onOpenEmployee={(id) => setSearch({ employees: id })}
-              positions={shown}
-              renderLineWhatIf={(position, line) => (
-                <LineWhatIfCells
-                  line={line}
-                  onChange={updateState}
-                  position={position}
-                  state={state}
-                />
-              )}
-              renderWhatIf={(position) => (
-                <PositionWhatIf
-                  fundOptions={fundOptions}
-                  onChange={updateState}
-                  position={position}
-                  state={state}
-                />
-              )}
-              state={state}
-            />
+            <FundTotalsPanel includeOutside={includeOutside} mode={mode} totals={totals} />
           </div>
-          <FundTotalsPanel includeOutside={includeOutside} mode={mode} totals={totals}>
-            <p className="w-full text-sm text-base-content/70">
-              This what-if is a private draft on this computer. It changes nothing in UCPath.
-            </p>
-            {dropped > 0 ? (
-              <p className="w-full text-sm text-warning" role="status">
-                {dropped === 1
-                  ? '1 what-if change no longer matches current funding and was removed.'
-                  : `${dropped} what-if changes no longer match current funding and were removed.`}
-              </p>
-            ) : null}
-            <button
-              className="btn btn-sm"
-              disabled={state.added.length === 0 && Object.keys(state.percents).length === 0}
-              onClick={() => updateState(EMPTY_WHAT_IF)}
-              type="button"
-            >
-              Reset all
-            </button>
-            <ExportDataButton
-              columns={STAFFING_EXPORT_COLUMNS}
-              data={staffingExportRows(shown, state, includeOutside)}
-              filename="staffing-list.csv"
-              label="Export list"
-            />
-            <ExportDataButton
-              columns={FUND_TOTALS_EXPORT_COLUMNS}
-              data={totals.rows}
-              filename="staffing-list-fund-totals.csv"
-              label="Export fund totals"
-            />
-          </FundTotalsPanel>
         </div>
       )}
     </main>

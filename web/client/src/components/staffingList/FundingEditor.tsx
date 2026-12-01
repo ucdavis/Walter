@@ -1,0 +1,231 @@
+import { useState } from 'react';
+import { XMarkIcon } from '@heroicons/react/20/solid';
+import { formatCurrency } from '@/lib/currency.ts';
+import {
+  addWhatIfLine,
+  addedLinesFor,
+  lineKey,
+  lineSharePercent,
+  positionBalance,
+  removeWhatIfLine,
+  resetPosition,
+  setLinePercent,
+  whatIfPercent,
+  type StaffingPosition,
+  type WhatIfState,
+} from '@/lib/staffingList.ts';
+import { setAddedPercent } from '@/lib/staffingListView.ts';
+import {
+  AddLineForm,
+  PercentInput,
+  type FundOption,
+} from '@/components/staffingList/WhatIfControls.tsx';
+import type { StaffingMode } from '@/components/staffingList/StaffingTable.tsx';
+
+const percentFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+export const formatPercent = (value: number | null) =>
+  value === null ? '' : `${percentFormatter.format(value)}%`;
+
+const BALANCE_TOLERANCE = 0.005;
+
+interface FundingEditorProps {
+  fundOptions: FundOption[];
+  mode: StaffingMode;
+  onChange: (state: WhatIfState) => void;
+  onOpenEmployee: (employeeId: string) => void;
+  position: StaffingPosition;
+  state: WhatIfState;
+}
+
+function DistributionStatus({ position, state }: { position: StaffingPosition; state: WhatIfState }) {
+  const { checkable, sum } = positionBalance(position, state);
+  if (!checkable) {
+    return (
+      <p className="text-sm text-base-content/60">
+        Distribution can&apos;t be checked: part of this pay is on earn codes without a known split.
+      </p>
+    );
+  }
+  if (Math.abs(sum - 100) <= BALANCE_TOLERANCE) {
+    return <p className="text-sm text-base-content/60">✓ Distribution is 100%</p>;
+  }
+  return (
+    <p className="text-sm font-semibold text-error">
+      ! Distribution is {formatPercent(sum)}: payroll needs exactly 100%
+    </p>
+  );
+}
+
+export function FundingEditor({
+  fundOptions,
+  mode,
+  onChange,
+  onOpenEmployee,
+  position,
+  state,
+}: FundingEditorProps) {
+  const [adding, setAdding] = useState(false);
+  const added = addedLinesFor(position, state);
+  const descriptions = new Map(fundOptions.map((f) => [f.code, f.description]));
+  const amount = (percent: number | null) =>
+    percent === null ? '' : formatCurrency((position.totalCost * percent) / 100);
+  const saved = position.lines.reduce((total, l) => total + (lineSharePercent(l) ?? 0), 0);
+  const { sum: whatIf } = positionBalance(position, state);
+  const showsOutside = mode === 'departments' && position.hasOutsideLines;
+
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3">
+      <table className="table table-sm">
+        <caption className="sr-only">Funding for {position.name}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Fund</th>
+            <th scope="col">Activity</th>
+            <th scope="col">Department</th>
+            <th className="text-right" scope="col">% of pay</th>
+            <th className="text-right" scope="col">Amount</th>
+            <th className="text-right" scope="col">What-if %</th>
+            <th className="text-right" scope="col">What-if $</th>
+          </tr>
+        </thead>
+        <tbody>
+          {position.lines.map((line) => {
+            const current = lineSharePercent(line);
+            const next = whatIfPercent(line, state);
+            const edited = lineKey(line) in state.percents;
+            const outside = mode === 'departments' && !line.inSelection;
+            return (
+              <tr className={edited ? 'font-bold' : undefined} key={lineKey(line)}>
+                <td className="max-w-56">
+                  <div className="font-semibold">{line.fundCode}</div>
+                  <div className="truncate text-xs font-normal text-base-content/60">
+                    {line.fundDescription}
+                  </div>
+                </td>
+                <td>{line.activity}</td>
+                <td>
+                  <div className="flex items-center gap-2">
+                    {line.financialDept}
+                    {outside ? (
+                      <span className="badge badge-outline badge-xs font-normal">Outside</span>
+                    ) : null}
+                  </div>
+                  <div className="text-xs font-normal text-base-content/60">
+                    {line.financialDeptDescription}
+                  </div>
+                </td>
+                <td className="text-right tabular-nums text-base-content/60">
+                  {formatPercent(current)}
+                </td>
+                <td className="text-right tabular-nums text-base-content/60">
+                  {current === null ? 'Amount unknown' : amount(current)}
+                </td>
+                <td className="text-right">
+                  {next === null ? null : (
+                    <PercentInput
+                      edited={edited}
+                      label={`What-if % for ${line.fundCode ?? 'this line'}`}
+                      onCommit={(value) => onChange(setLinePercent(state, line, value))}
+                      value={next}
+                    />
+                  )}
+                </td>
+                <td className="text-right tabular-nums">{amount(next)}</td>
+              </tr>
+            );
+          })}
+          {added.map((a) => (
+            <tr className="font-bold" key={a.id}>
+              <td>
+                <div className="font-semibold">{a.fundCode}</div>
+                <div className="truncate text-xs font-normal text-base-content/60">
+                  {a.fundDescription}
+                </div>
+              </td>
+              <td>{a.activity}</td>
+              <td>
+                <div className="flex items-center gap-2 font-normal">
+                  Added in what-if
+                  <button
+                    aria-label={`Remove ${a.fundCode}`}
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => onChange(removeWhatIfLine(state, a.id))}
+                    type="button"
+                  >
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              </td>
+              <td />
+              <td />
+              <td className="text-right">
+                <PercentInput
+                  edited
+                  label={`What-if % for added ${a.fundCode}`}
+                  onCommit={(value) => onChange(setAddedPercent(state, a.id, value))}
+                  value={a.percent}
+                />
+              </td>
+              <td className="text-right tabular-nums">{amount(a.percent)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th colSpan={3} scope="row">
+              Distribution total
+            </th>
+            <td className="text-right tabular-nums text-base-content/60">{formatPercent(saved)}</td>
+            <td className="text-right tabular-nums text-base-content/60">{amount(saved)}</td>
+            <td className="text-right tabular-nums">{formatPercent(whatIf)}</td>
+            <td className="text-right tabular-nums">{amount(whatIf)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <DistributionStatus position={position} state={state} />
+
+      <div className="flex flex-wrap items-center gap-2">
+        {adding ? (
+          <AddLineForm
+            fundOptions={fundOptions}
+            onAdd={(fundCode, activity, percent) => {
+              onChange(
+                addWhatIfLine(state, {
+                  activity,
+                  fundCode,
+                  fundDescription: descriptions.get(fundCode) ?? null,
+                  id: crypto.randomUUID(),
+                  percent,
+                  positionKey: position.key,
+                })
+              );
+              setAdding(false);
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        ) : (
+          <button className="btn btn-outline btn-xs" onClick={() => setAdding(true)} type="button">
+            Add funding line
+          </button>
+        )}
+        <button
+          className="btn btn-ghost btn-xs"
+          onClick={() => onChange(resetPosition(state, position))}
+          type="button"
+        >
+          Reset this position
+        </button>
+        {showsOutside ? (
+          <button
+            className="btn btn-ghost btn-xs"
+            onClick={() => onOpenEmployee(position.employeeId)}
+            type="button"
+          >
+            All funding for this person
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

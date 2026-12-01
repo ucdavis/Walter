@@ -1,175 +1,152 @@
-import { type ReactNode, useState } from 'react';
+import { Fragment, useState } from 'react';
+import { ChevronRightIcon } from '@heroicons/react/20/solid';
 import { formatCurrency } from '@/lib/currency.ts';
 import {
+  addedLinesFor,
   isPositionEdited,
-  lineKey,
-  lineSharePercent,
   type StaffingPosition,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
-import type { StaffingLine } from '@/queries/staffingList.ts';
+import { plural, positionFunds } from '@/lib/staffingListView.ts';
+import { FundingEditor } from '@/components/staffingList/FundingEditor.tsx';
+import type { FundOption } from '@/components/staffingList/WhatIfControls.tsx';
 
 export type StaffingMode = 'departments' | 'employees';
 
 interface StaffingTableProps {
-  includeOutside: boolean;
+  fundOptions: FundOption[];
   mode: StaffingMode;
+  onChange: (state: WhatIfState) => void;
   onOpenEmployee: (employeeId: string) => void;
   positions: StaffingPosition[];
-  /** What-if cells for one line (New % and New $). */
-  renderLineWhatIf?: (position: StaffingPosition, line: StaffingLine) => ReactNode;
-  /** What-if controls under a position. */
-  renderWhatIf?: (position: StaffingPosition) => ReactNode;
   state: WhatIfState;
 }
 
-const percentFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const COLUMNS = 7;
+const SHOWN_FUNDS = 3;
 
-export const formatPercent = (value: number | null) =>
-  value === null ? '' : `${percentFormatter.format(value)}%`;
-
-function Stat({ label, value }: { label: string; value: ReactNode }) {
+function FundsCell({ position, state }: { position: StaffingPosition; state: WhatIfState }) {
+  const funds = positionFunds(position, state);
+  const lines = position.lines.length + addedLinesFor(position, state).length;
+  const extra = funds.length - SHOWN_FUNDS;
   return (
-    <div className="flex flex-col">
-      <span className="text-xs uppercase text-base-content/60">{label}</span>
-      <span className="font-semibold">{value}</span>
-    </div>
+    <td>
+      <div>
+        {funds.slice(0, SHOWN_FUNDS).join(', ')}
+        {extra > 0 ? ` +${extra}` : ''}
+      </div>
+      <div className="text-xs text-base-content/60">
+        {plural(lines, 'line')} · {plural(funds.length, 'fund')}
+      </div>
+    </td>
   );
 }
 
-function PositionBlock({
-  includeOutside,
+export function StaffingTable({
+  fundOptions,
   mode,
+  onChange,
   onOpenEmployee,
-  position,
-  renderLineWhatIf,
-  renderWhatIf,
+  positions,
   state,
-}: Omit<StaffingTableProps, 'positions'> & { position: StaffingPosition }) {
-  const [expanded, setExpanded] = useState(false);
-  const showAll =
-    mode === 'employees' || includeOutside || expanded || isPositionEdited(position, state);
-  const lines = showAll ? position.lines : position.lines.filter((l) => l.inSelection);
-  const marksOutside = mode === 'departments' && position.hasOutsideLines;
+}: StaffingTableProps) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
 
   return (
-    <article
-      aria-label={position.name}
-      className="border-main-border rounded-sm border bg-base-100"
-    >
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-base-200 px-4 py-3">
-        <div className="min-w-56 flex-1">
-          <div className="flex items-center gap-2">
-            <h3 className="font-sans text-base font-bold">{position.name}</h3>
-            {marksOutside ? (
-              <span className="badge badge-sm badge-warning badge-soft">Also funded elsewhere</span>
-            ) : null}
-          </div>
-          <div className="text-sm text-base-content/70">
-            {[position.jobCode, position.positionDescription].filter(Boolean).join(' ')} · Position{' '}
-            {position.positionNumber} · Employee ID {position.employeeId}
-          </div>
-        </div>
-        <Stat label="FTE" value={position.fte} />
-        <Stat label="Monthly rate" value={formatCurrency(position.monthlyRate)} />
-        <Stat label="Annual salary" value={formatCurrency(position.annualSalary)} />
-        <Stat
-          label="Annual benefits"
-          value={
-            position.annualBenefits === null ? (
-              <span className="text-warning">Benefit rate missing</span>
-            ) : (
-              formatCurrency(position.annualBenefits)
-            )
-          }
-        />
-        <Stat label="Total cost" value={formatCurrency(position.totalCost)} />
-      </header>
-
-      <table className="table table-sm">
-        <thead>
+    <div className="max-h-[75vh] overflow-auto rounded-lg border border-base-300 bg-base-100">
+      <table className="table table-sm min-w-[960px]">
+        <caption className="sr-only">Staffing list positions</caption>
+        <thead className="sticky top-0 z-10 bg-base-100">
           <tr>
-            <th className="text-right">% of pay</th>
-            <th className="text-right">Amount</th>
-            <th>Fund</th>
-            <th>Activity</th>
-            <th>Financial department</th>
-            {renderLineWhatIf ? (
-              <>
-                <th className="text-right">New %</th>
-                <th className="text-right">New $</th>
-              </>
-            ) : null}
+            <th scope="col">Employee &amp; position</th>
+            <th scope="col">Funds</th>
+            <th className="text-right" scope="col">FTE</th>
+            <th className="text-right" scope="col">Monthly</th>
+            <th className="text-right" scope="col">Annual salary</th>
+            <th className="text-right" scope="col">Benefits</th>
+            <th className="text-right" scope="col">Total cost</th>
           </tr>
         </thead>
         <tbody>
-          {lines.map((line) => {
-            const percent = lineSharePercent(line);
-            const outside = mode === 'departments' && !line.inSelection;
+          {positions.map((position) => {
+            const open = openKey === position.key;
+            const edited = isPositionEdited(position, state);
+            const title = [
+              position.positionDescription,
+              position.jobCode,
+              `Position ${position.positionNumber}`,
+              `ID ${position.employeeId}`,
+            ]
+              .filter(Boolean)
+              .join(' · ');
             return (
-              <tr className={outside ? 'text-base-content/60' : undefined} key={lineKey(line)}>
-                <td className="text-right">{formatPercent(percent)}</td>
-                <td className="text-right">
-                  {percent === null ? (
-                    <span className="text-base-content/60">Amount unknown</span>
-                  ) : (
-                    formatCurrency((position.totalCost * percent) / 100)
-                  )}
-                </td>
-                <td>
-                  <div>{line.fundCode}</div>
-                  <div className="text-xs text-base-content/60">{line.fundDescription}</div>
-                </td>
-                <td>{line.activity}</td>
-                <td>
-                  <div className="flex items-center gap-2">
-                    {line.financialDept}
-                    {outside ? <span className="badge badge-xs badge-ghost">Outside</span> : null}
-                  </div>
-                  <div className="text-xs text-base-content/60">{line.financialDeptDescription}</div>
-                </td>
-                {renderLineWhatIf?.(position, line)}
-              </tr>
+              <Fragment key={position.key}>
+                <tr className="align-top">
+                  <td>
+                    <div className="flex items-start gap-2">
+                      <button
+                        aria-expanded={open}
+                        aria-label={`Show funding for ${position.name}`}
+                        className="btn btn-ghost btn-square h-[26px] min-h-0 w-[26px] p-0"
+                        onClick={() => setOpenKey(open ? null : position.key)}
+                        type="button"
+                      >
+                        <ChevronRightIcon
+                          className={`h-4 w-4 transition-transform ${open ? 'rotate-90' : ''}`}
+                        />
+                      </button>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold">{position.name}</span>
+                          {edited ? (
+                            <span className="badge badge-outline badge-xs">Edited</span>
+                          ) : null}
+                          {mode === 'departments' && position.hasOutsideLines ? (
+                            <span className="badge badge-outline badge-xs">
+                              Also funded elsewhere
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="text-xs text-base-content/60">{title}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <FundsCell position={position} state={state} />
+                  <td className="text-right tabular-nums">{position.fte.toFixed(2)}</td>
+                  <td className="text-right tabular-nums text-base-content/60">
+                    {formatCurrency(position.monthlyRate)}
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {formatCurrency(position.annualSalary)}
+                  </td>
+                  <td className="text-right tabular-nums text-base-content/60">
+                    {position.annualBenefits === null
+                      ? 'Rate missing'
+                      : formatCurrency(position.annualBenefits)}
+                  </td>
+                  <td className="text-right font-semibold tabular-nums">
+                    {formatCurrency(position.totalCost)}
+                  </td>
+                </tr>
+                {open ? (
+                  <tr>
+                    <td className="bg-base-100 p-0" colSpan={COLUMNS}>
+                      <FundingEditor
+                        fundOptions={fundOptions}
+                        mode={mode}
+                        onChange={onChange}
+                        onOpenEmployee={onOpenEmployee}
+                        position={position}
+                        state={state}
+                      />
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
             );
           })}
         </tbody>
       </table>
-
-      {marksOutside || renderWhatIf ? (
-        <footer className="flex flex-wrap items-center gap-3 border-t border-base-200 px-4 py-2">
-          {marksOutside && !includeOutside ? (
-            <button
-              className="btn btn-ghost btn-xs"
-              onClick={() => setExpanded((v) => !v)}
-              type="button"
-            >
-              {expanded ? 'Hide funding elsewhere' : 'Show funding elsewhere'}
-            </button>
-          ) : null}
-          {marksOutside ? (
-            <button
-              className="btn btn-ghost btn-xs"
-              onClick={() => onOpenEmployee(position.employeeId)}
-              type="button"
-            >
-              All funding for this person
-            </button>
-          ) : null}
-          {renderWhatIf?.(position)}
-        </footer>
-      ) : null}
-    </article>
-  );
-}
-
-export function StaffingTable({ positions, ...rest }: StaffingTableProps) {
-  return (
-    <div aria-label="Staffing list" className="flex flex-col gap-3" role="list">
-      {positions.map((position) => (
-        <div key={position.key} role="listitem">
-          <PositionBlock position={position} {...rest} />
-        </div>
-      ))}
     </div>
   );
 }
