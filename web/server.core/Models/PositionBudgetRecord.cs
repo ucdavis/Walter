@@ -83,4 +83,31 @@ public sealed class PositionBudgetRecord
     /// <summary>BaseOnly, Split, or Unsplit (other earn codes funded but no UCP-310 to split by). Cognos source only.</summary>
     [JsonPropertyName("earnCodeStatus")]
     public string? EarnCodeStatus { get; set; }
+
+    /// <summary>PeopleSoft combo code of the funding line. Cognos source only.</summary>
+    [JsonPropertyName("accountCode")]
+    public string? AccountCode { get; set; }
+
+    [JsonPropertyName("financialDept")]
+    public string? FinancialDept { get; set; }
+
+    [JsonPropertyName("financialDeptDescription")]
+    public string? FinancialDeptDescription { get; set; }
+
+    [JsonPropertyName("fundCode")]
+    public string? FundCode { get; set; }
+
+    [JsonPropertyName("fundDescription")]
+    public string? FundDescription { get; set; }
+
+    [JsonPropertyName("activity")]
+    public string? Activity { get; set; }
+
+    /// <summary>When the 391 funding entries were last loaded. Cognos source only.</summary>
+    [JsonPropertyName("loadedAt")]
+    public DateTime? LoadedAt { get; set; }
+
+    /// <summary>False when a staffing list line is charged outside the requested departments.</summary>
+    [JsonPropertyName("inSelection")]
+    public bool InSelection { get; set; } = true;
 }

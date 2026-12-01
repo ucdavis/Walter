@@ -117,6 +117,16 @@ public interface IDatamartService
     /// <summary>Scoped picker options for one department-balances filter facet.</summary>
     Task<IReadOnlyList<DepartmentBalanceOption>> GetGlBalanceFilterOptionsAsync(
         DepartmentBalancesOptionsQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default);
+
+    /// <summary>Current 391 funding lines for the staffing list, by financial departments (subtree) or employee ids. Always reads the Cognos table.</summary>
+    Task<IReadOnlyList<PositionBudgetRecord>> GetStaffingListAsync(
+        StaffingListQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default);
+
+    /// <summary>Up to 20 employees with current funding whose name contains, or employee id starts with, the query.</summary>
+    Task<IReadOnlyList<StaffingEmployeeOption>> SearchStaffingEmployeesAsync(string query, CancellationToken ct = default);
+
+    /// <summary>Every financial department; Level is "Parent" for rollups and "Leaf" otherwise.</summary>
+    Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default);
 }
 
 public sealed class DatamartService : IDatamartService, IPpmPortfolioReader, IAccrualReportDataSource, IProjectionDataSource
@@ -568,6 +578,53 @@ public sealed class DatamartService : IDatamartService, IPpmPortfolioReader, IAc
             },
             ct: ct);
     }
+
+    public Task<IReadOnlyList<PositionBudgetRecord>> GetStaffingListAsync(
+        StaffingListQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default) =>
+        ExecuteSprocAsync<PositionBudgetRecord>(
+            "dbo.usp_GetPositionBudgetsCognos",
+            new
+            {
+                FinancialDepartments = ToCsvParam(query.FinancialDepartments),
+                EmployeeIds = ToCsvParam(query.EmployeeIds),
+                ApplicationName = _appName,
+                ApplicationUser = applicationUser,
+                EmulatingUser = emulatingUser,
+            },
+            ct: ct);
+
+    public Task<IReadOnlyList<StaffingEmployeeOption>> SearchStaffingEmployeesAsync(string query, CancellationToken ct = default)
+    {
+        var escaped = SqlLike.Escape(query.Trim());
+        return ExecuteQueryAsync<StaffingEmployeeOption>(
+            """
+            SELECT TOP 20 EmployeeId, MAX(Name) AS Name
+            FROM dbo.PositionBudgetsCognos
+            WHERE IsFuture = 0
+              AND (Name LIKE @Contains ESCAPE '\' OR EmployeeId LIKE @Prefix ESCAPE '\')
+            GROUP BY EmployeeId
+            ORDER BY MAX(Name), EmployeeId
+            """,
+            new { Contains = "%" + escaped + "%", Prefix = escaped + "%" },
+            ct: ct);
+    }
+
+    public Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default) =>
+        ExecuteQueryAsync<DepartmentBalanceOption>(
+            """
+            SELECT d.Code, COALESCE(d.Description, d.Code) AS Name,
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM dbo.ChartStringSegment c
+                    WHERE c.SegmentName = N'UCD Financial Department'
+                      AND c.Code <> d.Code
+                      AND d.Code IN (c.ParentLevel0Code, c.ParentLevel1Code, c.ParentLevel2Code,
+                                     c.ParentLevel3Code, c.ParentLevel4Code, c.ParentLevel5Code))
+                THEN 'Parent' ELSE 'Leaf' END AS Level
+            FROM dbo.ChartStringSegment d
+            WHERE d.SegmentName = N'UCD Financial Department'
+            ORDER BY d.Code
+            """,
+            ct: ct);
 
     private async Task<IReadOnlyList<T>> ExecuteSprocAsync<T>(
         string sprocName,

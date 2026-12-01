@@ -75,6 +75,15 @@ public sealed class DemoDataRouter(
     public Task<IReadOnlyList<DepartmentBalanceOption>> GetGlBalanceFilterOptionsAsync(DepartmentBalancesOptionsQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default) =>
         datamart.GetGlBalanceFilterOptionsAsync(query, applicationUser, emulatingUser, ct);
 
+    public Task<IReadOnlyList<PositionBudgetRecord>> GetStaffingListAsync(StaffingListQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default) =>
+        datamart.GetStaffingListAsync(query, applicationUser, emulatingUser, ct);
+
+    public Task<IReadOnlyList<StaffingEmployeeOption>> SearchStaffingEmployeesAsync(string query, CancellationToken ct = default) =>
+        datamart.SearchStaffingEmployeesAsync(query, ct);
+
+    public Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default) =>
+        datamart.GetFinancialDepartmentsAsync(ct);
+
     public Task<IReadOnlyList<PpmProjectMembership>> GetEmployeeProjectsAsync(string employeeId, string roleName, CancellationToken ct = default) =>
         IsDemo(employeeId)
             ? demo.GetEmployeeProjectsAsync(employeeId, roleName, ct)

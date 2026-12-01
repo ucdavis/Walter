@@ -13,6 +13,11 @@ public sealed class FakeDatamartService : IDatamartService
     private readonly IReadOnlyList<FacultyPortfolioRecord>? _portfolio;
     private readonly IReadOnlyList<DepartmentBalanceRow> _summaryRows;
     private readonly IReadOnlyList<DepartmentBalanceOption> _options;
+    private readonly IReadOnlyList<PositionBudgetRecord> _staffingRows;
+    private readonly IReadOnlyList<StaffingEmployeeOption> _staffingEmployees;
+    private readonly IReadOnlyList<DepartmentBalanceOption> _departments;
+    public StaffingListQuery? LastStaffingQuery { get; private set; }
+    public string? LastEmployeeSearch { get; private set; }
 
     private readonly bool _allowReports;
     public int ReportCalls { get; private set; }
@@ -26,8 +31,14 @@ public sealed class FakeDatamartService : IDatamartService
         IReadOnlyList<DepartmentBalanceRow>? summaryRows = null,
         IReadOnlyList<DepartmentBalanceOption>? options = null,
         bool allowReports = false,
-        IReadOnlyList<SearchablePersonRecord>? searchPeople = null)
+        IReadOnlyList<SearchablePersonRecord>? searchPeople = null,
+        IReadOnlyList<PositionBudgetRecord>? staffingRows = null,
+        IReadOnlyList<StaffingEmployeeOption>? staffingEmployees = null,
+        IReadOnlyList<DepartmentBalanceOption>? departments = null)
     {
+        _staffingRows = staffingRows ?? [];
+        _staffingEmployees = staffingEmployees ?? [];
+        _departments = departments ?? [];
         _allowReports = allowReports;
         _person = person;
         _searchPeople = searchPeople ?? [];
@@ -185,4 +196,23 @@ public sealed class FakeDatamartService : IDatamartService
         string? emulatingUser = null,
         CancellationToken ct = default)
         => Task.FromResult(_options);
+
+    public Task<IReadOnlyList<PositionBudgetRecord>> GetStaffingListAsync(
+        StaffingListQuery query,
+        string? applicationUser = null,
+        string? emulatingUser = null,
+        CancellationToken ct = default)
+    {
+        LastStaffingQuery = query;
+        return Task.FromResult(_staffingRows);
+    }
+
+    public Task<IReadOnlyList<StaffingEmployeeOption>> SearchStaffingEmployeesAsync(string query, CancellationToken ct = default)
+    {
+        LastEmployeeSearch = query;
+        return Task.FromResult(_staffingEmployees);
+    }
+
+    public Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default)
+        => Task.FromResult(_departments);
 }

@@ -163,5 +163,14 @@ public sealed class DepartmentBalancesControllerTests
 
         public Task<IReadOnlyList<ProjectCostRecord>> GetProjectCostsAsync(string projectNumber, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default)
             => throw new InvalidOperationException("Not needed for DepartmentBalancesController tests.");
+
+        public Task<IReadOnlyList<PositionBudgetRecord>> GetStaffingListAsync(StaffingListQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default)
+            => throw new NotImplementedException();
+
+        public Task<IReadOnlyList<StaffingEmployeeOption>> SearchStaffingEmployeesAsync(string query, CancellationToken ct = default)
+            => throw new NotImplementedException();
+
+        public Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default)
+            => throw new NotImplementedException();
     }
 }
