@@ -217,7 +217,7 @@ function ProjectContent({
                   to="/reports/reconciliation/$projectNumber/"
                 >
                   <ArrowsRightLeftIcon aria-hidden="true" className="h-4 w-4" />
-                  Reconciliation
+                  Reconciliation{' '}
                   {reconciliationState.isSuccess ? (
                     <span
                       className={`badge badge-sm badge-soft gap-1 ${hasReconciliationDiscrepancy ? 'badge-warning text-base-content' : 'badge-success'}`}

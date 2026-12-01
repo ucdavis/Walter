@@ -1758,7 +1758,9 @@ describe('project detail page', () => {
 
     it('waits for reconciliation data before showing a status badge', async () => {
       setupDetailHandlers({
-        projects: [createProject({ pmEmployeeId: '1000', projectType: 'Internal' })],
+        projects: [
+          createProject({ pmEmployeeId: '1000', projectType: 'Internal' }),
+        ],
         user: { employeeId: '1000', name: 'PM User', roles: [] },
       });
       let finishRequest = () => {};
@@ -1775,13 +1777,19 @@ describe('project detail page', () => {
       const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
 
       try {
-        const button = await screen.findByRole('link', { name: 'Reconciliation' });
+        const button = await screen.findByRole('link', {
+          name: 'Reconciliation',
+        });
         expect(within(button).queryByText('Balanced')).not.toBeInTheDocument();
-        expect(within(button).queryByText('Needs review')).not.toBeInTheDocument();
+        expect(
+          within(button).queryByText('Needs review')
+        ).not.toBeInTheDocument();
 
         finishRequest();
         expect(
-          await screen.findByRole('link', { name: 'Reconciliation Needs review' })
+          await screen.findByRole('link', {
+            name: 'Reconciliation Needs review',
+          })
         ).toBeInTheDocument();
       } finally {
         finishRequest();
@@ -1791,27 +1799,37 @@ describe('project detail page', () => {
 
     it('keeps the button available without a status badge when reconciliation fails', async () => {
       setupDetailHandlers({
-        projects: [createProject({ pmEmployeeId: '1000', projectType: 'Internal' })],
+        projects: [
+          createProject({ pmEmployeeId: '1000', projectType: 'Internal' }),
+        ],
         user: { employeeId: '1000', name: 'PM User', roles: [] },
       });
       server.use(
         http.get('/api/project/gl-ppm-reconciliation', () =>
-          HttpResponse.json({ message: 'Reconciliation unavailable' }, { status: 500 })
+          HttpResponse.json(
+            { message: 'Reconciliation unavailable' },
+            { status: 500 }
+          )
         )
       );
 
-      const { cleanup, queryClient } = renderRoute({ initialPath: '/projects/1000/P1' });
+      const { cleanup, queryClient } = renderRoute({
+        initialPath: '/projects/1000/P1',
+      });
 
       try {
         await waitFor(() =>
-          expect(queryClient.getQueryState(['gl-ppm-reconciliation', 'P1'])?.status)
-            .toBe('error')
+          expect(
+            queryClient.getQueryState(['gl-ppm-reconciliation', 'P1'])?.status
+          ).toBe('error')
         );
         const button = screen.getByRole('link', { name: 'Reconciliation' });
         expect(button).toHaveAttribute('href', '/reports/reconciliation/P1');
         expect(button).not.toHaveClass('btn-warning');
         expect(within(button).queryByText('Balanced')).not.toBeInTheDocument();
-        expect(within(button).queryByText('Needs review')).not.toBeInTheDocument();
+        expect(
+          within(button).queryByText('Needs review')
+        ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
