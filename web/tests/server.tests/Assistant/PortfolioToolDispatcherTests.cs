@@ -1,0 +1,219 @@
+using System.Text.Json;
+using AggieEnterpriseApi;
+using System.Text.Json.Nodes;
+using FluentAssertions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Server.Assistant;
+using Server.Services;
+using Server.Tests;
+using server.core.Data;
+using server.core.Domain;
+using server.core.Models;
+using server.Helpers;
+using server.Services;
+using server.tests.Fakes;
+using UCDavis.CaesAi.AppSdk;
+
+namespace server.tests.Assistant;
+
+public sealed class PortfolioToolDispatcherTests
+{
+    private const string EmployeeId = "1000";
+    private const string OtherEmployeeId = "2000";
+
+    private static readonly FakeFinancialProject[] Projects =
+    [
+        Project("P-PI", (PpmRole.PrincipalInvestigator, EmployeeId)),
+        Project("P-BOTH", (PpmRole.PrincipalInvestigator, EmployeeId), (PpmRole.ProjectManager, EmployeeId)),
+        Project("P-PM", (PpmRole.ProjectManager, EmployeeId), (PpmRole.PrincipalInvestigator, OtherEmployeeId)),
+        Project("P-CLOSED", (PpmRole.PrincipalInvestigator, EmployeeId)),
+        Project("P-OTHER", (PpmRole.PrincipalInvestigator, OtherEmployeeId)),
+    ];
+
+    private static readonly FacultyPortfolioRecord[] Records =
+    [
+        Record("P-PI", "ACTIVE", budget: 100, expenses: 40, commitments: 10, end: new DateTime(2027, 6, 30)),
+        Record("P-PI", "ACTIVE", budget: 50, expenses: 5, commitments: 0, end: new DateTime(2027, 9, 30)),
+        Record("P-BOTH", "ACTIVE", budget: 200, expenses: 150, commitments: 25, end: new DateTime(2026, 12, 31)),
+        Record("P-PM", "ACTIVE", budget: 80, expenses: 90, commitments: 0, end: null),
+        Record("P-CLOSED", "CLOSED", budget: 999, expenses: 0, commitments: 0, end: new DateTime(2025, 1, 1)),
+        Record("P-OTHER", "ACTIVE", budget: 999, expenses: 0, commitments: 0, end: new DateTime(2027, 1, 1)),
+    ];
+
+    [Fact]
+    public async Task Returns_only_the_users_active_projects_with_roles_and_totals()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var datamart = new FakeDatamartService(portfolio: Records);
+
+        var response = await CreateDispatcher(ctx, datamart).ExecuteAsync(Request(), user.Id.ToString(), default);
+
+        response.Ok.Should().BeTrue();
+        var data = DataOf(response);
+        data["projectCount"]!.GetValue<int>().Should().Be(3);
+
+        var projects = data["projects"]!.AsArray();
+        projects.Select(p => p!["projectNumber"]!.GetValue<string>())
+            .Should().Equal("P-BOTH", "P-PI", "P-PM");
+        projects.Select(p => string.Join(",", p!["roles"]!.AsArray().Select(r => r!.GetValue<string>())))
+            .Should().Equal("PI,PM", "PI", "PM");
+
+        var piProject = projects[1]!;
+        piProject["projectEndDate"]!.GetValue<string>().Should().Be("2027-09-30");
+        piProject["totals"]!["budget"]!.GetValue<decimal>().Should().Be(150);
+        piProject["totals"]!["balance"]!.GetValue<decimal>().Should().Be(95);
+
+        data["totals"]!["budget"]!.GetValue<decimal>().Should().Be(430);
+        data["totals"]!["balance"]!.GetValue<decimal>().Should().Be(110);
+    }
+
+    [Fact]
+    public async Task Ignores_arguments_that_name_another_user()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var datamart = new FakeDatamartService(portfolio: Records);
+        var arguments = JsonDocument.Parse($$"""{"employeeId":"{{OtherEmployeeId}}"}""").RootElement;
+
+        var response = await CreateDispatcher(ctx, datamart).ExecuteAsync(Request(arguments), user.Id.ToString(), default);
+
+        DataOf(response)["projects"]!.AsArray()
+            .Select(p => p!["projectNumber"]!.GetValue<string>())
+            .Should().NotContain("P-OTHER");
+    }
+
+    [Fact]
+    public async Task Admin_passes_through_the_admin_bypass()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.Admin);
+
+        var response = await CreateDispatcher(ctx, new FakeDatamartService(portfolio: Records))
+            .ExecuteAsync(Request(), user.Id.ToString(), default);
+
+        response.Ok.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(Role.Names.FinancialViewer)]
+    [InlineData(Role.Names.System)]
+    [InlineData(null)]
+    public async Task Rejects_users_without_the_assistant_role_before_reading_data(string? role)
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, role);
+        var datamart = new FakeDatamartService();
+
+        var response = await CreateDispatcher(ctx, datamart).ExecuteAsync(Request(), user.Id.ToString(), default);
+
+        response.Ok.Should().BeFalse();
+        response.Error!.Code.Should().Be("unauthorized");
+        datamart.ReportCalls.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("not-a-guid")]
+    [InlineData("00000000-0000-0000-0000-000000000001")]
+    public async Task Rejects_unknown_user_references(string userReference)
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var datamart = new FakeDatamartService();
+
+        var response = await CreateDispatcher(ctx, datamart).ExecuteAsync(Request(), userReference, default);
+
+        response.Error!.Code.Should().Be("unauthorized");
+        datamart.ReportCalls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Rejects_unknown_tools()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+
+        var response = await CreateDispatcher(ctx, new FakeDatamartService(portfolio: Records))
+            .ExecuteAsync(Request(toolName: "delete_everything"), user.Id.ToString(), default);
+
+        response.Error!.Code.Should().Be("unknown_tool");
+    }
+
+    private static PortfolioToolDispatcher CreateDispatcher(AppDbContext ctx, FakeDatamartService datamart)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAuthorizationPolicies();
+        var authorization = services.BuildServiceProvider().GetRequiredService<IAuthorizationService>();
+
+        return new PortfolioToolDispatcher(
+            new UserService(NullLogger<UserService>.Instance, ctx),
+            authorization,
+            new PpmPortfolioService(
+                new ThrowingFinancialApiService(),
+                new FakePpmPortfolioReader(Projects),
+                Options.Create(new FeatureFlagOptions { UseGraphQLAPI = false })),
+            datamart,
+            NullLogger<PortfolioToolDispatcher>.Instance);
+    }
+
+    private sealed class ThrowingFinancialApiService : IFinancialApiService
+    {
+        public IAggieEnterpriseClient GetClient() =>
+            throw new InvalidOperationException("The assistant reads PPM membership from the snapshot reader.");
+    }
+
+    private static async Task<User> SeedUserAsync(AppDbContext ctx, string? roleName)
+    {
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Kerberos = "tester",
+            IamId = "IAM-1000",
+            EmployeeId = EmployeeId,
+        };
+        ctx.Users.Add(user);
+
+        if (roleName is not null)
+        {
+            var role = new Role { Name = roleName };
+            ctx.Roles.Add(role);
+            ctx.Permissions.Add(new Permission { User = user, Role = role });
+        }
+
+        await ctx.SaveChangesAsync();
+        return user;
+    }
+
+    private static ToolExecutionRequest Request(JsonElement? arguments = null, string toolName = PortfolioToolManifest.GetMyPortfolio) =>
+        new(
+            CaesAiProtocol.CurrentVersion,
+            Guid.NewGuid(),
+            "call-1",
+            toolName,
+            "manifest-hash",
+            arguments ?? JsonDocument.Parse("{}").RootElement,
+            "context-token");
+
+    private static JsonNode DataOf(ToolExecutionResponse response) =>
+        JsonNode.Parse(JsonSerializer.Serialize(response.Output!.Data, JsonSerializerOptions.Web))!;
+
+    private static FakeFinancialProject Project(string number, params (string Role, string EmployeeId)[] members) =>
+        new(number, members.Select(m => new FakeFinancialProjectTeamMember(m.Role, m.EmployeeId, m.EmployeeId, null)).ToArray(), []);
+
+    private static FacultyPortfolioRecord Record(
+        string number, string status, decimal budget, decimal expenses, decimal commitments, DateTime? end) =>
+        new()
+        {
+            ProjectNumber = number,
+            ProjectName = $"{number} Study",
+            ProjectStatus = status,
+            ProjectEndDate = end,
+            PpmBudget = budget,
+            PpmExpenses = expenses,
+            PpmCommitments = commitments,
+            PpmBudBal = budget - expenses - commitments,
+        };
+}
