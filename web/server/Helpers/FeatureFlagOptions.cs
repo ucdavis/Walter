@@ -1,8 +1,10 @@
+using server.core.Services;
+
 namespace server.Helpers;
 
 /// <summary>
 /// Backend rollout settings and legacy UI defaults bound from "FeatureFlags". The UI values
-/// seed Microsoft Feature Management only when no Azure App Configuration endpoint is configured.
+/// seed Microsoft Feature Management when the app uses local flags.
 /// </summary>
 public sealed class FeatureFlagOptions
 {
@@ -25,6 +27,10 @@ public sealed class FeatureFlagOptions
 
     public bool NicknamesEnabled { get; set; }
 
-    /// <summary>Serves in-memory demo data for ids starting with DEMO. Read once at startup.</summary>
+    /// <summary>Enables the in-memory fictional portfolios at startup.</summary>
     public bool DemoDataEnabled { get; set; }
+
+    /// <summary>The fictional portfolio identities can be resolved only by the demo data router.</summary>
+    public bool SupportsDemoLogins(DatamartOptions datamart) =>
+        DemoDataEnabled && !UseGraphQLAPI && !string.IsNullOrWhiteSpace(datamart.ConnectionString);
 }

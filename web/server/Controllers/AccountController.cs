@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -9,7 +10,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
+using Microsoft.Extensions.Options;
+using server.Helpers;
 using server.core.Data;
+using server.core.Services;
 
 namespace Server.Controllers;
 
@@ -20,11 +24,14 @@ public sealed class AccountController : Controller
 
     private readonly IWebHostEnvironment _env;
     private readonly AppDbContext _dbContext;
+    private readonly bool _demoEnabled;
 
-    public AccountController(IWebHostEnvironment env, AppDbContext dbContext)
+    public AccountController(IWebHostEnvironment env, AppDbContext dbContext,
+        IOptions<FeatureFlagOptions> flags, IOptions<DatamartOptions> datamart)
     {
         _env = env;
         _dbContext = dbContext;
+        _demoEnabled = flags.Value.SupportsDemoLogins(datamart.Value);
     }
 
     [HttpGet("login")]
@@ -33,9 +40,9 @@ public sealed class AccountController : Controller
     {
         var safeReturnUrl = NormalizeReturnUrl(returnUrl);
 
-        // In non-local/non-dev environments, do regular login flow:
-        // unauthenticated -> OIDC challenge, authenticated -> redirect to return URL.
-        if (!IsDevLoopback(HttpContext))
+        // Keep the Entra challenge for deployed environments and remote Development requests.
+        var sandbox = _env.IsEnvironment("Sandbox");
+        if (!sandbox && !IsDevLoopback(HttpContext))
         {
             if (User.Identity?.IsAuthenticated == true)
             {
@@ -47,11 +54,16 @@ public sealed class AccountController : Controller
                 OpenIdConnectDefaults.AuthenticationScheme);
         }
 
-        // Dev + loopback: show chooser unless explicitly requested.
         var normalizedAs = asOption?.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(normalizedAs))
         {
             return RenderChooserHtml(safeReturnUrl, error: null);
+        }
+
+        // Sandbox has no Entra provider and may sign in only as the seeded fictional users.
+        if (sandbox)
+        {
+            return RenderChooserHtml(safeReturnUrl, error: "Select a demo login.");
         }
 
         if (normalizedAs == "self")
@@ -89,6 +101,20 @@ public sealed class AccountController : Controller
         return RenderChooserHtml(
             safeReturnUrl,
             error: $"Unknown login option '{asOption}'.");
+    }
+
+    [HttpPost("login")]
+    [ValidateAntiForgeryToken]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> DemoSignIn([FromForm] string? returnUrl, [FromForm(Name = "as")] string? option)
+    {
+        // Docker bridge clients reach the chooser only in the explicitly isolated Sandbox environment.
+        if (!_demoEnabled || (!_env.IsEnvironment("Sandbox") && !IsDevLoopback(HttpContext)))
+            return NotFound();
+
+        var demo = DemoLogin.All.FirstOrDefault(login => login.Option == option);
+        if (demo is null) return BadRequest("Unknown demo login.");
+        return await SignInAsUserAsync(demo.Email, demo.Kerberos, NormalizeReturnUrl(returnUrl), demo.UserId);
     }
 
     private bool IsDevLoopback(HttpContext ctx)
@@ -139,7 +165,7 @@ public sealed class AccountController : Controller
             return "/";
         }
 
-        if (trimmed.StartsWith("//", StringComparison.Ordinal))
+        if (trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.Contains('\\') || trimmed.Any(char.IsControl))
         {
             return "/";
         }
@@ -165,12 +191,19 @@ public sealed class AccountController : Controller
         sb.AppendLine("<meta charset=\"utf-8\" />");
         sb.AppendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />");
         sb.AppendLine("<title>Local Login</title>");
-        sb.AppendLine(
-            "<style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:2rem;max-width:42rem;}a{display:inline-block;margin:.25rem 0;}code{background:#f5f5f5;padding:.1rem .25rem;border-radius:.25rem;}</style>");
-        sb.AppendLine("</head>");
-        sb.AppendLine("<body>");
-        sb.AppendLine("<h1>Local login</h1>");
-        sb.AppendLine("<p>This page is only available when running locally in development.</p>");
+        sb.AppendLine("""
+            <style>
+              body { font: 1rem/1.5 system-ui, sans-serif; margin: 2rem; max-width: 42rem; }
+              a { display: inline-block; margin: .25rem 0; }
+              li { margin-block: .5rem; }
+              button { font: inherit; min-height: 2.75rem; padding: .375rem .75rem; cursor: pointer; }
+              code { background: #f5f5f5; padding: .1rem .25rem; border-radius: .25rem; }
+            </style>
+            </head>
+            <body>
+            <main>
+            <h1>Local login</h1>
+            """);
 
         if (!string.IsNullOrWhiteSpace(error))
         {
@@ -189,22 +222,38 @@ public sealed class AccountController : Controller
             sb.AppendLine("\">Continue</a></p>");
         }
 
-        sb.AppendLine("<ul>");
-        sb.Append("<li><a href=\"");
-        sb.Append(HtmlEncoder.Encode(piHref));
-        sb.AppendLine("\">Login as PI (esspang@ucdavis.edu)</a></li>");
-        sb.Append("<li><a href=\"");
-        sb.Append(HtmlEncoder.Encode(pmHref));
-        sb.AppendLine("\">Login as PM (kkolson@ucdavis.edu)</a></li>");
-        sb.Append("<li><a href=\"");
-        sb.Append(HtmlEncoder.Encode(accrualHref));
-        sb.AppendLine("\">Login as Accrual Viewer (local dev)</a></li>");
-        sb.Append("<li><a href=\"");
-        sb.Append(HtmlEncoder.Encode(selfHref));
-        sb.AppendLine("\">Login as self (Entra)</a></li>");
-        sb.AppendLine("</ul>");
+        if (!_env.IsEnvironment("Sandbox"))
+        {
+            sb.AppendLine("<h2>Development</h2>");
+            sb.AppendLine("<ul>");
+            sb.Append("<li><a href=\"");
+            sb.Append(HtmlEncoder.Encode(piHref));
+            sb.AppendLine("\">Login as PI (esspang@ucdavis.edu)</a></li>");
+            sb.Append("<li><a href=\"");
+            sb.Append(HtmlEncoder.Encode(pmHref));
+            sb.AppendLine("\">Login as PM (kkolson@ucdavis.edu)</a></li>");
+            sb.Append("<li><a href=\"");
+            sb.Append(HtmlEncoder.Encode(accrualHref));
+            sb.AppendLine("\">Login as Accrual Viewer (local dev)</a></li>");
+            sb.Append("<li><a href=\"");
+            sb.Append(HtmlEncoder.Encode(selfHref));
+            sb.AppendLine("\">Login as self (Entra)</a></li>");
+            sb.AppendLine("</ul>");
+        }
 
-        sb.AppendLine("</body>");
+        if (_demoEnabled)
+        {
+            var tokens = HttpContext.RequestServices.GetRequiredService<IAntiforgery>().GetAndStoreTokens(HttpContext);
+            sb.AppendLine("<h2>Demo</h2><form method=\"post\" action=\"/login\">");
+            sb.AppendLine($"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{HtmlEncoder.Encode(tokens.RequestToken!)}\" />");
+            sb.AppendLine($"<input type=\"hidden\" name=\"returnUrl\" value=\"{HtmlEncoder.Encode(safeReturnUrl)}\" /><ul>");
+            foreach (var login in DemoLogin.All)
+            {
+                sb.AppendLine($"<li><button type=\"submit\" name=\"as\" value=\"{login.Option}\">{HtmlEncoder.Encode(login.Name)} ({login.Label})</button></li>");
+            }
+            sb.AppendLine("</ul></form>");
+        }
+        sb.AppendLine("</main></body>");
         sb.AppendLine("</html>");
 
         return Content(sb.ToString(), "text/html");
@@ -213,23 +262,19 @@ public sealed class AccountController : Controller
     private async Task<IActionResult> SignInAsUserAsync(
         string email,
         string kerberosFallback,
-        string safeReturnUrl)
+        string safeReturnUrl,
+        Guid? demoUserId = null)
     {
         var normalizedEmail = email.Trim().ToLowerInvariant();
         var normalizedKerberos = kerberosFallback.Trim().ToLowerInvariant();
 
-        var user = await _dbContext.Users
-            .Include(u => u.Permissions)
-                .ThenInclude(p => p.Role)
-            .SingleOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail);
-
-        if (user is null)
-        {
-            user = await _dbContext.Users
-                .Include(u => u.Permissions)
-                    .ThenInclude(p => p.Role)
-                .SingleOrDefaultAsync(u => u.Kerberos.ToLower() == normalizedKerberos);
-        }
+        var users = _dbContext.Users.AsNoTracking()
+            .Include(u => u.Permissions).ThenInclude(p => p.Role);
+        // Demo sign-in is bound to its stable seeded account, even if another user shares its email.
+        var user = demoUserId.HasValue
+            ? await users.SingleOrDefaultAsync(u => u.Id == demoUserId && u.IsActive)
+            : await users.SingleOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail)
+                ?? await users.SingleOrDefaultAsync(u => u.Kerberos.ToLower() == normalizedKerberos);
 
         if (user is null)
         {

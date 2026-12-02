@@ -47,19 +47,20 @@
     <meta name="language" content="English" />
 
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <!-- Google tag (gtag.js) -->
-    <script
-      async
-      src="https://www.googletagmanager.com/gtag/js?id=G-HTTYM0QHEW"
-    ></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
-      }
-      gtag('js', new Date());
+    <script type="module">
+      if (import.meta.env.VITE_DISABLE_ANALYTICS !== 'true') {
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () {
+          window.dataLayer.push(arguments);
+        };
+        window.gtag('js', new Date());
+        window.gtag('config', 'G-HTTYM0QHEW', { send_page_view: false });
 
-      gtag('config', 'G-HTTYM0QHEW', { send_page_view: false });
+        const tag = document.createElement('script');
+        tag.async = true;
+        tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-HTTYM0QHEW';
+        document.head.append(tag);
+      }
     </script>
   </head>
 

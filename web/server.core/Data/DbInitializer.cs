@@ -5,7 +5,7 @@ using server.core.Domain;
 
 public interface IDbInitializer
 {
-    Task InitializeAsync(bool includeDevSeed, CancellationToken cancellationToken = default);
+    Task InitializeAsync(bool includeDevSeed, bool includeDemoLogins, CancellationToken cancellationToken = default);
 }
 
 public class DbInitializer : IDbInitializer
@@ -19,44 +19,34 @@ public class DbInitializer : IDbInitializer
         _logger = logger;
     }
 
-    public async Task InitializeAsync(bool includeDevSeed, CancellationToken cancellationToken = default)
+    public async Task InitializeAsync(bool includeDevSeed, bool includeDemoLogins, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Applying database migrations...");
         await _db.Database.MigrateAsync(cancellationToken);
         _logger.LogInformation("Migrations applied.");
 
+        await SeedAsync(includeDevSeed, includeDemoLogins, cancellationToken);
+    }
+
+    internal async Task SeedAsync(bool includeDevSeed, bool includeDemoLogins, CancellationToken cancellationToken = default)
+    {
+        await AddRolesIfMissingAsync(cancellationToken);
         if (includeDevSeed)
         {
-            await SeedDevelopmentAsync(cancellationToken);
+            await EnsureUserAsync(DevelopmentSeedData.AccrualViewerUserId, DevelopmentSeedData.AccrualViewerKerberos,
+                DevelopmentSeedData.AccrualViewerIamId, DevelopmentSeedData.AccrualViewerEmployeeId,
+                DevelopmentSeedData.AccrualViewerDisplayName, DevelopmentSeedData.AccrualViewerEmail,
+                [Role.Names.AccrualViewer], cancellationToken);
         }
-        else
+
+        if (includeDemoLogins)
         {
-            await SeedProductionSafeAsync(cancellationToken);
+            foreach (var login in DemoLogin.All)
+            {
+                await EnsureUserAsync(login.UserId, login.Kerberos, login.IamId, login.EmployeeId,
+                    login.Name, login.Email, login.Roles, cancellationToken);
+            }
         }
-    }
-
-    private async Task SeedDevelopmentAsync(CancellationToken ct)
-    {
-        _logger.LogInformation("Seeding development data...");
-
-        await AddRolesIfMissingAsync(ct);
-        await EnsureDevelopmentAccrualViewerAsync(ct);
-
-        _logger.LogInformation("Development data seeded.");
-    }
-
-    /// <summary>
-    /// In production we want to make sure the roles and other essential data exist,
-    /// </summary>
-    /// <param name="ct"></param>
-    /// <returns></returns>
-    private async Task SeedProductionSafeAsync(CancellationToken ct)
-    {
-        _logger.LogInformation("Seeding production-safe data...");
-
-        await AddRolesIfMissingAsync(ct);
-
-        _logger.LogInformation("Production-safe data seeded.");
     }
 
     private async Task AddRolesIfMissingAsync(CancellationToken ct)
@@ -84,51 +74,31 @@ public class DbInitializer : IDbInitializer
         await _db.SaveChangesAsync(ct);
     }
 
-    private async Task EnsureDevelopmentAccrualViewerAsync(CancellationToken ct)
+    /// <summary>Keep the same owner identity on restart and add only missing global permissions.</summary>
+    private async Task EnsureUserAsync(Guid id, string kerberos, string iamId, string employeeId,
+        string name, string email, string[] roles, CancellationToken ct)
     {
-        var user = await _db.Users
-            .SingleOrDefaultAsync(u => u.Id == DevelopmentSeedData.AccrualViewerUserId, ct);
-
+        var user = await _db.Users.Include(u => u.Permissions).SingleOrDefaultAsync(u => u.Id == id, ct);
         if (user is null)
         {
-            user = new User
-            {
-                Id = DevelopmentSeedData.AccrualViewerUserId,
-            };
+            user = new User { Id = id };
             _db.Users.Add(user);
         }
 
-        user.Kerberos = DevelopmentSeedData.AccrualViewerKerberos;
-        user.IamId = DevelopmentSeedData.AccrualViewerIamId;
-        user.EmployeeId = DevelopmentSeedData.AccrualViewerEmployeeId;
-        user.DisplayName = DevelopmentSeedData.AccrualViewerDisplayName;
-        user.Email = DevelopmentSeedData.AccrualViewerEmail;
+        user.Kerberos = kerberos;
+        user.IamId = iamId;
+        user.EmployeeId = employeeId;
+        user.DisplayName = name;
+        user.Email = email;
         user.IsActive = true;
 
-        await _db.SaveChangesAsync(ct);
-
-        var accrualViewerRoleId = await _db.Roles
-            .Where(r => r.Name == Role.Names.AccrualViewer)
-            .Select(r => r.Id)
-            .SingleAsync(ct);
-
-        var hasPermission = await _db.Permissions.AnyAsync(p =>
-            p.UserId == user.Id &&
-            p.RoleId == accrualViewerRoleId &&
-            p.DeptCode == null, ct);
-
-        if (!hasPermission)
+        foreach (var role in await _db.Roles.Where(r => roles.Contains(r.Name)).ToListAsync(ct))
         {
-            _db.Permissions.Add(new Permission
+            if (!user.Permissions.Any(p => p.RoleId == role.Id && p.DeptCode == null))
             {
-                UserId = user.Id,
-                RoleId = accrualViewerRoleId,
-                DeptCode = null,
-                IncludeDescendants = true,
-                GrantedByUserId = null,
-            });
-
-            await _db.SaveChangesAsync(ct);
+                user.Permissions.Add(new Permission { RoleId = role.Id, IncludeDescendants = true });
+            }
         }
+        await _db.SaveChangesAsync(ct);
     }
 }

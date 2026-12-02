@@ -17,13 +17,17 @@ public interface IFinancialApiService
 
 public sealed class FinancialApiService : IFinancialApiService
 {
-    private readonly IAggieEnterpriseClient _client;
+    private readonly Lazy<IAggieEnterpriseClient> _client;
 
     public FinancialApiService(IOptions<FinancialSettings> financialSettings)
     {
         ArgumentNullException.ThrowIfNull(financialSettings);
 
-        var settings = financialSettings.Value;
+        _client = new(() => CreateClient(financialSettings.Value));
+    }
+
+    private static IAggieEnterpriseClient CreateClient(FinancialSettings settings)
+    {
 
         // Validate required settings
         if (string.IsNullOrWhiteSpace(settings.ApiUrl))
@@ -58,7 +62,7 @@ public sealed class FinancialApiService : IFinancialApiService
 
         var scope = $"{settings.ScopeApp}-{settings.ScopeEnv}";
 
-        _client = GraphQlClient.Get(
+        return GraphQlClient.Get(
             settings.ApiUrl,
             settings.TokenEndpoint,
             settings.ConsumerKey,
@@ -69,7 +73,7 @@ public sealed class FinancialApiService : IFinancialApiService
 
     public IAggieEnterpriseClient GetClient()
     {
-        return _client;
+        return _client.Value;
     }
 }
 

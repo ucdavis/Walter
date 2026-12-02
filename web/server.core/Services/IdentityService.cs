@@ -14,20 +14,24 @@ public interface IIdentityService
 
 public sealed class IdentityService : IIdentityService
 {
-    private readonly IetClient _ietClient;
+    private readonly Lazy<IetClient> _ietClient;
 
     public IdentityService(HttpClient httpClient, IOptions<IamSettings> iamSettings)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(iamSettings);
 
-        var apiKey = iamSettings.Value.ApiKey;
+        _ietClient = new(() => CreateClient(httpClient, iamSettings.Value.ApiKey));
+    }
+
+    private static IetClient CreateClient(HttpClient httpClient, string? apiKey)
+    {
         if (string.IsNullOrWhiteSpace(apiKey))
         {
             throw new InvalidOperationException("IAM API key is not configured.");
         }
 
-        _ietClient = new IetClient(httpClient, apiKey);
+        return new IetClient(httpClient, apiKey);
     }
 
     public async Task<IamIdentity?> GetByIamId(string iamId)
@@ -37,7 +41,7 @@ public sealed class IdentityService : IIdentityService
             throw new ArgumentException("IAM ID is required.", nameof(iamId));
         }
 
-        var iamResponse = await _ietClient.People.Get(iamId);
+        var iamResponse = await _ietClient.Value.People.Get(iamId);
 
         var results = iamResponse.ResponseData?.Results;
 
@@ -58,7 +62,7 @@ public sealed class IdentityService : IIdentityService
             throw new ArgumentException("IAM ID is required.", nameof(iamId));
         }
 
-        var kerberosResponse = await _ietClient.Kerberos.Get(iamId);
+        var kerberosResponse = await _ietClient.Value.Kerberos.Get(iamId);
         var results = kerberosResponse.ResponseData?.Results;
 
         if (results is null || results.Length == 0)
