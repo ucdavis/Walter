@@ -1,9 +1,10 @@
+import { AlertCard } from '@/components/alerts/ProjectAlerts.tsx';
 import { ProjectCostsTable } from '@/components/project/ProjectCostsTable.tsx';
 import { ProjectPortfolioLayout } from '@/components/project/ProjectPortfolioLayout.tsx';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
-import { isAwardExpired } from '@/lib/date.ts';
+import { formatDate, isAwardExpired } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
 import { meQueryOptions } from '@/queries/user.ts';
@@ -131,6 +132,19 @@ function RouteComponent() {
             Project Costs
           </p>
           <h1 className="h1 max-w-5xl">{summary.displayName}</h1>
+          {summary.awardNumber ? (
+            <div className="mt-6">
+              <AlertCard
+                alert={{
+                  id: `award-end-date-${summary.projectNumber}`,
+                  message: `Award End Date: ${formatDate(summary.awardEndDate)}`,
+                  severity: summary.isInternal ? 'accent' : 'info',
+                  type: 'ending-soon',
+                }}
+                balance={summary.totals.balance}
+              />
+            </div>
+          ) : null}
         </section>
 
         {featureFlags.projectCostsEnabled ? (
