@@ -1,12 +1,6 @@
 # Walter sandbox
 
-From the repository root, start Walter with Docker Desktop or Docker Engine and Compose.
-
-```sh
-docker compose -f compose.sandbox.yml up --build --wait
-```
-
-Open [the local chooser](http://localhost:5280/login) and select someone under **Demo**. The browser receives a real login cookie. You can return to `/login` at any time to switch people.
+Start Walter with Docker Desktop or Docker Engine and Compose using the [sandbox quick start](../README.md#run-the-sandbox). Select someone under **Demo** to receive a login cookie. Return to `/login` at any time to switch people.
 
 | Person | What to try |
 | --- | --- |

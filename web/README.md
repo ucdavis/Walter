@@ -72,7 +72,7 @@ You might also want to set the publisher domain to ucdavis.edu and fill in the o
 
 ### Feature flags
 
-Configure `AppConfiguration__Endpoint` to connect to Azure App Configuration. For local development, authorize Azure CLI with `az login` using an account with access to the store. Leave the endpoint unset to use local feature settings.
+Outside Sandbox, configure `AppConfiguration__Endpoint` to connect to Azure App Configuration. For local development, authorize Azure CLI with `az login` using an account with access to the store. Leave the endpoint unset to use local feature settings. Sandbox always uses local feature settings.
 
 Flags refresh every ten minutes while the app receives requests. Active browser tabs check for updates every two minutes.
 
@@ -212,7 +212,7 @@ Open the demo PI at `/projects/DEMO000001`; the project, burndown, project costs
 
 The demo project manager's page is `/principalInvestigators/DEMO000002`, which lists both demo PIs.
 
-- Any id starting with `DEMO` is answered from memory; every other id goes to the datamart as usual.
+- The demo router reads fictional portfolios from memory for both `DEMO`-prefixed person IDs and the demo project numbers listed above.
 - Portfolio access uses normal ownership, project membership, and role checks. The demo PI and PM accounts match the fictional project team.
 - Outside Sandbox, demo portfolios require `FeatureFlags:UseGraphQLAPI` to be `false` (the Development default), because AE rejects demo ids.
 - Global search, projection pickers, accruals, and department balances read the configured datamart. The Docker sandbox seeds those tables for the demo accounts.

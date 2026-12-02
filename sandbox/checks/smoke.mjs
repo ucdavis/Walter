@@ -80,15 +80,12 @@ async function checkProjection() {
   try {
     assert.equal(saved.name, name);
     await page.waitForURL(url => url.pathname === '/projections/DEMO000001/' + saved.id);
-    const [reloaded] = await Promise.all([
-      page.waitForResponse(response => response.request().method() === 'GET' &&
-        new URL(response.url()).pathname === '/api/projections/' + saved.id),
-      page.reload(),
-    ]);
+    await page.reload();
+    await page.getByRole('heading', { name, exact: true }).waitFor();
+    const reloaded = await page.request.get('/api/projections/' + saved.id);
     assert.equal(reloaded.status(), 200);
     const plan = await reloaded.json();
     assert.deepEqual(plan.content.fundingSources.map(source => source.projectNumber), ['SP0DEMO101']);
-    await page.getByRole('heading', { name, exact: true }).waitFor();
     await inspectPage('Ada’s saved projection');
   } finally {
     // Remove only this run's new plan, using Walter's normal concurrency check.
