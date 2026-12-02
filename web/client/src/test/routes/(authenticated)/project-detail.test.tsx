@@ -1593,7 +1593,10 @@ describe('project detail page', () => {
         );
         const alert = message.closest('[role="alert"]');
 
-        expect(alert).toHaveClass('alert-success');
+        expect(alert).toHaveClass('alert-soft', 'alert-success');
+        expect(
+          screen.queryByRole('link', { name: /Reconciliation/ })
+        ).not.toBeInTheDocument();
         expect(message.closest('a')).toHaveAttribute(
           'href',
           `/reports/reconciliation/${projectNumber}`
@@ -1736,10 +1739,81 @@ describe('project detail page', () => {
           {},
           { timeout: 3000 }
         );
+        expect(message.closest('[role="alert"]')).toHaveClass(
+          'alert-soft',
+          'alert-warning'
+        );
         expect(message.closest('a')).toHaveAttribute(
           'href',
           '/reports/reconciliation/P1'
         );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('waits for reconciliation data before showing an alert', async () => {
+      setupDetailHandlers({
+        projects: [
+          createProject({ pmEmployeeId: '1000', projectType: 'Internal' }),
+        ],
+        user: { employeeId: '1000', name: 'PM User', roles: [] },
+      });
+      let finishRequest!: () => void;
+      const responseReady = new Promise<void>((resolve) => {
+        finishRequest = resolve;
+      });
+      server.use(
+        http.get('/api/project/gl-ppm-reconciliation', async () => {
+          await responseReady;
+          return HttpResponse.json(discrepantReconciliation);
+        })
+      );
+
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+
+      try {
+        await screen.findByRole('heading', { level: 1, name: 'Test Project' });
+        expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();
+
+        finishRequest();
+        const message = await screen.findByText(
+          /has a gl\/ppm reconciliation discrepancy/i
+        );
+        expect(message.closest('[role="alert"]')).toHaveClass('alert-warning');
+      } finally {
+        finishRequest();
+        cleanup();
+      }
+    });
+
+    it('hides reconciliation alerts when reconciliation fails', async () => {
+      setupDetailHandlers({
+        projects: [
+          createProject({ pmEmployeeId: '1000', projectType: 'Internal' }),
+        ],
+        user: { employeeId: '1000', name: 'PM User', roles: [] },
+      });
+      server.use(
+        http.get('/api/project/gl-ppm-reconciliation', () =>
+          HttpResponse.json(
+            { message: 'Reconciliation unavailable' },
+            { status: 500 }
+          )
+        )
+      );
+
+      const { cleanup, queryClient } = renderRoute({
+        initialPath: '/projects/1000/P1',
+      });
+
+      try {
+        await waitFor(() =>
+          expect(
+            queryClient.getQueryState(['gl-ppm-reconciliation', 'P1'])?.status
+          ).toBe('error')
+        );
+        expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();
       } finally {
         cleanup();
       }

@@ -1,4 +1,9 @@
 import { useMemo } from 'react';
+import {
+  ArrowsRightLeftIcon,
+  ClipboardDocumentListIcon,
+  InformationCircleIcon,
+} from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { createColumnHelper } from '@tanstack/react-table';
@@ -90,6 +95,10 @@ function RouteComponent() {
   )?.oracleProjectId;
   const budgetUrl = buildAeProjectBudgetUrl(oracleProjectId);
   const financialPlanUrl = buildAeFinancialPlanUrl(oracleProjectId);
+  const projectName =
+    records
+      ?.find((record) => record.projectDescription?.trim())
+      ?.projectDescription?.trim() || projectNumber;
 
   const discrepancyCount = useMemo(
     () => sorted.filter(hasDiscrepancy).length,
@@ -194,7 +203,7 @@ function RouteComponent() {
           return (
             <span
               className={`flex font-sans font-bold justify-end ${
-                isDisc ? 'text-info' : ''
+                isDisc ? (diff < 0 ? 'text-error' : 'text-warning') : ''
               }`}
             >
               {formatCurrency(diff)}
@@ -233,12 +242,28 @@ function RouteComponent() {
   );
 
   return (
-    <main className="container">
-      <section className="mt-8 mb-10">
-        <h1 className="h1">GL/PPM Reconciliation</h1>
-        <h3 className="subtitle">{projectNumber}</h3>
+    <main className="container min-w-0 pb-8">
+      <section className="mt-8 mb-8">
+        <div className="mb-12 flex flex-wrap gap-2">
+          <Link
+            className="btn btn-sm"
+            params={{ projectNumber }}
+            to="/projects/by-number/$projectNumber"
+          >
+            <ClipboardDocumentListIcon aria-hidden="true" className="h-4 w-4" />
+            Project Details
+          </Link>
+        </div>
+        <p className="mb-2 flex items-center gap-2 font-semibold uppercase text-base-content/70">
+          <ArrowsRightLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+          GL/PPM Reconciliation
+        </p>
+        <h1 className="h1 max-w-5xl">{projectName}</h1>
+        <p className="mt-2 font-semibold text-base-content/80">
+          Project {projectNumber}
+        </p>
         {budgetUrl ? (
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <AggieEnterpriseLink href={budgetUrl}>
               Manage Project Budget
             </AggieEnterpriseLink>
@@ -247,25 +272,40 @@ function RouteComponent() {
             </AggieEnterpriseLink>
           </p>
         ) : null}
-        <p>Comparing General Ledger balances to PPM balances</p>
-        <p className="max-w-150 text-sm text-base-content/70 mt-3 mb-1">
-          Known Issue: GL and PPM balances below can differ from the UCD PPM to
-          GL Non-Sponsored Projects Reconciliation Report because either
-        </p>
-        <ol className="list-decimal pl-4 space-y-1 text-sm text-base-content/70">
-          <li>
-            The timing of the WALTER and Datamart daily data refreshes is
-            different or
-          </li>
-          <li>
-            Certain transactions involving natural account 300001 are excluded
-            in WALTER.
-          </li>
-        </ol>
-        <p className="text-sm text-base-content/70">
-          We are actively researching these discrepancies to correct them.
+        <p className="mt-4 max-w-3xl">
+          Comparing General Ledger balances to PPM balances
         </p>
       </section>
+
+      <aside
+        aria-label="Known reconciliation issue"
+        className="alert alert-info alert-soft mb-8 max-w-3xl items-start text-left"
+      >
+        <InformationCircleIcon
+          aria-hidden="true"
+          className="mt-0.5 size-5 shrink-0"
+        />
+        <div className="min-w-0 space-y-2 text-sm text-base-content">
+          <p className="font-semibold">Known issue</p>
+          <p className="font-normal">
+            GL and PPM balances below can differ from the UCD PPM to GL
+            Non-Sponsored Projects Reconciliation Report because:
+          </p>
+          <ol className="list-decimal space-y-1 pl-4 font-normal">
+            <li>
+              The timing of the WALTER and Datamart daily data refreshes is
+              different.
+            </li>
+            <li>
+              Certain transactions involving natural account 300001 are
+              excluded in WALTER.
+            </li>
+          </ol>
+          <p className="font-normal">
+            We are actively researching these discrepancies to correct them.
+          </p>
+        </div>
+      </aside>
 
       {isReconciliationPending ? (
         <p className="text-base-content/80 mt-4">
@@ -291,7 +331,7 @@ function RouteComponent() {
               if (!hasDiscrepancy(row.original)) {
                 return {};
               }
-              return { className: 'bg-info/10' };
+              return { className: 'bg-warning/10' };
             }}
             globalFilter="none"
             pagination="off"
