@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { checkProjection, signIn } from './journeys.mjs';
 
 const baseURL = process.env.SANDBOX_URL || 'http://localhost:5280';
 const runAxe = process.argv.includes('--axe');
@@ -35,65 +35,11 @@ async function inspectPage(label) {
   if (violations.length) process.exitCode = 1;
 }
 
-async function signIn(name, iamId) {
-  await page.goto('/login');
-  await page.getByRole('button', { name }).click();
-  await page.waitForURL(url => url.pathname === '/');
-  const response = await page.request.get('/api/user/me');
-  assert.equal(response.status(), 200);
-  assert.equal((await response.json()).iamId, iamId);
-}
-
 async function checkReportCell(rowName, columnName, expected) {
   const column = page.getByRole('columnheader', { name: columnName });
   const index = await column.evaluate(header => header.cellIndex);
   const row = page.getByRole('row').filter({ hasText: rowName });
   assert.equal(await row.locator('th, td').nth(index).innerText(), expected, rowName + ' ' + columnName);
-}
-
-async function checkProjection() {
-  const name = 'Sandbox smoke ' + randomUUID();
-  await page.goto('/projections/DEMO000001');
-  await page.getByRole('button', { name: 'New plan' }).click();
-  await page.getByRole('textbox', { name: 'Plan name' }).fill(name);
-  await page.getByRole('checkbox', { name: /Include all sources for Sky Garden/ }).check();
-  const next = page.getByRole('button', { name: 'Continue', exact: true });
-  await next.click();
-  await page.getByRole('button', { name: 'Add appointment', exact: true }).click();
-  const appointment = page.getByRole('dialog', { name: 'Add appointment' });
-  await appointment.getByLabel('Job code').selectOption({ label: 'DEMO-TECH · Fictional Laboratory Technician' });
-  await appointment.getByRole('button', { name: 'Cancel' }).click();
-  await next.click();
-  await page.getByRole('button', { name: 'Add new expense' }).first().click();
-  const expense = page.getByRole('dialog', { name: 'Add expense' });
-  await expense.getByRole('combobox', { name: /^Category\b/ }).selectOption('07 - Travel');
-  await expense.getByRole('button', { name: 'Cancel' }).click();
-  await next.click();
-  const [response] = await Promise.all([
-    page.waitForResponse(response =>
-      response.request().method() === 'POST' &&
-      new URL(response.url()).pathname === '/api/projections/by-iam/DEMO000001'),
-    page.getByRole('button', { name: /^Create plan/ }).click(),
-  ]);
-  assert.equal(response.status(), 200);
-  const saved = await response.json();
-  try {
-    assert.equal(saved.name, name);
-    await page.waitForURL(url => url.pathname === '/projections/DEMO000001/' + saved.id);
-    await page.reload();
-    await page.getByRole('heading', { name, exact: true }).waitFor();
-    const reloaded = await page.request.get('/api/projections/' + saved.id);
-    assert.equal(reloaded.status(), 200);
-    const plan = await reloaded.json();
-    assert.deepEqual(plan.content.fundingSources.map(source => source.projectNumber), ['SP0DEMO101']);
-    await inspectPage('Ada’s saved projection');
-  } finally {
-    // Remove only this run's new plan, using Walter's normal concurrency check.
-    const deleted = await page.request.delete('/api/projections/' + saved.id, {
-      params: { expectedUpdatedAt: saved.updatedAt },
-    });
-    assert.equal(deleted.status(), 204);
-  }
 }
 
 try {
@@ -102,7 +48,7 @@ try {
   await page.getByRole('button', { name: /Ada Example/ }).waitFor();
   await inspectPage('Demo login');
 
-  await signIn(/Ada Example/, 'DEMO000001');
+  await signIn(page, /Ada Example/, 'DEMO000001');
   await page.goto('/projects/DEMO000001/SP0DEMO102');
   await page.getByRole('heading', { name: /Rainbow Soil/ }).waitFor();
   await inspectPage('Ada’s project');
@@ -110,15 +56,15 @@ try {
     data: { dimensions: ['Dept'], periodName: 'Nov-26' },
   });
   assert.equal(denied.status(), 403);
-  await checkProjection();
+  await checkProjection(page, { inspectSaved: () => inspectPage('Ada’s saved projection') });
 
-  await signIn(/Pat Demo/, 'DEMO000002');
+  await signIn(page, /Pat Demo/, 'DEMO000002');
   await page.goto('/principalInvestigators/DEMO000002');
   await page.getByRole('link', { name: /Ada Example/ }).first().waitFor();
   await page.getByRole('link', { name: /Robin Fiction/ }).first().waitFor();
   await inspectPage('Pat’s two principal investigators');
 
-  await signIn(/Taylor Sample/, 'DEMO000101');
+  await signIn(page, /Taylor Sample/, 'DEMO000101');
   await page.getByRole('navigation').first().waitFor();
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder('Search projects, people, reports...').fill('Ada');

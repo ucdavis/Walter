@@ -24,7 +24,29 @@ npm run smoke
 npm run a11y
 ```
 
-The accessibility check runs axe against the populated pages and exits with status 1 if it finds violations. To save the JSON report with rule IDs and affected selectors, run `npm run --silent a11y > axe-results.json`. Set `SANDBOX_URL` when the app uses a different URL.
+## Project manager accessibility scan
+
+`npm run a11y` opens Chromium, signs in as Pat Demo and runs axe against the local chooser and named PM states. Set `SANDBOX_URL` if the sandbox uses a different URL. The scan visits both investigators and all four seeded projects, including internal task details, costs, burndown, reconciliation, search results, alerts and narrow-screen navigation. It opens editors, creates a temporary projection for Ada, reads it back as Pat and deletes the plan it created. Use a seeded sandbox for this run.
+
+Open `sandbox/checks/a11y-results/summary.md` for the findings by rule and a state-by-state summary. `results.json` records each state's URL, viewport, selectors, HTML, axe explanation, rule tags and help link. The reports include items where axe needs human judgment. Repeated occurrences can come from one shared component. A new run replaces both files. Use `A11Y_OUTPUT_DIR` to keep separate runs, or `npm run --silent a11y > axe-results.json` for JSON on stdout. The earlier six-state, multi-role axe smoke check is available as `npm run a11y:smoke`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | All scripted journeys finished and axe found no violations of the selected rules. Review items may remain. |
+| 1 | Axe found at least one violation. |
+| 2 | A journey or scanner setup failed. The report identifies the interruption. Later states in that journey may be missing. |
+
+### Adding coverage
+
+Add a named state in [pm-states.mjs](../sandbox/checks/pm-states.mjs). Use `visit` for a page, with a locator for its loaded content. For example, project costs waits for a seeded transaction link. In an interaction, open the control, wait for the visible result and call `scan` while it is still open. Keep dependent steps together. Each independent journey can still run if another fails.
+
+The report lists visible same-origin link paths that had no scanned destination. Use that list to spot new pages. Routes with different query parameters share a path, so a new filter, chart tab or modal still needs an explicit state. The suite covers the sandbox's enabled PM workflows. Admin and report-viewer workflows, developer examples, external destinations, campus sign-in and production-only feature configurations require separate scopes.
+
+### Assessing WCAG 2.1 AA
+
+The PM scan uses axe's WCAG 2.0 and 2.1 Level A and AA tags. A zero-violation run means the selected automated rules passed on those states. A conformance assessment also requires human evaluation of the complete pages and processes. [W3C evaluation guidance](https://www.w3.org/WAI/test-evaluate/) and [WCAG 2.1 conformance requirements](https://www.w3.org/TR/WCAG21/#conformance-reqs).
+
+For manual review, take a PM through finding an investigator, interpreting a project and creating and reopening a projection. Use the keyboard to check focus order, visibility, dialog entry and focus return. With a screen reader, check chart alternatives, table header associations, alerts and form errors. Check text resizing and reflow at 320 CSS pixels, including access to wide tables. Record the build, state, browser and assistive technology, applicable criterion, result and reproduction steps. Review every applicable A and AA criterion before making a conformance claim.
 
 ## Restart, isolate, or reset
 
