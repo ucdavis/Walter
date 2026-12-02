@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 export async function signIn(page, name, iamId) {
-  await page.goto('/login');
   await page.getByRole('button', { name }).click();
   await page.waitForURL(url => url.pathname === '/');
   const response = await page.request.get('/api/user/me');
@@ -18,6 +17,7 @@ export async function checkProjection(page, { checkpoint = async () => {}, inspe
   await page.getByRole('button', { name: 'New plan' }).click();
   await page.getByRole('textbox', { name: 'Plan name' }).fill(name);
   await page.getByRole('checkbox', { name: /Include all sources for Sky Garden/ }).check();
+  await page.getByLabel(/^1 person tied to Sky Garden/).waitFor();
   const next = page.getByRole('button', { name: 'Continue', exact: true });
   await checkpoint('Plan setup: funding sources');
   await next.click();

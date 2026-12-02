@@ -135,6 +135,10 @@ export async function scanPmStates(page, journey, scan) {
           await button(trigger).first().click();
           const dialog = role('dialog', title);
           await dialog.waitFor();
+          if (title === 'Add funding sources') {
+            await dialog.getByRole('checkbox', { name: /Include all sources for Rainbow Soil/ }).waitFor();
+            await dialog.getByLabel(/^1 person tied to Rainbow Soil/).waitFor();
+          }
           await scan('Projection editor: ' + await dialog.getByRole('heading').first().innerText());
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }

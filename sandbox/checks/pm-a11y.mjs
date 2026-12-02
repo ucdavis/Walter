@@ -30,7 +30,10 @@ try {
   });
   page.on('response', response => {
     const url = new URL(response.url());
-    if (url.origin === new URL(baseURL).origin && response.status() >= 500) {
+    if (url.origin !== new URL(baseURL).origin) return;
+    const apiFailure = currentJourney !== 'Sign-in' && url.pathname.startsWith('/api/') &&
+      ['fetch', 'xhr'].includes(response.request().resourceType()) && response.status() >= 400;
+    if (apiFailure || response.status() >= 500) {
       report.errors.push({ journey: currentJourney, url: response.url(), message: 'HTTP ' + response.status() });
     }
   });

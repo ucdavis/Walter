@@ -58,12 +58,14 @@ try {
   assert.equal(denied.status(), 403);
   await checkProjection(page, { inspectSaved: () => inspectPage('Ada’s saved projection') });
 
+  await page.goto('/login');
   await signIn(page, /Pat Demo/, 'DEMO000002');
   await page.goto('/principalInvestigators/DEMO000002');
   await page.getByRole('link', { name: /Ada Example/ }).first().waitFor();
   await page.getByRole('link', { name: /Robin Fiction/ }).first().waitFor();
   await inspectPage('Pat’s two principal investigators');
 
+  await page.goto('/login');
   await signIn(page, /Taylor Sample/, 'DEMO000101');
   await page.getByRole('navigation').first().waitFor();
   await page.keyboard.press('Control+k');
