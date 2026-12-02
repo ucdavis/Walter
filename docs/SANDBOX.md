@@ -28,7 +28,7 @@ npm run a11y
 
 `npm run a11y` opens Chromium, signs in as Pat Demo and runs axe against the local chooser and named PM states. Set `SANDBOX_URL` if the sandbox uses a different URL. The scan visits both investigators and all four seeded projects, including internal task details, costs, burndown, reconciliation, search results, alerts and narrow-screen navigation. It opens editors, creates a temporary projection for Ada, reads it back as Pat and deletes the plan it created. Use a seeded sandbox for this run.
 
-Open `sandbox/checks/a11y-results/summary.md` for the findings by rule and a state-by-state summary. `results.json` records each state's URL, viewport, selectors, HTML, axe explanation, rule tags and help link. The reports include items where axe needs human judgment. Repeated occurrences can come from one shared component. A new run replaces both files. Run `npm run --silent a11y > axe-results.json` to capture the same JSON on stdout. The earlier six-state, multi-role axe smoke check is available as `npm run a11y:smoke`.
+Open `sandbox/checks/a11y-results/summary.md` for the findings by rule and a state-by-state summary. `results.json` records each state's URL, viewport, selectors, HTML, axe explanation, rule tags and help link. The reports include items where axe needs human judgment. Repeated occurrences can come from one shared component. A new run replaces both files. Set `A11Y_OUTPUT_DIR` to keep reports in another directory. Run `npm run --silent a11y > axe-results.json` to capture the same JSON on stdout. The earlier six-state, multi-role axe smoke check is available as `npm run a11y:smoke`.
 
 | Exit code | Meaning |
 | --- | --- |
