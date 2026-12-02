@@ -74,7 +74,7 @@ You might also want to set the publisher domain to ucdavis.edu and fill in the o
 
 Outside Sandbox, configure `AppConfiguration__Endpoint` to connect to Azure App Configuration. For local development, authorize Azure CLI with `az login` using an account with access to the store. Leave the endpoint unset to use local feature settings. Sandbox always uses local feature settings.
 
-Flags refresh every ten minutes while the app receives requests. Active browser tabs check for updates every two minutes.
+The app checks Azure for flag updates every ten minutes while it receives requests. With local settings, restart the app to pick up changes. Active browser tabs check for updates every two minutes.
 
 Missing flags are off. Connection failures prevent startup; failures after startup retain cached values.
 
@@ -108,11 +108,11 @@ The health check endpoint (`/health`) is configured to return the status of the 
 
 ## Logging and Monitoring
 
-Walter sends backend logs, traces, and metrics to Elastic with OpenTelemetry, and it can also send frontend browser performance data to Elastic APM with Real User Monitoring (RUM).
+Outside Sandbox, Walter uses OpenTelemetry to send backend logs, traces, and metrics to Elastic. The frontend can also send browser performance data to Elastic APM with Real User Monitoring (RUM).
 
 ### Backend OpenTelemetry
 
-The backend telemetry setup lives in `server/Helpers/TelemetryHelper.cs`.
+Sandbox uses the default ASP.NET Core logging providers. In other environments, `server/Helpers/TelemetryHelper.cs` configures backend telemetry.
 
 - Logs are written to JSON console output and also exported over OTLP.
 - Traces and metrics include ASP.NET Core requests, outgoing HTTP calls, and SQL client activity.
