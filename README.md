@@ -13,7 +13,7 @@ docker compose -f compose.sandbox.yml up --build --wait
 Open [Walter's local login](http://localhost:5280/login) and choose a demo PI, project manager, or report viewer. See the [sandbox guide](docs/SANDBOX.md) for sample reports and how to reset the data.
 
 From `sandbox/checks`, run `npm run a11y` to check project manager workflows with Playwright and axe against WCAG 2.1 A and AA rules.
-See the [accessibility guide](docs/SANDBOX.md#project-manager-accessibility-scan) for setup, findings, and manual checks.
+For setup, reports, and manual checks, see the [sandbox guide](docs/SANDBOX.md#browser-checks).
 
 ## Overview
 

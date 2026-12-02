@@ -14,7 +14,7 @@ const report = {
   tags, persona: 'Pat Demo (ProjectManager)', axeVersion: require('axe-core/package.json').version,
   states: [], errors: [],
 };
-const outputDir = process.env.A11Y_OUTPUT_DIR || fileURLToPath(new URL('./a11y-results/', import.meta.url));
+const outputDir = fileURLToPath(new URL('./a11y-results/', import.meta.url));
 const linkedPaths = new Set();
 const normalizePath = path => path.replace(/\/$/, '') || '/';
 let browser;

@@ -14,7 +14,7 @@ ASP.NET serves the built frontend and API on the same origin. A single SQL Serve
 
 A browser on the host can use `http://localhost:5280`. For a browser in another container, share the app's network namespace (`network_mode: service:app` in Compose) and use `http://localhost:8080`. Both loopback URLs support the browser's UUID API for projection editing. Wait for `/health` before opening a page. It checks the app database and looks up a known fixture in the datamart.
 
-The optional smoke check signs in through the chooser, opens a project, saves and reloads a projection, checks role restrictions, and reads the SQL-backed reports. It deletes the plan it created. Run these commands from the repository root.
+The optional smoke check signs in through the chooser, opens a project, saves and reloads a projection, checks role restrictions, and reads the SQL-backed reports. It deletes the plan it created. To run the smoke check and the PM accessibility scan, start in the repository root.
 
 ```sh
 cd sandbox/checks
@@ -28,17 +28,19 @@ npm run a11y
 
 `npm run a11y` opens Chromium, signs in as Pat Demo and runs axe against the local chooser and named PM states. Set `SANDBOX_URL` if the sandbox uses a different URL. The scan visits both investigators and all four seeded projects, including internal task details, costs, burndown, reconciliation, search results, alerts and narrow-screen navigation. It opens editors, creates a temporary projection for Ada, reads it back as Pat and deletes the plan it created. Use a seeded sandbox for this run.
 
-Open `sandbox/checks/a11y-results/summary.md` for the findings by rule and a state-by-state summary. `results.json` records each state's URL, viewport, selectors, HTML, axe explanation, rule tags and help link. The reports include items where axe needs human judgment. Repeated occurrences can come from one shared component. A new run replaces both files. Use `A11Y_OUTPUT_DIR` to keep separate runs, or `npm run --silent a11y > axe-results.json` for JSON on stdout. The earlier six-state, multi-role axe smoke check is available as `npm run a11y:smoke`.
+Open `sandbox/checks/a11y-results/summary.md` for the findings by rule and a state-by-state summary. `results.json` records each state's URL, viewport, selectors, HTML, axe explanation, rule tags and help link. The reports include items where axe needs human judgment. Repeated occurrences can come from one shared component. A new run replaces both files. Run `npm run --silent a11y > axe-results.json` to capture the same JSON on stdout. The earlier six-state, multi-role axe smoke check is available as `npm run a11y:smoke`.
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | All scripted journeys finished and axe found no violations of the selected rules. Review items may remain. |
-| 1 | Axe found at least one violation. |
-| 2 | A journey, axe rule, scanner setup, or report write failed. An interrupted journey may omit later states. A failed rule stays in that state's manual-review items. Redirected JSON includes the error even if the report directory cannot be written. |
+| 0 | All journeys finished without scan errors or axe violations. Manual review items may remain. |
+| 1 | Axe found violations and the scan finished without errors. |
+| 2 | The scanner recorded an error, even if axe also found violations. See `errors` in the JSON report. |
+
+Setup failures, interrupted journeys, axe rule exceptions and report write failures count as scan errors. The scanner also records uncaught page errors and same-origin HTTP 5xx responses. After sign-in, it also records HTTP 4xx responses to same-origin fetch or XHR requests under `/api/`. An interrupted journey may omit later states. A failed rule stays in that state's manual-review items. Redirected JSON includes the error even if the report directory cannot be written.
 
 ### Adding coverage
 
-Add a named state in [pm-states.mjs](../sandbox/checks/pm-states.mjs). Use `visit` for a page, with a locator for its loaded content. For example, project costs waits for a seeded transaction link. In an interaction, open the control, wait for the visible result and call `scan` while it is still open. Keep dependent steps together. Each independent journey can still run if another fails.
+Add PM pages in [pm-states.mjs](../sandbox/checks/pm-states.mjs). Use `visit` with a name, path and locator for the loaded content. For example, project costs waits for a seeded transaction link. For an interaction, open the control, wait for the visible result and call `scan` while it is still open. The projection setup wizard is shared with the smoke check. Add its named states with `checkpoint` in [journeys.mjs](../sandbox/checks/journeys.mjs). Keep dependent steps together. Each independent journey can still run if another fails.
 
 The report lists visible same-origin link paths that had no scanned destination. Use that list to spot new pages. Routes with different query parameters share a path, so a new filter, chart tab or modal still needs an explicit state. The suite covers the sandbox's enabled PM workflows. Admin and report-viewer workflows, developer examples, external destinations, campus sign-in and production-only feature configurations require separate scopes.
 
