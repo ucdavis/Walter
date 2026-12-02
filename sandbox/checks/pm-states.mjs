@@ -27,6 +27,7 @@ export async function scanPmStates(page, journey, scan) {
     await page.keyboard.press('Control+k');
     const search = page.getByPlaceholder('Search projects, people, reports...');
     await role('option', /Ada Example/).first().waitFor();
+    await role('option', /My Personnel Report/).waitFor();
     await scan('Search opened');
     await search.fill('Sky Garden');
     await role('option', /Sky Garden/).first().waitFor();

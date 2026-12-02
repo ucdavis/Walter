@@ -71,8 +71,7 @@ try {
   await page.goto('/login');
   await page.getByRole('button', { name: /Pat Demo/ }).waitFor();
   await scan('Local sign-in chooser');
-  await signIn(page, /Pat Demo/, 'DEMO000002');
-  const me = await (await page.request.get('/api/user/me')).json();
+  const me = await signIn(page, /Pat Demo/, 'DEMO000002');
   assert.ok(me.roles.includes('ProjectManager'));
   await scanPmStates(page, journey, scan);
 } catch (error) {

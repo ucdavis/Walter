@@ -7,7 +7,9 @@ export async function signIn(page, name, iamId) {
   await page.waitForURL(url => url.pathname === '/');
   const response = await page.request.get('/api/user/me');
   assert.equal(response.status(), 200);
-  assert.equal((await response.json()).iamId, iamId);
+  const user = await response.json();
+  assert.equal(user.iamId, iamId);
+  return user;
 }
 
 export async function checkProjection(page, { checkpoint = async () => {}, inspectSaved }) {
