@@ -4,7 +4,7 @@ import { ProjectPortfolioLayout } from '@/components/project/ProjectPortfolioLay
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
-import { formatDate, isAwardExpired } from '@/lib/date.ts';
+import { isAwardExpired, parseProjectDate } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
 import { meQueryOptions } from '@/queries/user.ts';
@@ -23,6 +23,7 @@ import {
   type ErrorComponentProps,
   Link,
 } from '@tanstack/react-router';
+import { format } from 'date-fns';
 
 interface ProjectCostsSearch {
   category?: string;
@@ -97,6 +98,10 @@ function RouteComponent() {
     );
   }
 
+  const awardEndDate = parseProjectDate(summary.awardEndDate);
+  const formattedAwardEndDate = awardEndDate
+    ? format(awardEndDate, 'MM/dd/yyyy')
+    : '—';
   const burndownAvailable =
     !summary.isInternal &&
     featureFlags.burndownEnabled &&
@@ -137,7 +142,7 @@ function RouteComponent() {
               <AlertCard
                 alert={{
                   id: `award-end-date-${summary.projectNumber}`,
-                  message: `Award End Date: ${formatDate(summary.awardEndDate)}`,
+                  message: `Award End Date: ${formattedAwardEndDate}`,
                   severity: summary.isInternal ? 'accent' : 'info',
                   type: 'ending-soon',
                 }}
