@@ -50,7 +50,7 @@ try {
         needsReview: findings(result.incomplete),
       };
     }, tags);
-    const links = await page.getByRole('link').evaluateAll(links => links
+    const links = await page.locator('a[href]:visible').evaluateAll(links => links
       .filter(link => link.origin === location.origin)
       .map(link => link.pathname));
     for (const path of links) linkedPaths.add(normalizePath(path));
@@ -81,8 +81,12 @@ try {
   await browser?.close();
   const visited = new Set(report.states.map(state => normalizePath(new URL(state.url).pathname)));
   report.unvisitedPaths = [...linkedPaths].filter(path => !visited.has(path)).sort();
-  await writeReport(report, outputDir);
-  console.error('Reports written to ' + outputDir);
+  try {
+    await writeReport(report, outputDir);
+    console.error('Reports written to ' + outputDir);
+  } catch (error) {
+    report.errors.push({ journey: 'Write reports', message: error.message });
+  }
   for (const error of report.errors) console.error(error.journey + ': ' + error.message);
   if (!process.stdout.isTTY) console.log(JSON.stringify(report, null, 2));
 }

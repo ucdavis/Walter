@@ -41,10 +41,10 @@ export async function scanPmStates(page, journey, scan) {
     await scan('Expanded investigators table');
   });
   await visit('Named manager investigator list', '/principalInvestigators/DEMO000002', piList);
-  await visit('Ada portfolio', ada, heading('Internal Projects'));
-  await visit('Robin portfolio', robin, heading("Professor Robin Fiction's Dashboard"));
-  await visit('Moon Orchard project', robin + '/SP0DEMO103', heading('Moon Orchard Demonstration Research'));
-  await visit('Rainbow Soil project', ada + '/SP0DEMO102', heading('Rainbow Soil Demonstration Study'));
+  await visit('Ada portfolio', ada, button(/Morgan Makebelieve/));
+  await visit('Robin portfolio', robin, button(/Casey Placeholder/));
+  await visit('Moon Orchard project', robin + '/SP0DEMO103', button(/Casey Placeholder/));
+  await visit('Rainbow Soil project', ada + '/SP0DEMO102', button(/Taylor Sample/));
   await visit('Sky Garden project', sky, button(/Taylor Sample/), async () => {
     await button('Graph View').click();
     await button('Table View').waitFor();
@@ -53,11 +53,23 @@ export async function scanPmStates(page, journey, scan) {
     await button('Collapse all').waitFor();
     await scan('Project chart, personnel and award details expanded');
   });
-  await visit('Internal project', internal, link(/View expenditure categories for task/), async () => {
+  await visit('Internal project', internal, button(/Morgan Makebelieve/), async () => {
     await link(/View expenditure categories for task/).click();
     await heading('Expenditure Category Breakdown').waitFor();
     await role('combobox', /Task/).waitFor();
     await scan('Internal task expenditure breakdown');
+  });
+  await journey('Reconciliation', async () => {
+    await page.goto(internal);
+    await page.getByRole('alert').filter({ hasText: 'GL/PPM is Balanced' }).click();
+    const project = page.getByText('Project FPDEMO0104', { exact: true });
+    await project.waitFor();
+    await link('Details').waitFor();
+    await scan('Reconciliation');
+    await link('Details').click();
+    await heading(/^PPM Tasks \([1-9]/).waitFor();
+    await project.waitFor();
+    await scan('Reconciliation detail');
   });
   await visit('Project costs', '/projectcosts/DEMO000001/SP0DEMO101', link(/900000 Open/), async () => {
     await button('From Any start date').click();
@@ -79,18 +91,19 @@ export async function scanPmStates(page, journey, scan) {
     await visit(project + ' costs', '/projectcosts/' + path, link(/Open in Aggie Enterprise/).first());
     if (sponsored) await visit(project + ' burndown', '/projectburndown/' + path, heading('All Expenses'));
   }
-  await visit('Reconciliation', '/reports/reconciliation/SP0DEMO101', link('Details'), async () => {
-    await link('Details').click();
-    await heading(/^PPM Tasks \([1-9]/).waitFor();
-    await scan('Reconciliation detail');
-  });
-
   await visit('Projection investigator chooser', '/projections', piList);
   await visit('Robin projection list', '/projections/DEMO000003', button('New plan'));
   await visit('Ada projection list', '/projections/DEMO000001', button('New plan'));
   await journey('Create and inspect a projection for Ada', () => checkProjection(page, {
     checkpoint: scan,
-    inspectSaved: async () => {
+    inspectSaved: async saved => {
+      await page.goto('/projections/DEMO000001');
+      const card = role('article', saved.name);
+      await card.getByText('Ending balance', { exact: true }).waitFor();
+      await scan('Ada projection list with saved plan');
+      await card.getByRole('link', { name: 'Open plan ' + saved.name, exact: true }).click();
+      await page.waitForURL(url => url.pathname === '/projections/DEMO000001/' + saved.id);
+      await heading(saved.name).waitFor();
       await scan('Saved projection overview');
       await button('Edit plan details').click();
       const editor = role('dialog', 'Edit plan details');
@@ -103,9 +116,14 @@ export async function scanPmStates(page, journey, scan) {
       await confirmation.getByRole('button', { name: 'Cancel' }).click();
       await editor.getByRole('button', { name: 'Cancel' }).click();
       const nav = role('navigation', 'Plan sections');
-      for (const name of ['Funding', 'Staffing', 'Expenses', 'Plan changes']) {
+      for (const [name, ready] of [
+        ['Funding', button('Add funding source')],
+        ['Staffing', button(/Edit allocations/).first()],
+        ['Expenses', button('Change history window')],
+        ['Plan changes', heading('No changes from captured inputs')],
+      ]) {
         await nav.getByRole('button', { name, exact: true }).click();
-        await nav.getByRole('button', { name, exact: true, current: 'page' }).waitFor();
+        await ready.waitFor();
         await scan('Saved projection: ' + name);
         const dialogs = {
           Funding: [['Add funding source', 'Add funding sources'], ['Add planned source', 'Add planned funding']],
@@ -132,7 +150,7 @@ export async function scanPmStates(page, journey, scan) {
   await journey('Narrow screen navigation', async () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(sky);
-    await heading('Sky Garden Demonstration Research').waitFor();
+    await button(/Taylor Sample/).waitFor();
     await scan('Project at 320 CSS pixels');
     await button('Toggle menu').click();
     await link('Principal Investigators').waitFor();

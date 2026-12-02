@@ -54,7 +54,7 @@ export async function checkProjection(page, { checkpoint = async () => {}, inspe
     assert.equal(reloaded.status(), 200);
     const plan = await reloaded.json();
     assert.deepEqual(plan.content.fundingSources.map(source => source.projectNumber), ['SP0DEMO101']);
-    await inspectSaved();
+    await inspectSaved(saved);
   } finally {
     // Remove only this run's new plan, using Walter's normal concurrency check.
     const deleted = await page.request.delete('/api/projections/' + saved.id, {
