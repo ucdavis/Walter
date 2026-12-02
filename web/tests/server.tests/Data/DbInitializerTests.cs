@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Server.Tests;
 using server.core.Data;
 using server.core.Domain;
-using System.Reflection;
 
 namespace server.tests.Data;
 
@@ -16,8 +15,8 @@ public sealed class DbInitializerTests
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
         var initializer = new DbInitializer(ctx, NullLogger<DbInitializer>.Instance);
 
-        await InvokeSeedAsync(initializer, "SeedDevelopmentAsync");
-        await InvokeSeedAsync(initializer, "SeedDevelopmentAsync");
+        await initializer.SeedAsync(includeDevSeed: true, includeDemoLogins: true);
+        await initializer.SeedAsync(includeDevSeed: true, includeDemoLogins: true);
 
         var seededUser = await ctx.Users
             .SingleAsync(u => u.Id == DevelopmentSeedData.AccrualViewerUserId);
@@ -59,8 +58,8 @@ public sealed class DbInitializerTests
         permissions[0].RoleId.Should().Be(accrualViewerRoleId);
         permissions[0].DeptCode.Should().BeNull();
 
-        ctx.Users.Count().Should().Be(1);
-        ctx.Permissions.Count().Should().Be(1);
+        ctx.Users.Count().Should().Be(4);
+        ctx.Permissions.Count().Should().Be(5);
     }
 
     [Fact]
@@ -69,21 +68,29 @@ public sealed class DbInitializerTests
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
         var initializer = new DbInitializer(ctx, NullLogger<DbInitializer>.Instance);
 
-        await InvokeSeedAsync(initializer, "SeedProductionSafeAsync");
+        await initializer.SeedAsync(includeDevSeed: false, includeDemoLogins: false);
 
         ctx.Users.Should().BeEmpty();
         ctx.Permissions.Should().BeEmpty();
         ctx.Roles.Select(r => r.Name).Should().Contain(Role.Names.AccrualViewer);
     }
 
-    private static async Task InvokeSeedAsync(DbInitializer initializer, string methodName)
+    [Fact]
+    public async Task Sandbox_preserves_persona_ownership_and_existing_permissions_on_reseed()
     {
-        var method = typeof(DbInitializer).GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
-        method.Should().NotBeNull();
+        using var db = TestDbContextFactory.CreateInMemory();
+        var initializer = new DbInitializer(db, NullLogger<DbInitializer>.Instance);
+        await initializer.SeedAsync(includeDevSeed: false, includeDemoLogins: true);
 
-        var result = method!.Invoke(initializer, [CancellationToken.None]);
-        result.Should().BeAssignableTo<Task>();
+        var manager = await db.Roles.SingleAsync(r => r.Name == Role.Names.Manager);
+        db.Permissions.Add(new Permission { UserId = DemoLogin.Pi.UserId, RoleId = manager.Id });
+        await db.SaveChangesAsync();
+        await initializer.SeedAsync(includeDevSeed: false, includeDemoLogins: true);
+        db.Users.Select(u => u.Id).Should().BeEquivalentTo(DemoLogin.All.Select(d => d.UserId));
 
-        await (Task)result!;
+        var viewerRoles = await db.Permissions.Where(p => p.UserId == DemoLogin.Viewer.UserId)
+            .Select(p => p.Role!.Name).ToListAsync();
+        viewerRoles.Should().BeEquivalentTo([Role.Names.FinancialViewer, Role.Names.AccrualViewer, Role.Names.DepartmentViewer]);
+        (await db.Permissions.CountAsync()).Should().Be(5);
     }
 }

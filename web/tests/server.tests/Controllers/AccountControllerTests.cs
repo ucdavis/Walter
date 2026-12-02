@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Identity.Web;
+using Microsoft.Extensions.Options;
+using server.Helpers;
 using Server.Controllers;
 using Server.Tests;
 using server.core.Data;
@@ -34,6 +36,7 @@ public sealed class AccountControllerTests
         content.Content.Should().Contain("Login as PM (kkolson@ucdavis.edu)");
         content.Content.Should().Contain("Login as Accrual Viewer (local dev)");
         content.Content.Should().Contain("Login as self (Entra)");
+        content.Content.Should().Contain("<h2>Demo</h2>");
     }
 
     [Fact]
@@ -116,18 +119,82 @@ public sealed class AccountControllerTests
         challenge.AuthenticationSchemes.Should().Contain(OpenIdConnectDefaults.AuthenticationScheme);
     }
 
-    private static AccountController CreateController(AppDbContext ctx, IPAddress remoteIp)
+    [Fact]
+    public async Task Sandbox_chooser_offers_only_demo_forms_to_bridge_clients()
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var controller = CreateController(ctx, IPAddress.Parse("172.18.0.8"), "Sandbox");
+        var result = await controller.Login("/projects", null);
+        var html = result.Should().BeOfType<ContentResult>().Which.Content!;
+        html.Should().Contain("__RequestVerificationToken").And.Contain("method=\"post\"");
+        foreach (var demo in DemoLogin.All) html.Should().Contain(demo.Name);
+        html.Should().NotContain("as=self").And.NotContain("as=pi");
+        (await controller.Login("/", "self")).Should().BeOfType<ContentResult>();
+        (await controller.Login("/", "demo-pi")).Should().BeOfType<ContentResult>();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Development_hides_and_rejects_demo_when_the_portfolio_reader_cannot_serve_it(bool demo, bool graph)
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        var controller = CreateController(db, IPAddress.Loopback, demoDataEnabled: demo, useGraphQl: graph);
+        var page = (ContentResult)await controller.Login("/", null);
+        page.Content.Should().Contain("as=self").And.Contain("as=accrual").And.NotContain("demo-pi");
+        (await controller.DemoSignIn("/", "demo-pi")).Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task Sandbox_cookie_uses_persisted_owner_and_current_permissions()
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        var demo = DemoLogin.Viewer;
+        db.Users.Add(new User
+        {
+            Id = demo.UserId, Kerberos = demo.Kerberos, Email = demo.Email, IamId = demo.IamId,
+            EmployeeId = demo.EmployeeId, DisplayName = demo.Name,
+            Permissions = [new Permission { Role = new Role { Name = Role.Names.AccrualViewer } }]
+        });
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db, IPAddress.Parse("172.18.0.8"), "Sandbox");
+        var result = await controller.DemoSignIn("/reports", demo.Option);
+        result.Should().BeOfType<RedirectResult>().Which.Url.Should().Be("/reports");
+        var auth = (FakeAuthenticationService)controller.HttpContext.RequestServices.GetRequiredService<IAuthenticationService>();
+        var principal = auth.SignedInPrincipal!;
+        principal.FindFirst(ClaimConstants.ObjectId)!.Value.Should().Be(demo.UserId.ToString());
+        principal.FindFirst("ucdPersonIAMID")!.Value.Should().Be(demo.IamId);
+        principal.FindAll(ClaimTypes.Role).Select(c => c.Value).Should().BeEquivalentTo([Role.Names.AccrualViewer]);
+    }
+
+    [Theory]
+    [InlineData("Production", "127.0.0.1")]
+    [InlineData("Test", "127.0.0.1")]
+    [InlineData("Development", "172.18.0.8")]
+    public async Task Demo_sign_in_requires_sandbox_or_loopback_development(string environment, string remote)
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var controller = CreateController(ctx, IPAddress.Parse(remote), environment);
+        (await controller.DemoSignIn("/", "demo-pi")).Should().BeOfType<NotFoundResult>();
+    }
+
+    private static AccountController CreateController(AppDbContext ctx, IPAddress remoteIp, string environment = "Development",
+        bool demoDataEnabled = true, bool useGraphQl = false)
     {
         var auth = new FakeAuthenticationService();
 
         var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAntiforgery();
         services.AddSingleton<IAuthenticationService>(auth);
         var sp = services.BuildServiceProvider();
 
         var httpContext = new DefaultHttpContext { RequestServices = sp };
         httpContext.Connection.RemoteIpAddress = remoteIp;
 
-        return new AccountController(new FakeWebHostEnvironment(), ctx)
+        return new AccountController(new FakeWebHostEnvironment { EnvironmentName = environment }, ctx,
+            Options.Create(new FeatureFlagOptions { DemoDataEnabled = demoDataEnabled, UseGraphQLAPI = useGraphQl }))
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
@@ -184,13 +251,16 @@ public sealed class AccountControllerTests
         var auth = new FakeAuthenticationService();
 
         var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAntiforgery();
         services.AddSingleton<IAuthenticationService>(auth);
         var sp = services.BuildServiceProvider();
 
         var httpContext = new DefaultHttpContext { RequestServices = sp };
         httpContext.Connection.RemoteIpAddress = remoteIp;
 
-        var controller = new AccountController(new FakeWebHostEnvironment(), ctx)
+        var controller = new AccountController(new FakeWebHostEnvironment(), ctx,
+            Options.Create(new FeatureFlagOptions { DemoDataEnabled = true, UseGraphQLAPI = false }))
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };

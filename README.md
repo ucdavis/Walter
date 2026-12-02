@@ -2,6 +2,16 @@
 
 Warehouse Analytics and Ledger Tools for Enterprise Reporting
 
+## Run the sandbox
+
+Run this command from the repository root.
+
+```sh
+docker compose -f compose.sandbox.yml up --build --wait
+```
+
+Open [Walter's local login](http://localhost:5280/login) and choose a demo PI, project manager, or report viewer. See the [sandbox guide](docs/SANDBOX.md) for sample reports, browser accessibility checks, and how to reset the data.
+
 ## Overview
 
 Walter includes:

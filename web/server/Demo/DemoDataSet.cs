@@ -1,4 +1,5 @@
 using System.Globalization;
+using server.core.Data;
 using server.core.Models;
 using server.Helpers;
 
@@ -7,10 +8,10 @@ namespace Server.Demo;
 /// <summary>Invented people, projects, and reports for demos, created in memory.</summary>
 public static class DemoDataSet
 {
-    public const string PiIamId = "DEMO000001";
-    public const string PiEmployeeId = "DEMO0001";
-    public const string PmIamId = "DEMO000002";
-    public const string PmEmployeeId = "DEMO0002";
+    public static string PiIamId => DemoLogin.Pi.IamId;
+    public static string PiEmployeeId => DemoLogin.Pi.EmployeeId;
+    public static string PmIamId => DemoLogin.Pm.IamId;
+    public static string PmEmployeeId => DemoLogin.Pm.EmployeeId;
     private const string SecondPiEmployeeId = "DEMO0003";
     internal const string SalaryCategory = "01 - Salaries and Wages";
     internal const string BenefitsCategory = "02 - Fringe Benefits";
@@ -18,13 +19,18 @@ public static class DemoDataSet
 
     internal static SearchablePersonRecord[] CreatePeople() =>
     [
-        new() { IamId = PiIamId, EmployeeId = PiEmployeeId, Name = "Professor Ada Example", Email = "ada.example@example.invalid" },
-        new() { IamId = PmIamId, EmployeeId = PmEmployeeId, Name = "Pat Demo", Email = "pat.demo@example.invalid" },
+        Person(DemoLogin.Pi),
+        Person(DemoLogin.Pm),
         new() { IamId = "DEMO000003", EmployeeId = SecondPiEmployeeId, Name = "Professor Robin Fiction", Email = "robin.fiction@example.invalid" },
-        new() { IamId = "DEMO000101", EmployeeId = "DEMO0101", Name = "Taylor Sample", Email = "taylor.sample@example.invalid" },
+        Person(DemoLogin.Viewer),
         new() { IamId = "DEMO000102", EmployeeId = "DEMO0102", Name = "Casey Placeholder", Email = "casey.placeholder@example.invalid" },
         new() { IamId = "DEMO000103", EmployeeId = "DEMO0103", Name = "Morgan Makebelieve", Email = "morgan.makebelieve@example.invalid" },
     ];
+
+    private static SearchablePersonRecord Person(DemoLogin login) => new()
+    {
+        IamId = login.IamId, EmployeeId = login.EmployeeId, Name = login.Name, Email = login.Email
+    };
 
     /// <summary>True for the demo project numbers, which do not all carry the DEMO prefix.</summary>
     internal static bool IsProjectNumber(string id) =>

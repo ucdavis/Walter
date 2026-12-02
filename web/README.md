@@ -198,8 +198,11 @@ When running locally in **Development** on **loopback** (`127.0.0.1` / `::1`), `
 - **Login as PI**: signs in as `esspang@ucdavis.edu` (must already exist in the local DB)
 - **Login as PM**: signs in as `kkolson@ucdavis.edu` (must already exist in the local DB)
 - **Login as self**: uses the normal Entra (OIDC) auth flow
+- **Login as Accrual Viewer**: uses the local development accrual viewer
 
-Outside of local dev, `/login` behaves like the normal auth entrypoint (OIDC challenge).
+When demo data is enabled, the chooser also has a **Demo** section. Ada opens her own PI portfolio. Pat manages Ada and Robin Fiction. Taylor can search across people and projects and view the accrual and department balance reports.
+
+The [Docker sandbox](../docs/SANDBOX.md) serves the demo choices on its private network. Deployed environments use the normal Entra sign-in flow.
 
 ### Demo data
 
@@ -210,9 +213,9 @@ Open the demo PI at `/projects/DEMO000001`; the project, burndown, project costs
 The demo project manager's page is `/principalInvestigators/DEMO000002`, which lists both demo PIs.
 
 - Any id starting with `DEMO` is answered from memory; every other id goes to the datamart as usual.
-- Authorization is unchanged, so the viewer needs Financial Viewer or Admin. The PI and PM dev logins get a 403.
+- Portfolio access uses normal ownership, project membership, and role checks. The demo PI and PM accounts match the fictional project team.
 - Requires `FeatureFlags:UseGraphQLAPI` to be `false` (the Development default), because AE rejects demo ids.
-- The demo PI does not appear in search, and accruals and department balances are not covered.
+- Global search, projection pickers, accruals, and department balances read the configured datamart. The Docker sandbox seeds those tables for the demo accounts.
 - Projections saved for the demo PI are real rows in the app database and are shared by everyone who opens it.
 
 ## Testing

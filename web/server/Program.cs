@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Mjml.Net;
 using Razor.Templating.Core;
 using server.core.Data;
@@ -14,21 +14,29 @@ using server.core.Services;
 using server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var sandbox = builder.Environment.IsEnvironment("Sandbox");
 
 // setup configuration sources (last one wins)
 builder.Configuration
     .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
-    .AddEnvFile(".env", optional: true) // secrets stored here
-    .AddEnvFile($".env.{builder.Environment.EnvironmentName}", optional: true) // env-specific secrets
-    .AddEnvironmentVariables(); // OS env vars override everything
+    .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
+// Sandbox containers must never inherit developer credentials from a mounted checkout.
+if (!sandbox)
+{
+    builder.Configuration.AddEnvFile(".env", optional: true)
+        .AddEnvFile($".env.{builder.Environment.EnvironmentName}", optional: true);
+}
+builder.Configuration.AddEnvironmentVariables(); // OS env vars override everything
 
 var useAzureFeatureFlags = builder.Services.AddWalterFeatureManagement(
     builder.Configuration, builder.Environment.EnvironmentName);
 
 // setup logging and telemetry
-TelemetryHelper.ConfigureLogging(builder.Logging);
-TelemetryHelper.ConfigureOpenTelemetry(builder.Services, builder.Environment);
+if (!sandbox)
+{
+    TelemetryHelper.ConfigureLogging(builder.Logging);
+    TelemetryHelper.ConfigureOpenTelemetry(builder.Services, builder.Environment);
+}
 
 // handy for getting true client IP
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -49,8 +57,10 @@ if (string.IsNullOrWhiteSpace(conn))
     throw new InvalidOperationException(message);
 }
 
-// Add auth config (entra)
-builder.Services.AddAuthenticationServices(builder.Configuration, conn);
+if (sandbox)
+    builder.Services.AddSandboxAuthentication(builder.Configuration["Auth:LocalCookieSuffix"]);
+else
+    builder.Services.AddAuthenticationServices(builder.Configuration, conn);
 
 // add authorization
 builder.Services.AddAuthorizationPolicies();
@@ -71,7 +81,7 @@ builder.Services.Configure<DatamartOptions>(options =>
         ?? DatamartOptions.UCPathDWHSource;
 });
 
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews();
 
 // add response caching for pages that opt-in
 // https://learn.microsoft.com/en-us/aspnet/core/performance/caching/middleware?view=aspnetcore-9.0
@@ -80,7 +90,7 @@ builder.Services.AddResponseCaching();
 // add singleton services here
 builder.Services.AddSingleton<IFinancialApiService, FinancialApiService>();
 builder.Services.AddSingleton<DatamartService>();
-if (builder.Configuration.GetValue<bool>("FeatureFlags:DemoDataEnabled"))
+if (sandbox || builder.Configuration.GetValue<bool>("FeatureFlags:DemoDataEnabled"))
 {
     builder.Services.AddDemoData();
 }
@@ -97,9 +107,18 @@ builder.Services.AddScoped<ProjectionSeeder>();
 // add scoped services here
 builder.Services.AddScoped<IDbInitializer, DbInitializer>();
 builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IEntraUserAttributeService, EntraUserAttributeService>();
-builder.Services.AddScoped<IGraphService, GraphService>();
-builder.Services.AddHttpClient<IIdentityService, IdentityService>();
+if (sandbox)
+{
+    builder.Services.AddScoped<IGraphService, SandboxDirectory>();
+    builder.Services.AddScoped<IEntraUserAttributeService, SandboxDirectory>();
+    builder.Services.AddScoped<IIdentityService, SandboxDirectory>();
+}
+else
+{
+    builder.Services.AddScoped<IEntraUserAttributeService, EntraUserAttributeService>();
+    builder.Services.AddScoped<IGraphService, GraphService>();
+    builder.Services.AddHttpClient<IIdentityService, IdentityService>();
+}
 builder.Services.AddScoped<IUserProfileOrchestrator, UserProfileOrchestrator>();
 builder.Services.AddSingleton<MjmlRenderer>();
 builder.Services.AddRazorTemplating();
@@ -109,9 +128,10 @@ builder.Services.AddScoped<IOutboundMessageRenderer, AccrualOutboundMessageRende
 
 builder.Services.AddDbContextPool<AppDbContext>(o => o.UseSqlServer(conn, opt => opt.MigrationsAssembly("server.core")));
 
-builder.Services
-    .AddHealthChecks()
+var healthChecks = builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>();
+if (sandbox)
+    healthChecks.AddCheck<SandboxDatamartHealthCheck>("sandbox-datamart");
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
@@ -121,8 +141,10 @@ builder.Services.AddSwaggerGen();
 var keysPath = Path.Combine(builder.Environment.ContentRootPath, "..", ".aspnet", "DataProtection-Keys");
 Directory.CreateDirectory(keysPath);
 
-builder.Services.AddDataProtection()
+var dataProtection = builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+if (sandbox)
+    dataProtection.SetApplicationName($"Walter.Sandbox.{builder.Configuration["Auth:LocalCookieSuffix"] ?? "local"}");
 
 var app = builder.Build();
 
@@ -130,8 +152,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var init = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
-    var env = scope.ServiceProvider.GetRequiredService<IHostEnvironment>();
-    await init.InitializeAsync(env.IsDevelopment());
+    var development = app.Environment.IsDevelopment();
+    var flags = scope.ServiceProvider.GetRequiredService<IOptions<FeatureFlagOptions>>().Value;
+    await init.InitializeAsync(development, includeDemoLogins: (development || sandbox) && flags.SupportsDemoLogins);
 }
 
 app.UseForwardedHeaders();
@@ -186,9 +209,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-else
+else if (!sandbox)
 {
-    // only use HTTPS redirection in non-development environments
     app.UseHttpsRedirection();
 }
 
@@ -206,12 +228,15 @@ app.MapControllers();
 var healthEndpoint = app.MapHealthChecks("/health");
 
 // Cache the health check response for 10 seconds to protect the database from rapid polling.
-healthEndpoint.WithMetadata(new ResponseCacheAttribute
+if (!sandbox)
 {
-    Duration = 10,
-    Location = ResponseCacheLocation.Any,
-    NoStore = false,
-});
+    healthEndpoint.WithMetadata(new ResponseCacheAttribute
+    {
+        Duration = 10,
+        Location = ResponseCacheLocation.Any,
+        NoStore = false,
+    });
+}
 
 
 app.MapFallbackToFile("/index.html", staticFileOptions);

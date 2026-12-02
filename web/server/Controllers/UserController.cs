@@ -67,7 +67,11 @@ public class UserController : ApiControllerBase
     {
         try
         {
-            var photo = await _graphService.GetMePhotoAsync(User, cancellationToken);
+            // Fictional chooser identities have no delegated Graph login or profile photo.
+            var userId = User.GetUserId();
+            var photo = DemoLogin.All.Any(login => login.UserId == userId)
+                ? null
+                : await _graphService.GetMePhotoAsync(User, cancellationToken);
 
             // cache for 10 minutes even if not found (avoid repeated calls to graph for missing photos)
             SetAvatarCacheHeaders(seconds: 10 * 60);

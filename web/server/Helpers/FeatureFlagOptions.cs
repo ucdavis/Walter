@@ -27,4 +27,7 @@ public sealed class FeatureFlagOptions
 
     /// <summary>Serves in-memory demo data for ids starting with DEMO. Read once at startup.</summary>
     public bool DemoDataEnabled { get; set; }
+
+    /// <summary>The fictional portfolio identities can be resolved only by the demo data router.</summary>
+    public bool SupportsDemoLogins => DemoDataEnabled && !UseGraphQLAPI;
 }
