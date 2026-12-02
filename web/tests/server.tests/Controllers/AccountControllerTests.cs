@@ -1,5 +1,7 @@
 using System.Net;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -16,6 +18,7 @@ using Server.Controllers;
 using Server.Tests;
 using server.core.Data;
 using server.core.Domain;
+using server.core.Services;
 
 namespace server.tests.Controllers;
 
@@ -36,7 +39,7 @@ public sealed class AccountControllerTests
         content.Content.Should().Contain("Login as PM (kkolson@ucdavis.edu)");
         content.Content.Should().Contain("Login as Accrual Viewer (local dev)");
         content.Content.Should().Contain("Login as self (Entra)");
-        content.Content.Should().Contain("<h2>Demo</h2>");
+        AssertDemoChoices(content.Content!);
     }
 
     [Fact]
@@ -54,6 +57,7 @@ public sealed class AccountControllerTests
         auth.SignedInPrincipal.Should().NotBeNull();
         auth.SignedInPrincipal!.FindFirst(ClaimConstants.ObjectId)!.Value.Should().Be(piUserId.ToString());
         auth.SignedInPrincipal.FindFirst("kerberos")!.Value.Should().Be("esspang");
+        auth.SignedInPrincipal.FindFirst("ucdPersonIAMID").Should().BeNull();
     }
 
     [Fact]
@@ -71,6 +75,7 @@ public sealed class AccountControllerTests
         auth.SignedInPrincipal.Should().NotBeNull();
         auth.SignedInPrincipal!.FindFirst(ClaimConstants.ObjectId)!.Value.Should().Be(pmUserId.ToString());
         auth.SignedInPrincipal.FindFirst("kerberos")!.Value.Should().Be("kkolson");
+        auth.SignedInPrincipal.FindFirst("ucdPersonIAMID").Should().BeNull();
     }
 
     [Fact]
@@ -88,6 +93,7 @@ public sealed class AccountControllerTests
         auth.SignedInPrincipal.Should().NotBeNull();
         auth.SignedInPrincipal!.FindFirst(ClaimConstants.ObjectId)!.Value.Should().Be(accrualUserId.ToString());
         auth.SignedInPrincipal.FindFirst("kerberos")!.Value.Should().Be(DevelopmentSeedData.AccrualViewerKerberos);
+        auth.SignedInPrincipal.FindFirst("ucdPersonIAMID").Should().BeNull();
         auth.SignedInPrincipal.FindAll(ClaimTypes.Role).Select(c => c.Value)
             .Should().ContainSingle()
             .Which.Should().Be(Role.Names.AccrualViewer);
@@ -126,23 +132,26 @@ public sealed class AccountControllerTests
         var controller = CreateController(ctx, IPAddress.Parse("172.18.0.8"), "Sandbox");
         var result = await controller.Login("/projects", null);
         var html = result.Should().BeOfType<ContentResult>().Which.Content!;
-        html.Should().Contain("__RequestVerificationToken").And.Contain("method=\"post\"");
-        foreach (var demo in DemoLogin.All) html.Should().Contain(demo.Name);
-        html.Should().NotContain("as=self").And.NotContain("as=pi");
+        AssertDemoChoices(html);
+        html.Should().NotContain("as=self").And.NotContain("as=pi").And.NotContain("as=pm").And.NotContain("as=accrual");
         (await controller.Login("/", "self")).Should().BeOfType<ContentResult>();
         (await controller.Login("/", "demo-pi")).Should().BeOfType<ContentResult>();
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task Development_hides_and_rejects_demo_when_the_portfolio_reader_cannot_serve_it(bool demo, bool graph)
+    [InlineData(false, false, "Server=localhost;Database=WalterDatamart")]
+    [InlineData(true, true, "Server=localhost;Database=WalterDatamart")]
+    [InlineData(true, false, "")]
+    public async Task Development_hides_and_rejects_demo_when_the_portfolio_reader_cannot_serve_it(
+        bool demo, bool graph, string datamartConnection)
     {
         using var db = TestDbContextFactory.CreateInMemory();
-        var controller = CreateController(db, IPAddress.Loopback, demoDataEnabled: demo, useGraphQl: graph);
+        var controller = CreateController(db, IPAddress.Loopback, demoDataEnabled: demo, useGraphQl: graph,
+            datamartConnection: datamartConnection);
         var page = (ContentResult)await controller.Login("/", null);
-        page.Content.Should().Contain("as=self").And.Contain("as=accrual").And.NotContain("demo-pi");
-        (await controller.DemoSignIn("/", "demo-pi")).Should().BeOfType<NotFoundResult>();
+        page.Content.Should().Contain("as=self").And.Contain("as=accrual").And.NotContain("<form");
+        foreach (var option in new[] { "demo-pi", "demo-pm", "demo-viewer" })
+            (await controller.DemoSignIn("/", option)).Should().BeOfType<NotFoundResult>();
     }
 
     [Fact]
@@ -164,7 +173,6 @@ public sealed class AccountControllerTests
         var auth = (FakeAuthenticationService)controller.HttpContext.RequestServices.GetRequiredService<IAuthenticationService>();
         var principal = auth.SignedInPrincipal!;
         principal.FindFirst(ClaimConstants.ObjectId)!.Value.Should().Be(demo.UserId.ToString());
-        principal.FindFirst("ucdPersonIAMID")!.Value.Should().Be(demo.IamId);
         principal.FindAll(ClaimTypes.Role).Select(c => c.Value).Should().BeEquivalentTo([Role.Names.AccrualViewer]);
     }
 
@@ -179,8 +187,27 @@ public sealed class AccountControllerTests
         (await controller.DemoSignIn("/", "demo-pi")).Should().BeOfType<NotFoundResult>();
     }
 
+    private static void AssertDemoChoices(string html)
+    {
+        html.Should().Contain("<h2>Demo</h2>");
+        var form = XElement.Parse(Regex.Matches(html, @"<form\b.*?</form>", RegexOptions.Singleline).Single().Value);
+        ((string?)form.Attribute("method")).Should().Be("post");
+        ((string?)form.Attribute("action")).Should().Be("/login");
+        form.Descendants("input").Should().Contain(input => (string?)input.Attribute("name") == "__RequestVerificationToken");
+        var choices = form.Descendants("button")
+            .Where(button => (string?)button.Attribute("type") == "submit" && (string?)button.Attribute("name") == "as"
+                && button.Attribute("disabled") is null)
+            .Select(button => ((string?)button.Attribute("value"), button.Value));
+        choices.Should().BeEquivalentTo(new[]
+        {
+            ("demo-pi", "Professor Ada Example (Principal investigator)"),
+            ("demo-pm", "Pat Demo (Project manager)"),
+            ("demo-viewer", "Taylor Sample (Report viewer)")
+        });
+    }
+
     private static AccountController CreateController(AppDbContext ctx, IPAddress remoteIp, string environment = "Development",
-        bool demoDataEnabled = true, bool useGraphQl = false)
+        bool demoDataEnabled = true, bool useGraphQl = false, string datamartConnection = "Server=localhost;Database=WalterDatamart")
     {
         var auth = new FakeAuthenticationService();
 
@@ -194,7 +221,8 @@ public sealed class AccountControllerTests
         httpContext.Connection.RemoteIpAddress = remoteIp;
 
         return new AccountController(new FakeWebHostEnvironment { EnvironmentName = environment }, ctx,
-            Options.Create(new FeatureFlagOptions { DemoDataEnabled = demoDataEnabled, UseGraphQLAPI = useGraphQl }))
+            Options.Create(new FeatureFlagOptions { DemoDataEnabled = demoDataEnabled, UseGraphQLAPI = useGraphQl }),
+            Options.Create(new DatamartOptions { ConnectionString = datamartConnection }))
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
@@ -248,22 +276,8 @@ public sealed class AccountControllerTests
         ctx.Permissions.Add(new Permission { UserId = accrual.Id, RoleId = accrualViewerRole.Id });
         ctx.SaveChanges();
 
-        var auth = new FakeAuthenticationService();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddAntiforgery();
-        services.AddSingleton<IAuthenticationService>(auth);
-        var sp = services.BuildServiceProvider();
-
-        var httpContext = new DefaultHttpContext { RequestServices = sp };
-        httpContext.Connection.RemoteIpAddress = remoteIp;
-
-        var controller = new AccountController(new FakeWebHostEnvironment(), ctx,
-            Options.Create(new FeatureFlagOptions { DemoDataEnabled = true, UseGraphQLAPI = false }))
-        {
-            ControllerContext = new ControllerContext { HttpContext = httpContext },
-        };
+        var controller = CreateController(ctx, remoteIp);
+        var auth = (FakeAuthenticationService)controller.HttpContext.RequestServices.GetRequiredService<IAuthenticationService>();
 
         return (controller, auth, pi.Id, pm.Id, accrual.Id);
     }

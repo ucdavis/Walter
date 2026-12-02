@@ -154,7 +154,8 @@ using (var scope = app.Services.CreateScope())
     var init = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
     var development = app.Environment.IsDevelopment();
     var flags = scope.ServiceProvider.GetRequiredService<IOptions<FeatureFlagOptions>>().Value;
-    await init.InitializeAsync(development, includeDemoLogins: (development || sandbox) && flags.SupportsDemoLogins);
+    var datamart = scope.ServiceProvider.GetRequiredService<IOptions<DatamartOptions>>().Value;
+    await init.InitializeAsync(development, includeDemoLogins: (development || sandbox) && flags.SupportsDemoLogins(datamart));
 }
 
 app.UseForwardedHeaders();

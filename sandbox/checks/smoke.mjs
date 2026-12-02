@@ -44,16 +44,35 @@ async function signIn(name, iamId) {
   assert.equal((await response.json()).iamId, iamId);
 }
 
+async function checkReportCell(rowName, columnName, expected) {
+  const column = page.getByRole('columnheader', { name: columnName });
+  const index = await column.evaluate(header => header.cellIndex);
+  const row = page.getByRole('row').filter({ hasText: rowName });
+  assert.equal(await row.locator('th, td').nth(index).innerText(), expected, rowName + ' ' + columnName);
+}
+
 async function checkProjection() {
   const name = 'Sandbox smoke ' + randomUUID();
   await page.goto('/projections/DEMO000001');
   await page.getByRole('button', { name: 'New plan' }).click();
   await page.getByRole('textbox', { name: 'Plan name' }).fill(name);
   await page.getByRole('checkbox', { name: /Include all sources for Sky Garden/ }).check();
-  for (const step of ['Funding sources', 'Staffing', 'Other expenses']) {
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    progress('Completed projection step: ' + step);
-  }
+  const next = page.getByRole('button', { name: 'Continue', exact: true });
+  await next.click();
+  await page.getByRole('button', { name: 'Add appointment', exact: true }).click();
+  const lookups = await page.request.get('/api/projections/lookups');
+  assert.equal(lookups.status(), 200);
+  const category = '03 - Supplies / Services / Other Expenses';
+  assert.ok((await lookups.json()).expenditureCategories.includes(category), 'Missing SQL expense category: ' + category);
+  const appointment = page.getByRole('dialog', { name: 'Add appointment' });
+  await appointment.getByLabel('Job code').selectOption({ label: 'DEMO-TECH · Fictional Laboratory Technician' });
+  await appointment.getByRole('button', { name: 'Cancel' }).click();
+  await next.click();
+  await page.getByRole('button', { name: 'Add new expense' }).first().click();
+  const expense = page.getByRole('dialog', { name: 'Add expense' });
+  await expense.getByRole('combobox', { name: /^Category\b/ }).selectOption(category);
+  await expense.getByRole('button', { name: 'Cancel' }).click();
+  await next.click();
   const [response] = await Promise.all([
     page.waitForResponse(response =>
       response.request().method() === 'POST' &&
@@ -62,10 +81,17 @@ async function checkProjection() {
   ]);
   assert.equal(response.status(), 200);
   const saved = await response.json();
-  assert.equal(saved.name, name);
   try {
+    assert.equal(saved.name, name);
     await page.waitForURL(url => url.pathname === '/projections/DEMO000001/' + saved.id);
-    await page.reload();
+    const [reloaded] = await Promise.all([
+      page.waitForResponse(response => response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/projections/' + saved.id),
+      page.reload(),
+    ]);
+    assert.equal(reloaded.status(), 200);
+    const plan = await reloaded.json();
+    assert.deepEqual(plan.content.fundingSources.map(source => source.projectNumber), ['SP0DEMO101']);
     await page.getByRole('heading', { name, exact: true }).waitFor();
     await inspectPage('Ada’s saved projection');
   } finally {
@@ -107,17 +133,17 @@ try {
   await page.waitForURL(url => url.pathname.replace(/\/$/, '') === '/projects/DEMO000001');
 
   await page.goto('/reports/department-balances?fields=Dept&depts=DEMO-COLLEGE&period=Nov-26');
-  await page.getByRole('row').filter({ hasText: 'DEMO-DEPT' }).first().waitFor();
-  await page.getByRole('row').filter({ hasText: 'DEMO-FIELD' }).first().waitFor();
+  await checkReportCell('DEMO-DEPT', 'Ending Balance', '$70,000.00');
+  await checkReportCell('DEMO-FIELD', 'Ending Balance', '$38,000.00');
   await inspectPage('Taylor’s department balances');
 
   await page.goto('/accruals/department/DEMO-DEPT');
-  await page.getByRole('row').filter({ hasText: 'Taylor Sample' }).first().waitFor();
+  await checkReportCell('Taylor Sample', 'Status', 'At Cap');
   await inspectPage('Taylor’s vacation accruals');
 
   assert.deepEqual(serverErrors, []);
   progress('Sandbox smoke checks passed.');
-  if (runAxe) console.log(JSON.stringify(audits, null, 2));
 } finally {
+  if (runAxe) console.log(JSON.stringify(audits, null, 2));
   await browser.close();
 }

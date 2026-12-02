@@ -82,15 +82,30 @@ public sealed class DbInitializerTests
         var initializer = new DbInitializer(db, NullLogger<DbInitializer>.Instance);
         await initializer.SeedAsync(includeDevSeed: false, includeDemoLogins: true);
 
+        var owners = await db.Users.ToDictionaryAsync(u => u.Kerberos, u => u.Id);
+        owners.Should().BeEquivalentTo(new Dictionary<string, Guid>
+        {
+            ["ada.example"] = Guid.Parse("d3000000-0000-4000-8000-000000000001"),
+            ["pat.demo"] = Guid.Parse("d3000000-0000-4000-8000-000000000002"),
+            ["taylor.sample"] = Guid.Parse("d3000000-0000-4000-8000-000000000101")
+        });
         var manager = await db.Roles.SingleAsync(r => r.Name == Role.Names.Manager);
-        db.Permissions.Add(new Permission { UserId = DemoLogin.Pi.UserId, RoleId = manager.Id });
+        db.Permissions.Add(new Permission { UserId = owners["ada.example"], RoleId = manager.Id });
         await db.SaveChangesAsync();
-        await initializer.SeedAsync(includeDevSeed: false, includeDemoLogins: true);
-        db.Users.Select(u => u.Id).Should().BeEquivalentTo(DemoLogin.All.Select(d => d.UserId));
+        db.ChangeTracker.Clear();
 
-        var viewerRoles = await db.Permissions.Where(p => p.UserId == DemoLogin.Viewer.UserId)
-            .Select(p => p.Role!.Name).ToListAsync();
-        viewerRoles.Should().BeEquivalentTo([Role.Names.FinancialViewer, Role.Names.AccrualViewer, Role.Names.DepartmentViewer]);
-        (await db.Permissions.CountAsync()).Should().Be(5);
+        await initializer.SeedAsync(includeDevSeed: false, includeDemoLogins: true);
+        (await db.Users.ToDictionaryAsync(u => u.Kerberos, u => u.Id)).Should().BeEquivalentTo(owners);
+
+        var grants = await db.Permissions.Select(p => new { p.UserId, Role = p.Role!.Name, p.DeptCode }).ToListAsync();
+        grants.Should().OnlyContain(grant => grant.DeptCode == null);
+        grants.Select(grant => (grant.UserId, grant.Role)).Should().BeEquivalentTo(new[]
+        {
+            (owners["ada.example"], Role.Names.Manager),
+            (owners["pat.demo"], Role.Names.ProjectManager),
+            (owners["taylor.sample"], Role.Names.FinancialViewer),
+            (owners["taylor.sample"], Role.Names.AccrualViewer),
+            (owners["taylor.sample"], Role.Names.DepartmentViewer)
+        });
     }
 }

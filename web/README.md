@@ -200,7 +200,7 @@ When running locally in **Development** on **loopback** (`127.0.0.1` / `::1`), `
 - **Login as self**: uses the normal Entra (OIDC) auth flow
 - **Login as Accrual Viewer**: uses the local development accrual viewer
 
-When demo data is enabled, the chooser also has a **Demo** section. Ada opens her own PI portfolio. Pat manages Ada and Robin Fiction. Taylor can search across people and projects and view the accrual and department balance reports.
+The **Demo** section appears when demo data is enabled, GraphQL is off, and a datamart connection is configured. Ada opens her own PI portfolio. Pat manages Ada and Robin Fiction. Taylor can search across people and projects and view the accrual and department balance reports.
 
 The [Docker sandbox](../docs/SANDBOX.md) serves the demo choices on its private network. Deployed environments use the normal Entra sign-in flow.
 

@@ -89,10 +89,13 @@ INSERT @departments VALUES ('DEMO-DEPT', N'Department of Imaginary Research'),
 
 -- Three complete month-end snapshots let the vacation report calculate usage
 -- history, a positive lost cost at cap, and approaching/below-cap comparisons.
+DELETE FROM dbo.EmployeeAccrualBalances
+WHERE EmployeeId IN ('DEMO0101', 'DEMO0102', 'DEMO0103') AND PositionNumber = EmployeeId;
+
 INSERT dbo.EmployeeAccrualBalances (EmployeeId, AsOfDate, PositionNumber, EmployeeName,
     EmployeeEmail, EmployeeClassDescription, HourlyRateFTE, TypeLabel, PrevBal, HoursTaken,
     AccrualHours, CalculatedBal, AccrualLimit, AccrualPercentage, Level5Dept, Level5DeptDesc, LoadDate)
-SELECT e.EmployeeId, d.AsOfDate, e.EmployeeId, p.FullName, p.Email, e.Classification, e.HourlyRate,
+SELECT e.EmployeeId, EOMONTH(@month, e.MonthOffset), e.EmployeeId, p.FullName, p.Email, e.Classification, e.HourlyRate,
     'Vacation', e.Balance + e.Taken - e.Accrued, e.Taken, e.Accrued, e.Balance, 240,
     e.Balance * 100.0 / 240, dept.Code, dept.Name, @now
 FROM (VALUES
@@ -107,10 +110,7 @@ FROM (VALUES
     ('DEMO0103', 'DEMO-DEPT', 'PSS',           30, -1,  92, 8, 10)
 ) e(EmployeeId, Dept, Classification, HourlyRate, MonthOffset, Balance, Taken, Accrued)
 JOIN @people p ON p.EmployeeId = e.EmployeeId
-JOIN @departments dept ON dept.Code = e.Dept
-CROSS APPLY (SELECT EOMONTH(@month, e.MonthOffset)) d(AsOfDate)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.EmployeeAccrualBalances t WHERE t.EmployeeId = e.EmployeeId
-    AND t.PositionNumber = e.EmployeeId AND t.AsOfDate = d.AsOfDate);
+JOIN @departments dept ON dept.Code = e.Dept;
 
 INSERT dbo.ChartStringSegment (SegmentName, Code, Description, ParentLevel0Code, ParentLevel0Name, LoadedAt)
 SELECT N'UCD Financial Department', Code, Name, N'DEMO-COLLEGE', N'College of Imaginary Sciences', @now

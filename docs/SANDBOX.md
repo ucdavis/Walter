@@ -18,7 +18,7 @@ ASP.NET serves the built frontend and API on the same origin. A single SQL Serve
 
 ## Browser checks
 
-A browser on the host can use `http://localhost:5280`. A browser container on the same Compose network can use `http://sandbox.test:8080`. Wait for `/health` before opening a page. It checks the app database and looks up a known fixture in the datamart.
+A browser on the host can use `http://localhost:5280`. For a browser in another container, share the app's network namespace (`network_mode: service:app` in Compose) and use `http://localhost:8080`. Both loopback URLs support the browser's UUID API for projection editing. Wait for `/health` before opening a page. It checks the app database and looks up a known fixture in the datamart.
 
 The optional smoke check signs in through the chooser, opens a project, saves and reloads a projection, checks role restrictions, and reads the SQL-backed reports. It deletes the plan it created. Run these commands from the repository root.
 
@@ -42,7 +42,7 @@ docker compose -f compose.sandbox.yml down
 
 Run the startup command again after editing the source. To erase saved plans and rebuild the original fixtures, run `docker compose -f compose.sandbox.yml down --volumes` first. Vacation snapshots use recent months so the report stays populated.
 
-The default project is `walter-sandbox`. For concurrent worktrees or CI jobs, choose a distinct project name and unused port. These values start a second copy on port 5281.
+Compose derives the project name from the worktree directory name. Give each concurrent sandbox an unused host port. If directory names produce the same Compose project name, set `COMPOSE_PROJECT_NAME` as well. This example starts a second copy on port 5281.
 
 ```sh
 export COMPOSE_PROJECT_NAME=walter-feature-a
@@ -50,6 +50,6 @@ export SANDBOX_PORT=5281
 docker compose -f compose.sandbox.yml up --build --wait
 ```
 
-Use the same project name for later commands, including resets. Compose gives each project its own SQL volume, cookie keys and network. Only the app port is published, on loopback. Anyone with access to that port or the Compose network can choose a demo identity.
+Use the same project name for later commands, including resets. To reuse volumes created with the former default name, run `export COMPOSE_PROJECT_NAME=walter-sandbox` before startup. Compose gives each project its own SQL volume, cookie keys and network. Only the app port is published, on loopback. Anyone with access to that port or the Compose network can choose a demo identity.
 
 If startup fails, inspect `docker compose -f compose.sandbox.yml ps -a` and `docker compose -f compose.sandbox.yml logs sql datamart-init app`. A successful datamart initializer exits with code 0.

@@ -63,6 +63,7 @@ public class UserController : ApiControllerBase
     }
 
     [HttpGet("me/photo")]
+    [ResponseCache(Duration = 600, Location = ResponseCacheLocation.Client, VaryByHeader = "Cookie")]
     public async Task<IActionResult> MePhoto(CancellationToken cancellationToken)
     {
         try
@@ -72,9 +73,6 @@ public class UserController : ApiControllerBase
             var photo = DemoLogin.All.Any(login => login.UserId == userId)
                 ? null
                 : await _graphService.GetMePhotoAsync(User, cancellationToken);
-
-            // cache for 10 minutes even if not found (avoid repeated calls to graph for missing photos)
-            SetAvatarCacheHeaders(seconds: 10 * 60);
 
             if (photo is null)
             {
@@ -92,10 +90,5 @@ public class UserController : ApiControllerBase
             Response.Headers.CacheControl = "no-store";
             return StatusCode(StatusCodes.Status502BadGateway);
         }
-    }
-
-    private void SetAvatarCacheHeaders(int seconds)
-    {
-        Response.Headers.CacheControl = $"private, max-age={seconds}";
     }
 }

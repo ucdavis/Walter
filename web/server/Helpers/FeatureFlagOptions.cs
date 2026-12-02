@@ -1,3 +1,5 @@
+using server.core.Services;
+
 namespace server.Helpers;
 
 /// <summary>
@@ -29,5 +31,6 @@ public sealed class FeatureFlagOptions
     public bool DemoDataEnabled { get; set; }
 
     /// <summary>The fictional portfolio identities can be resolved only by the demo data router.</summary>
-    public bool SupportsDemoLogins => DemoDataEnabled && !UseGraphQLAPI;
+    public bool SupportsDemoLogins(DatamartOptions datamart) =>
+        DemoDataEnabled && !UseGraphQLAPI && !string.IsNullOrWhiteSpace(datamart.ConnectionString);
 }

@@ -13,6 +13,7 @@ using Microsoft.Identity.Web;
 using Microsoft.Extensions.Options;
 using server.Helpers;
 using server.core.Data;
+using server.core.Services;
 
 namespace Server.Controllers;
 
@@ -25,11 +26,12 @@ public sealed class AccountController : Controller
     private readonly AppDbContext _dbContext;
     private readonly bool _demoEnabled;
 
-    public AccountController(IWebHostEnvironment env, AppDbContext dbContext, IOptions<FeatureFlagOptions> flags)
+    public AccountController(IWebHostEnvironment env, AppDbContext dbContext,
+        IOptions<FeatureFlagOptions> flags, IOptions<DatamartOptions> datamart)
     {
         _env = env;
         _dbContext = dbContext;
-        _demoEnabled = flags.Value.SupportsDemoLogins;
+        _demoEnabled = flags.Value.SupportsDemoLogins(datamart.Value);
     }
 
     [HttpGet("login")]
@@ -294,7 +296,6 @@ public sealed class AccountController : Controller
             new(ClaimTypes.Email, resolvedEmail),
             new("preferred_username", resolvedEmail),
             new("kerberos", user.Kerberos),
-            new(server.Helpers.ClaimsPrincipalExtensions.IamIdClaimType, user.IamId),
         };
 
         foreach (var role in roles)
