@@ -24,6 +24,7 @@ IF @lockResult < 0
 
 DECLARE @now datetime2(3) = SYSUTCDATETIME();
 DECLARE @month date = DATEFROMPARTS(YEAR(@now), MONTH(@now), 1);
+DECLARE @projectStart date = DATEADD(month, -12, @month);
 
 -- Keep these identities and memberships in sync with web/server/Demo/DemoDataSet.cs.
 DECLARE @people TABLE (IamId char(10), EmployeeId char(8), FirstName varchar(64),
@@ -49,27 +50,38 @@ INSERT @projects VALUES
     ('SP0DEMO103', 'Moon Orchard Demonstration Research', 'DEMO0003', 'Sponsored', 12),
     ('FPDEMO0104', 'Imaginary Laboratory Start-up', 'DEMO0001', 'Internal', 24);
 
-INSERT dbo.PpmProjects (ProjectNumber, Name, ProjectStartDate, ProjectEndDate, ProjectStatus,
+MERGE dbo.PpmProjects AS t
+USING (
+    SELECT p.Number, p.Name, p.ProjectType, DATEADD(month, p.EndMonth, @month) AS EndDate,
+        pm.Email AS PmEmail, pm.FullName AS PmName
+    FROM @projects p
+    JOIN @people pm ON pm.EmployeeId = 'DEMO0002'
+) AS p ON t.ProjectNumber = p.Number
+WHEN MATCHED AND (t.ProjectStartDate <> @projectStart OR t.ProjectEndDate <> p.EndDate) THEN
+    UPDATE SET ProjectStartDate = @projectStart, ProjectEndDate = p.EndDate,
+        LastUpdateDateTime = @now, LastUpdateUserId = 'sandbox'
+WHEN NOT MATCHED THEN INSERT (ProjectNumber, Name, ProjectStartDate, ProjectEndDate, ProjectStatus,
     ProjectStatusCode, ProjectOrganizationName, BusinessUnitName, LegalEntityName, LegalEntityCode,
     ProjectTypeName, ProjectCategory, SponsoredProject, LastUpdateDateTime, LastUpdateUserId,
     GlPostingEntityCode, GlPostingDepartmentCode, GlPostingProjectCode,
     PrimaryProjectManagerEmail, PrimaryProjectManagerName)
-SELECT p.Number, p.Name, DATEADD(month, -12, @month), DATEADD(month, p.EndMonth, @month),
+VALUES (p.Number, p.Name, @projectStart, p.EndDate,
     'ACTIVE', 'ACTIVE', 'Department of Imaginary Research', 'DEMO', 'Demo University', 'DEMO',
     p.ProjectType, p.ProjectType, IIF(p.ProjectType = 'Sponsored', 1, 0), @now, 'sandbox',
-    'DEMO', 'DEMO-DEPT', p.Number, pm.Email, pm.FullName
-FROM @projects p
-CROSS JOIN (SELECT Email, FullName FROM @people WHERE EmployeeId = 'DEMO0002') pm
-WHERE NOT EXISTS (SELECT 1 FROM dbo.PpmProjects t WHERE t.ProjectNumber = p.Number);
+    'DEMO', 'DEMO-DEPT', p.Number, p.PmEmail, p.PmName);
 
-INSERT dbo.PpmPersonRoles (ScopeType, Source, ProjectNumber, EmployeeId, Email, Name, RoleName, StartDate)
-SELECT 'PROJECT', 'Sandbox', p.Number, person.EmployeeId, person.Email, person.FullName,
-    r.RoleName, DATEADD(month, -12, @month)
-FROM @projects p
-CROSS APPLY (VALUES (p.PiEmployeeId, 'Principal Investigator'), ('DEMO0002', 'Project Manager')) r(EmployeeId, RoleName)
-JOIN @people person ON person.EmployeeId = r.EmployeeId
-WHERE NOT EXISTS (SELECT 1 FROM dbo.PpmPersonRoles t WHERE t.ScopeType = 'PROJECT'
-    AND t.ProjectNumber = p.Number AND t.EmployeeId = r.EmployeeId AND t.RoleName = r.RoleName);
+MERGE dbo.PpmPersonRoles AS t
+USING (
+    SELECT p.Number, person.EmployeeId, person.Email, person.FullName, r.RoleName
+    FROM @projects p
+    CROSS APPLY (VALUES (p.PiEmployeeId, 'Principal Investigator'), ('DEMO0002', 'Project Manager')) r(EmployeeId, RoleName)
+    JOIN @people person ON person.EmployeeId = r.EmployeeId
+) AS r ON t.ScopeType = 'PROJECT' AND t.ProjectNumber = r.Number
+    AND t.EmployeeId = r.EmployeeId AND t.RoleName = r.RoleName
+WHEN MATCHED AND t.Source = 'Sandbox' AND t.StartDate <> @projectStart THEN
+    UPDATE SET StartDate = @projectStart
+WHEN NOT MATCHED THEN INSERT (ScopeType, Source, ProjectNumber, EmployeeId, Email, Name, RoleName, StartDate)
+    VALUES ('PROJECT', 'Sandbox', r.Number, r.EmployeeId, r.Email, r.FullName, r.RoleName, @projectStart);
 
 INSERT dbo.CompositeBenefitRates (RateSet, JobCode, Title, CBR, VacationAccrual)
 SELECT 'DEMO', j.Code, j.Title, j.Cbr, j.VacationRate

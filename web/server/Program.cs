@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Mjml.Net;
@@ -226,19 +225,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-var healthEndpoint = app.MapHealthChecks("/health");
-
-// Cache the health check response for 10 seconds to protect the database from rapid polling.
-if (!sandbox)
-{
-    healthEndpoint.WithMetadata(new ResponseCacheAttribute
-    {
-        Duration = 10,
-        Location = ResponseCacheLocation.Any,
-        NoStore = false,
-    });
-}
-
+app.MapHealthChecks("/health");
 
 app.MapFallbackToFile("/index.html", staticFileOptions);
 

@@ -12,16 +12,14 @@ public static class AuthenticationHelper
     /// <summary>The local sandbox issues its own cookie and refreshes the roles from Walter on every request.</summary>
     public static void AddSandboxAuthentication(this IServiceCollection services, string? cookieSuffix)
     {
-        var prefix = $"Walter.Sandbox.{cookieSuffix ?? "local"}";
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
-                options.Cookie.Name = $"{prefix}.Auth";
+                options.Cookie.Name = $"Walter.Sandbox.{cookieSuffix ?? "local"}.Auth";
                 options.Cookie.SameSite = SameSiteMode.Strict;
                 options.LoginPath = "/login";
                 options.Events.OnValidatePrincipal = OnValidatePrincipal;
             });
-        services.AddAntiforgery(options => options.Cookie.Name = $"{prefix}.Antiforgery");
     }
 
     /// <summary>
