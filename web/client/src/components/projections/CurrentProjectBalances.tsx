@@ -15,6 +15,7 @@ function summarizeBalances(sources: ProjectionSourceSummary[]) {
     {
       balance: number;
       name: string;
+      nickname: string | null;
       projectNumber: string;
       sources: ProjectionSourceSummary[];
     }
@@ -23,6 +24,7 @@ function summarizeBalances(sources: ProjectionSourceSummary[]) {
     const group = groups.get(source.projectNumber) ?? {
       balance: 0,
       name: source.projectName || source.projectNumber,
+      nickname: source.projectNickname ?? null,
       projectNumber: source.projectNumber,
       sources: [],
     };
@@ -114,7 +116,7 @@ export function CurrentProjectBalances({ iamId }: { iamId: string }) {
                         className="min-w-0 truncate"
                         title={`${group.name} · ${group.projectNumber}`}
                       >
-                        {group.name}
+                        {group.nickname || group.name}
                       </span>
                     </span>
                     <strong
@@ -135,7 +137,8 @@ export function CurrentProjectBalances({ iamId }: { iamId: string }) {
                           key={source.taskNumber ?? ''}
                         >
                           <span className="min-w-0 truncate">
-                            {source.taskName || 'Task'} {source.taskNumber}
+                            {source.taskNickname || source.taskName || 'Task'}{' '}
+                            {source.taskNumber}
                           </span>
                           <span
                             className={`shrink-0 tabular-nums ${source.availableBalance < 0 ? 'text-error' : ''}`}

@@ -1,8 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { TaskBreakdown } from '@/components/project/TaskBreakdown.tsx';
 import type { ProjectRecord } from '@/queries/project.ts';
+
+// The nickname editor has its own tests; keep it hidden here.
+vi.mock('@/queries/projectNicknames.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/queries/projectNicknames.ts')>()),
+  useCanEditNickname: () => false,
+}));
 
 afterEach(() => {
   cleanup();

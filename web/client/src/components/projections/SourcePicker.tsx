@@ -1,3 +1,4 @@
+import { nicknamedSource } from '@/queries/projectNicknames.ts';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import {
   useEffect,
@@ -64,31 +65,35 @@ export function SourcePicker<T extends ProjectionDraft>({
       validationMessage: error,
     }),
   }));
-  const choices = (catalog.data ?? []).map((source) => ({
-    balance: source.availableBalance,
-    disabled: session.draft.content.fundingSources.some((existing) =>
-      sourcesOverlap(existing, source)
-    ),
-    key: JSON.stringify([source.projectNumber, source.taskNumber]),
-    label: [
-      source.projectName,
-      source.taskNumber && `Task ${source.taskNumber}`,
-      source.taskName,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    personnelIds: personnel.data
-      ?.filter(
-        (person) =>
-          person.projectId === source.projectNumber && !person.isFuture
-      )
-      .map((person) => person.employeeId),
-    projectName: source.projectName,
-    projectNumber: source.projectNumber,
-    projectType: source.projectType,
-    taskName: source.taskName,
-    taskNumber: source.taskNumber,
-  }));
+  const choices = (catalog.data ?? []).map((source) => {
+    const names = nicknamedSource(source);
+    return {
+      balance: source.availableBalance,
+      disabled: session.draft.content.fundingSources.some((existing) =>
+        sourcesOverlap(existing, source)
+      ),
+      key: JSON.stringify([source.projectNumber, source.taskNumber]),
+      label: [
+        names.projectName,
+        source.taskNumber && `Task ${source.taskNumber}`,
+        names.taskName,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      personnelIds: personnel.data
+        ?.filter(
+          (person) =>
+            person.projectId === source.projectNumber && !person.isFuture
+        )
+        .map((person) => person.employeeId),
+      projectName: names.projectName,
+      projectNumber: source.projectNumber,
+      projectType: source.projectType,
+      searchText: names.officialText,
+      taskName: names.taskName,
+      taskNumber: source.taskNumber,
+    };
+  });
   async function add() {
     if (busy.current) {
       return;

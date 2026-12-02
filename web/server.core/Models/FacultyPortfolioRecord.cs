@@ -5,7 +5,7 @@ namespace server.core.Models;
 /// <summary>
 /// Maps output from usp_GetFacultyDeptPortfolio stored procedure.
 /// </summary>
-public sealed class FacultyPortfolioRecord
+public sealed class FacultyPortfolioRecord : INicknamedRow
 {
     [JsonPropertyName("awardNumber")]
     public string? AwardNumber { get; set; }
@@ -207,4 +207,14 @@ public sealed class FacultyPortfolioRecord
     /// </summary>
     [JsonPropertyName("ownerName")]
     public string? OwnerName { get; set; }
+
+    /// <summary>Shared project nickname from the app database; null when none is set.</summary>
+    [JsonPropertyName("projectNickname")]
+    public string? ProjectNickname { get; set; }
+
+    /// <summary>Shared nickname for this row's task; null when none is set.</summary>
+    [JsonPropertyName("taskNickname")]
+    public string? TaskNickname { get; set; }
+
+    string? INicknamedRow.NicknameTaskNumber => TaskNum;
 }

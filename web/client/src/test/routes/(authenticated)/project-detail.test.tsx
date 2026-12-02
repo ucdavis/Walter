@@ -104,7 +104,86 @@ const setupHandlers = (
   );
 };
 
+const serveNicknames = (enabled: boolean, editable: string[] = ['P1']) =>
+  server.use(
+    http.get('/api/project/nicknames/editable', () =>
+      HttpResponse.json(editable)
+    ),
+    http.get('/api/system/features', () =>
+      HttpResponse.json({ nicknamesEnabled: enabled })
+    )
+  );
+
 describe('project detail page', () => {
+  describe('nicknames', () => {
+    it('titles the page with the project nickname and keeps the official name', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [
+        createProject({
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
+      ]);
+      serveNicknames(true);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        const heading = await screen.findByRole('heading', {
+          level: 1,
+          name: /Smith startup/,
+        });
+        expect(heading).toHaveTextContent('Test Project');
+        // Title plus sidebar entry.
+        expect(screen.getAllByText('Smith startup').length).toBeGreaterThan(1);
+        expect(
+          await screen.findByRole('button', {
+            name: 'Edit Display Name for Test Project',
+          })
+        ).toBeInTheDocument();
+        expect(
+          await screen.findByRole('button', {
+            name: 'Edit nickname for Task 1',
+          })
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows the nickname without pencils to a viewer who is not PI or PM', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [
+        createProject({
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
+      ]);
+      serveNicknames(true, []);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        await screen.findByRole('heading', { level: 1, name: /Smith startup/ });
+        await screen.findByText('T001');
+        expect(
+          screen.queryByRole('button', { name: /Edit (Display Name|nickname)/ })
+        ).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows no nicknames or pencils when the flag is off', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [createProject()]);
+      serveNicknames(false);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        await screen.findByRole('heading', { level: 1, name: 'Test Project' });
+        expect(screen.queryByText('Smith startup')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: /Edit (Display Name|nickname)/ })
+        ).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+  });
+
   it.each([true, false])(
     'omits the projections action with flag %s',
     async (enabled) => {
@@ -1599,7 +1678,10 @@ describe('project detail page', () => {
         );
         const alert = message.closest('[role="alert"]');
 
-        expect(alert).toHaveClass('alert-success');
+        expect(alert).toHaveClass('alert-soft', 'alert-success');
+        expect(
+          screen.queryByRole('link', { name: /Reconciliation/ })
+        ).not.toBeInTheDocument();
         expect(message.closest('a')).toHaveAttribute(
           'href',
           `/reports/reconciliation/${projectNumber}`
@@ -1742,10 +1824,81 @@ describe('project detail page', () => {
           {},
           { timeout: 3000 }
         );
+        expect(message.closest('[role="alert"]')).toHaveClass(
+          'alert-soft',
+          'alert-warning'
+        );
         expect(message.closest('a')).toHaveAttribute(
           'href',
           '/reports/reconciliation/P1'
         );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('waits for reconciliation data before showing an alert', async () => {
+      setupDetailHandlers({
+        projects: [
+          createProject({ pmEmployeeId: '1000', projectType: 'Internal' }),
+        ],
+        user: { employeeId: '1000', name: 'PM User', roles: [] },
+      });
+      let finishRequest!: () => void;
+      const responseReady = new Promise<void>((resolve) => {
+        finishRequest = resolve;
+      });
+      server.use(
+        http.get('/api/project/gl-ppm-reconciliation', async () => {
+          await responseReady;
+          return HttpResponse.json(discrepantReconciliation);
+        })
+      );
+
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+
+      try {
+        await screen.findByRole('heading', { level: 1, name: 'Test Project' });
+        expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();
+
+        finishRequest();
+        const message = await screen.findByText(
+          /has a gl\/ppm reconciliation discrepancy/i
+        );
+        expect(message.closest('[role="alert"]')).toHaveClass('alert-warning');
+      } finally {
+        finishRequest();
+        cleanup();
+      }
+    });
+
+    it('hides reconciliation alerts when reconciliation fails', async () => {
+      setupDetailHandlers({
+        projects: [
+          createProject({ pmEmployeeId: '1000', projectType: 'Internal' }),
+        ],
+        user: { employeeId: '1000', name: 'PM User', roles: [] },
+      });
+      server.use(
+        http.get('/api/project/gl-ppm-reconciliation', () =>
+          HttpResponse.json(
+            { message: 'Reconciliation unavailable' },
+            { status: 500 }
+          )
+        )
+      );
+
+      const { cleanup, queryClient } = renderRoute({
+        initialPath: '/projects/1000/P1',
+      });
+
+      try {
+        await waitFor(() =>
+          expect(
+            queryClient.getQueryState(['gl-ppm-reconciliation', 'P1'])?.status
+          ).toBe('error')
+        );
+        expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();
       } finally {
         cleanup();
       }

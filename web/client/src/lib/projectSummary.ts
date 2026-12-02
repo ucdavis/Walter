@@ -41,6 +41,8 @@ export interface ProjectSummary {
   projectBurdenScheduleBase: string | null;
   projectEndDate: string | null;
   projectFund: string | null;
+  /** Shared nickname attached by the server; absent when none is set. */
+  projectNickname?: string | null;
   projectNumber: string;
   projectOwningOrgCode: string | null;
   projectStartDate: string | null;
@@ -206,6 +208,7 @@ export const summarizeProjectByNumber = (
     projectBurdenScheduleBase: first.projectBurdenScheduleBase,
     projectEndDate: findLatestDate(filtered, 'projectEndDate'),
     projectFund: first.projectFund,
+    projectNickname: first.projectNickname ?? null,
     projectNumber: first.projectNumber,
     projectOwningOrgCode: first.projectOwningOrgCode,
     projectStartDate: findEarliestDate(filtered, 'projectStartDate'),

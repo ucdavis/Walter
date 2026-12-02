@@ -25,6 +25,8 @@ interface AggregatedProject {
   pm: string | null;
   primarySponsorName: string | null;
   projectName: string;
+  /** Empty when the project has no nickname. */
+  projectNickname: string;
   projectNumber: string;
   projectOwningOrg: string;
   projectStatusCode: string;
@@ -72,6 +74,7 @@ function aggregateProjects(records: ProjectRecord[]): AggregatedProject[] {
         pm: p.pm,
         primarySponsorName: p.primarySponsorName,
         projectName: p.projectName,
+        projectNickname: p.projectNickname ?? '',
         projectNumber: p.projectNumber,
         projectOwningOrg: p.projectOwningOrg,
         projectStatusCode: p.projectStatusCode,
@@ -212,10 +215,15 @@ export function SponsoredProjectsTable({
       // either — the cell visibly renders both, but TanStack only filters
       // accessor values, not rendered output.
       columnHelper.accessor(
-        (row) => `${row.displayName} ${row.projectNumber}`,
+        (row) =>
+          `${row.projectNickname} ${row.displayName} ${row.projectNumber}`.trim(),
         {
           cell: (info) => {
-            const { displayName: name, projectNumber } = info.row.original;
+            const {
+              displayName: name,
+              projectNickname,
+              projectNumber,
+            } = info.row.original;
             return (
               <TooltipLabel
                 asChild
@@ -229,7 +237,14 @@ export function SponsoredProjectsTable({
                       <div className="text-xs text-base-content/70 no-underline">
                         {projectNumber}
                       </div>
-                      <div className="truncate underline">{name}</div>
+                      <div className="truncate underline">
+                        {projectNickname || name}
+                      </div>
+                      {projectNickname && (
+                        <div className="truncate text-xs text-base-content/80 no-underline">
+                          {name}
+                        </div>
+                      )}
                     </div>
                   </Link>
                 }

@@ -1,4 +1,6 @@
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { useState } from 'react';
+import { ArrowLeftIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { createColumnHelper } from '@tanstack/react-table';
@@ -74,6 +76,8 @@ interface PpmTaskRow {
   projectNumber: string;
   projectOwningOrg: string | null;
   taskName: string | null;
+  /** Empty when the task has no nickname. */
+  taskNickname: string;
   taskNum: string;
 }
 
@@ -88,19 +92,27 @@ const ppmTaskColumns = [
     cell: (info) => <span className="text-sm">{info.getValue()}</span>,
     header: 'Project',
   }),
-  ppmTaskColumnHelper.accessor('taskNum', {
-    cell: (info) => (
-      <div className="text-sm">
-        <div>{info.getValue()}</div>
-        {info.row.original.taskName && (
-          <div className="text-xs text-base-content/70">
-            {info.row.original.taskName}
-          </div>
-        )}
-      </div>
-    ),
-    header: 'Task',
-  }),
+  ppmTaskColumnHelper.accessor(
+    (row) => [row.taskNum, row.taskNickname, row.taskName].join(' '),
+    {
+      cell: (info) => (
+        <div className="text-sm">
+          <div>{info.row.original.taskNum}</div>
+          {(info.row.original.taskName || info.row.original.taskNickname) && (
+            <div className="text-xs text-base-content/70">
+              <Nickname
+                name={info.row.original.taskName}
+                nickname={info.row.original.taskNickname}
+                secondary="tooltip"
+              />
+            </div>
+          )}
+        </div>
+      ),
+      header: 'Task',
+      id: 'taskNum',
+    }
+  ),
   ppmTaskColumnHelper.accessor('fundCode', {
     cell: (info) => (
       <div className="text-sm">
@@ -330,6 +342,7 @@ function RouteComponent() {
             projectNumber: p.projectNumber,
             projectOwningOrg: p.projectOwningOrg ?? null,
             taskName: p.taskName ?? null,
+            taskNickname: p.taskNickname ?? '',
             taskNum: p.taskNum ?? '',
           };
         }
@@ -362,24 +375,50 @@ function RouteComponent() {
   const budgetUrl = buildAeProjectBudgetUrl(oracleProjectId);
   const financialPlanUrl = buildAeFinancialPlanUrl(oracleProjectId);
 
-  const keyLabel = [search.dept, search.fund, search.program, search.activity]
-    .filter(Boolean)
-    .join(' / ');
+  const projectName =
+    reconciliation
+      ?.find((record) => record.projectDescription?.trim())
+      ?.projectDescription?.trim() ||
+    projects?.find((project) => project.displayName?.trim())?.displayName.trim() ||
+    projectNumber;
+  const chartSegments = [
+    { label: 'Department', value: search.dept },
+    { label: 'GL Fund', value: search.fund },
+    { label: 'Program', value: search.program },
+    { label: 'Activity', value: search.activity },
+  ];
 
   return (
-    <main className="container">
-      <section className="mt-8 mb-10">
-        <Link
-          className="btn btn-sm mb-4"
-          params={{ projectNumber }}
-          to="/reports/reconciliation/$projectNumber/"
-        >
-          Back to Reconciliation
-        </Link>
-        <h1 className="h1">Reconciliation Detail</h1>
-        <p className="subtitle">{keyLabel}</p>
+    <main className="container min-w-0 pb-8">
+      <section className="mt-8 mb-8">
+        <div className="mb-12 flex flex-wrap gap-2">
+          <Link
+            className="btn btn-sm"
+            params={{ projectNumber }}
+            to="/reports/reconciliation/$projectNumber/"
+          >
+            <ArrowLeftIcon aria-hidden="true" className="h-4 w-4" />
+            Back to Reconciliation
+          </Link>
+        </div>
+        <p className="mb-2 flex items-center gap-2 font-semibold uppercase text-base-content/70">
+          <ArrowsRightLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+          Reconciliation Detail
+        </p>
+        <h1 className="h1 max-w-5xl">{projectName}</h1>
+        <p className="mt-2 font-semibold text-base-content/80">
+          Project {projectNumber}
+        </p>
+        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          {chartSegments.map(({ label, value }) => (
+            <div className="flex min-w-0 items-baseline gap-2" key={label}>
+              <dt className="text-base-content/70">{label}</dt>
+              <dd className="break-all font-medium">{value || '-'}</dd>
+            </div>
+          ))}
+        </dl>
         {budgetUrl ? (
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <AggieEnterpriseLink href={budgetUrl}>
               Manage Project Budget
             </AggieEnterpriseLink>
@@ -451,7 +490,7 @@ function RouteComponent() {
 
           {/* GL Transaction Listings */}
           <section className="mb-8">
-            <div className="flex items-center justify-between mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="h2">
                 GL Transactions ({filteredGlTransactions.length})
               </h2>

@@ -91,6 +91,7 @@ else
     builder.Services.AddSingleton<IProjectionDataSource>(sp => sp.GetRequiredService<DatamartService>());
 }
 builder.Services.AddScoped<PpmPortfolioService>();
+builder.Services.AddScoped<ProjectNicknameService>();
 builder.Services.AddScoped<ProjectionSeeder>();
 
 // add scoped services here
