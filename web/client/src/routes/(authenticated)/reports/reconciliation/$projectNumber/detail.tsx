@@ -404,17 +404,13 @@ function RouteComponent() {
             {ppmRecord ? (
               <div className="stats shadow stats-vertical bg-base-200 lg:stats-horizontal w-full">
                 <div className="stat">
-                  <div className="uppercase font-sans font-bold text-accent">
-                    GL
-                  </div>
+                  <div className="uppercase font-sans font-bold">GL</div>
                   <div className="text-2xl">
                     {formatCurrency(ppmRecord.glActualAmount)}
                   </div>
                 </div>
                 <div className="stat">
-                  <div className="uppercase font-sans font-bold text-primary">
-                    PPM
-                  </div>
+                  <div className="uppercase font-sans font-bold">PPM</div>
                   <div className="text-2xl">
                     {formatCurrency(ppmRecord.ppmBudBal)}
                   </div>
