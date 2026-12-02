@@ -28,7 +28,7 @@ npm run a11y
 
 `npm run a11y` opens Chromium, signs in as Pat Demo and runs axe against the local chooser and named PM states. Set `SANDBOX_URL` if the sandbox uses a different URL. The scan visits both investigators and all four seeded projects, including internal task details, costs, burndown, reconciliation, search results, alerts and narrow-screen navigation. It opens editors, creates a temporary projection for Ada, reads it back as Pat and deletes the plan it created. Use a seeded sandbox for this run.
 
-Open `sandbox/checks/a11y-results/summary.md` for the findings by rule and a state-by-state summary. `results.json` records each state's URL, viewport, selectors, HTML, axe explanation, rule tags and help link. The reports include items where axe needs human judgment. Repeated occurrences can come from one shared component. A new run replaces both files. Set `A11Y_OUTPUT_DIR` to keep reports in another directory. Run `npm run --silent a11y > axe-results.json` to capture the same JSON on stdout. The earlier six-state, multi-role axe smoke check is available as `npm run a11y:smoke`.
+The scanner writes both reports to `sandbox/checks/a11y-results/` by default, overwriting files of the same names. Set `A11Y_OUTPUT_DIR` to choose another directory. Open `summary.md` for findings by rule and by state. `results.json` records each state's URL and viewport, plus selectors, HTML, explanations, tags and help links for violations and items that need human review. Repeated occurrences can come from one shared component. Run `npm run --silent a11y > axe-results.json` to capture the JSON on stdout. The earlier six-state, multi-role axe smoke check is available as `npm run a11y:smoke`.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -36,7 +36,7 @@ Open `sandbox/checks/a11y-results/summary.md` for the findings by rule and a sta
 | 1 | Axe found violations and the scan finished without errors. |
 | 2 | The scanner recorded an error, even if axe also found violations. See `errors` in the JSON report. |
 
-Setup failures, interrupted journeys, axe rule exceptions and report write failures count as scan errors. The scanner also records uncaught page errors and same-origin HTTP 5xx responses. After sign-in, it also records HTTP 4xx responses to same-origin fetch or XHR requests under `/api/`. An interrupted journey may omit later states. A failed rule stays in that state's manual-review items. Redirected JSON includes the error even if the report directory cannot be written.
+Setup failures, interrupted journeys, axe rule exceptions and report write failures count as scan errors. The scanner also records uncaught page errors and same-origin HTTP 5xx responses. After sign-in, it also records HTTP 4xx responses to same-origin fetch or XHR requests under `/api/`. An interrupted journey may omit later states. A failed rule stays in that state's manual-review items. If the output path is an existing file or either report write fails, read the error in the redirected JSON. The report directory may still contain files from an earlier run.
 
 ### Adding coverage
 
