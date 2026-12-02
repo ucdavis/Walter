@@ -34,7 +34,7 @@ Open `sandbox/checks/a11y-results/summary.md` for the findings by rule and a sta
 | --- | --- |
 | 0 | All scripted journeys finished and axe found no violations of the selected rules. Review items may remain. |
 | 1 | Axe found at least one violation. |
-| 2 | A journey, scanner setup, or report write failed. Redirected JSON includes the error even if the report directory cannot be written. Later states in that journey may be missing. |
+| 2 | A journey, axe rule, scanner setup, or report write failed. An interrupted journey may omit later states. A failed rule stays in that state's manual-review items. Redirected JSON includes the error even if the report directory cannot be written. |
 
 ### Adding coverage
 

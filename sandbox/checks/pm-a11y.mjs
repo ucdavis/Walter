@@ -43,8 +43,8 @@ try {
     const result = await page.evaluate(async tags => {
       await document.fonts.ready;
       const result = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
-      const findings = rules => rules.map(({ id, impact, help, helpUrl, tags, nodes }) => ({
-        id, impact, help, helpUrl, tags,
+      const findings = rules => rules.map(({ id, impact, help, helpUrl, tags, nodes, error }) => ({
+        id, impact, help, helpUrl, tags, error,
         nodes: nodes.map(({ target, html, failureSummary }) => ({ target, html, failureSummary })),
       }));
       return {
@@ -53,6 +53,11 @@ try {
         needsReview: findings(result.incomplete),
       };
     }, tags);
+    for (const rule of result.needsReview) {
+      if (rule.error) {
+        report.errors.push({ journey: state, url: page.url(), ruleId: rule.id, message: rule.id + ': ' + rule.error.message });
+      }
+    }
     const links = await page.locator('a[href]:visible').evaluateAll(links => links
       .filter(link => link.origin === location.origin)
       .map(link => link.pathname));

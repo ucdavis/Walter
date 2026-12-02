@@ -54,7 +54,12 @@ export async function scanPmStates(page, journey, scan) {
     await button('Collapse all').waitFor();
     await scan('Project chart, personnel and award details expanded');
   });
-  await visit('Internal project', internal, button(/Morgan Makebelieve/), async () => {
+  const balancedAlert = page.getByRole('alert').filter({ hasText: 'GL/PPM is Balanced' });
+  await journey('Internal project', async () => {
+    await page.goto(internal);
+    await button(/Morgan Makebelieve/).waitFor();
+    await balancedAlert.waitFor();
+    await scan('Internal project');
     await link(/View expenditure categories for task/).click();
     await heading('Expenditure Category Breakdown').waitFor();
     await role('combobox', /Task/).waitFor();
@@ -62,7 +67,7 @@ export async function scanPmStates(page, journey, scan) {
   });
   await journey('Reconciliation', async () => {
     await page.goto(internal);
-    await page.getByRole('alert').filter({ hasText: 'GL/PPM is Balanced' }).click();
+    await balancedAlert.click();
     const project = page.getByText('Project FPDEMO0104', { exact: true });
     await project.waitFor();
     await link('Details').waitFor();
@@ -100,11 +105,12 @@ export async function scanPmStates(page, journey, scan) {
     inspectSaved: async saved => {
       await page.goto('/projections/DEMO000001');
       const card = role('article', saved.name);
-      await card.getByText('Ending balance', { exact: true }).waitFor();
+      await card.getByRole('img', { name: 'Combined projected balance over the forecast period', exact: true }).waitFor();
       await scan('Ada projection list with saved plan');
       await card.getByRole('link', { name: 'Open plan ' + saved.name, exact: true }).click();
       await page.waitForURL(url => url.pathname === '/projections/DEMO000001/' + saved.id);
       await heading(saved.name).waitFor();
+      await role('img', /^Monthly remaining balance for Sky Garden/).waitFor();
       await scan('Saved projection overview');
       await button('Edit plan details').click();
       const editor = role('dialog', 'Edit plan details');
