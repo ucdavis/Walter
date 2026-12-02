@@ -1,3 +1,4 @@
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { useState } from 'react';
 import { ArrowLeftIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -75,6 +76,8 @@ interface PpmTaskRow {
   projectNumber: string;
   projectOwningOrg: string | null;
   taskName: string | null;
+  /** Empty when the task has no nickname. */
+  taskNickname: string;
   taskNum: string;
 }
 
@@ -89,19 +92,27 @@ const ppmTaskColumns = [
     cell: (info) => <span className="text-sm">{info.getValue()}</span>,
     header: 'Project',
   }),
-  ppmTaskColumnHelper.accessor('taskNum', {
-    cell: (info) => (
-      <div className="text-sm">
-        <div>{info.getValue()}</div>
-        {info.row.original.taskName && (
-          <div className="text-xs text-base-content/80">
-            {info.row.original.taskName}
-          </div>
-        )}
-      </div>
-    ),
-    header: 'Task',
-  }),
+  ppmTaskColumnHelper.accessor(
+    (row) => [row.taskNum, row.taskNickname, row.taskName].join(' '),
+    {
+      cell: (info) => (
+        <div className="text-sm">
+          <div>{info.row.original.taskNum}</div>
+          {(info.row.original.taskName || info.row.original.taskNickname) && (
+            <div className="text-xs text-base-content/80">
+              <Nickname
+                name={info.row.original.taskName}
+                nickname={info.row.original.taskNickname}
+                secondary="tooltip"
+              />
+            </div>
+          )}
+        </div>
+      ),
+      header: 'Task',
+      id: 'taskNum',
+    }
+  ),
   ppmTaskColumnHelper.accessor('fundCode', {
     cell: (info) => (
       <div className="text-sm">
@@ -331,6 +342,7 @@ function RouteComponent() {
             projectNumber: p.projectNumber,
             projectOwningOrg: p.projectOwningOrg ?? null,
             taskName: p.taskName ?? null,
+            taskNickname: p.taskNickname ?? '',
             taskNum: p.taskNum ?? '',
           };
         }

@@ -242,9 +242,11 @@ export interface ProjectionSourceSummary {
   availableBalance: number;
   capturedAt: string;
   projectName: string | null;
+  projectNickname?: string | null;
   projectNumber: string;
   projectType: string | null;
   taskName: string | null;
+  taskNickname?: string | null;
   taskNumber: string | null;
 }
 

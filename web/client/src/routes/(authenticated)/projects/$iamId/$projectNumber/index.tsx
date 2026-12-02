@@ -5,6 +5,8 @@ import {
   FinjectorLink,
 } from '@/components/project/FinjectorLink.tsx';
 import { TaskBreakdown } from '@/components/project/TaskBreakdown.tsx';
+import { NicknameEditor } from '@/components/project/NicknameEditor.tsx';
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { ProjectDetails } from '@/components/project/ProjectDetails.tsx';
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
 import { usePersonnelQuery } from '@/queries/personnel.ts';
@@ -117,7 +119,19 @@ function ProjectContent({
   return (
     <main className="flex-1 min-w-0">
       <section className="mt-8 mb-2">
-        <h1 className="h1 max-w-4xl">{summary.displayName}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 className="h1 max-w-4xl">
+            <Nickname
+              name={summary.displayName}
+              nickname={summary.projectNickname}
+            />
+          </h1>
+          <NicknameEditor
+            current={summary.projectNickname}
+            officialName={summary.displayName}
+            projectNumber={summary.projectNumber}
+          />
+        </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-base-content/80">
           <span className="font-sans font-bold text-base-content">
             {summary.projectNumber}

@@ -124,7 +124,7 @@ export function getPiProjectAlerts(
 
       const projectAlerts = getAlertsForProject(
         summary,
-        `${pi.name} - ${summary.projectNumber} ${summary.displayName} `
+        `${pi.name} - ${summary.projectNumber} ${summary.projectNickname || summary.displayName} `
       );
 
       for (const alert of projectAlerts) {
@@ -181,7 +181,7 @@ export function getProjectListAlerts(
 
     for (const alert of getAlertsForProject(
       summary,
-      `${summary.projectNumber} ${summary.displayName} `
+      `${summary.projectNumber} ${summary.projectNickname || summary.displayName} `
     )) {
       alerts.push({
         ...alert,

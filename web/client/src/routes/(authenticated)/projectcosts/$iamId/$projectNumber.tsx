@@ -1,4 +1,5 @@
 import { AlertCard } from '@/components/alerts/ProjectAlerts.tsx';
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { ProjectCostsTable } from '@/components/project/ProjectCostsTable.tsx';
 import { ProjectPortfolioLayout } from '@/components/project/ProjectPortfolioLayout.tsx';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
@@ -136,7 +137,13 @@ function RouteComponent() {
             <TableCellsIcon aria-hidden="true" className="size-4 shrink-0" />
             Project Costs
           </p>
-          <h1 className="h1 max-w-5xl">{summary.displayName}</h1>
+          <h1 className="h1 max-w-5xl">
+            <Nickname
+              name={summary.displayName}
+              nickname={summary.projectNickname}
+              secondary="tooltip"
+            />
+          </h1>
           {summary.awardNumber ? (
             <div className="mt-6">
               <AlertCard

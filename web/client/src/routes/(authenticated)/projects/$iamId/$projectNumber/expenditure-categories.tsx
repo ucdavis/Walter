@@ -81,7 +81,10 @@ function RouteComponent() {
         task: record.taskNum ?? '',
       };
       const key = JSON.stringify(filters);
-      const taskLabel = [filters.task || 'No task', record.taskName]
+      const taskLabel = [
+        filters.task || 'No task',
+        record.taskNickname || record.taskName,
+      ]
         .filter(Boolean)
         .join(' – ');
 

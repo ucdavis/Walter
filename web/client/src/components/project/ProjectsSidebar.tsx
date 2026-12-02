@@ -1,3 +1,4 @@
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate } from '@/lib/date.ts';
 import {
@@ -23,6 +24,7 @@ interface ProjectSummary {
   displayName: string;
   endDate: string | null;
   isInternal: boolean;
+  projectNickname: string | null;
   projectNumber: string;
   totalBalance: number;
 }
@@ -52,6 +54,7 @@ function groupProjects(records: ProjectRecord[]): ProjectSummary[] {
         displayName: rec.displayName,
         endDate,
         isInternal: rec.projectType === 'Internal',
+        projectNickname: rec.projectNickname ?? null,
         projectNumber: rec.projectNumber,
         totalBalance: 0,
       };
@@ -166,7 +169,7 @@ export function ProjectsSidebar() {
 
     return groupedProjects.filter((project) => {
       const haystack = normalizeSearchValue(
-        `${project.projectNumber} ${project.displayName}`
+        `${project.projectNumber} ${project.projectNickname ?? ''} ${project.displayName}`
       );
       return haystack.includes(normalizedSearchQuery);
     });
@@ -323,7 +326,7 @@ export function ProjectsSidebar() {
                           </div>
                           <div className="flex justify-between items-start mb-1">
                             <span className="text-base truncate">
-                              {project.displayName}
+                              {project.projectNickname || project.displayName}
                             </span>
                           </div>
                           <div className="flex text-sm justify-between items-center text-base-content/60">
@@ -473,7 +476,12 @@ export function ProjectsSidebar() {
                   {project.projectNumber}
                 </div>
                 <div className="flex justify-between items-start mb-1">
-                  <span className="text-base">{project.displayName}</span>
+                  <span className="text-base">
+                    <Nickname
+                      name={project.displayName}
+                      nickname={project.projectNickname}
+                    />
+                  </span>
                 </div>
                 <div className="flex text-sm justify-between items-center text-base-content/60">
                   <Currency value={project.totalBalance} />

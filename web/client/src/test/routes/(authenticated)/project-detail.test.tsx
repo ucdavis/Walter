@@ -104,7 +104,86 @@ const setupHandlers = (
   );
 };
 
+const serveNicknames = (enabled: boolean, editable: string[] = ['P1']) =>
+  server.use(
+    http.get('/api/project/nicknames/editable', () =>
+      HttpResponse.json(editable)
+    ),
+    http.get('/api/system/features', () =>
+      HttpResponse.json({ nicknamesEnabled: enabled })
+    )
+  );
+
 describe('project detail page', () => {
+  describe('nicknames', () => {
+    it('titles the page with the project nickname and keeps the official name', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [
+        createProject({
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
+      ]);
+      serveNicknames(true);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        const heading = await screen.findByRole('heading', {
+          level: 1,
+          name: /Smith startup/,
+        });
+        expect(heading).toHaveTextContent('Test Project');
+        // Title plus sidebar entry.
+        expect(screen.getAllByText('Smith startup').length).toBeGreaterThan(1);
+        expect(
+          await screen.findByRole('button', {
+            name: 'Edit Display Name for Test Project',
+          })
+        ).toBeInTheDocument();
+        expect(
+          await screen.findByRole('button', {
+            name: 'Edit nickname for Task 1',
+          })
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows the nickname without pencils to a viewer who is not PI or PM', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [
+        createProject({
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
+      ]);
+      serveNicknames(true, []);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        await screen.findByRole('heading', { level: 1, name: /Smith startup/ });
+        await screen.findByText('T001');
+        expect(
+          screen.queryByRole('button', { name: /Edit (Display Name|nickname)/ })
+        ).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows no nicknames or pencils when the flag is off', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [createProject()]);
+      serveNicknames(false);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        await screen.findByRole('heading', { level: 1, name: 'Test Project' });
+        expect(screen.queryByText('Smith startup')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: /Edit (Display Name|nickname)/ })
+        ).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+  });
+
   it.each([true, false])(
     'omits the projections action with flag %s',
     async (enabled) => {

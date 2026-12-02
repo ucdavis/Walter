@@ -29,6 +29,8 @@ export interface ProjectCostRecord {
   projectBusinessUnit: string;
   projectEndDate: string | null;
   projectName: string;
+  /** Shared nickname attached by the server; absent when none is set. */
+  projectNickname?: string | null;
   projectNumber: string;
   projectOwningOrgCode: string;
   projectOwningOrgName: string;
@@ -44,6 +46,8 @@ export interface ProjectCostRecord {
   taskFundCode: string | null;
   taskFundName: string | null;
   taskName: string;
+  /** Shared nickname for this row's task; absent when none is set. */
+  taskNickname?: string | null;
   taskNumber: string;
   taskProgramCode: string | null;
   taskProgramName: string | null;

@@ -6,6 +6,12 @@ import { downloadExcelCsv } from '@/lib/csv.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
+// The nickname editor has its own tests; keep it hidden here.
+vi.mock('@/queries/projectNicknames.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/queries/projectNicknames.ts')>()),
+  useCanEditNickname: () => false,
+}));
+
 vi.mock('@/lib/csv.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/csv.ts')>();
 
@@ -82,6 +88,11 @@ const createProject = (
   taskStatus: 'Active',
   ...overrides,
 });
+
+const search = (value: string) =>
+  fireEvent.input(screen.getByPlaceholderText('Search all columns...'), {
+    target: { value },
+  });
 
 describe('TaskBreakdown', () => {
   it('shows a tooltip for the Commitments table header', async () => {
@@ -300,5 +311,56 @@ describe('TaskBreakdown', () => {
     expect(csv).not.toContain('Rainy Task');
     expect(csv).not.toContain('RAIN');
     expect(filename).toBe('task-breakdown-P1-filtered.csv');
+  });
+
+  describe('with nicknames', () => {
+    const renderWithNicknames = () =>
+      render(
+        <TaskBreakdown
+          isInternal={false}
+          projectNumber="P1"
+          records={[
+            createProject({
+              taskName: 'Sunny Task',
+              taskNickname: 'Equipment',
+              taskNum: 'T001',
+            }),
+            createProject({
+              fundCode: 'FUND2',
+              taskName: 'Rainy Task',
+              taskNum: 'T002',
+            }),
+          ]}
+        />
+      );
+
+    it('shows the task nickname and the official task name only on hover', async () => {
+      renderWithNicknames();
+      expect(screen.queryByText('Sunny Task')).not.toBeInTheDocument();
+      expect(screen.getByText('Rainy Task')).toBeInTheDocument();
+      await userEvent.setup().hover(screen.getByText('Equipment'));
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Sunny Task'
+      );
+    });
+
+    it('finds a task by nickname and by official name', () => {
+      renderWithNicknames();
+      search('Equipment');
+      expect(screen.getByText('T001')).toBeInTheDocument();
+      expect(screen.queryByText('Rainy Task')).not.toBeInTheDocument();
+      search('Sunny');
+      expect(screen.getByText('Equipment')).toBeInTheDocument();
+      expect(screen.queryByText('Rainy Task')).not.toBeInTheDocument();
+    });
+
+    it('exports official task names only', () => {
+      renderWithNicknames();
+      fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+      const csv = vi.mocked(downloadExcelCsv).mock.calls[0]?.[0];
+      expect(csv).toContain('Sunny Task');
+      expect(csv).not.toContain('Nickname');
+      expect(csv).not.toContain('Equipment');
+    });
   });
 });

@@ -15,6 +15,7 @@ public sealed class ProjectController : ApiControllerBase
     private readonly IAuthorizationService _authorizationService;
     private readonly IUserService _userService;
     private readonly PpmPortfolioService _portfolioService;
+    private readonly ProjectNicknameService? _nicknames;
 
     public sealed record ManagedPiRecord(
         [property: JsonPropertyName("employeeId")] string EmployeeId,
@@ -35,12 +36,14 @@ public sealed class ProjectController : ApiControllerBase
         IDatamartService datamartService,
         IAuthorizationService authorizationService,
         IUserService userService,
-        PpmPortfolioService portfolioService)
+        PpmPortfolioService portfolioService,
+        ProjectNicknameService? nicknames = null)
     {
         _datamartService = datamartService;
         _authorizationService = authorizationService;
         _userService = userService;
         _portfolioService = portfolioService;
+        _nicknames = nicknames;
     }
 
     [HttpGet("by-iam/{iamId}")]
@@ -124,6 +127,7 @@ public sealed class ProjectController : ApiControllerBase
             project.OwnerName = ownerName;
         }
 
+        await ApplyNicknamesAsync(activeProjects, cancellationToken);
         return Ok(activeProjects);
     }
 
@@ -146,7 +150,9 @@ public sealed class ProjectController : ApiControllerBase
         var emulatingUser = User.GetEmulatingUser();
         var projects = await _datamartService.GetFacultyPortfolioAsync(codes, applicationUser, emulatingUser, cancellationToken);
 
-        return Ok(projects.Where(p => p.ProjectStatus == "ACTIVE").ToList());
+        var activeProjects = projects.Where(p => p.ProjectStatus == "ACTIVE").ToList();
+        await ApplyNicknamesAsync(activeProjects, cancellationToken);
+        return Ok(activeProjects);
     }
 
     [HttpGet("personnel")]
@@ -294,6 +300,7 @@ public sealed class ProjectController : ApiControllerBase
         var costs = await _datamartService.GetProjectCostsAsync(
             projectNumber, applicationUser, emulatingUser, cancellationToken);
 
+        await ApplyNicknamesAsync(costs, cancellationToken);
         return Ok(costs);
     }
 
@@ -419,6 +426,9 @@ public sealed class ProjectController : ApiControllerBase
             ProjectManager: null,
             Pis: Array.Empty<ManagedPiRecord>()));
     }
+
+    private Task ApplyNicknamesAsync(IReadOnlyCollection<INicknamedRow> rows, CancellationToken cancellationToken)
+        => _nicknames?.ApplyAsync(rows, cancellationToken) ?? Task.CompletedTask;
 
     private async Task<string?> GetCurrentEmployeeIdAsync(CancellationToken cancellationToken)
     {

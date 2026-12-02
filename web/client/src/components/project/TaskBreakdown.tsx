@@ -6,6 +6,8 @@ import {
   ChartStringCopyButton,
   FinjectorLink,
 } from '@/components/project/FinjectorLink.tsx';
+import { NicknameEditor } from '@/components/project/NicknameEditor.tsx';
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
@@ -27,6 +29,8 @@ interface TaskBreakdownRow {
   programCode: string;
   programDesc: string;
   taskName: string;
+  /** Empty when the task has no nickname. */
+  taskNickname: string;
   taskNum: string;
   taskStatus: string;
 }
@@ -65,6 +69,7 @@ function buildRows(records: ProjectRecord[]): TaskBreakdownRow[] {
         programCode: program,
         programDesc: r.programDesc,
         taskName: r.taskName ?? '',
+        taskNickname: r.taskNickname ?? '',
         taskNum: task,
         taskStatus: r.taskStatus,
       });
@@ -161,7 +166,7 @@ export function TaskBreakdown({
   const columns = useMemo(
     () => [
       columnHelper.accessor(
-        (row) => [row.taskNum, row.taskName].join(' '),
+        (row) => [row.taskNum, row.taskNickname, row.taskName].join(' '),
         {
           cell: (info) => (
             <div>
@@ -189,11 +194,28 @@ export function TaskBreakdown({
                   </span>
                 )}
               </div>
-              {info.row.original.taskName && (
-                <div className="text-xs text-base-content/80">
-                  {info.row.original.taskName}
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-x-1">
+                {(info.row.original.taskName ||
+                  info.row.original.taskNickname) && (
+                  <div className="text-xs text-base-content/80">
+                    <Nickname
+                      name={info.row.original.taskName || null}
+                      nickname={info.row.original.taskNickname}
+                      secondary="tooltip"
+                    />
+                  </div>
+                )}
+                {info.row.original.taskNum && (
+                  <NicknameEditor
+                    current={info.row.original.taskNickname}
+                    officialName={
+                      info.row.original.taskName || info.row.original.taskNum
+                    }
+                    projectNumber={projectNumber}
+                    taskNumber={info.row.original.taskNum}
+                  />
+                )}
+              </div>
             </div>
           ),
           footer: () => 'Totals',
@@ -387,9 +409,7 @@ export function TaskBreakdown({
       data={rows}
       footerRowClassName="totaltr"
       getRowProps={(row) =>
-        isHiddenByDefault(row.original)
-          ? { className: 'bg-base-300/80' }
-          : {}
+        isHiddenByDefault(row.original) ? { className: 'bg-base-300/80' } : {}
       }
       globalFilter="left"
       pagination="off"

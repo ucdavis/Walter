@@ -93,9 +93,7 @@ const setupHandlers = (
     http.get('/api/project/gl-ppm-reconciliation', () =>
       HttpResponse.json(reconciliation)
     ),
-    http.get('/api/project/transactions', () =>
-      HttpResponse.json(transactions)
-    )
+    http.get('/api/project/transactions', () => HttpResponse.json(transactions))
   );
 };
 
@@ -282,6 +280,41 @@ describe('reconciliation detail page', () => {
       // Back to all
       await user.click(screen.getByRole('button', { name: 'All' }));
       expect(screen.getByText('GL Transactions (3)')).toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe('reconciliation detail nicknames', () => {
+  it('shows the task nickname and hides the official task name', async () => {
+    setupHandlers([createReconciliationRecord()]);
+    server.use(
+      http.get('/api/project/byNumber', () =>
+        HttpResponse.json([
+          {
+            activityCode: '000000',
+            fundCode: '13U02',
+            ppmBudget: 100,
+            ppmExpenses: 0,
+            programCode: '000',
+            projectNumber: 'PROJ001',
+            taskName: 'Official Task',
+            taskNickname: 'Equipment',
+            taskNum: 'T001',
+          },
+        ])
+      ),
+      http.get('/api/system/features', () =>
+        HttpResponse.json({ nicknamesEnabled: true })
+      )
+    );
+
+    const { cleanup } = renderRoute({ initialPath: detailPath });
+
+    try {
+      expect(await screen.findByText('Equipment')).toBeInTheDocument();
+      expect(screen.queryByText('Official Task')).not.toBeInTheDocument();
     } finally {
       cleanup();
     }
