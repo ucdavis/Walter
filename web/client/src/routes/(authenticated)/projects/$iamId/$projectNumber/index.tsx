@@ -94,16 +94,17 @@ function ProjectContent({
     summary.pmEmployeeId,
     user.employeeId
   );
+  const showReconciliation =
+    (summary.isInternal || summary.isCapital) && canSeeDiscrepancy;
   const reconciliationState = useProjectDiscrepancyState(
-    (summary.isInternal || summary.isCapital) && canSeeDiscrepancy
-      ? [summary.projectNumber]
-      : []
+    showReconciliation ? [summary.projectNumber] : []
   );
-  const reconciliationStatus = reconciliationState.hasData
-    ? reconciliationState.discrepancies.has(summary.projectNumber)
-      ? 'discrepancy'
-      : 'balanced'
-    : undefined;
+  const reconciliationStatus =
+    showReconciliation && reconciliationState.isSuccess
+      ? reconciliationState.discrepancies.has(summary.projectNumber)
+        ? 'discrepancy'
+        : 'balanced'
+      : undefined;
   const finjectorUrl = buildFinjectorUrl(
     summary.projectNumber,
     summary.taskNum,
@@ -182,13 +183,11 @@ function ProjectContent({
             needed. Contact your fiscal officer with any questions.
           </div>
         )}
-        <div className="mt-6">
-          <ProjectAlerts
-            iamId={iamId}
-            reconciliationStatus={reconciliationStatus}
-            summary={summary}
-          />
-        </div>
+        <ProjectAlerts
+          iamId={iamId}
+          reconciliationStatus={reconciliationStatus}
+          summary={summary}
+        />
       </section>
 
       <ProjectDetails

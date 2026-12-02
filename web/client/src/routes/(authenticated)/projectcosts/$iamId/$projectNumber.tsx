@@ -1,10 +1,11 @@
+import { AlertCard } from '@/components/alerts/ProjectAlerts.tsx';
 import { Nickname } from '@/components/project/Nickname.tsx';
 import { ProjectCostsTable } from '@/components/project/ProjectCostsTable.tsx';
 import { ProjectPortfolioLayout } from '@/components/project/ProjectPortfolioLayout.tsx';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
-import { isAwardExpired } from '@/lib/date.ts';
+import { isAwardExpired, parseProjectDate } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
 import { meQueryOptions } from '@/queries/user.ts';
@@ -23,6 +24,7 @@ import {
   type ErrorComponentProps,
   Link,
 } from '@tanstack/react-router';
+import { format } from 'date-fns';
 
 interface ProjectCostsSearch {
   category?: string;
@@ -97,6 +99,10 @@ function RouteComponent() {
     );
   }
 
+  const awardEndDate = parseProjectDate(summary.awardEndDate);
+  const formattedAwardEndDate = awardEndDate
+    ? format(awardEndDate, 'MM/dd/yyyy')
+    : '—';
   const burndownAvailable =
     !summary.isInternal &&
     featureFlags.burndownEnabled &&
@@ -138,6 +144,19 @@ function RouteComponent() {
               secondary="tooltip"
             />
           </h1>
+          {summary.awardNumber ? (
+            <div className="mt-6">
+              <AlertCard
+                alert={{
+                  id: `award-end-date-${summary.projectNumber}`,
+                  message: `Award End Date: ${formattedAwardEndDate}`,
+                  severity: summary.isInternal ? 'accent' : 'info',
+                  type: 'ending-soon',
+                }}
+                balance={summary.totals.balance}
+              />
+            </div>
+          ) : null}
         </section>
 
         {featureFlags.projectCostsEnabled ? (
