@@ -4,11 +4,13 @@ import { userEvent } from '@testing-library/user-event';
 import { TaskBreakdown } from '@/components/project/TaskBreakdown.tsx';
 import { downloadExcelCsv } from '@/lib/csv.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
-import {
-  buildNicknameLookup,
-  NicknamesContext,
-} from '@/queries/projectNicknames.ts';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
+
+// The nickname editor has its own tests; keep it hidden here.
+vi.mock('@/queries/projectNicknames.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/queries/projectNicknames.ts')>()),
+  useCanEditNickname: () => false,
+}));
 
 vi.mock('@/lib/csv.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/csv.ts')>();
@@ -312,32 +314,24 @@ describe('TaskBreakdown', () => {
   });
 
   describe('with nicknames', () => {
-    const nicknames = buildNicknameLookup(
-      [
-        {
-          nickname: 'Equipment',
-          projectNumber: 'P1',
-          taskNumber: 'T001',
-        },
-      ],
-      true
-    );
     const renderWithNicknames = () =>
       render(
-        <NicknamesContext.Provider value={nicknames}>
-          <TaskBreakdown
-            isInternal={false}
-            projectNumber="P1"
-            records={[
-              createProject({ taskName: 'Sunny Task', taskNum: 'T001' }),
-              createProject({
-                fundCode: 'FUND2',
-                taskName: 'Rainy Task',
-                taskNum: 'T002',
-              }),
-            ]}
-          />
-        </NicknamesContext.Provider>
+        <TaskBreakdown
+          isInternal={false}
+          projectNumber="P1"
+          records={[
+            createProject({
+              taskName: 'Sunny Task',
+              taskNickname: 'Equipment',
+              taskNum: 'T001',
+            }),
+            createProject({
+              fundCode: 'FUND2',
+              taskName: 'Rainy Task',
+              taskNum: 'T002',
+            }),
+          ]}
+        />
       );
 
     it('shows the task nickname and the official task name only on hover', async () => {

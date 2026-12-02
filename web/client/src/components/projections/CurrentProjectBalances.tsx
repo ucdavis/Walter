@@ -1,4 +1,3 @@
-import { useProjectNicknames } from '@/queries/projectNicknames.ts';
 import { useQuery } from '@tanstack/react-query';
 import {
   formatProjectionCurrency as formatCurrency,
@@ -16,6 +15,7 @@ function summarizeBalances(sources: ProjectionSourceSummary[]) {
     {
       balance: number;
       name: string;
+      nickname: string | null;
       projectNumber: string;
       sources: ProjectionSourceSummary[];
     }
@@ -24,6 +24,7 @@ function summarizeBalances(sources: ProjectionSourceSummary[]) {
     const group = groups.get(source.projectNumber) ?? {
       balance: 0,
       name: source.projectName || source.projectNumber,
+      nickname: source.projectNickname ?? null,
       projectNumber: source.projectNumber,
       sources: [],
     };
@@ -39,7 +40,6 @@ function summarizeBalances(sources: ProjectionSourceSummary[]) {
 }
 
 export function CurrentProjectBalances({ iamId }: { iamId: string }) {
-  const nicknames = useProjectNicknames();
   const balances = useQuery({
     ...projectionSourceCatalogQueryOptions(iamId),
     refetchOnMount: 'always',
@@ -116,7 +116,7 @@ export function CurrentProjectBalances({ iamId }: { iamId: string }) {
                         className="min-w-0 truncate"
                         title={`${group.name} · ${group.projectNumber}`}
                       >
-                        {nicknames.project(group.projectNumber) ?? group.name}
+                        {group.nickname || group.name}
                       </span>
                     </span>
                     <strong
@@ -137,12 +137,7 @@ export function CurrentProjectBalances({ iamId }: { iamId: string }) {
                           key={source.taskNumber ?? ''}
                         >
                           <span className="min-w-0 truncate">
-                            {nicknames.task(
-                              group.projectNumber,
-                              source.taskNumber
-                            ) ||
-                              source.taskName ||
-                              'Task'}{' '}
+                            {source.taskNickname || source.taskName || 'Task'}{' '}
                             {source.taskNumber}
                           </span>
                           <span

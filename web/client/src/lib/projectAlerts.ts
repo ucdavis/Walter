@@ -1,4 +1,3 @@
-import type { NicknameLookup } from '@/queries/projectNicknames.ts';
 import {
   summarizeProjectByNumber,
   type ProjectSummary,
@@ -105,8 +104,7 @@ export interface PiProjectAlert extends Alert {
  * Returns top 3 alerts sorted by severity (errors first) then by balance.
  */
 export function getPiProjectAlerts(
-  managedPis: PiWithProjects[],
-  nicknames?: NicknameLookup
+  managedPis: PiWithProjects[]
 ): PiProjectAlert[] {
   const alerts: PiProjectAlert[] = [];
 
@@ -126,7 +124,7 @@ export function getPiProjectAlerts(
 
       const projectAlerts = getAlertsForProject(
         summary,
-        `${pi.name} - ${summary.projectNumber} ${nicknames?.project(summary.projectNumber) ?? summary.displayName} `
+        `${pi.name} - ${summary.projectNumber} ${summary.projectNickname || summary.displayName} `
       );
 
       for (const alert of projectAlerts) {
@@ -154,8 +152,7 @@ export function getPiProjectAlerts(
  */
 export function getProjectListAlerts(
   projects: ProjectRecord[],
-  employeeId: string,
-  nicknames?: NicknameLookup
+  employeeId: string
 ): PiProjectAlert[] {
   const today = getLocalDateOnly();
   const active = projects.filter((p) => {
@@ -184,7 +181,7 @@ export function getProjectListAlerts(
 
     for (const alert of getAlertsForProject(
       summary,
-      `${summary.projectNumber} ${nicknames?.project(summary.projectNumber) ?? summary.displayName} `
+      `${summary.projectNumber} ${summary.projectNickname || summary.displayName} `
     )) {
       alerts.push({
         ...alert,

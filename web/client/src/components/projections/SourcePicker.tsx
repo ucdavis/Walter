@@ -1,7 +1,4 @@
-import {
-  nicknamedSource,
-  useProjectNicknames,
-} from '@/queries/projectNicknames.ts';
+import { nicknamedSource } from '@/queries/projectNicknames.ts';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import {
   useEffect,
@@ -68,9 +65,8 @@ export function SourcePicker<T extends ProjectionDraft>({
       validationMessage: error,
     }),
   }));
-  const nicknames = useProjectNicknames();
   const choices = (catalog.data ?? []).map((source) => {
-    const names = nicknamedSource(nicknames, source);
+    const names = nicknamedSource(source);
     return {
       balance: source.availableBalance,
       disabled: session.draft.content.fundingSources.some((existing) =>

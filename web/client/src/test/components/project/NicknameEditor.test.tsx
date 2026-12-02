@@ -8,14 +8,14 @@ import {
 import { userEvent } from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NicknameEditor } from '@/components/project/NicknameEditor.tsx';
-import {
-  buildNicknameLookup,
-  NicknamesContext,
-  type ProjectNicknameDto,
-} from '@/queries/projectNicknames.ts';
+import { type ProjectNicknameDto } from '@/queries/projectNicknames.ts';
 import { server } from '@/test/mswUtils.ts';
+
+vi.mock('@/shared/auth/UserContext.tsx', () => ({
+  useUser: () => ({ id: 'user-1' }),
+}));
 
 afterEach(cleanup);
 
@@ -34,25 +34,38 @@ const existing: ProjectNicknameDto = {
 };
 
 function renderEditor({
+  current = undefined as string | undefined,
   editable = ['SP001'],
   enabled = true,
-  rows = [] as ProjectNicknameDto[],
   taskNumber = undefined as string | undefined,
 } = {}) {
+  server.use(
+    http.get('/api/system/features', () =>
+      HttpResponse.json({
+        burndownEnabled: true,
+        expenditureProgressEnabled: true,
+        nicknamesEnabled: enabled,
+        projectCostsEnabled: true,
+        projectionsEnabled: true,
+      })
+    ),
+    http.get('/api/project/nicknames/editable', () =>
+      HttpResponse.json(editable)
+    )
+  );
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NicknamesContext.Provider
-        value={buildNicknameLookup(rows, enabled, editable)}
-      >
-        <NicknameEditor
-          officialName="Official Project Name"
-          projectNumber="SP001"
-          taskNumber={taskNumber}
-        />
-      </NicknamesContext.Provider>
+      <NicknameEditor
+        current={current}
+        officialName="Official Project Name"
+        projectNumber="SP001"
+        taskNumber={taskNumber}
+      />
     </QueryClientProvider>
   );
 }
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 /** Captures PUT bodies and answers with the given status. */
 function capturePuts(status = 200) {
@@ -70,18 +83,20 @@ function capturePuts(status = 200) {
 
 const openEditor = async (user: ReturnType<typeof userEvent.setup>) =>
   user.click(
-    screen.getByRole('button', {
+    await screen.findByRole('button', {
       name: /Edit (Display Name|nickname) for Official Project Name/,
     })
   );
 
-it('renders nothing when the flag is off', () => {
+it('renders nothing when the flag is off', async () => {
   const { container } = renderEditor({ enabled: false });
+  await settle();
   expect(container).toBeEmptyDOMElement();
 });
 
-it('renders nothing when the user is not a PI or PM on the project', () => {
+it('renders nothing when the user is not a PI or PM on the project', async () => {
   const { container } = renderEditor({ editable: ['OTHER'] });
+  await settle();
   expect(container).toBeEmptyDOMElement();
 });
 
@@ -120,7 +135,7 @@ it('sends the task number for a task nickname', async () => {
 it('prefills the current nickname and clears it with Use official name', async () => {
   const user = userEvent.setup();
   const bodies = capturePuts();
-  renderEditor({ rows: [existing] });
+  renderEditor({ current: existing.nickname });
   await openEditor(user);
   expect(screen.getByLabelText('Display name')).toHaveValue('Smith startup');
   await user.click(screen.getByRole('button', { name: 'Use official name' }));
@@ -151,7 +166,7 @@ it('loads the saved name change details only when the modal opens', async () => 
       return HttpResponse.json({ updatedAt, updatedBy: 'Morgan Reed' });
     })
   );
-  renderEditor({ rows: [existing] });
+  renderEditor({ current: existing.nickname });
   expect(calls).toBe(0);
   await openEditor(user);
   const details = await screen.findByText(/^Last updated/);
@@ -172,13 +187,7 @@ it('loads task-specific name change details', async () => {
       });
     })
   );
-  renderEditor({
-    rows: [
-      existing,
-      { ...existing, nickname: 'Equipment', taskNumber: 'TASK01' },
-    ],
-    taskNumber: 'TASK01',
-  });
+  renderEditor({ current: 'Equipment', taskNumber: 'TASK01' });
   await openEditor(user);
   expect(await screen.findByText(/^Last updated/)).toHaveTextContent(
     'by Task Editor'

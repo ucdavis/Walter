@@ -93,9 +93,7 @@ const setupHandlers = (
     http.get('/api/project/gl-ppm-reconciliation', () =>
       HttpResponse.json(reconciliation)
     ),
-    http.get('/api/project/transactions', () =>
-      HttpResponse.json(transactions)
-    )
+    http.get('/api/project/transactions', () => HttpResponse.json(transactions))
   );
 };
 
@@ -302,21 +300,13 @@ describe('reconciliation detail nicknames', () => {
             programCode: '000',
             projectNumber: 'PROJ001',
             taskName: 'Official Task',
+            taskNickname: 'Equipment',
             taskNum: 'T001',
           },
         ])
       ),
       http.get('/api/system/features', () =>
         HttpResponse.json({ nicknamesEnabled: true })
-      ),
-      http.get('/api/project/nicknames', () =>
-        HttpResponse.json([
-          {
-            nickname: 'Equipment',
-            projectNumber: 'PROJ001',
-            taskNumber: 'T001',
-          },
-        ])
       )
     );
 

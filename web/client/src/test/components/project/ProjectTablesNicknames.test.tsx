@@ -5,10 +5,6 @@ import { InternalProjectsTable } from '@/components/project/InternalProjectsTabl
 import { SponsoredProjectsTable } from '@/components/project/SponsoredProjectsTable.tsx';
 import { downloadExcelCsv } from '@/lib/csv.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
-import {
-  buildNicknameLookup,
-  NicknamesContext,
-} from '@/queries/projectNicknames.ts';
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -44,23 +40,8 @@ const project = (overrides: Partial<ProjectRecord>): ProjectRecord =>
     ...overrides,
   }) as ProjectRecord;
 
-const nickname = (
-  projectNumber: string,
-  taskNumber: string,
-  value: string
-) => ({
-  nickname: value,
-  projectNumber,
-  taskNumber,
-});
-
-const nicknames = buildNicknameLookup(
-  [nickname('P1', '', 'Smith startup'), nickname('P1', 'T001', 'Equipment')],
-  true
-);
-
 const records = [
-  project({}),
+  project({ projectNickname: 'Smith startup', taskNickname: 'Equipment' }),
   project({
     displayName: 'Official Rainy Project',
     projectName: 'Official Rainy Project',
@@ -70,12 +51,7 @@ const records = [
   }),
 ];
 
-const withNicknames = (children: ReactNode) =>
-  render(
-    <NicknamesContext.Provider value={nicknames}>
-      {children}
-    </NicknamesContext.Provider>
-  );
+const withNicknames = (children: ReactNode) => render(<>{children}</>);
 
 const search = (value: string) =>
   fireEvent.input(screen.getByPlaceholderText('Search all columns...'), {

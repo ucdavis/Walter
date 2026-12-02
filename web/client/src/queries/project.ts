@@ -49,6 +49,8 @@ export interface ProjectRecord {
   projectEndDate: string | null;
   projectFund: string | null;
   projectName: string;
+  /** Shared nickname attached by the server; absent when none is set. */
+  projectNickname?: string | null;
   projectNumber: string;
   projectOwningOrg: string;
   projectOwningOrgCode: string;
@@ -58,6 +60,8 @@ export interface ProjectRecord {
   purposeDesc: string;
   sponsorAwardNumber: string | null;
   taskName: string;
+  /** Shared nickname for this row's task; absent when none is set. */
+  taskNickname?: string | null;
   taskNum: string;
   taskStatus: string;
 }

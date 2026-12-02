@@ -8,7 +8,6 @@ import { buildAeCostUrl } from '@/lib/aggieEnterprise.ts';
 import { formatCurrency } from '@/lib/currency.ts';
 import type { CsvColumn } from '@/lib/csv.ts';
 import { formatDate } from '@/lib/date.ts';
-import { useProjectNicknames } from '@/queries/projectNicknames.ts';
 import {
   type ProjectCostRecord,
   projectCostsQueryOptions,
@@ -17,12 +16,9 @@ import { DataTable } from '@/shared/DataTable.tsx';
 import { DatePicker } from '@/shared/DatePicker.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 
-const columnHelper = createColumnHelper<ProjectCostRow>();
-/** A cost row plus its task nickname; empty when none is set. */
-type ProjectCostRow = ProjectCostRecord & { taskNickname: string };
-
+const columnHelper = createColumnHelper<ProjectCostRecord>();
 // Export carries every report column, not just the ones shown on the page.
-const projectCostCsvColumns: CsvColumn<ProjectCostRow>[] = [
+const projectCostCsvColumns: CsvColumn<ProjectCostRecord>[] = [
   { header: 'Transaction Number', key: 'transactionNumber' },
   { header: 'Award Number', key: 'awardNumber' },
   { header: 'Award Name', key: 'awardName' },
@@ -115,18 +111,8 @@ export function ProjectCostsTable({
   projectNumber: string;
   task?: string;
 }) {
-  const { data: rawProjectCostRecords } = useSuspenseQuery(
+  const { data: projectCostRecords } = useSuspenseQuery(
     projectCostsQueryOptions(projectNumber)
-  );
-  const nicknames = useProjectNicknames();
-  const projectCostRecords = useMemo<ProjectCostRow[]>(
-    () =>
-      rawProjectCostRecords.map((record) => ({
-        ...record,
-        taskNickname:
-          nicknames.task(record.projectNumber, record.taskNumber) ?? '',
-      })),
-    [nicknames, rawProjectCostRecords]
   );
   const [selectedCategories, setSelectedCategories] = useState<string[]>(() =>
     category ? [category] : []

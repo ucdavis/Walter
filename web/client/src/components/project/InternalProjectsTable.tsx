@@ -6,10 +6,6 @@ import { Nicknamed } from '@/components/project/NicknamedName.tsx';
 import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
-import {
-  type NicknameLookup,
-  useProjectNicknames,
-} from '@/queries/projectNicknames.ts';
 import { DataTable } from '@/shared/DataTable.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
@@ -41,10 +37,7 @@ function isInactiveTask(row: AggregatedProject): boolean {
 
 const columnHelper = createColumnHelper<AggregatedProject>();
 
-function aggregateProjects(
-  records: ProjectRecord[],
-  nicknames: NicknameLookup
-): AggregatedProject[] {
+function aggregateProjects(records: ProjectRecord[]): AggregatedProject[] {
   const projectsMap = new Map<string, AggregatedProject>();
 
   for (const p of records) {
@@ -62,12 +55,12 @@ function aggregateProjects(
         pi: p.pi,
         pm: p.pm,
         projectName: p.projectName,
-        projectNickname: nicknames.project(p.projectNumber) ?? '',
+        projectNickname: p.projectNickname ?? '',
         projectNumber: p.projectNumber,
         projectOwningOrg: p.projectOwningOrg,
         projectStatusCode: p.projectStatusCode,
         taskName: p.taskName,
-        taskNickname: nicknames.task(p.projectNumber, p.taskNum) ?? '',
+        taskNickname: p.taskNickname ?? '',
         taskNum: p.taskNum,
         taskStatus: p.taskStatus,
         totalBalance: p.balance,
@@ -124,11 +117,7 @@ export function InternalProjectsTable({
   records,
 }: InternalProjectsTableProps) {
   const [showInactive, setShowInactive] = useState(false);
-  const nicknames = useProjectNicknames();
-  const allProjects = useMemo(
-    () => aggregateProjects(records, nicknames),
-    [nicknames, records]
-  );
+  const allProjects = useMemo(() => aggregateProjects(records), [records]);
   const inactiveCount = useMemo(
     () => allProjects.filter(isInactiveTask).length,
     [allProjects]

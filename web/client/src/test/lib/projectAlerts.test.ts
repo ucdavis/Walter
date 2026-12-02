@@ -5,7 +5,6 @@ import {
 } from '@/lib/projectAlerts.ts';
 import type { ProjectSummary } from '@/lib/projectSummary.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
-import { buildNicknameLookup } from '@/queries/projectNicknames.ts';
 
 const createSummary = (
   overrides: Partial<ProjectSummary> = {}
@@ -221,22 +220,15 @@ describe('alert text with nicknames', () => {
   ];
 
   it('uses the project nickname when one is set', () => {
-    const nicknames = buildNicknameLookup(
-      [
-        {
-          nickname: 'Smith startup',
-          projectNumber: 'SP001',
-          taskNumber: '',
-        },
-      ],
-      true
+    const [alert] = getProjectListAlerts(
+      projects.map((p) => ({ ...p, projectNickname: 'Smith startup' })),
+      'E1'
     );
-    const [alert] = getProjectListAlerts(projects, 'E1', nicknames);
     expect(alert.message).toContain('SP001 Smith startup ');
     expect(alert.message).not.toContain('Official Name');
   });
 
-  it('is unchanged without a lookup', () => {
+  it('uses the official name without a nickname', () => {
     const [alert] = getProjectListAlerts(projects, 'E1');
     expect(alert.message).toContain('SP001 Official Name ');
   });

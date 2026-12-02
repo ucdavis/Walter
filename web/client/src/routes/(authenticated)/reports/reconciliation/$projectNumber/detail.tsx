@@ -1,5 +1,4 @@
 import { Nicknamed } from '@/components/project/NicknamedName.tsx';
-import { useProjectNicknames } from '@/queries/projectNicknames.ts';
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -313,8 +312,6 @@ function RouteComponent() {
   const isPending = isReconciliationPending || isTransactionsPending;
   const isError = isReconciliationError || isTransactionsError;
 
-  const nicknames = useProjectNicknames();
-
   // Find the specific reconciliation record
   const ppmRecord = reconciliation?.find((r) => matchesPPM(r, search));
 
@@ -344,7 +341,7 @@ function RouteComponent() {
             projectNumber: p.projectNumber,
             projectOwningOrg: p.projectOwningOrg ?? null,
             taskName: p.taskName ?? null,
-            taskNickname: nicknames.task(p.projectNumber, p.taskNum) ?? '',
+            taskNickname: p.taskNickname ?? '',
             taskNum: p.taskNum ?? '',
           };
         }

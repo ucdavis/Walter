@@ -1,4 +1,3 @@
-import { useProjectNicknames } from '@/queries/projectNicknames.ts';
 import { useMemo, useRef, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -67,7 +66,6 @@ function RouteComponent() {
     [projects, projectNumber]
   );
 
-  const nicknames = useProjectNicknames();
   const taskOptions = useMemo(() => {
     const options = new Map<
       string,
@@ -85,7 +83,7 @@ function RouteComponent() {
       const key = JSON.stringify(filters);
       const taskLabel = [
         filters.task || 'No task',
-        nicknames.task(projectNumber, filters.task) ?? record.taskName,
+        record.taskNickname || record.taskName,
       ]
         .filter(Boolean)
         .join(' – ');
@@ -103,7 +101,7 @@ function RouteComponent() {
     }
 
     return Array.from(options, ([value, option]) => ({ value, ...option }));
-  }, [nicknames, projectNumber, projectRecords]);
+  }, [projectRecords]);
 
   const hasFilters = filterKeys.some((key) => search[key] !== undefined);
   const selectedTask = hasFilters

@@ -11,10 +11,6 @@ import { Nicknamed } from '@/components/project/NicknamedName.tsx';
 import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
-import {
-  type NicknameLookup,
-  useProjectNicknames,
-} from '@/queries/projectNicknames.ts';
 import { DataTable } from '@/shared/DataTable.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
@@ -41,11 +37,7 @@ interface TaskBreakdownRow {
 
 const columnHelper = createColumnHelper<TaskBreakdownRow>();
 
-function buildRows(
-  records: ProjectRecord[],
-  projectNumber: string,
-  nicknames: NicknameLookup
-): TaskBreakdownRow[] {
+function buildRows(records: ProjectRecord[]): TaskBreakdownRow[] {
   const map = new Map<string, TaskBreakdownRow>();
 
   for (const r of records) {
@@ -77,7 +69,7 @@ function buildRows(
         programCode: program,
         programDesc: r.programDesc,
         taskName: r.taskName ?? '',
-        taskNickname: nicknames.task(projectNumber, task) ?? '',
+        taskNickname: r.taskNickname ?? '',
         taskNum: task,
         taskStatus: r.taskStatus,
       });
@@ -147,11 +139,7 @@ export function TaskBreakdown({
   records,
 }: TaskBreakdownProps) {
   const [showAll, setShowAll] = useState(false);
-  const nicknames = useProjectNicknames();
-  const allRows = useMemo(
-    () => buildRows(records, projectNumber, nicknames),
-    [nicknames, projectNumber, records]
-  );
+  const allRows = useMemo(() => buildRows(records), [records]);
   const hiddenCount = useMemo(
     () => allRows.filter(isHiddenByDefault).length,
     [allRows]
@@ -219,6 +207,7 @@ export function TaskBreakdown({
                 )}
                 {info.row.original.taskNum && (
                   <NicknameEditor
+                    current={info.row.original.taskNickname}
                     officialName={
                       info.row.original.taskName || info.row.original.taskNum
                     }
@@ -420,9 +409,7 @@ export function TaskBreakdown({
       data={rows}
       footerRowClassName="totaltr"
       getRowProps={(row) =>
-        isHiddenByDefault(row.original)
-          ? { className: 'bg-base-300/80' }
-          : {}
+        isHiddenByDefault(row.original) ? { className: 'bg-base-300/80' } : {}
       }
       globalFilter="left"
       pagination="off"

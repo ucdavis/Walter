@@ -10,10 +10,6 @@ import {
   parseProjectDate,
 } from '@/lib/date.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
-import {
-  type NicknameLookup,
-  useProjectNicknames,
-} from '@/queries/projectNicknames.ts';
 import { DataTable } from '@/shared/DataTable.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
@@ -43,10 +39,7 @@ interface AggregatedProject {
 
 const columnHelper = createColumnHelper<AggregatedProject>();
 
-function aggregateProjects(
-  records: ProjectRecord[],
-  nicknames: NicknameLookup
-): AggregatedProject[] {
+function aggregateProjects(records: ProjectRecord[]): AggregatedProject[] {
   const projectsMap = new Map<string, AggregatedProject>();
 
   for (const p of records) {
@@ -81,7 +74,7 @@ function aggregateProjects(
         pm: p.pm,
         primarySponsorName: p.primarySponsorName,
         projectName: p.projectName,
-        projectNickname: nicknames.project(p.projectNumber) ?? '',
+        projectNickname: p.projectNickname ?? '',
         projectNumber: p.projectNumber,
         projectOwningOrg: p.projectOwningOrg,
         projectStatusCode: p.projectStatusCode,
@@ -181,11 +174,10 @@ export function SponsoredProjectsTable({
 }: SponsoredProjectsTableProps) {
   const [showExpired, setShowExpired] = useState(false);
 
-  const nicknames = useProjectNicknames();
   const allProjects = useMemo(() => {
-    const aggregated = aggregateProjects(records, nicknames);
+    const aggregated = aggregateProjects(records);
     return sortByEndDate(aggregated);
-  }, [nicknames, records]);
+  }, [records]);
 
   const expiredCount = useMemo(
     () => allProjects.filter(isExpired).length,

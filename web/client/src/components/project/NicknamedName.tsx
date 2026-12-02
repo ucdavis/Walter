@@ -1,17 +1,18 @@
-import { useProjectNicknames } from '@/queries/projectNicknames.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
-
-type Secondary = 'below' | 'tooltip';
 
 interface NicknamedProps {
   name: string | null;
   /** Empty or missing when there is no nickname. */
-  nickname: string | undefined;
-  secondary: Secondary;
+  nickname: string | null | undefined;
+  secondary?: 'below' | 'tooltip';
 }
 
 // The official name always stays reachable: beneath the nickname, or in its tooltip.
-export function Nicknamed({ name, nickname, secondary }: NicknamedProps) {
+export function Nicknamed({
+  name,
+  nickname,
+  secondary = 'below',
+}: NicknamedProps) {
   if (!nickname) {
     return name ? <>{name}</> : null;
   }
@@ -39,37 +40,4 @@ export function Nicknamed({ name, nickname, secondary }: NicknamedProps) {
       </span>
     </>
   );
-}
-
-interface ProjectNameProps {
-  name: string;
-  projectNumber: string;
-  secondary?: Secondary;
-}
-
-export function ProjectName({
-  name,
-  projectNumber,
-  secondary = 'below',
-}: ProjectNameProps) {
-  const nickname = useProjectNicknames().project(projectNumber);
-  return <Nicknamed name={name} nickname={nickname} secondary={secondary} />;
-}
-
-interface TaskNameProps {
-  name: string | null;
-  projectNumber: string;
-  secondary?: Secondary;
-  taskNumber: string;
-}
-
-// A nicknamed task shows its official name on hover unless the caller asks for it beneath.
-export function TaskName({
-  name,
-  projectNumber,
-  secondary = 'tooltip',
-  taskNumber,
-}: TaskNameProps) {
-  const nickname = useProjectNicknames().task(projectNumber, taskNumber);
-  return <Nicknamed name={name} nickname={nickname} secondary={secondary} />;
 }

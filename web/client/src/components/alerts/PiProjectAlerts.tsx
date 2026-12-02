@@ -1,4 +1,3 @@
-import { useProjectNicknames } from '@/queries/projectNicknames.ts';
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import {
@@ -24,7 +23,6 @@ export function usePiProjectAlerts(
   managedPis: ManagedPiRecord[],
   pmEmployeeId: string
 ): PiProjectAlertsState {
-  const nicknames = useProjectNicknames();
   const navigablePis = useMemo(
     () => managedPis.filter((pi) => Boolean(pi.iamId)),
     [managedPis]
@@ -69,7 +67,7 @@ export function usePiProjectAlerts(
       };
     });
 
-    alerts = getPiProjectAlerts(pisWithProjects, nicknames);
+    alerts = getPiProjectAlerts(pisWithProjects);
   }
 
   return {

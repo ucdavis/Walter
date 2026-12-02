@@ -12,7 +12,6 @@ const defaultHandlers = [
   http.get('/api/notification', () =>
     HttpResponse.json({ enabled: false, message: '', updatedOn: null })
   ),
-  http.get('/api/project/nicknames', () => HttpResponse.json([])),
   http.get('/api/project/nicknames/editable', () => HttpResponse.json([])),
   http.get('/api/system/features', () =>
     HttpResponse.json({

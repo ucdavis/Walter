@@ -144,30 +144,6 @@ public sealed class ProjectNicknamesControllerTests
     }
 
     [Fact]
-    public async Task Get_returns_all_nicknames()
-    {
-        using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-        ctx.ProjectNicknames.AddRange(
-            new ProjectNickname { ProjectNumber = "SP001", TaskNumber = "", Nickname = "A" },
-            new ProjectNickname { ProjectNumber = "SP001", TaskNumber = "TASK01", Nickname = "B" });
-        ctx.SaveChanges();
-        var controller = MakeController(ctx, CreateUser([]));
-
-        var result = await controller.GetAsync(CancellationToken.None);
-
-        result.Result.Should().BeOfType<OkObjectResult>().Which.Value
-            .Should().BeAssignableTo<IReadOnlyList<ProjectNicknamesController.NicknameResponse>>()
-            .Which.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public void Shared_list_does_not_expose_who_edited_a_nickname()
-    {
-        typeof(ProjectNicknamesController.NicknameResponse).GetProperties().Select(p => p.Name)
-            .Should().BeEquivalentTo("ProjectNumber", "TaskNumber", "Nickname");
-    }
-
-    [Fact]
     public async Task GetEditInfo_returns_last_name_change_with_editor_display_name_and_utc_time()
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();

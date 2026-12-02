@@ -1,5 +1,4 @@
-import { ProjectName } from '@/components/project/NicknamedName.tsx';
-import { useProjectNicknames } from '@/queries/projectNicknames.ts';
+import { Nicknamed } from '@/components/project/NicknamedName.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate } from '@/lib/date.ts';
 import {
@@ -25,6 +24,7 @@ interface ProjectSummary {
   displayName: string;
   endDate: string | null;
   isInternal: boolean;
+  projectNickname: string | null;
   projectNumber: string;
   totalBalance: number;
 }
@@ -54,6 +54,7 @@ function groupProjects(records: ProjectRecord[]): ProjectSummary[] {
         displayName: rec.displayName,
         endDate,
         isInternal: rec.projectType === 'Internal',
+        projectNickname: rec.projectNickname ?? null,
         projectNumber: rec.projectNumber,
         totalBalance: 0,
       };
@@ -160,7 +161,6 @@ export function ProjectsSidebar() {
     () => groupProjects(projects ?? []),
     [projects]
   );
-  const nicknames = useProjectNicknames();
   const normalizedSearchQuery = normalizeSearchValue(searchQuery);
   const filteredProjects = useMemo(() => {
     if (!normalizedSearchQuery) {
@@ -169,11 +169,11 @@ export function ProjectsSidebar() {
 
     return groupedProjects.filter((project) => {
       const haystack = normalizeSearchValue(
-        `${project.projectNumber} ${nicknames.project(project.projectNumber) ?? ''} ${project.displayName}`
+        `${project.projectNumber} ${project.projectNickname ?? ''} ${project.displayName}`
       );
       return haystack.includes(normalizedSearchQuery);
     });
-  }, [groupedProjects, nicknames, normalizedSearchQuery]);
+  }, [groupedProjects, normalizedSearchQuery]);
   const totalOverviewBalance = groupedProjects.reduce(
     (total, project) => total + project.totalBalance,
     0
@@ -326,8 +326,7 @@ export function ProjectsSidebar() {
                           </div>
                           <div className="flex justify-between items-start mb-1">
                             <span className="text-base truncate">
-                              {nicknames.project(project.projectNumber) ??
-                                project.displayName}
+                              {project.projectNickname || project.displayName}
                             </span>
                           </div>
                           <div className="flex text-sm justify-between items-center text-base-content/60">
@@ -478,9 +477,9 @@ export function ProjectsSidebar() {
                 </div>
                 <div className="flex justify-between items-start mb-1">
                   <span className="text-base">
-                    <ProjectName
+                    <Nicknamed
                       name={project.displayName}
-                      projectNumber={project.projectNumber}
+                      nickname={project.projectNickname}
                     />
                   </span>
                 </div>

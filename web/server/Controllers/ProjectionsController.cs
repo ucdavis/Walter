@@ -24,7 +24,8 @@ public sealed class ProjectionsController(
     PpmPortfolioService portfolio,
     ProjectionSeeder seeder,
     IProjectionDataSource data,
-    TimeProvider? timeProvider = null) : ApiControllerBase
+    TimeProvider? timeProvider = null,
+    ProjectNicknameService? nicknames = null) : ApiControllerBase
 {
     private static readonly int[] Windows = [3, 6, 12];
 
@@ -40,7 +41,8 @@ public sealed class ProjectionsController(
     public sealed record ProjectionSourceKey(string ProjectNumber, string? TaskNumber);
     /// <summary>Fresh task identity and budget remaining after spending and commitments, without forecast assumptions.</summary>
     public sealed record ProjectionSourceSummary(string ProjectNumber, string? ProjectName, string? TaskNumber, string? TaskName,
-        decimal AvailableBalance, DateTime CapturedAt, string? ProjectType);
+        decimal AvailableBalance, DateTime CapturedAt, string? ProjectType,
+        string? ProjectNickname = null, string? TaskNickname = null);
     public sealed record ImportProjectionSourcesRequest(List<ProjectionSourceKey>? Sources);
 
     [HttpGet("by-iam/{iamId}")]
@@ -77,8 +79,16 @@ public sealed class ProjectionsController(
         var (piEmployeeId, error) = await ResolvePiAsync(iamId, ct);
         if (error is not null) return error;
         var sources = await seeder.CaptureSourcesAsync(piEmployeeId!, User.GetUserIdentifier(), User.GetEmulatingUser(), ct);
-        return Ok(sources.Select(p => new ProjectionSourceSummary(p.ProjectNumber!, p.ProjectName, p.TaskNumber, p.TaskName,
-            p.Budgets.Sum(b => b.Budget - b.SpentToDate - b.Committed), p.CapturedAt, p.ProjectType)).ToList());
+        var nicknameMap = nicknames is null
+            ? new Dictionary<(string, string), string>()
+            : await nicknames.GetAsync(sources.Select(p => p.ProjectNumber), ct);
+        return Ok(sources.Select(p =>
+        {
+            var (projectNickname, taskNickname) = ProjectNicknameService.Find(nicknameMap, p.ProjectNumber, p.TaskNumber);
+            return new ProjectionSourceSummary(p.ProjectNumber!, p.ProjectName, p.TaskNumber, p.TaskName,
+                p.Budgets.Sum(b => b.Budget - b.SpentToDate - b.Committed), p.CapturedAt, p.ProjectType,
+                projectNickname, taskNickname);
+        }).ToList());
     }
 
     /// <summary>Imports selected current task financials only; client assignment of local IDs cannot refresh staffing or persist a plan.</summary>

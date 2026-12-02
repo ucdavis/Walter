@@ -1,5 +1,7 @@
-import { createContext, useContext } from 'react';
+import type { QueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { fetchJson } from '@/lib/api.ts';
+import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 
 /** A shared short name for a project, or for one of its tasks when taskNumber is set. */
 export interface ProjectNicknameDto {
@@ -13,20 +15,6 @@ export interface NicknameEditInfo {
   updatedAt: string | null;
   updatedBy: string | null;
 }
-
-export interface NicknameLookup {
-  /** True only for projects where the signed-in user is a PI or PM. */
-  canEdit: (projectNumber: string | null | undefined) => boolean;
-  /** False when the feature is off; both lookups then return undefined. */
-  enabled: boolean;
-  project: (projectNumber: string | null | undefined) => string | undefined;
-  task: (
-    projectNumber: string | null | undefined,
-    taskNumber: string | null | undefined
-  ) => string | undefined;
-}
-
-export const projectNicknamesQueryKey = ['project-nicknames'] as const;
 
 export const nicknameEditInfoQueryOptions = (
   projectNumber: string,
@@ -42,81 +30,58 @@ export const nicknameEditInfoQueryOptions = (
       signal
     );
   },
-  queryKey: [
-    ...projectNicknamesQueryKey,
-    'edit-info',
-    projectNumber,
-    taskNumber ?? '',
-  ],
-});
-
-export const projectNicknamesQueryOptions = (enabled: boolean) => ({
-  enabled,
-  queryFn: () => fetchJson<ProjectNicknameDto[]>('/api/project/nicknames'),
-  queryKey: projectNicknamesQueryKey,
-  staleTime: 60_000,
+  queryKey: ['project-nicknames', 'edit-info', projectNumber, taskNumber ?? ''],
 });
 
 /** Project numbers the signed-in user may nickname (their PI and PM projects). */
 export const editableNicknameProjectsQueryOptions = (enabled: boolean) => ({
   enabled,
   queryFn: () => fetchJson<string[]>('/api/project/nicknames/editable'),
-  queryKey: ['project-nicknames-editable'] as const,
+  queryKey: ['project-nicknames', 'editable'] as const,
   staleTime: 5 * 60_000,
 });
 
 const normalize = (value: string | null | undefined) =>
   (value ?? '').trim().toUpperCase();
 
-const keyOf = (projectNumber: string, taskNumber: string) =>
-  `${projectNumber}|${taskNumber}`;
-
-export function buildNicknameLookup(
-  rows: ProjectNicknameDto[],
-  enabled: boolean,
-  editableProjectNumbers: string[] = []
-): NicknameLookup {
-  const editable = new Set(
-    enabled ? editableProjectNumbers.map(normalize) : []
+/** True only when the feature is on and the signed-in user is a PI or PM on the project. */
+export function useCanEditNickname(projectNumber: string) {
+  const enabled = useFeatureFlagsQuery().data?.nicknamesEnabled ?? false;
+  const { data } = useQuery(editableNicknameProjectsQueryOptions(enabled));
+  return (
+    enabled &&
+    (data ?? []).some((n) => normalize(n) === normalize(projectNumber))
   );
-  const byKey = new Map<string, string>();
-  if (enabled) {
-    for (const row of rows) {
-      byKey.set(
-        keyOf(normalize(row.projectNumber), normalize(row.taskNumber)),
-        row.nickname
-      );
-    }
-  }
-
-  return {
-    canEdit: (projectNumber) => editable.has(normalize(projectNumber)),
-    enabled,
-    project: (projectNumber) => byKey.get(keyOf(normalize(projectNumber), '')),
-    task: (projectNumber, taskNumber) => {
-      const task = normalize(taskNumber);
-      return task
-        ? byKey.get(keyOf(normalize(projectNumber), task))
-        : undefined;
-    },
-  };
 }
 
+// Queries whose rows carry server-attached nicknames.
+const nicknamedQueryKeys = [
+  ['projects'],
+  ['projects-by-number'],
+  ['project-costs'],
+  ['projections', 'sources'],
+  ['project-nicknames', 'edit-info'],
+];
+
+/** Refetches every query that shows nicknames, after one changes. */
+export const invalidateNicknamedQueries = (queryClient: QueryClient) =>
+  Promise.all(
+    nicknamedQueryKeys.map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey })
+    )
+  );
+
 /**
- * Names to show for a live project/task pair. officialText holds the official names a
+ * Names to show for a project/task source. officialText holds the official names a
  * nickname replaced, so search can still match them.
  */
-export function nicknamedSource(
-  lookup: NicknameLookup,
-  source: {
-    projectName: string | null;
-    projectNumber: string | null;
-    taskName: string | null;
-    taskNumber: string | null;
-  }
-) {
-  const projectNickname = lookup.project(source.projectNumber);
-  const taskNickname = lookup.task(source.projectNumber, source.taskNumber);
+export function nicknamedSource(source: {
+  projectName: string | null;
+  projectNickname?: string | null;
+  taskName: string | null;
+  taskNickname?: string | null;
+}) {
+  const { projectNickname, taskNickname } = source;
   return {
     officialText: [
       projectNickname && source.projectName,
@@ -124,17 +89,10 @@ export function nicknamedSource(
     ]
       .filter(Boolean)
       .join(' '),
-    projectName: projectNickname ?? source.projectName,
-    taskName: taskNickname ?? source.taskName,
+    projectName: projectNickname || source.projectName,
+    taskName: taskNickname || source.taskName,
   };
 }
-
-const disabledLookup = buildNicknameLookup([], false);
-
-export const NicknamesContext = createContext<NicknameLookup>(disabledLookup);
-
-/** Nicknames for the current session; a disabled lookup outside NicknamesProvider. */
-export const useProjectNicknames = () => useContext(NicknamesContext);
 
 /** A non-empty nickname sets it; an empty one reverts to the official name. */
 export const upsertProjectNickname = (input: {

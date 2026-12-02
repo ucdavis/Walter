@@ -480,11 +480,18 @@ describe('project costs page', () => {
   it('shows project and task nicknames when the feature is on', async () => {
     const user = userEvent.setup();
     setupHandlers(
-      [createProject({ awardNumber: null, projectType: 'Internal' })],
+      [
+        createProject({
+          awardNumber: null,
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
+      ],
       [
         createProjectCost({
           documentEntry: 'Field Entry',
           taskName: 'Field Work',
+          taskNickname: 'Field kit',
           taskNumber: 'TASK02',
           transactionNumber: 1,
         }),
@@ -499,20 +506,6 @@ describe('project costs page', () => {
     server.use(
       http.get('/api/system/features', () =>
         HttpResponse.json({ nicknamesEnabled: true, projectCostsEnabled: true })
-      ),
-      http.get('/api/project/nicknames', () =>
-        HttpResponse.json([
-          {
-            nickname: 'Smith startup',
-            projectNumber: 'P1',
-            taskNumber: '',
-          },
-          {
-            nickname: 'Field kit',
-            projectNumber: 'P1',
-            taskNumber: 'TASK02',
-          },
-        ])
       )
     );
 

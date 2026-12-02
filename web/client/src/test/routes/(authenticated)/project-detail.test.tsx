@@ -111,15 +111,6 @@ const serveNicknames = (enabled: boolean, editable: string[] = ['P1']) =>
     ),
     http.get('/api/system/features', () =>
       HttpResponse.json({ nicknamesEnabled: enabled })
-    ),
-    http.get('/api/project/nicknames', () =>
-      HttpResponse.json([
-        {
-          nickname: 'Smith startup',
-          projectNumber: 'P1',
-          taskNumber: '',
-        },
-      ])
     )
   );
 
@@ -127,7 +118,10 @@ describe('project detail page', () => {
   describe('nicknames', () => {
     it('titles the page with the project nickname and keeps the official name', async () => {
       setupHandlers({ employeeId: '1000', name: 'PI User' }, [
-        createProject({ projectType: 'Internal' }),
+        createProject({
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
       ]);
       serveNicknames(true);
       const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
@@ -156,7 +150,10 @@ describe('project detail page', () => {
 
     it('shows the nickname without pencils to a viewer who is not PI or PM', async () => {
       setupHandlers({ employeeId: '1000', name: 'PI User' }, [
-        createProject({ projectType: 'Internal' }),
+        createProject({
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
       ]);
       serveNicknames(true, []);
       const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });

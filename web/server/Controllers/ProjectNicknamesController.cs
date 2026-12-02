@@ -10,8 +10,8 @@ using Server.Services;
 
 namespace Server.Controllers;
 
-// Shared nickname layer for projects and their tasks. The client overlays these on the
-// official names; report endpoints never read this table.
+// Edits shared nicknames for projects and their tasks. Report endpoints attach them to
+// their rows through ProjectNicknameService.
 [Route("api/project/nicknames")]
 public sealed class ProjectNicknamesController : ApiControllerBase
 {
@@ -29,23 +29,12 @@ public sealed class ProjectNicknamesController : ApiControllerBase
         _portfolioService = portfolioService;
     }
 
-    // Everyone can read this list, so it leaves out who edited each nickname.
     public sealed record NicknameResponse(string ProjectNumber, string TaskNumber, string Nickname);
 
     public sealed record NicknameEditInfoResponse(DateTime? UpdatedAt, string? UpdatedBy);
 
     /// <param name="TaskNumber">Blank to nickname the project itself.</param>
     public sealed record UpsertNicknameRequest(string? ProjectNumber, string? TaskNumber, string? Nickname);
-
-    [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<NicknameResponse>>> GetAsync(CancellationToken cancellationToken)
-    {
-        var nicknames = await _ctx.ProjectNicknames
-            .AsNoTracking()
-            .Select(n => new NicknameResponse(n.ProjectNumber, n.TaskNumber, n.Nickname))
-            .ToListAsync(cancellationToken);
-        return Ok(nicknames);
-    }
 
     /// <summary>Project numbers the caller may nickname, so the client knows where to offer editing.</summary>
     [HttpGet("editable")]
@@ -60,7 +49,7 @@ public sealed class ProjectNicknamesController : ApiControllerBase
         projectNumber = projectNumber.Trim().ToUpperInvariant();
         taskNumber = (taskNumber ?? "").Trim().ToUpperInvariant();
 
-        // Keep editor identity out of the shared list and restricted to the project's editors.
+        // Editor identity is restricted to the project's editors.
         if (!(await GetEditableProjectNumbersAsync(cancellationToken)).Contains(projectNumber))
         {
             return Forbid();

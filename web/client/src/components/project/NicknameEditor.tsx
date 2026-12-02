@@ -3,15 +3,17 @@ import { PencilIcon } from '@heroicons/react/24/outline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 import {
+  invalidateNicknamedQueries,
   nicknameEditInfoQueryOptions,
-  projectNicknamesQueryKey,
   upsertProjectNickname,
-  useProjectNicknames,
+  useCanEditNickname,
 } from '@/queries/projectNicknames.ts';
 
 const NICKNAME_MAX_LENGTH = 40;
 
 interface NicknameEditorProps {
+  /** The nickname currently shown; empty or missing when there is none. */
+  current: string | null | undefined;
   officialName: string;
   projectNumber: string;
   /** Omit to nickname the project itself. */
@@ -20,21 +22,17 @@ interface NicknameEditorProps {
 
 /** Renders nothing unless the signed-in user is a PI or PM on the project. */
 export function NicknameEditor(props: NicknameEditorProps) {
-  const nicknames = useProjectNicknames();
-  return nicknames.canEdit(props.projectNumber) ? (
+  return useCanEditNickname(props.projectNumber) ? (
     <EnabledNicknameEditor {...props} />
   ) : null;
 }
 
 function EnabledNicknameEditor({
+  current,
   officialName,
   projectNumber,
   taskNumber,
 }: NicknameEditorProps) {
-  const nicknames = useProjectNicknames();
-  const current = taskNumber
-    ? nicknames.task(projectNumber, taskNumber)
-    : nicknames.project(projectNumber);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -53,9 +51,7 @@ function EnabledNicknameEditor({
         ...(taskNumber ? { taskNumber } : {}),
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: projectNicknamesQueryKey,
-      });
+      await invalidateNicknamedQueries(queryClient);
       setOpen(false);
     },
   });

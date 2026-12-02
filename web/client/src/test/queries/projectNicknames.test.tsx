@@ -2,12 +2,10 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NicknamesProvider } from '@/components/project/NicknamesProvider.tsx';
 import {
-  buildNicknameLookup,
+  invalidateNicknamedQueries,
   nicknamedSource,
-  type ProjectNicknameDto,
-  useProjectNicknames,
+  useCanEditNickname,
 } from '@/queries/projectNicknames.ts';
 import { server } from '@/test/mswUtils.ts';
 
@@ -17,16 +15,6 @@ vi.mock('@/shared/auth/UserContext.tsx', () => ({
 
 afterEach(cleanup);
 
-const row = (
-  projectNumber: string,
-  taskNumber: string,
-  nickname: string
-): ProjectNicknameDto => ({
-  nickname,
-  projectNumber,
-  taskNumber,
-});
-
 const features = (nicknamesEnabled: boolean) => ({
   burndownEnabled: true,
   expenditureProgressEnabled: true,
@@ -35,76 +23,39 @@ const features = (nicknamesEnabled: boolean) => ({
   projectionsEnabled: true,
 });
 
-function Probe() {
-  const nicknames = useProjectNicknames();
+function Probe({ projectNumber }: { projectNumber: string }) {
   return (
-    <div>
-      <span data-testid="enabled">{String(nicknames.enabled)}</span>
-      <span data-testid="project">{nicknames.project('SP001') ?? 'none'}</span>
-    </div>
+    <span data-testid="can-edit">
+      {String(useCanEditNickname(projectNumber))}
+    </span>
   );
 }
 
-const renderProbe = () =>
+const renderProbe = (projectNumber: string) =>
   render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <NicknamesProvider>
-        <Probe />
-      </NicknamesProvider>
+      <Probe projectNumber={projectNumber} />
     </QueryClientProvider>
   );
-
-describe('buildNicknameLookup', () => {
-  it('matches numbers case-insensitively', () => {
-    const lookup = buildNicknameLookup(
-      [row('SP001', '', 'Smith startup')],
-      true
-    );
-    expect(lookup.project('sp001')).toBe('Smith startup');
-    expect(lookup.project(' SP001 ')).toBe('Smith startup');
-  });
-
-  it('scopes a task nickname to its project', () => {
-    const lookup = buildNicknameLookup([row('P1', 'TASK01', 'A')], true);
-    expect(lookup.task('P1', 'TASK01')).toBe('A');
-    expect(lookup.task('P2', 'TASK01')).toBeUndefined();
-  });
-
-  it('does not return the project nickname as a task nickname', () => {
-    const lookup = buildNicknameLookup([row('P1', '', 'Proj')], true);
-    expect(lookup.task('P1', '')).toBeUndefined();
-    expect(lookup.task('P1', null)).toBeUndefined();
-    expect(lookup.task('P1', 'TASK01')).toBeUndefined();
-  });
-
-  it('returns nothing when disabled', () => {
-    const lookup = buildNicknameLookup(
-      [row('SP001', '', 'Smith startup')],
-      false
-    );
-    expect(lookup.enabled).toBe(false);
-    expect(lookup.project('SP001')).toBeUndefined();
-  });
-});
 
 describe('nicknamedSource', () => {
   const source = {
     projectName: 'Official Project',
-    projectNumber: 'P1',
     taskName: 'Official Task',
-    taskNumber: 'T1',
   };
 
   it('swaps in nicknames and keeps official names searchable', () => {
-    const lookup = buildNicknameLookup(
-      [row('P1', '', 'Smith startup'), row('P1', 'T1', 'Boots')],
-      true
-    );
-    expect(nicknamedSource(lookup, source)).toEqual({
+    expect(
+      nicknamedSource({
+        ...source,
+        projectNickname: 'Smith startup',
+        taskNickname: 'Boots',
+      })
+    ).toEqual({
       officialText: 'Official Project Official Task',
       projectName: 'Smith startup',
       taskName: 'Boots',
@@ -112,7 +63,7 @@ describe('nicknamedSource', () => {
   });
 
   it('returns official names when there are no nicknames', () => {
-    expect(nicknamedSource(buildNicknameLookup([], true), source)).toEqual({
+    expect(nicknamedSource(source)).toEqual({
       officialText: '',
       projectName: 'Official Project',
       taskName: 'Official Task',
@@ -120,11 +71,22 @@ describe('nicknamedSource', () => {
   });
 });
 
-describe('useProjectNicknames', () => {
-  it('is disabled outside the provider', () => {
-    render(<Probe />);
-    expect(screen.getByTestId('enabled')).toHaveTextContent('false');
-    expect(screen.getByTestId('project')).toHaveTextContent('none');
+describe('useCanEditNickname', () => {
+  it('is true only for editable projects, ignoring case and padding', async () => {
+    server.use(
+      http.get('/api/system/features', () => HttpResponse.json(features(true))),
+      http.get('/api/project/nicknames/editable', () =>
+        HttpResponse.json([' sp001 '])
+      )
+    );
+    renderProbe('SP001');
+    await waitFor(() =>
+      expect(screen.getByTestId('can-edit')).toHaveTextContent('true')
+    );
+    cleanup();
+    renderProbe('SP002');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByTestId('can-edit')).toHaveTextContent('false');
   });
 
   it('does not call the API when the flag is off', async () => {
@@ -135,45 +97,39 @@ describe('useProjectNicknames', () => {
         featuresLoaded = true;
         return HttpResponse.json(features(false));
       }),
-      http.get('/api/project/nicknames', () => {
+      http.get('/api/project/nicknames/editable', () => {
         calls += 1;
-        return HttpResponse.json([row('SP001', '', 'Smith startup')]);
+        return HttpResponse.json(['SP001']);
       })
     );
-    renderProbe();
+    renderProbe('SP001');
     await waitFor(() => expect(featuresLoaded).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(calls).toBe(0);
-    expect(screen.getByTestId('enabled')).toHaveTextContent('false');
-    expect(screen.getByTestId('project')).toHaveTextContent('none');
-  });
-
-  it('returns nicknames when the flag is on', async () => {
-    server.use(
-      http.get('/api/system/features', () => HttpResponse.json(features(true))),
-      http.get('/api/project/nicknames', () =>
-        HttpResponse.json([row('SP001', '', 'Smith startup')])
-      )
-    );
-    renderProbe();
-    await waitFor(() =>
-      expect(screen.getByTestId('project')).toHaveTextContent('Smith startup')
-    );
-    expect(screen.getByTestId('enabled')).toHaveTextContent('true');
+    expect(screen.getByTestId('can-edit')).toHaveTextContent('false');
   });
 });
 
-describe('canEdit', () => {
-  it('is true only for the editable projects, ignoring case and padding', () => {
-    const lookup = buildNicknameLookup([], true, ['SP001']);
-    expect(lookup.canEdit(' sp001 ')).toBe(true);
-    expect(lookup.canEdit('SP002')).toBe(false);
-    expect(lookup.canEdit(null)).toBe(false);
-  });
+describe('invalidateNicknamedQueries', () => {
+  it('invalidates queries that carry names and leaves others alone', async () => {
+    const client = new QueryClient();
+    const keys = [
+      ['projects', 'by-iam', 'IAM1'],
+      ['projects-by-number', 'SP001'],
+      ['project-costs', 'SP001'],
+      ['projections', 'sources', 'IAM1'],
+      ['projections', 'by-iam', 'IAM1'],
+      ['users', 'me'],
+    ];
+    for (const key of keys) {
+      client.setQueryData(key, []);
+    }
 
-  it('is false when the feature is off', () => {
-    expect(buildNicknameLookup([], false, ['SP001']).canEdit('SP001')).toBe(
-      false
+    await invalidateNicknamedQueries(client);
+
+    const invalidated = keys.map(
+      (queryKey) => client.getQueryState(queryKey)?.isInvalidated
     );
+    expect(invalidated).toEqual([true, true, true, true, false, false]);
   });
 });
