@@ -206,7 +206,7 @@ The [Docker sandbox](../docs/SANDBOX.md) serves the demo choices on its private 
 
 ### Demo data
 
-Setting `FeatureFlags:DemoDataEnabled` (env `FeatureFlags__DemoDataEnabled=true`) serves a fictional PI and three fictional projects from memory, for demos. It is on in Development and off everywhere else unless set. The setting is read at startup, so changing it needs a restart.
+Sandbox always enables the fictional portfolios and uses the datamart reader with GraphQL disabled. In other environments, `FeatureFlags:DemoDataEnabled` (environment variable `FeatureFlags__DemoDataEnabled`) controls demo data at startup. It defaults to on in Development and off in deployed environments. Restart the app after changing it.
 
 Open the demo PI at `/projects/DEMO000001`; the project, burndown, project costs, and projections pages work from there. The projects are `SP0DEMO101`, `SP0DEMO102` (runs out of money), and `FPDEMO0104`. A second demo PI, `/projects/DEMO000003`, has `SP0DEMO103`.
 
@@ -214,7 +214,7 @@ The demo project manager's page is `/principalInvestigators/DEMO000002`, which l
 
 - Any id starting with `DEMO` is answered from memory; every other id goes to the datamart as usual.
 - Portfolio access uses normal ownership, project membership, and role checks. The demo PI and PM accounts match the fictional project team.
-- Requires `FeatureFlags:UseGraphQLAPI` to be `false` (the Development default), because AE rejects demo ids.
+- Outside Sandbox, demo portfolios require `FeatureFlags:UseGraphQLAPI` to be `false` (the Development default), because AE rejects demo ids.
 - Global search, projection pickers, accruals, and department balances read the configured datamart. The Docker sandbox seeds those tables for the demo accounts.
 - Projections saved for the demo PI are real rows in the app database and are shared by everyone who opens it.
 

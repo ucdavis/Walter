@@ -56,8 +56,20 @@ if (string.IsNullOrWhiteSpace(conn))
     throw new InvalidOperationException(message);
 }
 
+// configure data protection (generated keys for auth and such)
+var keysPath = Path.Combine(builder.Environment.ContentRootPath, "..", ".aspnet", "DataProtection-Keys");
+Directory.CreateDirectory(keysPath);
+var dataProtection = builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
 if (sandbox)
-    builder.Services.AddSandboxAuthentication(builder.Configuration["Auth:LocalCookieSuffix"]);
+{
+    var projectName = builder.Configuration["Auth:LocalCookieSuffix"];
+    ArgumentException.ThrowIfNullOrWhiteSpace(projectName, "Auth:LocalCookieSuffix");
+    var applicationName = $"Walter.Sandbox.{projectName}";
+    dataProtection.SetApplicationName(applicationName);
+    builder.Services.AddSandboxAuthentication(applicationName);
+}
 else
     builder.Services.AddAuthenticationServices(builder.Configuration, conn);
 
@@ -135,15 +147,6 @@ if (sandbox)
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-
-// configure data protection (generated keys for auth and such)
-var keysPath = Path.Combine(builder.Environment.ContentRootPath, "..", ".aspnet", "DataProtection-Keys");
-Directory.CreateDirectory(keysPath);
-
-var dataProtection = builder.Services.AddDataProtection()
-    .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
-if (sandbox)
-    dataProtection.SetApplicationName($"Walter.Sandbox.{builder.Configuration["Auth:LocalCookieSuffix"] ?? "local"}");
 
 var app = builder.Build();
 

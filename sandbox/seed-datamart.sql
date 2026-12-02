@@ -92,7 +92,7 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.CompositeBenefitRates t WHERE t.RateSet = 'D
 INSERT dbo.ExpenditureTypeByAccount (NaturalAccount, ExpenditureCategory)
 SELECT a.Code, a.Category
 FROM (VALUES ('DM6001', '01 - Salaries and Wages'), ('DM6002', '02 - Fringe Benefits'),
-             ('DM6003', '03 - Supplies / Services / Other Expenses')) a(Code, Category)
+             ('DM6003', '03 - Supplies / Services / Other Expenses'), ('DM6004', '07 - Travel')) a(Code, Category)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.ExpenditureTypeByAccount t WHERE t.NaturalAccount = a.Code);
 
 DECLARE @departments TABLE (Code varchar(10), Name nvarchar(100));
