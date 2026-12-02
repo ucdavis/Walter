@@ -34,6 +34,7 @@ const existing: ProjectNicknameDto = {
 };
 
 function renderEditor({
+  client = new QueryClient(),
   current = undefined as string | undefined,
   editable = ['SP001'],
   enabled = true,
@@ -54,7 +55,7 @@ function renderEditor({
     )
   );
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <NicknameEditor
         current={current}
         officialName="Official Project Name"
@@ -252,4 +253,26 @@ it('keeps the editor open and shows an error when the save fails', async () => {
     'Could not save nickname.'
   );
   expect(screen.getByLabelText('Display name')).toHaveValue('Smith startup');
+});
+
+it('starts fresh when it is reused for a different task', async () => {
+  const user = userEvent.setup();
+  const client = new QueryClient();
+  const editor = (taskNumber: string) => (
+    <QueryClientProvider client={client}>
+      <NicknameEditor
+        current={undefined}
+        officialName="Official Project Name"
+        projectNumber="SP001"
+        taskNumber={taskNumber}
+      />
+    </QueryClientProvider>
+  );
+  const { rerender } = renderEditor({ client, taskNumber: 'TASK01' });
+  await openEditor(user);
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  rerender(editor('TASK02'));
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

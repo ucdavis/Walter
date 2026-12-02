@@ -22,8 +22,12 @@ interface NicknameEditorProps {
 
 /** Renders nothing unless the signed-in user is a PI or PM on the project. */
 export function NicknameEditor(props: NicknameEditorProps) {
+  // Keyed so open/draft state never carries over to a different project or task.
   return useCanEditNickname(props.projectNumber) ? (
-    <EnabledNicknameEditor {...props} />
+    <EnabledNicknameEditor
+      key={`${props.projectNumber}|${props.taskNumber ?? ''}`}
+      {...props}
+    />
   ) : null;
 }
 
