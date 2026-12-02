@@ -7,7 +7,7 @@ import {
   FinjectorLink,
 } from '@/components/project/FinjectorLink.tsx';
 import { NicknameEditor } from '@/components/project/NicknameEditor.tsx';
-import { Nicknamed } from '@/components/project/NicknamedName.tsx';
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
@@ -198,7 +198,7 @@ export function TaskBreakdown({
                 {(info.row.original.taskName ||
                   info.row.original.taskNickname) && (
                   <div className="text-xs text-base-content/80">
-                    <Nicknamed
+                    <Nickname
                       name={info.row.original.taskName || null}
                       nickname={info.row.original.taskNickname}
                       secondary="tooltip"

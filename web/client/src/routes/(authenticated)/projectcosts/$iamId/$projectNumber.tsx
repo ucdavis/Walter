@@ -1,4 +1,4 @@
-import { Nicknamed } from '@/components/project/NicknamedName.tsx';
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { ProjectCostsTable } from '@/components/project/ProjectCostsTable.tsx';
 import { ProjectPortfolioLayout } from '@/components/project/ProjectPortfolioLayout.tsx';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
@@ -132,7 +132,7 @@ function RouteComponent() {
             Project Costs
           </p>
           <h1 className="h1 max-w-5xl">
-            <Nicknamed
+            <Nickname
               name={summary.displayName}
               nickname={summary.projectNickname}
               secondary="tooltip"

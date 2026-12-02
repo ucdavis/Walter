@@ -1,4 +1,4 @@
-import { Nicknamed } from '@/components/project/NicknamedName.tsx';
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -99,7 +99,7 @@ const ppmTaskColumns = [
           <div>{info.row.original.taskNum}</div>
           {(info.row.original.taskName || info.row.original.taskNickname) && (
             <div className="text-xs text-base-content/80">
-              <Nicknamed
+              <Nickname
                 name={info.row.original.taskName}
                 nickname={info.row.original.taskNickname}
                 secondary="tooltip"

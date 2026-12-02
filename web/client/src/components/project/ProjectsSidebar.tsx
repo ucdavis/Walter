@@ -1,4 +1,4 @@
-import { Nicknamed } from '@/components/project/NicknamedName.tsx';
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate } from '@/lib/date.ts';
 import {
@@ -477,7 +477,7 @@ export function ProjectsSidebar() {
                 </div>
                 <div className="flex justify-between items-start mb-1">
                   <span className="text-base">
-                    <Nicknamed
+                    <Nickname
                       name={project.displayName}
                       nickname={project.projectNickname}
                     />

@@ -8,7 +8,7 @@ interface NicknamedProps {
 }
 
 // The official name always stays reachable: beneath the nickname, or in its tooltip.
-export function Nicknamed({
+export function Nickname({
   name,
   nickname,
   secondary = 'below',
