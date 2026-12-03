@@ -144,16 +144,7 @@ function RouteComponent() {
   return (
     <main className="container">
       <section className="mt-8 mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="h1">Staffing List</h1>
-          <p className="mt-2 max-w-3xl text-base-content/70">
-            Everyone funded by the departments you pick, what they cost, and how their pay is
-            split across funds.
-          </p>
-          <p className="mt-1 text-sm text-base-content/60">
-            This what-if is a private draft on this computer. It changes nothing in UCPath.
-          </p>
-        </div>
+        <h1 className="h1">Staffing List</h1>
         {unsaved.changes > 0 ? (
           <div className="flex items-center gap-3">
             <span className="text-sm font-semibold">

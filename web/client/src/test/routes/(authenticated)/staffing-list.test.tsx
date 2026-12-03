@@ -552,13 +552,11 @@ describe('staffing list route', () => {
       }
     });
 
-    it('labels the what-if as a private draft', async () => {
+    it('shows only the title in the header', async () => {
       const { cleanup } = await openDepartment();
 
       try {
-        expect(
-          screen.getByText('This what-if is a private draft on this computer. It changes nothing in UCPath.')
-        ).toBeInTheDocument();
+        expect(screen.queryByText(/Everyone funded|private draft/)).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
