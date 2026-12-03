@@ -106,6 +106,10 @@ export function groupPositions(lines: StaffingLine[]): StaffingPosition[] {
     );
 }
 
+/** Positions with at least one line in the picked departments; every line counts in an employee lookup. */
+export const selectedPositions = (lines: StaffingLine[]) =>
+  groupPositions(lines).filter((p) => p.lines.some((l) => l.inSelection));
+
 export function filterPositions(positions: StaffingPosition[], text: string) {
   const needle = text.trim().toLowerCase();
   if (!needle) {

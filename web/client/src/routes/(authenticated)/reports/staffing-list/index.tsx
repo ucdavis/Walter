@@ -14,7 +14,7 @@ import {
   STAFFING_EXPORT_COLUMNS,
   filterPositions,
   fundTotals,
-  groupPositions,
+  selectedPositions,
   staffingExportRows,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
@@ -87,7 +87,7 @@ function RouteComponent() {
 
   const { data, isError, isFetching, refetch } = useStaffingListQuery(selection);
   const lines = useMemo(() => data ?? [], [data]);
-  const positions = useMemo(() => groupPositions(lines), [lines]);
+  const positions = useMemo(() => selectedPositions(lines), [lines]);
   const shown = useMemo(() => filterPositions(positions, filterText), [positions, filterText]);
 
   const userId = useUser().id;
@@ -103,7 +103,7 @@ function RouteComponent() {
   if (draft.key !== storageKey || draft.data !== data) {
     const pruned =
       storageKey && data !== undefined
-        ? pruneStale(loadWhatIf(storageKey), groupPositions(data))
+        ? pruneStale(loadWhatIf(storageKey), selectedPositions(data))
         : { dropped: 0, state: EMPTY_WHAT_IF };
     setDraft({ data, dropped: pruned.dropped, key: storageKey, state: pruned.state });
   }

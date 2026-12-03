@@ -139,6 +139,27 @@ describe('staffing list route', () => {
     }
   });
 
+  it('hides positions with no lines in the selected departments', async () => {
+    mockStaffingApi();
+    server.use(
+      http.post('/api/staffinglist/query', () =>
+        HttpResponse.json([
+          ...departmentLines,
+          staffingLine({ accountCode: 'D', inSelection: false, positionNumber: '40000009' }),
+        ])
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+    try {
+      await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+      expect(screen.getAllByRole('button', { name: 'Show funding for Smith,Pat' })).toHaveLength(1);
+      expect(screen.queryByText('Position 40000009', { exact: false })).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
   it('summarizes the whole result in one strip', async () => {
     const { cleanup } = await openDepartment();
 

@@ -10,6 +10,7 @@ import {
   lineKey,
   lineSharePercent,
   positionBalance,
+  selectedPositions,
   setFundPercent,
   staffingExportRows,
   type WhatIfState,
@@ -56,6 +57,19 @@ describe('groupPositions', () => {
     ]);
 
     expect(position.hasOutsideLines).toBe(true);
+  });
+});
+
+describe('selectedPositions', () => {
+  it('drops positions with no lines in the selection', () => {
+    const positions = selectedPositions([
+      staffingLine({ accountCode: 'A', inSelection: false }),
+      staffingLine({ accountCode: 'B', inSelection: false, positionNumber: '40000002' }),
+      staffingLine({ accountCode: 'C', positionNumber: '40000002' }),
+    ]);
+
+    expect(positions.map((p) => p.key)).toEqual(['10000001|40000002']);
+    expect(positions[0].lines).toHaveLength(2);
   });
 });
 
