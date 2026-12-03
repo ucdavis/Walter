@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Identity.Web;
 using Server.Assistant;
 using Server.Controllers;
@@ -63,7 +64,7 @@ public sealed class AssistantControllerTests
     }
 
     private static AssistantController CreateController(IServiceProvider services) =>
-        new(services)
+        new(services, NullLogger<AssistantController>.Instance)
         {
             ControllerContext = new ControllerContext
             {
