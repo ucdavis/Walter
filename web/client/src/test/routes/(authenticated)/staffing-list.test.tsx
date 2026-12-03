@@ -390,6 +390,26 @@ describe('staffing list route', () => {
       }
     });
 
+    it('filters to edited positions', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+
+        const pill = screen.getByRole('button', { name: 'Edited' });
+        expect(pill).toHaveAttribute('aria-pressed', 'false');
+        await userEvent.click(pill);
+
+        expect(pill).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.queryByRole('button', { name: 'Show funding for Lee,Sam' })).not.toBeInTheDocument();
+        expect(disclosure('Smith,Pat')).toBeInTheDocument();
+        expect(screen.getByText('1 of 2 positions')).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
     it('filters to positions that are not at 100%', async () => {
       const { cleanup } = await openDepartment();
 
@@ -397,7 +417,6 @@ describe('staffing list route', () => {
         const table = await openEditor('Smith,Pat');
         await setPercent(table, '13U00', '40');
 
-        expect(screen.queryByRole('button', { name: 'Changed' })).not.toBeInTheDocument();
         expect(screen.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
 
         const pill = screen.getByRole('button', { name: 'Not at 100%' });

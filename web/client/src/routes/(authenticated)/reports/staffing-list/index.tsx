@@ -14,6 +14,7 @@ import {
   STAFFING_EXPORT_COLUMNS,
   filterPositions,
   fundTotals,
+  isPositionEdited,
   selectedPositions,
   staffingExportRows,
   type WhatIfState,
@@ -72,6 +73,7 @@ function RouteComponent() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [filterText, setFilterText] = useState('');
+  const [editedOnly, setEditedOnly] = useState(false);
   const [offHundredOnly, setOffHundredOnly] = useState(false);
 
   const departments = useMemo(() => parseCodeList(search.depts), [search.depts]);
@@ -130,8 +132,12 @@ function RouteComponent() {
     return [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code));
   }, [lines]);
   const listed = useMemo(
-    () => (offHundredOnly ? shown.filter((p) => isOffHundred(p, state)) : shown),
-    [shown, offHundredOnly, state]
+    () =>
+      shown.filter(
+        (p) =>
+          (!editedOnly || isPositionEdited(p, state)) && (!offHundredOnly || isOffHundred(p, state))
+      ),
+    [shown, editedOnly, offHundredOnly, state]
   );
   const summary = useMemo(() => summarizePositions(positions), [positions]);
   const unsaved = whatIfChangeCount(positions, state);
@@ -255,6 +261,14 @@ function RouteComponent() {
                   placeholder="Filter by name, employee ID, title or job code"
                   value={filterText}
                 />
+                <button
+                  aria-pressed={editedOnly}
+                  className={`btn btn-xs ${editedOnly ? 'btn-neutral' : 'btn-outline'}`}
+                  onClick={() => setEditedOnly((v) => !v)}
+                  type="button"
+                >
+                  Edited
+                </button>
                 <button
                   aria-pressed={offHundredOnly}
                   className={`btn btn-xs ${offHundredOnly ? 'btn-neutral' : 'btn-outline'}`}
