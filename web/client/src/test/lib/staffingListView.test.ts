@@ -47,6 +47,15 @@ describe('positionFunds', () => {
 
     expect(positionFunds(smith, state)).toEqual(['13U00', '13U02', '19977', '75172']);
   });
+
+  it('leaves out funds only charged outside the picked departments unless asked', () => {
+    const [smith] = groupPositions([
+      staffingLine({ accountCode: 'A' }),
+      staffingLine({ accountCode: 'B', fundCode: '13U02', inSelection: false }),
+    ]);
+
+    expect(positionFunds(smith, EMPTY_WHAT_IF, false)).toEqual(['13U00']);
+  });
 });
 
 describe('isOffHundred', () => {

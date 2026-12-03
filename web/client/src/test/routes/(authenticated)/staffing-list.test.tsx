@@ -128,8 +128,8 @@ describe('staffing list route', () => {
       ]);
       const smith = positionRow('Smith,Pat');
       expect(smith).toHaveTextContent('Analyst · 007920 · Position 40000001 · ID 10000001');
-      expect(smith).toHaveTextContent('13U00, 13U02');
-      expect(smith).toHaveTextContent('2 funds');
+      expect(smith).not.toHaveTextContent('13U02');
+      expect(smith).toHaveTextContent('1 fund');
       expect(smith).not.toHaveTextContent('lines');
       expect(smith).toHaveTextContent('1.00');
       expect(smith).toHaveTextContent('$180,000.00');
@@ -205,14 +205,23 @@ describe('staffing list route', () => {
       expect(positionRow('Smith,Pat')).toHaveTextContent('Also funded elsewhere');
 
       const table = await openEditor('Smith,Pat');
-      expect(within(table).getByText('Other Unit')).toBeInTheDocument();
-      expect(within(table).getByText('Outside')).toBeInTheDocument();
+      expect(within(table).queryByText('Other Unit')).not.toBeInTheDocument();
+      expect(
+        within(table).getByRole('rowheader', { name: /Outside these departments/ }).closest('tr')
+      ).toHaveTextContent('40%$72,000.0040%$72,000.00');
+      expect(within(table).getByText('Distribution total').closest('tr')).toHaveTextContent('100%');
 
       await userEvent.click(
         screen.getByRole('checkbox', {
           name: 'Include lines paid from funds outside these departments',
         })
       );
+      expect(within(table).getByText('Other Unit')).toBeInTheDocument();
+      expect(within(table).getByText('Outside')).toBeInTheDocument();
+      expect(
+        within(table).queryByRole('rowheader', { name: /Outside these departments/ })
+      ).not.toBeInTheDocument();
+      expect(positionRow('Smith,Pat')).toHaveTextContent('13U00, 13U02');
       expect(fundTotal('13U02')).toHaveTextContent('$72,000');
       expect(within(totalsPanel()).getByText('All funding for these people')).toBeInTheDocument();
     } finally {

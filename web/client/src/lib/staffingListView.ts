@@ -1,5 +1,6 @@
 import {
   addedLinesFor,
+  countsInView,
   isPositionEdited,
   lineKey,
   positionBalance,
@@ -12,9 +13,13 @@ const BALANCE_TOLERANCE = 0.005;
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Distinct fund codes on a position, its lines first, then funds added in the what-if. */
-export function positionFunds(position: StaffingPosition, state: WhatIfState): string[] {
+export function positionFunds(
+  position: StaffingPosition,
+  state: WhatIfState,
+  includeOutside = true
+): string[] {
   const codes = [
-    ...position.lines.map((l) => l.fundCode ?? ''),
+    ...position.lines.filter((l) => countsInView(l, includeOutside)).map((l) => l.fundCode ?? ''),
     ...addedLinesFor(position, state).map((a) => a.fundCode),
   ];
   return [...new Set(codes.filter(Boolean))];

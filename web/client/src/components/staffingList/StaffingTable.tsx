@@ -14,6 +14,7 @@ export type StaffingMode = 'departments' | 'employees';
 
 interface StaffingTableProps {
   fundOptions: FundOption[];
+  includeOutside: boolean;
   mode: StaffingMode;
   onChange: (state: WhatIfState) => void;
   onOpenEmployee: (employeeId: string) => void;
@@ -24,8 +25,16 @@ interface StaffingTableProps {
 const COLUMNS = 7;
 const SHOWN_FUNDS = 3;
 
-function FundsCell({ position, state }: { position: StaffingPosition; state: WhatIfState }) {
-  const funds = positionFunds(position, state);
+function FundsCell({
+  includeOutside,
+  position,
+  state,
+}: {
+  includeOutside: boolean;
+  position: StaffingPosition;
+  state: WhatIfState;
+}) {
+  const funds = positionFunds(position, state, includeOutside);
   const extra = funds.length - SHOWN_FUNDS;
   return (
     <td>
@@ -40,6 +49,7 @@ function FundsCell({ position, state }: { position: StaffingPosition; state: Wha
 
 export function StaffingTable({
   fundOptions,
+  includeOutside,
   mode,
   onChange,
   onOpenEmployee,
@@ -107,7 +117,7 @@ export function StaffingTable({
                       </div>
                     </div>
                   </td>
-                  <FundsCell position={position} state={state} />
+                  <FundsCell includeOutside={includeOutside} position={position} state={state} />
                   <td className="text-right tabular-nums">{position.fte.toFixed(2)}</td>
                   <td className="text-right tabular-nums text-base-content/60">
                     {formatCurrency(position.monthlyRate)}
@@ -129,6 +139,7 @@ export function StaffingTable({
                     <td className="bg-base-100 p-0" colSpan={COLUMNS}>
                       <FundingEditor
                         fundOptions={fundOptions}
+                        includeOutside={includeOutside}
                         mode={mode}
                         onChange={onChange}
                         onOpenEmployee={onOpenEmployee}

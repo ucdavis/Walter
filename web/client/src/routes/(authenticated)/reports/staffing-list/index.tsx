@@ -285,6 +285,7 @@ function RouteComponent() {
               </div>
               <StaffingTable
                 fundOptions={fundOptions}
+                includeOutside={includeOutside}
                 mode={mode}
                 onChange={updateState}
                 onOpenEmployee={(id) => setSearch({ employees: id })}

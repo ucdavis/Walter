@@ -9,9 +9,11 @@ import {
   groupPositions,
   lineKey,
   lineSharePercent,
+  outsideShare,
   positionBalance,
   selectedPositions,
   setFundPercent,
+  setLinePercent,
   staffingExportRows,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
@@ -332,6 +334,28 @@ describe('fundLines', () => {
       inSelection: true,
       outside: true,
     });
+  });
+
+  it('leaves out lines outside the picked departments unless asked', () => {
+    const funds = fundLines(sharedFund(), false);
+
+    expect(funds.map((f) => [f.fundCode, f.lines.length])).toEqual([
+      ['13U00', 1],
+      ['13U02', 1],
+    ]);
+    expect(funds[0]).toMatchObject({ departments: ['ADNO001'], outside: false });
+  });
+
+  it('sums the share of pay outside the picked departments', () => {
+    const position = sharedFund();
+    const [, outsideLine] = position.lines;
+
+    expect(outsideShare(position, setLinePercent(EMPTY_WHAT_IF, outsideLine, 10))).toEqual({
+      current: 30,
+      funds: 1,
+      whatIf: 10,
+    });
+    expect(outsideShare(groupPositions([staffingLine()])[0], EMPTY_WHAT_IF)).toBeNull();
   });
 
   it('sums current and what-if percents across the fund', () => {

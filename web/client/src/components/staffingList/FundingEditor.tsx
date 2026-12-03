@@ -9,6 +9,7 @@ import {
   fundLines,
   lineKey,
   lineSharePercent,
+  outsideShare,
   positionBalance,
   removeWhatIfLine,
   resetPosition,
@@ -16,7 +17,7 @@ import {
   type StaffingPosition,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
-import { setAddedPercent } from '@/lib/staffingListView.ts';
+import { plural, setAddedPercent } from '@/lib/staffingListView.ts';
 import {
   AddLineForm,
   PercentInput,
@@ -32,6 +33,8 @@ const BALANCE_TOLERANCE = 0.005;
 
 interface FundingEditorProps {
   fundOptions: FundOption[];
+  /** False rolls lines outside the picked departments into one read-only row. */
+  includeOutside: boolean;
   mode: StaffingMode;
   onChange: (state: WhatIfState) => void;
   onOpenEmployee: (employeeId: string) => void;
@@ -60,6 +63,7 @@ function DistributionStatus({ position, state }: { position: StaffingPosition; s
 
 export function FundingEditor({
   fundOptions,
+  includeOutside,
   mode,
   onChange,
   onOpenEmployee,
@@ -74,6 +78,7 @@ export function FundingEditor({
   const saved = position.lines.reduce((total, l) => total + (lineSharePercent(l) ?? 0), 0);
   const { sum: whatIf } = positionBalance(position, state);
   const showsOutside = mode === 'departments' && position.hasOutsideLines;
+  const outside = includeOutside ? null : outsideShare(position, state);
 
   return (
     <div className="flex flex-col gap-3 px-4 py-3">
@@ -91,7 +96,7 @@ export function FundingEditor({
           </tr>
         </thead>
         <tbody>
-          {fundLines(position).map((fund) => {
+          {fundLines(position, includeOutside).map((fund) => {
             const current = fundLineCurrent(fund);
             const next = fundLineWhatIf(fund, state);
             const edited = fund.lines.some((l) => lineKey(l) in state.percents);
@@ -143,6 +148,22 @@ export function FundingEditor({
               </tr>
             );
           })}
+          {outside ? (
+            <tr>
+              <th className="font-normal" colSpan={3} scope="row">
+                Outside these departments
+                <div className="text-xs text-base-content/60">{plural(outside.funds, 'fund')}</div>
+              </th>
+              <td className="text-right tabular-nums text-base-content/60">
+                {formatPercent(outside.current)}
+              </td>
+              <td className="text-right tabular-nums text-base-content/60">
+                {amount(outside.current)}
+              </td>
+              <td className="text-right tabular-nums">{formatPercent(outside.whatIf)}</td>
+              <td className="text-right tabular-nums">{amount(outside.whatIf)}</td>
+            </tr>
+          ) : null}
           {added.map((a) => (
             <tr className="font-bold" key={a.id}>
               <td>

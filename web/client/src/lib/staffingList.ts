@@ -203,9 +203,9 @@ const distinct = (values: (string | null | undefined)[]) => [
   ...new Set(values.filter(Boolean) as string[]),
 ];
 
-export function fundLines(position: StaffingPosition): FundLine[] {
+export function fundLines(position: StaffingPosition, includeOutside = true): FundLine[] {
   const byFund = new Map<string, StaffingLine[]>();
-  for (const line of position.lines) {
+  for (const line of position.lines.filter((l) => countsInView(l, includeOutside))) {
     const code = line.fundCode ?? '';
     byFund.set(code, [...(byFund.get(code) ?? []), line]);
   }
@@ -235,6 +235,19 @@ export const fundLineCurrent = (fund: FundLine) => sumPercents(fund.lines, lineS
 
 export const fundLineWhatIf = (fund: FundLine, state: WhatIfState) =>
   sumPercents(fund.lines, (l) => whatIfPercent(l, state));
+
+/** Share of pay charged outside the picked departments, as one figure; null when there is none. */
+export function outsideShare(position: StaffingPosition, state: WhatIfState) {
+  const lines = position.lines.filter((l) => !l.inSelection);
+  if (lines.length === 0) {
+    return null;
+  }
+  return {
+    current: sumPercents(lines, lineSharePercent),
+    funds: distinct(lines.map((l) => l.fundCode)).length,
+    whatIf: sumPercents(lines, (l) => whatIfPercent(l, state)),
+  };
+}
 
 /** Sets a fund's what-if percent, spread across its lines in proportion to their current split. */
 export function setFundPercent(state: WhatIfState, fund: FundLine, percent: number): WhatIfState {
