@@ -325,7 +325,7 @@ describe('staffing list route', () => {
         expect(line).toHaveTextContent('$108,000.00');
         expect(line).toHaveTextContent('$72,000.00');
         expect(fundTotal('13U00')).toHaveTextContent('$198,000$162,000-$36,000');
-        expect(screen.getByText('1 unsaved change · 1 position')).toBeInTheDocument();
+        expect(screen.getByText('1 what-if change · 1 position')).toBeInTheDocument();
         expect(positionRow('Smith,Pat')).toHaveTextContent('Edited');
       } finally {
         cleanup();
@@ -495,11 +495,11 @@ describe('staffing list route', () => {
         const table = await openEditor('Smith,Pat');
         await setPercent(table, '13U00', '40');
         await userEvent.click(
-          within(table.closest('td') as HTMLElement).getByRole('button', { name: 'Reset this position' })
+          within(table.closest('td') as HTMLElement).getByRole('button', { name: 'Revert this position' })
         );
 
         expect(within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' })).toHaveValue(60);
-        expect(screen.queryByText(/unsaved change/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/what-if change/)).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
@@ -576,17 +576,18 @@ describe('staffing list route', () => {
       }
     });
 
-    it('discard clears the what-if', async () => {
+    it('reverts all shown positions and keeps what-if saved for others', async () => {
       mockStaffingApi();
-      const puts = mockWhatIf({ added: [], percents: { [smithInside]: 40 } });
+      const puts = mockWhatIf({ added: [], percents: { '99|99|Z|': 7, [smithInside]: 40 } });
       const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
 
       try {
-        await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Revert all' }));
 
         const table = await openEditor('Smith,Pat');
         expect(within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' })).toHaveValue(60);
-        await waitFor(() => expect(puts.at(-1)).toEqual({ added: [], percents: {} }));
+        expect(screen.queryByText(/what-if change/)).not.toBeInTheDocument();
+        await waitFor(() => expect(puts.at(-1)).toEqual({ added: [], percents: { '99|99|Z|': 7 } }));
       } finally {
         cleanup();
       }

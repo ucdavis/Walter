@@ -251,7 +251,7 @@ export function FundingEditor({
           onClick={() => onChange(resetPosition(state, position))}
           type="button"
         >
-          Reset this position
+          Revert this position
         </button>
         {showsOutside ? (
           <button

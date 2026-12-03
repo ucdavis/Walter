@@ -13,6 +13,7 @@ import {
   filterPositions,
   fundTotals,
   isPositionEdited,
+  resetPosition,
   selectedPositions,
   staffingExportRows,
   type WhatIfState,
@@ -125,7 +126,7 @@ function RouteComponent() {
     [shown, editedOnly, offHundredOnly, state]
   );
   const summary = useMemo(() => summarizePositions(positions), [positions]);
-  const unsaved = whatIfChangeCount(positions, state);
+  const changed = whatIfChangeCount(positions, state);
   const totals = useMemo(
     () => fundTotals(shown, { includeOutside, state }),
     [shown, includeOutside, state]
@@ -143,17 +144,17 @@ function RouteComponent() {
     <main className="container">
       <section className="mt-8 mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1 className="h1">Staffing List</h1>
-        {unsaved.changes > 0 ? (
+        {changed.changes > 0 ? (
           <div className="flex items-center gap-3">
             <span className="text-sm font-semibold">
-              {plural(unsaved.changes, 'unsaved change')} · {plural(unsaved.positions, 'position')}
+              {plural(changed.changes, 'what-if change')} · {plural(changed.positions, 'position')}
             </span>
             <button
               className="btn btn-outline btn-sm"
-              onClick={() => updateState(EMPTY_WHAT_IF)}
+              onClick={() => updateState(positions.reduce(resetPosition, state))}
               type="button"
             >
-              Discard
+              Revert all
             </button>
           </div>
         ) : null}
