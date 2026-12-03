@@ -96,10 +96,7 @@ export function FundingOutlookNotice({
                   {first.categoryShortfalls
                     .filter((shortfall) => shortfall.firstMonth === firstMonth)
                     .map(({ expenditureCategory }) => (
-                      <li
-                        className="text-sm"
-                        key={expenditureCategory}
-                      >
+                      <li className="text-sm" key={expenditureCategory}>
                         {expenditureCategory.replace(/^\d+\s*-\s*/, '')}
                       </li>
                     ))}
@@ -159,7 +156,7 @@ export function FundingOutlookNotice({
               aria-label={
                 categoryFirst
                   ? `View category balances for ${first.label}`
-                  : `Explore ${first.label}`
+                  : `Explore funding source ${first.label}`
               }
               className="btn btn-sm"
               onClick={() =>
@@ -229,7 +226,7 @@ export function FundingOutlookTotals({
       className="grid gap-4 border-y border-main-border bg-base-200 px-5 py-4 sm:grid-cols-3 sm:gap-6 xl:px-6"
     >
       <div>
-        <dt className="text-sm text-base-content/80">
+        <dt className="text-sm text-base-content/85">
           Opening planning balance
         </dt>
         <dd className="mt-1 text-2xl font-semibold tabular-nums">
@@ -237,13 +234,13 @@ export function FundingOutlookTotals({
         </dd>
       </div>
       <div>
-        <dt className="text-sm text-base-content/80">Planned spending</dt>
+        <dt className="text-sm text-base-content/85">Planned spending</dt>
         <dd className="mt-1 text-2xl font-semibold tabular-nums">
           {formatCurrency(scope.forecast)}
         </dd>
       </div>
       <div>
-        <dt className="text-sm text-base-content/80">
+        <dt className="text-sm text-base-content/85">
           {selected ? 'Ending balance' : 'Combined ending balance'} ·{' '}
           {fundingMonthLabel(endMonth)}
         </dt>

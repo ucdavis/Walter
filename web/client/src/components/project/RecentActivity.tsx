@@ -52,7 +52,7 @@ function Card({
   return (
     <button
       aria-label={`Open ${model.title}`}
-      className="card cursor-pointer bg-base-100 text-left transition hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      className="card cursor-pointer bg-base-100 text-left transition hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       onClick={() => onClick(model.id)}
       type="button"
     >

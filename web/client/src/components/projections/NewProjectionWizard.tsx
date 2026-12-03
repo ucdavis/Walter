@@ -434,7 +434,7 @@ export function NewProjectionWizard({
             ][step]
           }
         </h1>
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-base-content/80">
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-base-content/85">
           {
             [
               'Choose one or more of your projects to start your plan.',
@@ -466,7 +466,7 @@ export function NewProjectionWizard({
             >
               <span
                 aria-hidden="true"
-                className={`relative z-10 grid size-8 place-items-center rounded-full border font-semibold ${index === step ? 'border-primary bg-primary text-primary-content ring-4 ring-base-200' : index < step ? 'border-base-200 bg-base-200 text-primary' : 'border-main-border bg-base-200 text-base-content/60'}`}
+                className={`relative z-10 grid size-8 place-items-center rounded-full border font-semibold ${index === step ? 'border-primary bg-primary text-primary-content ring-4 ring-base-200' : index < step ? 'border-base-200 bg-base-200 text-primary' : 'border-main-border bg-base-200 text-base-content/70'}`}
               >
                 {index < step ? <CheckIcon className="size-4" /> : index + 1}
               </span>
@@ -474,7 +474,7 @@ export function NewProjectionWizard({
                 className={
                   index <= step
                     ? 'font-medium text-primary'
-                    : 'text-base-content/60'
+                    : 'text-base-content/70'
                 }
               >
                 {label}
@@ -577,13 +577,13 @@ export function NewProjectionWizard({
       )}
       <footer className="mt-8 grid grid-cols-2 items-center gap-4 border-t border-main-border pt-6 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <button
-          className="btn btn-ghost justify-self-start text-base-content/80"
+          className="btn btn-ghost justify-self-start text-base-content/70"
           onClick={() => (hasWork() ? setCancelRequested(true) : leave())}
           type="button"
         >
           Cancel setup
         </button>
-        <p className="order-3 col-span-2 text-center text-sm leading-relaxed text-base-content/80 sm:order-none sm:col-span-1">
+        <p className="order-3 col-span-2 text-center text-sm leading-relaxed text-base-content/70 sm:order-none sm:col-span-1">
           You can revisit every assumption in your workspace.
         </p>
         <div className="flex flex-wrap justify-end gap-3">

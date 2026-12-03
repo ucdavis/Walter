@@ -220,7 +220,7 @@ export function InternalProjectsTable({
               <div>{info.row.original.taskNum}</div>
               {(info.row.original.taskName ||
                 info.row.original.taskNickname) && (
-                <div className="text-xs text-base-content/80">
+                <div className="text-xs text-base-content/70">
                   <Nickname
                     name={info.row.original.taskName || null}
                     nickname={info.row.original.taskNickname}

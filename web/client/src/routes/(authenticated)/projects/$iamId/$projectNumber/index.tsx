@@ -132,7 +132,7 @@ function ProjectContent({
             projectNumber={summary.projectNumber}
           />
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-base-content/80">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-base-content/85">
           <span className="font-sans font-bold text-base-content">
             {summary.projectNumber}
           </span>
@@ -152,7 +152,7 @@ function ProjectContent({
               />
             </span>
           )}
-          <span aria-hidden="true" className="text-base-content/40">
+          <span aria-hidden="true" className="text-base-content/70">
             |
           </span>
           <span className="inline-flex items-center gap-2">
@@ -165,7 +165,7 @@ function ProjectContent({
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
           <span
-            className={`badge font-sans font-bold badge-sm ${summary.isInternal ? 'badge-accent' : 'badge-info'}`}
+            className={`badge font-sans font-bold badge-sm ${summary.isInternal ? 'badge-info' : 'badge-secondary'}`}
           >
             {`${projectRecords[0].projectType} Project`}
           </span>
@@ -175,7 +175,7 @@ function ProjectContent({
         </div>
         {summary.isInternal && (
           <div
-            className="alert alert-soft alert-accent mt-4 max-w-3xl"
+            className="alert alert-soft alert-info mt-4 max-w-3xl"
             role="alert"
           >
             Totals for internal projects do not reflect transactions that have

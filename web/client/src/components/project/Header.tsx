@@ -165,7 +165,7 @@ const Header: React.FC = () => {
           <button
             aria-expanded={mobileOpen}
             aria-label="Toggle menu"
-            className="md:hidden p-1 rounded-md focus:outline-none focus:ring-1 focus:ring-offset-1"
+            className="md:hidden p-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             onClick={() => setMobileOpen((v) => !v)}
             type="button"
           >

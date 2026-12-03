@@ -197,7 +197,7 @@ export function TaskBreakdown({
               <div className="flex flex-wrap items-center gap-x-1">
                 {(info.row.original.taskName ||
                   info.row.original.taskNickname) && (
-                  <div className="text-xs text-base-content/80">
+                  <div className="text-xs text-base-content/70">
                     <Nickname
                       name={info.row.original.taskName || null}
                       nickname={info.row.original.taskNickname}
@@ -362,7 +362,7 @@ export function TaskBreakdown({
                 return (
                   <div className="flex justify-end w-full">
                     <Link
-                      aria-label={`View expenditure categories for task ${row.taskNum}`}
+                      aria-label={`Details: View expenditure categories for task ${row.taskNum}`}
                       className="link font-semibold text-sm whitespace-nowrap"
                       params={{ iamId, projectNumber }}
                       search={{

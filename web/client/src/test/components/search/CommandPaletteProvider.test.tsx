@@ -40,8 +40,8 @@ const setUpPersonResolution = ({
       HttpResponse.json([
         {
           email: 'patty@ucdavis.edu',
-          id: 'IAM-PATTY',
           iamId: 'IAM-PATTY',
+          id: 'IAM-PATTY',
           isProjectManager,
           keywords: ['Patty Manager'],
           name: 'Patty Manager',
@@ -90,7 +90,7 @@ describe('CommandPaletteProvider', () => {
     const { cleanup } = renderRoute({ initialPath: '/styles' });
 
     try {
-      await screen.findByText('Heading 1');
+      await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
 
       const dialog = document.querySelector(
         'dialog.modal'
@@ -131,7 +131,7 @@ describe('CommandPaletteProvider', () => {
     const { cleanup } = renderRoute({ initialPath: '/styles' });
 
     try {
-      await screen.findByText('Heading 1');
+      await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
       const dialog = document.querySelector(
         'dialog.modal'
       ) as HTMLDialogElement;
@@ -178,18 +178,18 @@ describe('CommandPaletteProvider', () => {
           myProjects: [
             {
               keywords: ['P-001', 'Alpha'],
-              projectPiIamId: 'IAM-2001',
               projectName: 'Project Alpha',
               projectNumber: 'P-001',
+              projectPiIamId: 'IAM-2001',
             },
           ],
           principalInvestigators: [],
           projects: [
             {
               keywords: ['P-001', 'Alpha'],
-              projectPiIamId: 'IAM-2001',
               projectName: 'Project Alpha',
               projectNumber: 'P-001',
+              projectPiIamId: 'IAM-2001',
             },
           ],
         });
@@ -199,7 +199,7 @@ describe('CommandPaletteProvider', () => {
     const { cleanup } = renderRoute({ initialPath: '/styles' });
 
     try {
-      await screen.findByText('Heading 1');
+      await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
       const dialog = document.querySelector(
         'dialog.modal'
       ) as HTMLDialogElement;
@@ -248,7 +248,7 @@ describe('CommandPaletteProvider', () => {
     const { cleanup } = renderRoute({ initialPath: '/styles' });
 
     try {
-      await screen.findByText('Heading 1');
+      await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
       const dialog = document.querySelector(
         'dialog.modal'
       ) as HTMLDialogElement;
@@ -299,7 +299,7 @@ describe('CommandPaletteProvider', () => {
     const { cleanup } = renderRoute({ initialPath: '/styles' });
 
     try {
-      await screen.findByText('Heading 1');
+      await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
       const user = userEvent.setup();
 
       await user.click(screen.getByRole('button', { name: /search…/i }));
@@ -329,17 +329,17 @@ describe('CommandPaletteProvider', () => {
           myManagedProjects: [
             {
               keywords: ['seeded', 'Seeded PM Project', 'SEED-001'],
-              projectPiIamId: 'IAM-2001',
               projectName: 'Seeded PM Project',
               projectNumber: 'SEED-001',
+              projectPiIamId: 'IAM-2001',
             },
           ],
           myProjects: [
             {
               keywords: ['seeded', 'Seeded PI Project', 'SEED-PI-001'],
-              projectPiIamId: 'IAM-2002',
               projectName: 'Seeded PI Project',
               projectNumber: 'SEED-PI-001',
+              projectPiIamId: 'IAM-2002',
             },
           ],
           principalInvestigators: [
@@ -352,15 +352,15 @@ describe('CommandPaletteProvider', () => {
           projects: [
             {
               keywords: ['seeded', 'Seeded PM Project', 'SEED-001'],
-              projectPiIamId: 'IAM-2001',
               projectName: 'Seeded PM Project',
               projectNumber: 'SEED-001',
+              projectPiIamId: 'IAM-2001',
             },
             {
               keywords: ['seeded', 'Seeded PI Project', 'SEED-PI-001'],
-              projectPiIamId: 'IAM-2002',
               projectName: 'Seeded PI Project',
               projectNumber: 'SEED-PI-001',
+              projectPiIamId: 'IAM-2002',
             },
           ],
         });
@@ -388,8 +388,8 @@ describe('CommandPaletteProvider', () => {
           return HttpResponse.json([
             {
               email: 'esspang@ucdavis.edu',
-              id: 'IAM-ESSPANG',
               iamId: 'IAM-ESSPANG',
+              id: 'IAM-ESSPANG',
               isProjectManager: false,
               keywords: ['Edward Spang', 'esspang@ucdavis.edu'],
               name: 'Edward Spang',
@@ -403,13 +403,15 @@ describe('CommandPaletteProvider', () => {
     const { cleanup } = renderRoute({ initialPath: '/styles' });
 
     try {
-      await screen.findByText('Heading 1');
+      await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
 
       const user = userEvent.setup();
       await user.click(screen.getByRole('button', { name: /search…/i }));
 
       expect(await screen.findByText('My Projects')).toBeInTheDocument();
-      expect(await screen.findByText('My Managed Projects')).toBeInTheDocument();
+      expect(
+        await screen.findByText('My Managed Projects')
+      ).toBeInTheDocument();
       expect(await screen.findByText('PIs')).toBeInTheDocument();
       expect(await screen.findByText('Seeded PI Project')).toBeInTheDocument();
       expect(await screen.findByText('Seeded PM Project')).toBeInTheDocument();
@@ -422,7 +424,9 @@ describe('CommandPaletteProvider', () => {
       await user.type(input, 'fpaf');
 
       expect(await screen.findByText('All Projects')).toBeInTheDocument();
-      expect(await screen.findByText('FPAFST5328: Forest Ecology')).toBeInTheDocument();
+      expect(
+        await screen.findByText('FPAFST5328: Forest Ecology')
+      ).toBeInTheDocument();
       expect(financialProjectRequests).toBeGreaterThan(0);
       expect(teamProjectsRequests).toBe(1);
 
@@ -460,9 +464,9 @@ describe('CommandPaletteProvider', () => {
         HttpResponse.json({
           myManagedProjects: Array.from({ length: 6 }, (_, i) => ({
             keywords: [`MANAGED-${i + 1}`],
-            projectPiIamId: `IAM-MANAGED-PI-${i + 1}`,
             projectName: `Managed Project ${i + 1}`,
             projectNumber: `MANAGED-${i + 1}`,
+            projectPiIamId: `IAM-MANAGED-PI-${i + 1}`,
           })),
           myProjects: Array.from({ length: 6 }, (_, i) => ({
             keywords: [`MINE-${i + 1}`],
@@ -502,8 +506,8 @@ describe('CommandPaletteProvider', () => {
         return HttpResponse.json(
           Array.from({ length: 6 }, (_, i) => ({
             email: `spang${i + 1}@ucdavis.edu`,
-            id: `IAM-SPANG-${i + 1}`,
             iamId: `IAM-SPANG-${i + 1}`,
+            id: `IAM-SPANG-${i + 1}`,
             isProjectManager: false,
             keywords: [`Spang ${i + 1}`],
             name: `Spang Person ${i + 1}`,
@@ -515,13 +519,15 @@ describe('CommandPaletteProvider', () => {
     const { cleanup } = renderRoute({ initialPath: '/styles' });
 
     try {
-      await screen.findByText('Heading 1');
+      await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
       const user = userEvent.setup();
 
       await user.click(screen.getByRole('button', { name: /search…/i }));
 
       expect(
-        await screen.findByText('Start typing to search all projects and people.')
+        await screen.findByText(
+          'Start typing to search all projects and people.'
+        )
       ).toBeInTheDocument();
       expect(await screen.findByText('My Project 6')).toBeInTheDocument();
       expect(await screen.findByText('Managed Project 6')).toBeInTheDocument();
@@ -563,15 +569,15 @@ describe('CommandPaletteProvider', () => {
           myManagedProjects: [
             {
               keywords: ['resolved', 'Resolved Managed Project'],
-              projectPiIamId: 'IAM-PI-2001',
               projectName: 'Resolved Managed Project',
               projectNumber: 'RESOLVED-001',
+              projectPiIamId: 'IAM-PI-2001',
             },
             {
               keywords: ['unresolved', 'Unresolved Managed Project'],
-              projectPiIamId: null,
               projectName: 'Unresolved Managed Project',
               projectNumber: 'UNRESOLVED-001',
+              projectPiIamId: null,
             },
           ],
           myProjects: [],
@@ -584,7 +590,7 @@ describe('CommandPaletteProvider', () => {
     const { cleanup } = renderRoute({ initialPath: '/styles' });
 
     try {
-      await screen.findByText('Heading 1');
+      await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
       const user = userEvent.setup();
 
       await user.click(screen.getByRole('button', { name: /search…/i }));
@@ -607,7 +613,7 @@ describe('CommandPaletteProvider', () => {
       const { cleanup, router } = renderRoute({ initialPath: '/styles' });
 
       try {
-        await screen.findByText('Heading 1');
+        await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
 
         const user = userEvent.setup();
         await user.click(screen.getByRole('button', { name: /search…/i }));
@@ -636,7 +642,7 @@ describe('CommandPaletteProvider', () => {
       const { cleanup, router } = renderRoute({ initialPath: '/styles' });
 
       try {
-        await screen.findByText('Heading 1');
+        await screen.findByRole('heading', { level: 1, name: 'Walter styles' });
 
         const user = userEvent.setup();
         await user.click(screen.getByRole('button', { name: /search…/i }));

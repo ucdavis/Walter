@@ -67,14 +67,14 @@ export function Reports() {
         {reports.map((report) => (
           <li key={report.id}>
             <Link
-              className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              className="border-main-border group block h-full rounded-sm border bg-base-100 p-5 transition hover:bg-[#F2F6FC] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               to={report.url}
             >
               <div className="flex h-full flex-col gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <report.Icon className="h-6 w-6" />
 
-                  <ArrowRightIcon className="mt-1 h-5 w-5 shrink-0 text-base-content/40 transition group-hover:translate-x-1 group-hover:text-primary" />
+                  <ArrowRightIcon className="mt-1 h-5 w-5 shrink-0 text-base-content/70 transition group-hover:translate-x-1 group-hover:text-primary" />
                 </div>
                 <div>
                   <h2 className="text-xl font-sans font-bold">{report.title}</h2>
