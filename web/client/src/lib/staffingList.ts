@@ -422,11 +422,3 @@ export const STAFFING_EXPORT_COLUMNS: CsvColumn<StaffingExportRow>[] = [
   { format: 'currency', header: 'What-if $', key: 'whatIfAmount' },
   { header: 'Added in What-if', key: 'addedInWhatIf' },
 ];
-
-export const FUND_TOTALS_EXPORT_COLUMNS: CsvColumn<FundTotalRow>[] = [
-  { header: 'Fund', key: 'fundCode' },
-  { header: 'Fund Name', key: 'fundDescription' },
-  { format: 'currency', header: 'Current', key: 'current' },
-  { format: 'currency', header: 'What-if', key: 'whatIf' },
-  { format: 'currency', header: 'Change', key: 'change' },
-];

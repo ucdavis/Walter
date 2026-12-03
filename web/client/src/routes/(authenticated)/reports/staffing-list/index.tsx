@@ -9,7 +9,6 @@ import type { FundOption } from '@/components/staffingList/WhatIfControls.tsx';
 import { joinCodeList, parseCodeList } from '@/lib/departmentBalances.ts';
 import {
   EMPTY_WHAT_IF,
-  FUND_TOTALS_EXPORT_COLUMNS,
   STAFFING_EXPORT_COLUMNS,
   filterPositions,
   fundTotals,
@@ -267,13 +266,6 @@ function RouteComponent() {
                   data={staffingExportRows(listed, state, includeOutside)}
                   filename="staffing-list.csv"
                   label="Export list"
-                />
-                <ExportDataButton
-                  className="btn-ghost"
-                  columns={FUND_TOTALS_EXPORT_COLUMNS}
-                  data={totals.rows}
-                  filename="staffing-list-fund-totals.csv"
-                  label="Export fund totals"
                 />
               </div>
               <StaffingTable
