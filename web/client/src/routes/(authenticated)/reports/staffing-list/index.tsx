@@ -33,7 +33,7 @@ import {
   type StaffingSelection,
 } from '@/queries/staffingList.ts';
 import { meQueryOptions } from '@/queries/user.ts';
-import { canAccessStaffingList } from '@/shared/auth/roleAccess.ts';
+import { canAccessDepartmentReports } from '@/shared/auth/roleAccess.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
 interface StaffingSearch {
@@ -46,7 +46,7 @@ export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
   beforeLoad: async ({ context }: { context: RouterContext }) => {
     const user = await context.queryClient.ensureQueryData(meQueryOptions());
 
-    if (!canAccessStaffingList(user.roles)) {
+    if (!canAccessDepartmentReports(user.roles)) {
       throw redirect({ to: '/' });
     }
   },

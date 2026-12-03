@@ -43,7 +43,7 @@ import {
   ChevronUpIcon,
   TrashIcon,
 } from '@heroicons/react/20/solid';
-import { canAccessDepartmentBalances } from '@/shared/auth/roleAccess.ts';
+import { canAccessDepartmentReports } from '@/shared/auth/roleAccess.ts';
 import { meQueryOptions } from '@/queries/user.ts';
 import { RouterContext } from '@/main.tsx';
 import { redirect } from '@tanstack/react-router';
@@ -69,7 +69,7 @@ export const Route = createFileRoute(
   beforeLoad: async ({ context }: { context: RouterContext }) => {
     const user = await context.queryClient.ensureQueryData(meQueryOptions());
 
-    if (!canAccessDepartmentBalances(user.roles)) {
+    if (!canAccessDepartmentReports(user.roles)) {
       throw redirect({ to: '/' });
     }
   },

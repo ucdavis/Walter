@@ -7,7 +7,7 @@ import {
   CalendarDaysIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
-import { canAccessStaffingList } from '@/shared/auth/roleAccess.ts';
+import { canAccessDepartmentReports } from '@/shared/auth/roleAccess.ts';
 import { useHasRole, useUser } from '@/shared/auth/UserContext.tsx';
 
 type Report = {
@@ -21,7 +21,7 @@ type Report = {
 export function Reports() {
   const canViewAccruals = useHasRole('AccrualViewer');
   const canViewDepartmentBalances = useHasRole('DepartmentViewer');
-  const canViewStaffingList = canAccessStaffingList(useUser().roles);
+  const canViewStaffingList = canAccessDepartmentReports(useUser().roles);
 
   const reports = useMemo(() => {
     const availableReports: Report[] = [];
