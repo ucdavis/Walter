@@ -111,9 +111,6 @@ export function FundTotalsPanel({ includeOutside, mode, totals }: FundTotalsPane
       <p className="mt-2 text-xs text-base-content/60">
         + means more salary and benefits charged to the fund.
       </p>
-      <p className="mt-1 text-xs text-base-content/60">
-        Balanced what-if edits move cost between funds without changing the total.
-      </p>
 
       {totals.missingRateCount > 0 ? (
         <p className="mt-3 text-sm">
@@ -129,9 +126,6 @@ export function FundTotalsPanel({ includeOutside, mode, totals }: FundTotalsPane
             : `${totals.unbalancedCount} positions in the what-if do not add up to 100% of pay.`}
         </p>
       ) : null}
-      <p className="mt-2 text-xs text-base-content/60">
-        Benefits use the composite benefit rate only; supplemental add-ons are not included yet.
-      </p>
     </section>
   );
 }

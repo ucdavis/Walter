@@ -192,6 +192,7 @@ describe('staffing list route', () => {
         within(totalsPanel()).getByText('+ means more salary and benefits charged to the fund.')
       ).toBeInTheDocument();
       expect(within(totalsPanel()).queryByText(/now /)).not.toBeInTheDocument();
+      expect(totalsPanel()).not.toHaveTextContent(/Balanced what-if|supplemental/);
       expect(within(totalsPanel()).getByText('Selected departments only')).toBeInTheDocument();
       expect(within(totalsPanel()).getByText('All funds').parentElement).toHaveTextContent('$198,000');
     } finally {
