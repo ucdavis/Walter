@@ -1,8 +1,11 @@
 using System.Security.Claims;
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Server.Controllers;
+using Server.Tests;
+using server.core.Data;
 using server.core.Domain;
 using server.core.Models;
 using server.tests.Fakes;
@@ -118,15 +121,76 @@ public sealed class StaffingListControllerTests
         result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeEquivalentTo(departments);
     }
 
-    private static StaffingListController MakeController(FakeDatamartService datamart) =>
-        new(datamart)
+    [Fact]
+    public async Task WhatIf_returns_no_content_when_nothing_is_saved()
+    {
+        using AppDbContext db = TestDbContextFactory.CreateInMemory();
+
+        var result = await MakeController(new FakeDatamartService(), db).GetWhatIfAsync(CancellationToken.None);
+
+        result.Should().BeOfType<NoContentResult>();
+    }
+
+    [Fact]
+    public async Task WhatIf_saves_and_replaces_the_users_draft()
+    {
+        using AppDbContext db = TestDbContextFactory.CreateInMemory();
+        var controller = MakeController(new FakeDatamartService(), db);
+
+        await controller.PutWhatIfAsync(Json("""{"added":[],"percents":{"a":10}}"""), CancellationToken.None);
+        var put = await controller.PutWhatIfAsync(Json("""{"added":[],"percents":{"a":20}}"""), CancellationToken.None);
+        var get = await controller.GetWhatIfAsync(CancellationToken.None);
+
+        put.Should().BeOfType<NoContentResult>();
+        var content = get.Should().BeOfType<ContentResult>().Which;
+        content.ContentType.Should().Be("application/json");
+        content.Content.Should().Be("""{"added":[],"percents":{"a":20}}""");
+        db.UserReports.Should().ContainSingle(r => r.UserId == UserId && r.ReportId == "staffing_list");
+    }
+
+    [Fact]
+    public async Task WhatIf_is_private_to_each_user()
+    {
+        using AppDbContext db = TestDbContextFactory.CreateInMemory();
+        await MakeController(new FakeDatamartService(), db)
+            .PutWhatIfAsync(Json("""{"added":[],"percents":{}}"""), CancellationToken.None);
+
+        var result = await MakeController(new FakeDatamartService(), db, Guid.NewGuid())
+            .GetWhatIfAsync(CancellationToken.None);
+
+        result.Should().BeOfType<NoContentResult>();
+    }
+
+    [Fact]
+    public async Task WhatIf_rejects_a_non_object()
+    {
+        using AppDbContext db = TestDbContextFactory.CreateInMemory();
+
+        var result = await MakeController(new FakeDatamartService(), db)
+            .PutWhatIfAsync(Json("[]"), CancellationToken.None);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+        db.UserReports.Should().BeEmpty();
+    }
+
+    private static readonly Guid UserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement;
+
+    private static StaffingListController MakeController(
+        FakeDatamartService datamart, AppDbContext? db = null, Guid? userId = null) =>
+        new(datamart, db ?? TestDbContextFactory.CreateInMemory())
         {
             ControllerContext = new ControllerContext
             {
                 HttpContext = new DefaultHttpContext
                 {
                     User = new ClaimsPrincipal(new ClaimsIdentity(
-                        [new Claim(ClaimTypes.Role, Role.Names.DepartmentViewer)], authenticationType: "Test")),
+                        [
+                            new Claim(ClaimTypes.Role, Role.Names.DepartmentViewer),
+                            new Claim(Microsoft.Identity.Web.ClaimConstants.ObjectId, (userId ?? UserId).ToString()),
+                        ],
+                        authenticationType: "Test")),
                 },
             },
         };
