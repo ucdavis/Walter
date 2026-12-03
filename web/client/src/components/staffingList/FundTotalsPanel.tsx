@@ -112,6 +112,13 @@ export function FundTotalsPanel({ includeOutside, mode, totals }: FundTotalsPane
         + means more salary and benefits charged to the fund.
       </p>
 
+      {totals.unknownSplitCount > 0 ? (
+        <p className="mt-3 text-sm font-semibold">
+          {totals.unknownSplitCount === 1
+            ? "These totals are partial. 1 position's pay can't be split across funds because its UCP-310 is unavailable."
+            : `These totals are partial. ${totals.unknownSplitCount} positions' pay can't be split across funds because their UCP-310 is unavailable.`}
+        </p>
+      ) : null}
       {totals.missingRateCount > 0 ? (
         <p className="mt-3 text-sm">
           {totals.missingRateCount === 1

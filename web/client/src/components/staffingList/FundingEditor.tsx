@@ -30,6 +30,7 @@ export const formatPercent = (value: number | null) =>
   value === null ? '' : `${percentFormatter.format(value)}%`;
 
 const BALANCE_TOLERANCE = 0.005;
+const UNKNOWN_SPLIT = 'Unknown, UCP-310 unavailable';
 
 interface FundingEditorProps {
   fundOptions: FundOption[];
@@ -47,7 +48,8 @@ function DistributionStatus({ position, state }: { position: StaffingPosition; s
   if (!checkable) {
     return (
       <p className="text-sm text-base-content/60">
-        Distribution can&apos;t be checked: part of this pay is on earn codes without a known split.
+        Distribution can&apos;t be checked because this pay is split across earn codes and the
+        UCP-310 is unavailable.
       </p>
     );
   }
@@ -76,7 +78,8 @@ export function FundingEditor({
   const amount = (percent: number | null) =>
     percent === null ? '' : formatCurrency((position.totalCost * percent) / 100);
   const saved = position.lines.reduce((total, l) => total + (lineSharePercent(l) ?? 0), 0);
-  const { sum: whatIf } = positionBalance(position, state);
+  const { checkable, sum: whatIf } = positionBalance(position, state);
+  const total = (text: string) => (checkable ? text : 'Unknown');
   const showsOutside = mode === 'departments' && position.hasOutsideLines;
   const outside = includeOutside ? null : outsideShare(position, state);
 
@@ -132,7 +135,7 @@ export function FundingEditor({
                   {formatPercent(current)}
                 </td>
                 <td className="text-right tabular-nums text-base-content/60">
-                  {current === null ? 'Amount unknown' : amount(current)}
+                  {current === null ? UNKNOWN_SPLIT : amount(current)}
                 </td>
                 <td className="text-right">
                   {next === null ? null : (
@@ -158,7 +161,7 @@ export function FundingEditor({
                 {formatPercent(outside.current)}
               </td>
               <td className="text-right tabular-nums text-base-content/60">
-                {amount(outside.current)}
+                {outside.current === null ? UNKNOWN_SPLIT : amount(outside.current)}
               </td>
               <td className="text-right tabular-nums">{formatPercent(outside.whatIf)}</td>
               <td className="text-right tabular-nums">{amount(outside.whatIf)}</td>
@@ -205,10 +208,14 @@ export function FundingEditor({
             <th colSpan={3} scope="row">
               Distribution total
             </th>
-            <td className="text-right tabular-nums text-base-content/60">{formatPercent(saved)}</td>
-            <td className="text-right tabular-nums text-base-content/60">{amount(saved)}</td>
-            <td className="text-right tabular-nums">{formatPercent(whatIf)}</td>
-            <td className="text-right tabular-nums">{amount(whatIf)}</td>
+            <td className="text-right tabular-nums text-base-content/60">
+              {total(formatPercent(saved))}
+            </td>
+            <td className="text-right tabular-nums text-base-content/60">
+              {total(amount(saved))}
+            </td>
+            <td className="text-right tabular-nums">{total(formatPercent(whatIf))}</td>
+            <td className="text-right tabular-nums">{total(amount(whatIf))}</td>
           </tr>
         </tfoot>
       </table>

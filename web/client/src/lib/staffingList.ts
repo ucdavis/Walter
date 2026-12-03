@@ -50,6 +50,8 @@ export interface FundTotals {
   missingRateCount: number;
   rows: FundTotalRow[];
   unbalancedCount: number;
+  /** Positions whose pay in view can't be split across funds (Unsplit, no UCP-310); left out of the totals. */
+  unknownSplitCount: number;
   whatIf: number;
 }
 
@@ -316,6 +318,9 @@ export function fundTotals(
     ).size,
     rows,
     unbalancedCount: positions.filter((p) => isUnbalanced(p, state)).length,
+    unknownSplitCount: positions.filter((p) =>
+      p.lines.some((l) => countsInView(l, includeOutside) && lineSharePercent(l) === null)
+    ).length,
     whatIf: rows.reduce((total, r) => total + r.whatIf, 0),
   };
 }

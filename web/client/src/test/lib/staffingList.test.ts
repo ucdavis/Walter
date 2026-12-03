@@ -152,6 +152,22 @@ describe('fundTotals', () => {
     expect(totals.missingRateCount).toBe(1);
   });
 
+  it('counts positions with pay that has no known split in view', () => {
+    const unsplit = { earnCode: 'NNC', earnCodeShare: null, earnCodeStatus: 'Unsplit' };
+    const positions = groupPositions([
+      staffingLine({ accountCode: 'A', ...unsplit }),
+      staffingLine({ accountCode: 'B', ...unsplit, inSelection: false, positionNumber: '40000002' }),
+      staffingLine({ accountCode: 'C', positionNumber: '40000003' }),
+    ]);
+
+    expect(
+      fundTotals(positions, { includeOutside: false, state: EMPTY_WHAT_IF }).unknownSplitCount
+    ).toBe(1);
+    expect(
+      fundTotals(positions, { includeOutside: true, state: EMPTY_WHAT_IF }).unknownSplitCount
+    ).toBe(2);
+  });
+
   it('computes what-if totals and change from edited percents and added lines', () => {
     const positions = groupPositions([staffingLine({ accountCode: 'A', distributionPercent: 60 })]);
     const [line] = positions[0].lines;

@@ -372,6 +372,48 @@ describe('staffing list route', () => {
       }
     });
 
+    it('shows pay with no known split as unknown and marks fund totals partial', async () => {
+      mockStaffingApi();
+      server.use(
+        http.post('/api/staffinglist/query', () =>
+          HttpResponse.json([
+            ...departmentLines,
+            staffingLine({
+              accountCode: 'D',
+              earnCode: 'NNC',
+              earnCodeShare: null,
+              earnCodeStatus: 'Unsplit',
+              employeeId: '30000003',
+              name: 'Ng,Kai',
+              positionNumber: '40000003',
+            }),
+          ])
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        await screen.findByRole('button', { name: 'Show funding for Ng,Kai' });
+        expect(positionRow('Ng,Kai')).toHaveTextContent('$180,000.00');
+
+        const table = await openEditor('Ng,Kai');
+        expect(
+          within(table).getByText('Unknown, UCP-310 unavailable').closest('tr')
+        ).toHaveTextContent('13U00');
+        const total = within(table).getByText('Distribution total').closest('tr') as HTMLElement;
+        expect(total).not.toHaveTextContent('0%');
+        expect(total).toHaveTextContent('Unknown');
+
+        expect(
+          within(totalsPanel()).getByText(
+            "These totals are partial. 1 position's pay can't be split across funds because its UCP-310 is unavailable."
+          )
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
     it('adds a funding line and removes it', async () => {
       const { cleanup } = await openDepartment();
 
