@@ -133,6 +133,7 @@ describe('staffing list route', () => {
       expect(smith).not.toHaveTextContent('lines');
       expect(smith).toHaveTextContent('1.00');
       expect(smith).toHaveTextContent('$180,000.00');
+      expect(within(smith).getByText('50%')).toBeInTheDocument();
       expect(disclosure('Smith,Pat')).toHaveAttribute('aria-expanded', 'false');
     } finally {
       cleanup();

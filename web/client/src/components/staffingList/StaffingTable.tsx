@@ -7,7 +7,7 @@ import {
   type WhatIfState,
 } from '@/lib/staffingList.ts';
 import { plural, positionFunds } from '@/lib/staffingListView.ts';
-import { FundingEditor } from '@/components/staffingList/FundingEditor.tsx';
+import { FundingEditor, formatPercent } from '@/components/staffingList/FundingEditor.tsx';
 import type { FundOption } from '@/components/staffingList/WhatIfControls.tsx';
 
 export type StaffingMode = 'departments' | 'employees';
@@ -129,6 +129,9 @@ export function StaffingTable({
                     {position.annualBenefits === null
                       ? 'Rate missing'
                       : formatCurrency(position.annualBenefits)}
+                    {position.cbr === null ? null : (
+                      <div className="text-xs">{formatPercent(position.cbr * 100)}</div>
+                    )}
                   </td>
                   <td className="text-right font-semibold tabular-nums">
                     {formatCurrency(position.totalCost)}
