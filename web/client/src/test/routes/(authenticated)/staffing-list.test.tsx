@@ -123,7 +123,7 @@ describe('staffing list route', () => {
         'FTE',
         'Monthly',
         'Annual salary',
-        'Benefits',
+        'CBR',
         'Total cost',
       ]);
       const smith = positionRow('Smith,Pat');
@@ -147,6 +147,8 @@ describe('staffing list route', () => {
       expect(within(strip).getByText('Positions').nextElementSibling).toHaveTextContent('2');
       expect(within(strip).getByText('Total FTE').nextElementSibling).toHaveTextContent('2.00');
       expect(within(strip).getByText('Total cost').nextElementSibling).toHaveTextContent('$270,000');
+      expect(within(strip).getByText('CBR')).toBeInTheDocument();
+      expect(strip).not.toHaveTextContent(/people|Appointment FTE|Before benefits/);
     } finally {
       cleanup();
     }

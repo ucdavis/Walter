@@ -59,7 +59,7 @@ export function StaffingTable({
             <th className="text-right" scope="col">FTE</th>
             <th className="text-right" scope="col">Monthly</th>
             <th className="text-right" scope="col">Annual salary</th>
-            <th className="text-right" scope="col">Benefits</th>
+            <th className="text-right" scope="col">CBR</th>
             <th className="text-right" scope="col">Total cost</th>
           </tr>
         </thead>
