@@ -1,11 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
 import { staffingLine } from '@/test/fixtures/staffingList.ts';
-import { whatIfStorageKey } from '@/lib/staffingWhatIfStorage.ts';
 
 const user = (roles: string[]) => ({
   email: 'viewer@example.com',
@@ -46,6 +45,8 @@ const mockStaffingApi = (roles = ['DepartmentViewer']) => {
   const bodies: unknown[] = [];
   server.use(
     http.get('/api/user/me', () => HttpResponse.json(user(roles))),
+    http.get('/api/staffinglist/what-if', () => new HttpResponse(null, { status: 204 })),
+    http.put('/api/staffinglist/what-if', () => new HttpResponse(null, { status: 204 })),
     http.get('/api/staffinglist/departments', () => HttpResponse.json(departments)),
     http.get('/api/staffinglist/employees', () => HttpResponse.json([])),
     http.post('/api/staffinglist/query', async ({ request }) => {
@@ -61,6 +62,21 @@ const mockStaffingApi = (roles = ['DepartmentViewer']) => {
     })
   );
   return bodies;
+};
+
+/** Serves a saved what-if and records what the page saves. */
+const mockWhatIf = (saved?: unknown) => {
+  const puts: unknown[] = [];
+  server.use(
+    http.get('/api/staffinglist/what-if', () =>
+      saved === undefined ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(saved)
+    ),
+    http.put('/api/staffinglist/what-if', async ({ request }) => {
+      puts.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    })
+  );
+  return puts;
 };
 
 const totalsPanel = () => screen.getByRole('region', { name: 'Totals by fund' });
@@ -91,10 +107,6 @@ const setPercent = async (table: HTMLElement, fund: string, value: string) => {
 };
 
 describe('staffing list route', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
   it('shows a prompt and no list until something is picked', async () => {
     const bodies = mockStaffingApi();
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
@@ -298,7 +310,6 @@ describe('staffing list route', () => {
   });
 
   describe('what-if', () => {
-    const storageKey = whatIfStorageKey('user-1', { codes: ['ADNO001'], kind: 'departments' });
     const smithInside = '10000001|40000001|A|';
 
     it('recomputes the line, the header and the fund panel as you edit', async () => {
@@ -494,38 +505,88 @@ describe('staffing list route', () => {
       }
     });
 
-    it('keeps what-if after reload and says when stale edits were dropped', async () => {
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify({ added: [], percents: { '99|99|Z|': 5, [smithInside]: 40 } })
-      );
+    it('saves each edit for the user', async () => {
       const { cleanup } = await openDepartment();
+      const puts = mockWhatIf();
 
       try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+        await userEvent.tab();
+
+        await waitFor(() => expect(puts.at(-1)).toEqual({ added: [], percents: { [smithInside]: 40 } }));
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('restores the saved what-if and drops only stale edits on shown positions', async () => {
+      mockStaffingApi();
+      const puts = mockWhatIf({
+        added: [],
+        percents: { '10000001|40000001|Z|': 5, '99|99|Z|': 7, [smithInside]: 40 },
+      });
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
         const table = await openEditor('Smith,Pat');
         expect(within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' })).toHaveValue(40);
         expect(
           screen.getByText('1 what-if change no longer matches current funding and was removed.')
         ).toBeInTheDocument();
-        expect(JSON.parse(localStorage.getItem(storageKey) ?? '{}')).toEqual({
-          added: [],
-          percents: { [smithInside]: 40 },
-        });
+        await waitFor(() =>
+          expect(puts.at(-1)).toEqual({ added: [], percents: { '99|99|Z|': 7, [smithInside]: 40 } })
+        );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('says when the what-if cannot be loaded', async () => {
+      mockStaffingApi();
+      server.use(
+        http.get('/api/staffinglist/what-if', () => new HttpResponse(null, { status: 500 }))
+      );
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'We could not load the staffing list.'
+        );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('says when an edit cannot be saved', async () => {
+      const { cleanup } = await openDepartment();
+      server.use(
+        http.put('/api/staffinglist/what-if', () => new HttpResponse(null, { status: 500 }))
+      );
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+        await userEvent.tab();
+
+        expect(await screen.findByText('Your what-if changes could not be saved.')).toBeInTheDocument();
       } finally {
         cleanup();
       }
     });
 
     it('discard clears the what-if', async () => {
-      localStorage.setItem(storageKey, JSON.stringify({ added: [], percents: { [smithInside]: 40 } }));
-      const { cleanup } = await openDepartment();
+      mockStaffingApi();
+      const puts = mockWhatIf({ added: [], percents: { [smithInside]: 40 } });
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
 
       try {
         await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
 
         const table = await openEditor('Smith,Pat');
         expect(within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' })).toHaveValue(60);
-        expect(localStorage.getItem(storageKey)).toBeNull();
+        await waitFor(() => expect(puts.at(-1)).toEqual({ added: [], percents: {} }));
       } finally {
         cleanup();
       }

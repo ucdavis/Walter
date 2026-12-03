@@ -30,12 +30,14 @@ export const isOffHundred = (position: StaffingPosition, state: WhatIfState) => 
   return checkable && Math.abs(sum - 100) > BALANCE_TOLERANCE;
 };
 
-/** Unsaved what-if changes: edited lines plus added lines, and the positions they touch. */
+/** What-if changes on these positions: edited lines plus added lines, and the positions they touch. */
 export function whatIfChangeCount(positions: StaffingPosition[], state: WhatIfState) {
   const keys = new Set(positions.flatMap((p) => p.lines.map(lineKey)));
+  const positionKeys = new Set(positions.map((p) => p.key));
   const edited = Object.keys(state.percents).filter((k) => keys.has(k)).length;
+  const added = state.added.filter((a) => positionKeys.has(a.positionKey)).length;
   return {
-    changes: edited + state.added.length,
+    changes: edited + added,
     positions: positions.filter((p) => isPositionEdited(p, state)).length,
   };
 }

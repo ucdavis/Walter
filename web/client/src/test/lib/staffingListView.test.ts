@@ -86,6 +86,12 @@ describe('whatIfChangeCount', () => {
 
     expect(whatIfChangeCount(list, state)).toEqual({ changes: 4, positions: 2 });
   });
+
+  it('ignores changes saved for positions not shown', () => {
+    const state: WhatIfState = { added: [added('99|99', 'x')], percents: { '99|99|Z|': 10 } };
+
+    expect(whatIfChangeCount(positions(), state)).toEqual({ changes: 0, positions: 0 });
+  });
 });
 
 describe('summarizePositions', () => {

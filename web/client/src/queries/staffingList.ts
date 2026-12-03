@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { fetchJson, postJson } from '@/lib/api.ts';
+import { EMPTY_WHAT_IF, type WhatIfState } from '@/lib/staffingList.ts';
 import type { PersonnelRecord } from '@/queries/personnel.ts';
 import type { DepartmentBalanceOption } from '@/queries/departmentBalances.ts';
 
@@ -41,6 +42,23 @@ export const useStaffingListQuery = (selection: StaffingSelection | null) =>
       ),
     queryKey: ['staffing-list', selection] as const,
     staleTime: HOUR,
+  });
+
+const WHAT_IF_URL = '/api/staffinglist/what-if';
+
+/** The user's saved what-if, read once per visit; the page owns it after that. */
+export const useStaffingWhatIfQuery = () =>
+  useQuery({
+    queryFn: async () => (await fetchJson<WhatIfState | undefined>(WHAT_IF_URL)) ?? EMPTY_WHAT_IF,
+    queryKey: ['staffing-list-what-if'] as const,
+    refetchOnWindowFocus: false,
+    staleTime: Infinity,
+  });
+
+export const useSaveStaffingWhatIf = () =>
+  useMutation({
+    mutationFn: (state: WhatIfState) =>
+      fetchJson<void>(WHAT_IF_URL, { body: JSON.stringify(state), method: 'PUT' }),
   });
 
 export const useFinancialDepartmentsQuery = () =>

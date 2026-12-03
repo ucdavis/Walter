@@ -23,16 +23,17 @@ import {
   summarizePositions,
   whatIfChangeCount,
 } from '@/lib/staffingListView.ts';
-import { loadWhatIf, pruneStale, saveWhatIf, whatIfStorageKey } from '@/lib/staffingWhatIfStorage.ts';
+import { pruneStale } from '@/lib/staffingWhatIfStorage.ts';
 import type { RouterContext } from '@/main.tsx';
 import {
+  useSaveStaffingWhatIf,
   useStaffingListQuery,
+  useStaffingWhatIfQuery,
   type StaffingLine,
   type StaffingSelection,
 } from '@/queries/staffingList.ts';
 import { meQueryOptions } from '@/queries/user.ts';
 import { canAccessDepartmentReports } from '@/shared/auth/roleAccess.ts';
-import { useUser } from '@/shared/auth/UserContext.tsx';
 
 interface StaffingSearch {
   depts?: string;
@@ -79,31 +80,28 @@ function RouteComponent() {
   const positions = useMemo(() => selectedPositions(lines), [lines]);
   const shown = useMemo(() => filterPositions(positions, filterText), [positions, filterText]);
 
-  const userId = useUser().id;
-  const storageKey = selection ? whatIfStorageKey(userId, selection) : null;
+  const saved = useStaffingWhatIfQuery();
+  const { isError: saveFailed, mutate: save } = useSaveStaffingWhatIf();
   const [draft, setDraft] = useState<{
     data: StaffingLine[] | undefined;
     dropped: number;
-    key: string | null;
-    state: WhatIfState;
-  }>({ data: undefined, dropped: 0, key: null, state: EMPTY_WHAT_IF });
+    state: WhatIfState | null;
+  }>({ data: undefined, dropped: 0, state: null });
 
-  // Restore the saved draft when the selection or its data changes, dropping edits to lines that are gone.
-  if (draft.key !== storageKey || draft.data !== data) {
-    const pruned =
-      storageKey && data !== undefined
-        ? pruneStale(loadWhatIf(storageKey), selectedPositions(data))
-        : { dropped: 0, state: EMPTY_WHAT_IF };
-    setDraft({ data, dropped: pruned.dropped, key: storageKey, state: pruned.state });
+  // Start from the saved what-if, and on each load drop edits to shown lines that are gone.
+  if (saved.data !== undefined && data !== undefined && draft.data !== data) {
+    const pruned = pruneStale(draft.state ?? saved.data, selectedPositions(data));
+    setDraft({ data, dropped: pruned.dropped, state: pruned.state });
   }
-  const { dropped, state } = draft;
+  const { dropped } = draft;
+  const state = draft.state ?? EMPTY_WHAT_IF;
 
-  // Only save once data is loaded, so an empty pre-load state never wipes the saved draft.
+  // Save whenever the what-if differs from what was loaded; never before it loads, so nothing is wiped.
   useEffect(() => {
-    if (draft.key && draft.data !== undefined) {
-      saveWhatIf(draft.key, draft.state);
+    if (draft.state !== null && draft.state !== saved.data) {
+      save(draft.state);
     }
-  }, [draft]);
+  }, [draft.state, saved.data, save]);
 
   const updateState = (next: WhatIfState) => {
     setDraft((current) => ({ ...current, state: next }));
@@ -193,6 +191,12 @@ function RouteComponent() {
         </div>
       </section>
 
+      {saveFailed ? (
+        <p className="mb-4 text-sm font-semibold text-error" role="status">
+          Your what-if changes could not be saved.
+        </p>
+      ) : null}
+
       {dropped > 0 ? (
         <p className="mb-4 text-sm font-semibold" role="status">
           {dropped === 1
@@ -205,11 +209,11 @@ function RouteComponent() {
         <p className="text-base-content/70">
           Pick financial departments or employees to see a staffing list.
         </p>
-      ) : isError ? (
+      ) : isError || saved.isError ? (
         <div className="alert alert-error alert-soft" role="alert">
           We could not load the staffing list. Try again in a moment.
         </div>
-      ) : isFetching && lines.length === 0 ? (
+      ) : (isFetching && lines.length === 0) || draft.state === null ? (
         <span aria-label="Loading staffing list" className="loading loading-spinner" />
       ) : positions.length === 0 ? (
         <p className="text-base-content/70">
