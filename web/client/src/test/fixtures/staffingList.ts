@@ -21,7 +21,6 @@ export const staffingLine = (overrides: Partial<StaffingLine> = {}): StaffingLin
   jobCode: '007920',
   jobEffectiveDate: null,
   jobEndDate: null,
-  loadedAt: '2026-11-30T06:00:00',
   monthlyRate: 10_000,
   name: 'Smith,Pat',
   positionDescription: 'Analyst',

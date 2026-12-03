@@ -160,7 +160,6 @@ BEGIN
             pb.EarnCodeStatus AS EARN_CODE_STATUS,
             fs.Description AS FUND_DESCRIPTION,
             ds.Description AS FINANCIAL_DEPT_DESCRIPTION,
-            pb.LoadedAt AS LOADED_AT,
             -- Whether the line is charged inside the requested departments; always 1 outside department mode.
             CAST(CASE WHEN @Mode <> 'Departments' OR dc.Code IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS IN_SELECTION
         FROM dbo.PositionBudgetsCognos pb

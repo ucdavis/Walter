@@ -16,7 +16,6 @@ export interface StaffingLine extends Omit<PersonnelRecord, 'compositeBenefitRat
   fundDescription: string | null;
   /** False when charged outside the picked departments. */
   inSelection: boolean;
-  loadedAt: string | null;
 }
 
 export type StaffingSelection =

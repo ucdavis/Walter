@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { format, parseISO } from 'date-fns';
 import { ExportDataButton } from '@/components/ExportDataButton.tsx';
 import { FundTotalsPanel } from '@/components/staffingList/FundTotalsPanel.tsx';
 import { StaffingPicker } from '@/components/staffingList/StaffingPicker.tsx';
@@ -58,17 +57,6 @@ export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
   }),
 });
 
-const formatLoadedAt = (value: string | null | undefined) => {
-  if (!value) {
-    return null;
-  }
-  try {
-    return format(parseISO(value), 'MMM d, yyyy h:mm a');
-  } catch {
-    return null;
-  }
-};
-
 function RouteComponent() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -87,7 +75,7 @@ function RouteComponent() {
   const mode = selection?.kind ?? 'departments';
   const includeOutside = mode === 'employees' || search.outside === true;
 
-  const { data, isError, isFetching, refetch } = useStaffingListQuery(selection);
+  const { data, isError, isFetching } = useStaffingListQuery(selection);
   const lines = useMemo(() => data ?? [], [data]);
   const positions = useMemo(() => selectedPositions(lines), [lines]);
   const shown = useMemo(() => filterPositions(positions, filterText), [positions, filterText]);
@@ -149,7 +137,6 @@ function RouteComponent() {
     () => new Map(lines.map((l) => [l.employeeId, l.name])),
     [lines]
   );
-  const loadedAt = formatLoadedAt(lines[0]?.loadedAt);
 
   const setSearch = (next: StaffingSearch) => {
     void navigate({ replace: true, search: next });
@@ -212,14 +199,6 @@ function RouteComponent() {
                 Include lines paid from funds <strong>outside</strong> these departments
               </span>
             </label>
-          ) : null}
-          {loadedAt ? (
-            <span className="text-base-content/60">
-              Funding entries as of {loadedAt} ·{' '}
-              <button className="link" onClick={() => void refetch()} type="button">
-                Refresh
-              </button>
-            </span>
           ) : null}
         </div>
       </section>

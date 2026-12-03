@@ -117,6 +117,7 @@ describe('staffing list route', () => {
     try {
       const table = await screen.findByRole('table', { name: 'Staffing list positions' });
       expect(bodies).toEqual([{ financialDepartments: ['ADNO001'] }]);
+      expect(screen.queryByText(/as of/)).not.toBeInTheDocument();
       expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
         'Employee & position',
         'Funds',

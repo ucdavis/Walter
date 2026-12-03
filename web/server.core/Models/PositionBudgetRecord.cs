@@ -103,10 +103,6 @@ public sealed class PositionBudgetRecord
     [JsonPropertyName("activity")]
     public string? Activity { get; set; }
 
-    /// <summary>When the 391 funding entries were last loaded. Cognos source only.</summary>
-    [JsonPropertyName("loadedAt")]
-    public DateTime? LoadedAt { get; set; }
-
     /// <summary>False when a staffing list line is charged outside the requested departments.</summary>
     [JsonPropertyName("inSelection")]
     public bool InSelection { get; set; } = true;
