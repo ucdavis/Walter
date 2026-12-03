@@ -24,17 +24,25 @@ export async function writeReport(report, dir) {
   ];
   if (!rules.size) summary.push('No automated violations found in the scanned states.', '');
   for (const { rule, states, occurrences } of rules.values()) {
-    const example = rule.nodes[0];
-    summary.push('### ' + rule.id + ' (' + rule.impact + ')', '',
-      rule.help + '. [Rule guidance](' + rule.helpUrl + ')', '',
-      'Affected states: ' + states.length + '. Element occurrences: ' + occurrences + '.',
-      '', 'First example in ' + states[0] + ':', '', '~~~', ...example.target,
-      example.failureSummary, '~~~', '');
+    summary.push('- [' + rule.id + '](' + rule.helpUrl + ') (' + rule.impact + ') · ' +
+      states.length + ' affected states · ' + occurrences + ' element occurrences');
   }
-  summary.push('## States', '', '| State | Violated rules | Rules needing review |', '| --- | --- | --- |');
+  summary.push('', '## States', '', '| State | Violated rules | Rules needing review |', '| --- | --- | --- |');
   for (const state of report.states) {
     summary.push('| ' + state.state + ' | ' + (state.violations.map(rule => rule.id).join(', ') || '0') +
       ' | ' + (state.needsReview.map(rule => rule.id).join(', ') || '0') + ' |');
+  }
+  for (const state of report.states.filter(state => state.violations.length)) {
+    const url = new URL(state.url);
+    summary.push('', '<details>', '<summary>' + state.state + '</summary>', '',
+      '`' + url.pathname + url.search + '` · ' + state.viewport.width + ' × ' + state.viewport.height, '');
+    for (const rule of state.violations) {
+      const node = rule.nodes[0];
+      summary.push('**' + rule.help + '** · [' + rule.id + '](' + rule.helpUrl + ') · ' +
+        rule.nodes.length + ' affected element(s)', '', '~~~text', ...node.target,
+        node.failureSummary, '~~~', '');
+    }
+    summary.push('</details>');
   }
   if (report.unvisitedPaths.length) {
     summary.push('', '## Linked paths outside this run', '',
