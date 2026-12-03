@@ -23,7 +23,15 @@ export default function WalterAssistantDrawer() {
       title="Ask Walter"
     >
       <div className="walter-assistant">
-        <AssistantLauncher closedLabel="Ask Walter" openLabel="Close" />
+        <AssistantLauncher
+          closedLabel={
+            <span className="walter-assistant__launcher-label">
+              <img alt="" src="/walter-dark.svg" />
+              Ask Walter
+            </span>
+          }
+          openLabel="Close"
+        />
         <AssistantDrawer
           panelProps={{
             composerProps: { placeholder: 'Ask about your projects' },
