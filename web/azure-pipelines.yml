@@ -30,6 +30,7 @@ variables:
   notificationsWorkerProjectPath: "$(webDir)/workers/notifications/notifications.csproj"
   # Keep this aligned with functionLinuxFxVersion in infrastructure/azure/main.bicep.
   notificationsRuntimeStack: "DOTNET-ISOLATED|10.0"
+  accrualGenerationSchedule: "0 0 9 5 * *"
 
 stages:
   - stage: BuildAndTest
@@ -129,6 +130,7 @@ stages:
                     appName: $(functionAppName)
                     appType: functionAppLinux
                     runtimeStack: $(notificationsRuntimeStack)
+                    appSettings: '-NOTIFICATIONS_ACCRUAL_GENERATION_SCHEDULE "$(accrualGenerationSchedule)"'
                     package: $(Pipeline.Workspace)/$(artifactName)/notifications-worker.zip
 
   - stage: DeployToProd
@@ -164,4 +166,5 @@ stages:
                     appName: $(functionAppName)
                     appType: functionAppLinux
                     runtimeStack: $(notificationsRuntimeStack)
+                    appSettings: '-NOTIFICATIONS_ACCRUAL_GENERATION_SCHEDULE "$(accrualGenerationSchedule)"'
                     package: $(Pipeline.Workspace)/$(artifactName)/notifications-worker.zip
