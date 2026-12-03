@@ -345,7 +345,7 @@ describe('staffing list route', () => {
         await setPercent(table, '13U00', '40');
         expect(
           within(table.closest('td') as HTMLElement).getByText(
-            '! Distribution is 80%: payroll needs exactly 100%'
+            'Distribution is 80%, but payroll needs exactly 100%.'
           )
         ).toBeInTheDocument();
       } finally {
@@ -364,7 +364,7 @@ describe('staffing list route', () => {
         await setPercent(table, '13U00', '40');
 
         expect(
-          within(cell).getByText('! Distribution is 80%: payroll needs exactly 100%')
+          within(cell).getByText('Distribution is 80%, but payroll needs exactly 100%.')
         ).toBeInTheDocument();
         expect(within(table).getByText('Distribution total').closest('tr')).toHaveTextContent('80%');
       } finally {

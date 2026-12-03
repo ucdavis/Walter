@@ -56,7 +56,7 @@ function DistributionStatus({ position, state }: { position: StaffingPosition; s
   }
   return (
     <p className="text-sm font-semibold text-error">
-      ! Distribution is {formatPercent(sum)}: payroll needs exactly 100%
+      Distribution is {formatPercent(sum)}, but payroll needs exactly 100%.
     </p>
   );
 }
