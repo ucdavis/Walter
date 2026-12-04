@@ -292,7 +292,9 @@ describe('appointment allocation period editor', () => {
     await openJuly(user);
     expect(
       screen.getByText(/This period has no active appointment dates/)
-    ).toBeInTheDocument();
+    ).toHaveTextContent(
+      'Use Edit details to change the appointment dates first.'
+    );
     expect(
       screen.getByRole('button', { name: /Alex Example, Jul 2026: Not active/ })
     ).toBeInTheDocument();

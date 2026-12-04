@@ -175,7 +175,7 @@ function RouteComponent() {
                     {tab.id === 'alerts' &&
                       !alertsLoading &&
                       allAlerts.length > 0 && (
-                        <span className="badge badge-sm badge-warning ms-2 text-black">
+                        <span className="badge badge-sm badge-warning badge-soft ms-2 text-base-content">
                           {allAlerts.length}
                         </span>
                       )}
