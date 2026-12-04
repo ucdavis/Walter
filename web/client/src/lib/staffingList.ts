@@ -366,10 +366,9 @@ export function staffingExportRows(
       positionNumber: position.positionNumber,
       totalCost: position.totalCost,
     };
-    // Edited positions export every line, as they are shown, so their what-if percents add up.
+    // Edited positions export every line, so their what-if percents add up.
     const edited = isPositionEdited(position, state);
-    const lines = fundLines(position)
-      .filter((fund) => edited || includeOutside || fund.inSelection)
+    const lines = fundLines(position, edited || includeOutside)
       .map((fund) => {
         const current = fundLineCurrent(fund);
         const next = fundLineWhatIf(fund, state);

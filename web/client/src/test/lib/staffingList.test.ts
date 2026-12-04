@@ -293,6 +293,26 @@ describe('staffingExportRows', () => {
       '13U02',
     ]);
   });
+
+  it('leaves out the outside share of a fund charged both inside and outside', () => {
+    const positions = groupPositions([
+      staffingLine({ accountCode: 'A', distributionPercent: 30 }),
+      staffingLine({
+        accountCode: 'B',
+        distributionPercent: 30,
+        financialDept: 'ADNO999',
+        inSelection: false,
+      }),
+      staffingLine({ accountCode: 'C', distributionPercent: 40, fundCode: '13U02' }),
+    ]);
+
+    const rows = staffingExportRows(positions, EMPTY_WHAT_IF, false);
+
+    expect(rows.find((r) => r.fundCode === '13U00')).toMatchObject({
+      currentAmount: 54_000,
+      currentPercent: 30,
+    });
+  });
 });
 
 describe('null text from the 391', () => {
