@@ -50,6 +50,35 @@ function Picker() {
 
 describe('funding source rows', () => {
   afterEach(cleanup);
+  it('heads a single source with its plan name and hides sponsored task details', () => {
+    render(
+      <SourceSelectionRows
+        choices={[
+          {
+            key: 's',
+            label: 'Circular Ecologies',
+            projectName: 'Circular Ecologies: Production and Politics',
+            projectNumber: 'SP0A252322',
+            projectType: 'Sponsored',
+            sourceName: 'Circular Ecologies',
+            taskName: 'Circular Ecologies',
+            taskNumber: 'TASK01',
+          },
+        ]}
+        onChange={vi.fn()}
+        selected={[]}
+      />
+    );
+    const group = screen.getByRole('region', {
+      name: 'Circular Ecologies funding sources',
+    });
+    expect(within(group).getByRole('heading')).toHaveTextContent(
+      /^Circular Ecologies$/
+    );
+    expect(group).toHaveTextContent('SP0A252322');
+    expect(group).not.toHaveTextContent('TASK01');
+    expect(group).not.toHaveTextContent('1 task');
+  });
   it.each([
     {
       detail: 'PA · Task One · 1 task',

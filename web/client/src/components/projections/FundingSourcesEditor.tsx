@@ -145,8 +145,8 @@ export function FundingSourcesEditor<T extends ProjectionDraft>({
           searchText: [source.awardName, source.awardNumber, source.projectType]
             .filter(Boolean)
             .join(' '),
-          taskName:
-            source.name !== source.projectName ? source.name : source.taskName,
+          sourceName: source.name,
+          taskName: source.taskName,
           taskNumber: source.taskNumber,
         }))}
         onChange={(keys) => initialSelection?.onChange(keys.map(Number))}
