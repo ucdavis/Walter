@@ -32,12 +32,13 @@ import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx'
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
 import {
   addPlannedSource,
+  displayTaskNumber,
   editProjectionSource,
+  type PlannedSourceInputs,
   sourceCapturedBalance,
   sourceLabel,
-  sourcePlanningBalance,
-  type PlannedSourceInputs,
   type SourceOperationResult,
+  sourcePlanningBalance,
 } from '@/lib/projectionSources.ts';
 import type {
   PendingSourceEditor,
@@ -144,7 +145,8 @@ export function SourceEditor<T extends ProjectionDraft>({
       name: value.name,
       plannedBudgetMode: value.plannedBudgetMode,
       startDate: value.startDate || null,
-      taskName: source?.taskNumber ? value.taskName : undefined,
+      taskName:
+        source && displayTaskNumber(source) ? value.taskName : undefined,
     };
   }
   const validation = source
@@ -323,7 +325,7 @@ export function SourceEditor<T extends ProjectionDraft>({
             </label>
           )}
         </form.Field>
-        {source?.taskNumber && (
+        {source && displayTaskNumber(source) && (
           <form.Field name="taskName">
             {(field) => (
               <label className="flex flex-col gap-2 text-sm">

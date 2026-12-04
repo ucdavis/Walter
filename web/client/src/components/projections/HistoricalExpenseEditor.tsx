@@ -2,7 +2,7 @@ import { useImperativeHandle, useState, type Ref } from 'react';
 import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@/shared/forms/formContext.tsx';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
-import { sourceLabel } from '@/lib/projectionSources.ts';
+import { displayTaskNumber, sourceLabel } from '@/lib/projectionSources.ts';
 import type { ProjectionFundingSource } from '@/queries/projections.ts';
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
 import type { PendingExpenseEditor } from '@/lib/projectionWorkspace.ts';
@@ -92,7 +92,7 @@ export function HistoricalExpenseEditor({
         <p className="mt-1 text-sm text-base-content/85">
           {[
             source.projectNumber && `Project ${source.projectNumber}`,
-            source.taskNumber && `Task ${source.taskNumber}`,
+            displayTaskNumber(source) && `Task ${source.taskNumber}`,
           ]
             .filter(Boolean)
             .join(' · ')}

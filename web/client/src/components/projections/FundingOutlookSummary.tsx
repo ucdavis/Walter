@@ -1,3 +1,4 @@
+import { displayTaskNumber } from '@/lib/projectionSources.ts';
 import {
   ArrowRightIcon,
   ExclamationTriangleIcon,
@@ -99,10 +100,11 @@ export function FundingOutlookNotice({
             </p>
             <p className="font-medium break-words">
               {first.source.name}
-              {first.source.taskNumber
+              {displayTaskNumber(first.source)
                 ? ` · Task ${first.source.taskNumber}`
                 : ''}
-              {first.source.taskName &&
+              {displayTaskNumber(first.source) &&
+              first.source.taskName &&
               first.source.taskName !== first.source.taskNumber &&
               first.source.taskName !== first.source.name
                 ? ` · ${first.source.taskName}`

@@ -4,9 +4,11 @@ import { computePiProjection } from '@/lib/piProjection.ts';
 import {
   addImportedSources,
   addPlannedSource,
+  displayTaskNumber,
   editProjectionSource,
   removeProjectionSource,
   sourceCapturedBalance,
+  sourceLabel,
   sourcePlanningBalance,
   sourcesOverlap,
   type SourceOperationResult,
@@ -37,6 +39,22 @@ const planned = {
 };
 
 describe('funding source operations', () => {
+  it('labels sponsored sources by name only and never repeats a task number', () => {
+    const source = createSalaryExample().content.fundingSources[0];
+    const task = {
+      ...source,
+      name: 'Lab',
+      taskName: 'TASK01',
+      taskNumber: 'TASK01',
+    };
+    const sponsored = { ...task, projectType: 'Sponsored' };
+    const internal = { ...task, projectType: 'Internal' };
+    expect(sourceLabel(sponsored)).toBe('Lab');
+    expect(displayTaskNumber(sponsored)).toBeNull();
+    expect(sourceLabel(internal)).toBe('Lab · Task TASK01');
+    expect(displayTaskNumber(internal)).toBe('TASK01');
+  });
+
   it('edits an unsaved draft without saved identity or audit fields', () => {
     const { content, name, seededAt } = createSalaryExample();
     const draft: ProjectionDraft = { content, name, seededAt };

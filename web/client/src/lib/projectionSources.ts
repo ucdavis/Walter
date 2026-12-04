@@ -46,14 +46,20 @@ export const sourcePlanningBalance = (source: ProjectionFundingSource) =>
   source.balanceAdjustment +
   source.categoryAdjustments.reduce((sum, row) => sum + row.amount, 0);
 
+/** Sponsored projects are shown by project only; their single task number means nothing to readers. */
+export const displayTaskNumber = (source: ProjectionFundingSource) =>
+  isSponsoredProject(source) ? null : source.taskNumber;
+
 export const sourceLabel = (source: ProjectionFundingSource) =>
-  [
-    source.name,
-    source.taskNumber && `Task ${source.taskNumber}`,
-    source.taskName,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  isSponsoredProject(source)
+    ? source.name
+    : [
+        source.name,
+        source.taskNumber && `Task ${source.taskNumber}`,
+        source.taskName !== source.taskNumber ? source.taskName : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
 export const isSponsoredProject = (source: ProjectionFundingSource) =>
   source.sourceKind === 'Task' &&
