@@ -65,6 +65,31 @@ describe('funding source operations', () => {
     expect(draft.content.fundingSources).toHaveLength(2);
   });
 
+  it('renames a task within the plan and falls back to the task number when cleared', () => {
+    const original = session();
+    const source = original.draft.content.fundingSources[0];
+    const inputs = {
+      balance: sourcePlanningBalance(source),
+      endDate: source.endDate,
+      name: source.name,
+      startDate: source.startDate,
+    };
+    const renamed = applied(
+      editProjectionSource(original, source.id, {
+        ...inputs,
+        taskName: '  Field work ',
+      })
+    );
+    expect(renamed.draft.content.fundingSources[0].taskName).toBe('Field work');
+    expect(isProjectionDirty(renamed)).toBe(true);
+    const kept = applied(editProjectionSource(renamed, source.id, inputs));
+    expect(kept).toBe(renamed);
+    const cleared = applied(
+      editProjectionSource(renamed, source.id, { ...inputs, taskName: ' ' })
+    );
+    expect(cleared.draft.content.fundingSources[0].taskName).toBeNull();
+  });
+
   it('edits scenario balance and dates without replacing captured financials, then restores clean state', () => {
     const original = session();
     const source = original.draft.content.fundingSources[0];
