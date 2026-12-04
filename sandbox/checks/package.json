@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "smoke": "node smoke.mjs",
-    "a11y": "node smoke.mjs --axe"
+    "a11y": "node pm-a11y.mjs",
+    "a11y:smoke": "node smoke.mjs --axe"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
