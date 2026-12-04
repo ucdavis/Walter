@@ -21,3 +21,7 @@ This repo uses a single-context domain-doc layout with `CONTEXT.md` and `docs/ad
 - Add short inline comments before concurrency, locking, retry, security, or data-retention logic that would be easy to misread.
 - Prefer comments that explain why a rule exists or what invariant it protects; do not narrate obvious assignments or framework boilerplate.
 - Keep comments current when changing behavior. A stale comment is worse than no comment.
+
+## Accessibility
+
+When adding a screen a project manager can reach, add a named visit to `sandbox/checks/pm-states.mjs`. For a new dialog, tab, or other interactive state, extend the relevant journey and wait for its content before scanning. See the [sandbox guide](docs/SANDBOX.md#adding-coverage) for examples.
