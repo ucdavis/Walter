@@ -291,26 +291,6 @@ function AppointmentForm({
       candidate.rateSet === values.rateSet
   );
   const lookupRate = lookup?.cbr;
-  const jobCodes = [
-    ...new Set((lookups?.jobCodes ?? []).map(({ jobCode }) => jobCode)),
-  ];
-  const jobCodeLabels = new Map(
-    (lookups?.jobCodes ?? [])
-      .filter(({ title }) => title?.trim())
-      .map(({ jobCode, title }) => [jobCode, `${jobCode} · ${title}`])
-  );
-  const rateSets = [
-    ...new Set([
-      ...Object.keys(businessUnits),
-      ...(lookups?.jobCodes ?? []).map(({ rateSet }) => rateSet),
-    ]),
-  ];
-  if (values.jobCode && !jobCodes.includes(values.jobCode)) {
-    jobCodes.push(values.jobCode);
-  }
-  if (values.rateSet && !rateSets.includes(values.rateSet)) {
-    rateSets.push(values.rateSet);
-  }
   const fields = [
     { label: 'Full-time annual salary', name: 'annual', type: 'text' },
     { label: 'FTE (%)', name: 'fte', type: 'text' },
@@ -332,48 +312,20 @@ function AppointmentForm({
       }}
     >
       {planned ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(['name', 'title'] as const).map((name) => (
-            <form.Field key={name} name={name}>
-              {(field) => (
-                <label className="flex flex-col gap-1.5 text-sm font-medium">
-                  {name === 'name' ? 'Appointment name' : 'Title'}
-                  <input
-                    className="input input-bordered w-full"
-                    onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.target.value)}
-                    ref={name === 'name' ? inputRef : undefined}
-                    value={field.state.value}
-                  />
-                </label>
-              )}
-            </form.Field>
-          ))}
-          {(['jobCode', 'rateSet'] as const).map((name) => (
-            <form.Field key={name} name={name}>
-              {(field) => (
-                <label className="flex flex-col gap-1.5 text-sm font-medium">
-                  {name === 'jobCode' ? 'Job code' : 'Business unit'}
-                  <select
-                    className="select select-bordered w-full"
-                    onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.target.value)}
-                    value={field.state.value}
-                  >
-                    <option value="">Not selected</option>
-                    {(name === 'jobCode' ? jobCodes : rateSets).map((value) => (
-                      <option key={value} value={value}>
-                        {name === 'rateSet'
-                          ? (businessUnits[value] ?? value)
-                          : (jobCodeLabels.get(value) ?? value)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </form.Field>
-          ))}
-        </div>
+        <form.Field name="name">
+          {(field) => (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Appointment name
+              <input
+                className="input input-bordered w-full"
+                onBlur={field.handleBlur}
+                onChange={(event) => field.handleChange(event.target.value)}
+                ref={inputRef}
+                value={field.state.value}
+              />
+            </label>
+          )}
+        </form.Field>
       ) : (
         <div className="rounded-lg border border-main-border bg-base-200/50 p-4 text-sm">
           <p className="font-semibold">
@@ -436,27 +388,29 @@ function AppointmentForm({
           )}
         </form.Field>
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <button
-          className="btn btn-sm"
-          disabled={lookupRate == null || !Number.isFinite(lookupRate)}
-          onClick={() => {
-            if (lookupRate != null) {
-              form.setFieldValue('cbr', percentDisplay(lookupRate));
-            }
-          }}
-          type="button"
-        >
-          {lookupRate != null && Number.isFinite(lookupRate)
-            ? `Use ${percentDisplay(lookupRate)}% CBR`
-            : 'CBR rate unavailable'}
-        </button>
-        <span>
-          {lookupRate == null
-            ? 'No CBR rate is available for this job code and business unit.'
-            : `CBR for job ${values.jobCode} in ${businessUnits[values.rateSet] ?? values.rateSet}. Apply to save this rate in the plan.`}
-        </span>
-      </div>
+      {!planned && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button
+            className="btn btn-sm"
+            disabled={lookupRate == null || !Number.isFinite(lookupRate)}
+            onClick={() => {
+              if (lookupRate != null) {
+                form.setFieldValue('cbr', percentDisplay(lookupRate));
+              }
+            }}
+            type="button"
+          >
+            {lookupRate != null && Number.isFinite(lookupRate)
+              ? `Use ${percentDisplay(lookupRate)}% CBR`
+              : 'CBR rate unavailable'}
+          </button>
+          <span>
+            {lookupRate == null
+              ? 'No CBR rate is available for this job code and business unit.'
+              : `CBR for job ${values.jobCode} in ${businessUnits[values.rateSet] ?? values.rateSet}. Apply to save this rate in the plan.`}
+          </span>
+        </div>
+      )}
       <p className="text-sm text-base-content/85">
         {formatCurrency(inputs.monthlySalary)} per month at full time. Salary
         base:{' '}
