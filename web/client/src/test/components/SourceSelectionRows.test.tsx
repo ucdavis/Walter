@@ -217,7 +217,7 @@ describe('funding source rows', () => {
       '2 sources across 1 project'
     );
     await user.clear(screen.getByRole('searchbox'));
-    await user.click(screen.getByRole('button', { name: 'Selected · 2' }));
+    await user.click(screen.getByRole('button', { name: 'Selected (2)' }));
     expect(
       screen.queryByRole('region', { name: 'Project B funding sources' })
     ).not.toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('funding source rows', () => {
         name: 'Include Project A Task One',
       })
     ).toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Browse all' }));
+    await user.click(screen.getByRole('button', { name: 'All sources' }));
     expect(
       screen.getByRole('region', { name: 'Project B funding sources' })
     ).toBeInTheDocument();

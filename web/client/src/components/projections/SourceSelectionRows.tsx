@@ -116,7 +116,7 @@ export function SourceSelectionRows({
               onClick={() => setSelectedOnly(false)}
               type="button"
             >
-              Browse all
+              All sources
             </button>
             <button
               aria-pressed={selectedOnly}
@@ -124,7 +124,7 @@ export function SourceSelectionRows({
               onClick={() => setSelectedOnly(true)}
               type="button"
             >
-              Selected · {selected.length}
+              Selected ({selected.length})
             </button>
           </div>
         )}
