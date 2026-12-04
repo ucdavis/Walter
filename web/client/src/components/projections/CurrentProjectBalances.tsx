@@ -15,6 +15,7 @@ function summarizeBalances(sources: ProjectionSourceSummary[]) {
     {
       balance: number;
       name: string;
+      nickname: string | null;
       projectNumber: string;
       sources: ProjectionSourceSummary[];
     }
@@ -23,6 +24,7 @@ function summarizeBalances(sources: ProjectionSourceSummary[]) {
     const group = groups.get(source.projectNumber) ?? {
       balance: 0,
       name: source.projectName || source.projectNumber,
+      nickname: source.projectNickname ?? null,
       projectNumber: source.projectNumber,
       sources: [],
     };
@@ -85,7 +87,7 @@ export function CurrentProjectBalances({ iamId }: { iamId: string }) {
                 Available across active projects
               </span>
             </div>
-            <p className="ms-auto text-right text-sm text-base-content/80">
+            <p className="ms-auto text-right text-sm text-base-content/85">
               {data.groups.length} projects · From your Walter snapshot
             </p>
           </div>
@@ -114,7 +116,7 @@ export function CurrentProjectBalances({ iamId }: { iamId: string }) {
                         className="min-w-0 truncate"
                         title={`${group.name} · ${group.projectNumber}`}
                       >
-                        {group.name}
+                        {group.nickname || group.name}
                       </span>
                     </span>
                     <strong
@@ -135,7 +137,8 @@ export function CurrentProjectBalances({ iamId }: { iamId: string }) {
                           key={source.taskNumber ?? ''}
                         >
                           <span className="min-w-0 truncate">
-                            {source.taskName || 'Task'} {source.taskNumber}
+                            {source.taskNickname || source.taskName || 'Task'}{' '}
+                            {source.taskNumber}
                           </span>
                           <span
                             className={`shrink-0 tabular-nums ${source.availableBalance < 0 ? 'text-error' : ''}`}
@@ -149,13 +152,13 @@ export function CurrentProjectBalances({ iamId }: { iamId: string }) {
                 </li>
               ))}
             </ul>
-            <p className="px-5 pb-3 text-xs text-base-content/80">
+            <p className="px-5 pb-3 text-xs text-base-content/70">
               Retrieved {new Date(data.capturedAt!).toLocaleString()}. Saved
               plans retain their captured balances.
             </p>
           </details>
           {balances.isFetching && (
-            <p className="px-5 pb-3 text-xs text-base-content/80" role="status">
+            <p className="px-5 pb-3 text-xs text-base-content/70" role="status">
               Updating balances...
             </p>
           )}

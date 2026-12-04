@@ -21,8 +21,8 @@ interface ProjectDetailsProps {
 }
 
 const displayValue = (value: string | null) => value ?? 'Not provided';
-const INTERNAL_PROJECT_COLOR = 'var(--color-accent)';
-const SPONSORED_PROJECT_COLOR = 'var(--color-info)';
+const INTERNAL_PROJECT_COLOR = 'var(--color-info)';
+const SPONSORED_PROJECT_COLOR = 'var(--color-secondary)';
 
 const hasProjectDates = (summary: ProjectSummary) =>
   Boolean(summary.projectStartDate || summary.projectEndDate);
@@ -124,7 +124,7 @@ function AllExpensesProgress({
           },
         ]}
       />
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-base-content/80">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-base-content/85">
         <p className="flex flex-wrap gap-x-3 gap-y-1">
           <span>{spentText}</span>
           <span aria-hidden="true">|</span>
@@ -149,8 +149,8 @@ export function ProjectDetails({ actions, summary }: ProjectDetailsProps) {
     summary.totals.balance < 0
       ? 'text-error'
       : summary.isInternal
-        ? 'text-accent'
-        : 'text-info'
+        ? 'text-info'
+        : 'text-secondary'
   }`;
   const renderBalanceDetail = (className = 'flex flex-col') => (
     <div className={className}>

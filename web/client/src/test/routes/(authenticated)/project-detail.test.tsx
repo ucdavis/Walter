@@ -104,9 +104,88 @@ const setupHandlers = (
   );
 };
 
+const serveNicknames = (enabled: boolean, editable: string[] = ['P1']) =>
+  server.use(
+    http.get('/api/project/nicknames/editable', () =>
+      HttpResponse.json(editable)
+    ),
+    http.get('/api/system/features', () =>
+      HttpResponse.json({ nicknamesEnabled: enabled })
+    )
+  );
+
 describe('project detail page', () => {
+  describe('nicknames', () => {
+    it('titles the page with the project nickname and keeps the official name', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [
+        createProject({
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
+      ]);
+      serveNicknames(true);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        const heading = await screen.findByRole('heading', {
+          level: 1,
+          name: /Smith startup/,
+        });
+        expect(heading).toHaveTextContent('Test Project');
+        // Title plus sidebar entry.
+        expect(screen.getAllByText('Smith startup').length).toBeGreaterThan(1);
+        expect(
+          await screen.findByRole('button', {
+            name: 'Edit Display Name for Test Project',
+          })
+        ).toBeInTheDocument();
+        expect(
+          await screen.findByRole('button', {
+            name: 'Edit nickname for Task 1',
+          })
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows the nickname without pencils to a viewer who is not PI or PM', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [
+        createProject({
+          projectNickname: 'Smith startup',
+          projectType: 'Internal',
+        }),
+      ]);
+      serveNicknames(true, []);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        await screen.findByRole('heading', { level: 1, name: /Smith startup/ });
+        await screen.findByText('T001');
+        expect(
+          screen.queryByRole('button', { name: /Edit (Display Name|nickname)/ })
+        ).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows no nicknames or pencils when the flag is off', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [createProject()]);
+      serveNicknames(false);
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      try {
+        await screen.findByRole('heading', { level: 1, name: 'Test Project' });
+        expect(screen.queryByText('Smith startup')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: /Edit (Display Name|nickname)/ })
+        ).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+  });
+
   it.each([true, false])(
-    'gates the PI-wide projections action with flag %s',
+    'omits the projections action with flag %s',
     async (enabled) => {
       setupHandlers({ employeeId: '1000', name: 'PI User' }, [createProject()]);
       server.use(
@@ -120,17 +199,9 @@ describe('project detail page', () => {
         const main = screen
           .getByRole('heading', { level: 1, name: 'Test Project' })
           .closest('main')!;
-        if (enabled) {
-          const link = await within(main).findByRole('link', {
-            name: 'Projections',
-          });
-          expect(link).toHaveAttribute('href', '/projections/1000');
-          expect(link).toHaveClass('btn', 'btn-lg');
-        } else {
-          expect(
-            within(main).queryByRole('link', { name: 'Projections' })
-          ).not.toBeInTheDocument();
-        }
+        expect(
+          within(main).queryByRole('link', { name: 'Projections' })
+        ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
@@ -261,7 +332,7 @@ describe('project detail page', () => {
       const message = await screen.findByText('Award ended on 01/15/2000');
       const alert = message.closest('[role="alert"]');
 
-      expect(alert).toHaveClass('alert-soft', 'alert-info');
+      expect(alert).toHaveClass('alert-soft', 'alert-secondary');
     } finally {
       cleanup();
     }
@@ -285,13 +356,13 @@ describe('project detail page', () => {
       const message = await screen.findByText('Award ended on 01/15/2000');
       const alert = message.closest('[role="alert"]');
 
-      expect(alert).toHaveClass('alert-soft', 'alert-accent');
+      expect(alert).toHaveClass('alert-soft', 'alert-info');
     } finally {
       cleanup();
     }
   });
 
-  it('shows the internal totals warning as a soft accent alert', async () => {
+  it('shows the internal totals warning as a soft info alert', async () => {
     const projects = [
       createProject({
         awardEndDate: null,
@@ -312,7 +383,7 @@ describe('project detail page', () => {
       );
       const alert = message.closest('[role="alert"]');
 
-      expect(alert).toHaveClass('alert-soft', 'alert-accent');
+      expect(alert).toHaveClass('alert-soft', 'alert-info');
     } finally {
       cleanup();
     }
@@ -653,10 +724,10 @@ describe('project detail page', () => {
 
     try {
       const categoryExpenseLink = await screen.findByRole('link', {
-        name: 'View project costs for 07 - Travel',
+        name: /View project costs for 07 - Travel$/,
       });
       const totalExpensesLink = screen.getByRole('link', {
-        name: 'View all project costs',
+        name: /View all project costs$/,
       });
 
       expect(categoryExpenseLink).toHaveAttribute(
@@ -713,7 +784,7 @@ describe('project detail page', () => {
 
     try {
       const categoryExpenseLink = await screen.findByRole('link', {
-        name: 'View project costs for 04 - Equipment and Facilities',
+        name: /View project costs for 04 - Equipment and Facilities$/,
       });
 
       expect(categoryExpenseLink).toHaveAttribute(
@@ -757,15 +828,19 @@ describe('project detail page', () => {
 
     try {
       const taskExpenseLink = await screen.findByRole('link', {
-        name: 'View project costs for task T001',
+        name: /View project costs for task T001$/,
       });
+
+      expect(taskExpenseLink).toHaveAccessibleName(
+        expect.stringContaining(taskExpenseLink.textContent!.trim())
+      );
 
       expect(taskExpenseLink).toHaveAttribute(
         'href',
         '/projectcosts/1000/P1?task=T001'
       );
       expect(
-        screen.getByRole('link', { name: 'View all project costs' })
+        screen.getByRole('link', { name: /View all project costs$/ })
       ).toHaveAttribute('href', '/projectcosts/1000/P1');
 
       await user.click(taskExpenseLink);
@@ -839,18 +914,18 @@ describe('project detail page', () => {
         task: 'T002',
       });
       expect(
-        screen.getByRole('link', { name: 'View project costs for task T002' })
+        screen.getByRole('link', { name: /View project costs for task T002$/ })
       ).toHaveAttribute('href', '/projectcosts/1000/P1?task=T002');
 
       await user.click(screen.getByRole('link', { name: 'Project Details' }));
       expect(
         await screen.findByRole('link', {
-          name: 'View expenditure categories for task T001',
+          name: 'Details: View expenditure categories for task T001',
         })
       ).toBeInTheDocument();
       expect(
         screen.getByRole('link', {
-          name: 'View expenditure categories for task T002',
+          name: 'Details: View expenditure categories for task T002',
         })
       ).toBeInTheDocument();
     } finally {
@@ -913,7 +988,7 @@ describe('project detail page', () => {
     try {
       await user.click(
         await screen.findByRole('link', {
-          name: 'View expenditure categories for task T001',
+          name: 'Details: View expenditure categories for task T001',
         })
       );
 
@@ -931,12 +1006,14 @@ describe('project detail page', () => {
       expect(screen.queryByText('01 - Salaries')).not.toBeInTheDocument();
       expect(
         await screen.findByRole('link', {
-          name: 'View project costs for task T001',
+          name: /View project costs for task T001$/,
         })
       ).toHaveAttribute('href', '/projectcosts/1000/P1?task=T001');
 
       await user.click(
-        screen.getByRole('link', { name: 'View project costs for 07 - Travel' })
+        screen.getByRole('link', {
+          name: /View project costs for 07 - Travel$/,
+        })
       );
 
       const projectCostsTable = await screen.findByTestId(
@@ -978,7 +1055,7 @@ describe('project detail page', () => {
 
     try {
       const [blankActivityLink] = await screen.findAllByRole('link', {
-        name: 'View expenditure categories for task T001',
+        name: 'Details: View expenditure categories for task T001',
       });
       await user.click(blankActivityLink);
 
@@ -1233,11 +1310,11 @@ describe('project detail page', () => {
       ).not.toBeInTheDocument();
       expect(
         screen.queryByRole('link', {
-          name: 'View project costs for 07 - Travel',
+          name: /View project costs for 07 - Travel$/,
         })
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('link', { name: 'View all project costs' })
+        screen.queryByRole('link', { name: /View all project costs$/ })
       ).not.toBeInTheDocument();
       expect(screen.queryByText('Project Burndown')).not.toBeInTheDocument();
     } finally {
@@ -1601,7 +1678,10 @@ describe('project detail page', () => {
         );
         const alert = message.closest('[role="alert"]');
 
-        expect(alert).toHaveClass('alert-success');
+        expect(alert).toHaveClass('alert-soft', 'alert-success');
+        expect(
+          screen.queryByRole('link', { name: /Reconciliation/ })
+        ).not.toBeInTheDocument();
         expect(message.closest('a')).toHaveAttribute(
           'href',
           `/reports/reconciliation/${projectNumber}`
@@ -1744,10 +1824,81 @@ describe('project detail page', () => {
           {},
           { timeout: 3000 }
         );
+        expect(message.closest('[role="alert"]')).toHaveClass(
+          'alert-soft',
+          'alert-warning'
+        );
         expect(message.closest('a')).toHaveAttribute(
           'href',
           '/reports/reconciliation/P1'
         );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('waits for reconciliation data before showing an alert', async () => {
+      setupDetailHandlers({
+        projects: [
+          createProject({ pmEmployeeId: '1000', projectType: 'Internal' }),
+        ],
+        user: { employeeId: '1000', name: 'PM User', roles: [] },
+      });
+      let finishRequest!: () => void;
+      const responseReady = new Promise<void>((resolve) => {
+        finishRequest = resolve;
+      });
+      server.use(
+        http.get('/api/project/gl-ppm-reconciliation', async () => {
+          await responseReady;
+          return HttpResponse.json(discrepantReconciliation);
+        })
+      );
+
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+
+      try {
+        await screen.findByRole('heading', { level: 1, name: 'Test Project' });
+        expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();
+
+        finishRequest();
+        const message = await screen.findByText(
+          /has a gl\/ppm reconciliation discrepancy/i
+        );
+        expect(message.closest('[role="alert"]')).toHaveClass('alert-warning');
+      } finally {
+        finishRequest();
+        cleanup();
+      }
+    });
+
+    it('hides reconciliation alerts when reconciliation fails', async () => {
+      setupDetailHandlers({
+        projects: [
+          createProject({ pmEmployeeId: '1000', projectType: 'Internal' }),
+        ],
+        user: { employeeId: '1000', name: 'PM User', roles: [] },
+      });
+      server.use(
+        http.get('/api/project/gl-ppm-reconciliation', () =>
+          HttpResponse.json(
+            { message: 'Reconciliation unavailable' },
+            { status: 500 }
+          )
+        )
+      );
+
+      const { cleanup, queryClient } = renderRoute({
+        initialPath: '/projects/1000/P1',
+      });
+
+      try {
+        await waitFor(() =>
+          expect(
+            queryClient.getQueryState(['gl-ppm-reconciliation', 'P1'])?.status
+          ).toBe('error')
+        );
+        expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();
       } finally {
         cleanup();
       }

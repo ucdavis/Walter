@@ -12,7 +12,7 @@ using server.core.Data;
 namespace server.core.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261203205311_AddUserReports")]
+    [Migration("20261204140358_AddUserReports")]
     partial class AddUserReports
     {
         /// <inheritdoc />
@@ -257,6 +257,44 @@ namespace server.core.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Permissions");
+                });
+
+            modelBuilder.Entity("server.core.Domain.ProjectNickname", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Nickname")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("ProjectNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("TaskNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectNumber", "TaskNumber")
+                        .IsUnique();
+
+                    b.ToTable("ProjectNicknames");
                 });
 
             modelBuilder.Entity("server.core.Domain.Projection", b =>

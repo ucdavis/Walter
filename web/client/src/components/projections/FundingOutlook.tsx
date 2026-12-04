@@ -61,8 +61,11 @@ export function FundingOutlook({
   results: ProjectionResults;
   selectedSourceId: number | null;
 }) {
+  const activeSourceId =
+    selectedSourceId ??
+    (outlook.sources.length === 1 ? outlook.sources[0].source.id : null);
   const selected = outlook.sources.find(
-    ({ source }) => source.id === selectedSourceId
+    ({ source }) => source.id === activeSourceId
   );
   const worksheetRef = useRef<SourceCategoryWorksheetHandle>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -83,25 +86,17 @@ export function FundingOutlook({
     },
     focusSelectedSource,
   }));
-  const [grouped, setGrouped] = useState(false);
   const [hiddenSources, setHiddenSources] = useState<Set<string>>(new Set());
-  const [hiddenGroups, setHiddenGroups] = useState<Set<string>>(new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const selectSource = (id: number) =>
     onNavigate({ section: 'overview', source: id });
   const series = fundingOutlookSeries(
     outlook,
-    grouped,
-    selectedSourceId,
+    false,
+    activeSourceId,
     selectSource,
     (id) => setExpandedGroups((current) => new Set([...current, id]))
   );
-  const hidden = selected
-    ? new Set<string>()
-    : grouped
-      ? hiddenGroups
-      : hiddenSources;
-  const setHidden = grouped ? setHiddenGroups : setHiddenSources;
   const hasUnverifiedCategories = outlook.sources.some(
     ({ endBalance, fundingBasis }) =>
       endBalance !== null && fundingBasis === 'unknown'
@@ -132,7 +127,7 @@ export function FundingOutlook({
                 <>
                   <h2 className="text-xl font-semibold">Project outlook</h2>
                   <p
-                    className={`mt-1 text-sm ${outlook.categoryShortfallSources.length ? 'text-error' : 'text-base-content/80'}`}
+                    className={`mt-1 text-sm ${outlook.categoryShortfallSources.length ? 'text-error' : 'text-base-content/85'}`}
                   >
                     {outlook.categoryShortfallSources.length
                       ? `${outlook.categoryShortfallSources.length} funding ${outlook.categoryShortfallSources.length === 1 ? 'source has' : 'sources have'} category budget shortfalls`
@@ -142,7 +137,7 @@ export function FundingOutlook({
                           ? 'Overall balances stay within funding; category budgets unverified'
                           : 'Each funding source stays within funding'}
                   </p>
-                  <p className="mt-1 text-sm text-base-content/80">
+                  <p className="mt-1 text-sm text-base-content/85">
                     {outlook.categoryShortfallSources.length
                       ? 'An overall surplus does not cover a shortfall in a category budget. Select a warning to review category balances.'
                       : 'Balances stay separate. Select a funding source to explore its forecast.'}
@@ -164,11 +159,13 @@ export function FundingOutlook({
                       : { section: 'overview' }
                   )
                 }
-                value={selectedSourceId ?? ''}
+                value={activeSourceId ?? ''}
               >
-                <option value="">
-                  All funding sources · separate balances
-                </option>
+                {outlook.sources.length > 1 && (
+                  <option value="">
+                    All funding sources · separate balances
+                  </option>
+                )}
                 {outlook.sources.map((source) => (
                   <option key={source.source.id} value={source.source.id}>
                     {source.label}
@@ -192,37 +189,30 @@ export function FundingOutlook({
               Back to all funding sources
             </button>
           )}
-          <Suspense
-            fallback={
-              <p className="flex h-80 items-center justify-center text-sm text-base-content/70 sm:h-96">
-                Loading balance chart…
-              </p>
-            }
-          >
-            <FundingOutlookChart
-              firstShortfallMonth={selected?.firstShortfallMonth ?? null}
-              focused={Boolean(selected)}
-              forecastWindow={results.forecastWindow}
-              groupControl={
-                !selected && (
-                  <label className="mb-3 inline-flex items-center gap-2 text-sm">
-                    <input
-                      checked={grouped}
-                      className="checkbox checkbox-sm"
-                      onChange={(event) => setGrouped(event.target.checked)}
-                      type="checkbox"
-                    />
-                    Group by project
-                  </label>
-                )
+          {selected && (
+            <Suspense
+              fallback={
+                <p className="flex h-72 items-center justify-center text-sm text-base-content/80 sm:h-80">
+                  Loading balance chart…
+                </p>
               }
-              hidden={hidden}
-              onHideAll={() => setHidden(new Set(series.map(({ id }) => id)))}
-              onShowAll={() => setHidden(new Set())}
-              onToggle={(id) => setHidden((current) => toggleSet(current, id))}
-              series={series}
-            />
-          </Suspense>
+            >
+              <FundingOutlookChart
+                firstShortfallMonth={selected?.firstShortfallMonth ?? null}
+                focused={Boolean(selected)}
+                forecastWindow={results.forecastWindow}
+                hidden={hiddenSources}
+                onHideAll={() =>
+                  setHiddenSources(new Set(series.map(({ id }) => id)))
+                }
+                onShowAll={() => setHiddenSources(new Set())}
+                onToggle={(id) =>
+                  setHiddenSources((current) => toggleSet(current, id))
+                }
+                series={series}
+              />
+            </Suspense>
+          )}
           {!selected && (
             <FundingOutlookTable
               expandedGroups={expandedGroups}
@@ -247,19 +237,20 @@ export function FundingOutlook({
           worksheetRef={worksheetRef}
         />
       )}
-      <details className="mt-4 text-sm text-base-content/80">
+      <details className="mt-4 text-sm text-base-content/85">
         <summary className="cursor-pointer font-semibold">
           About this forecast
         </summary>
-        <p className="mt-3">
-          Net forecast costs are additional expected costs, including planned
-          credits. Booked spending is already reflected in captured balances.
-        </p>
-        <p className="mt-2">
-          Sources keep their own capture dates. Project groups combine displayed
-          amounts, while shortfalls remain visible for each source. Changing
-          chart lines changes only this view.
-        </p>
+        <div className="mt-3 max-w-4xl space-y-2 leading-relaxed">
+          <p>
+            Net forecast costs are additional expected costs, including planned
+            credits. Booked spending is already reflected in captured balances.
+          </p>
+          <p>
+            Sources keep their own capture dates. Project groups combine
+            displayed amounts, while shortfalls remain visible for each source.
+          </p>
+        </div>
       </details>
     </section>
   );

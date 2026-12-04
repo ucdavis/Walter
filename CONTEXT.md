@@ -62,9 +62,7 @@ _Avoid_: Directory user, employee-only result
 
 **Projection Plan**:
 A saved scenario for one PI that contains captured funding inputs and editable cost assumptions. The plan is saved and copied as a whole.
-Its typed `Content` contains funding sources, appointments, the history window,
-forecast duration, and notes. Identity, ownership, name, snapshot timestamp, and
-audit fields sit outside that content.
+See the [saved document contract](docs/PLAN.md#agreed-document-names-and-ownership).
 _Avoid_: Project, live financial report
 
 **Forecast Period**:
@@ -72,6 +70,10 @@ The 12- or 18-month window selected for a **Projection Plan**, counting its orig
 snapshot month as the first month. All sources use the same end month. Changing
 the period preserves entered source, appointment, allocation, and expense dates.
 _Avoid_: History window, source lifetime
+
+**Nickname**:
+A short, shared name for a project or for one project and task pair, set only by a PI or PM on that project and visible to everyone who can see the project. It is shown ahead of the official name and never replaces it; reverting a nickname restores the official name as the lead.
+_Avoid_: Alias, label, display name
 
 **Funding Source**:
 An independently tracked pool of funding within a **Projection Plan**. It can represent an imported project/task pair or hypothetical funding. Project and task numbers identify its origin; its plan-local ID identifies it inside the scenario. Its editable name is separate from the captured project name used for grouping.

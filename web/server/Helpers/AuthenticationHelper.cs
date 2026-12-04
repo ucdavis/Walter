@@ -9,6 +9,19 @@ namespace server.Helpers;
 
 public static class AuthenticationHelper
 {
+    /// <summary>The local sandbox issues its own cookie and refreshes the roles from Walter on every request.</summary>
+    public static void AddSandboxAuthentication(this IServiceCollection services, string applicationName)
+    {
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(options =>
+            {
+                options.Cookie.Name = $"{applicationName}.Auth";
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.LoginPath = "/login";
+                options.Events.OnValidatePrincipal = OnValidatePrincipal;
+            });
+    }
+
     /// <summary>
     /// Configures Microsoft Identity Web authentication with Azure AD/Entra ID
     /// </summary>

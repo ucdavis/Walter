@@ -5,6 +5,8 @@ import {
   FinjectorLink,
 } from '@/components/project/FinjectorLink.tsx';
 import { TaskBreakdown } from '@/components/project/TaskBreakdown.tsx';
+import { NicknameEditor } from '@/components/project/NicknameEditor.tsx';
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { ProjectDetails } from '@/components/project/ProjectDetails.tsx';
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
 import { usePersonnelQuery } from '@/queries/personnel.ts';
@@ -28,7 +30,6 @@ import { buildFinjectorUrl } from '@/lib/finjector.ts';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
-  ArrowTrendingUpIcon,
   ClipboardDocumentListIcon,
   PresentationChartLineIcon,
   TableCellsIcon,
@@ -93,16 +94,17 @@ function ProjectContent({
     summary.pmEmployeeId,
     user.employeeId
   );
+  const showReconciliation =
+    (summary.isInternal || summary.isCapital) && canSeeDiscrepancy;
   const reconciliationState = useProjectDiscrepancyState(
-    (summary.isInternal || summary.isCapital) && canSeeDiscrepancy
-      ? [summary.projectNumber]
-      : []
+    showReconciliation ? [summary.projectNumber] : []
   );
-  const reconciliationStatus = reconciliationState.hasData
-    ? reconciliationState.discrepancies.has(summary.projectNumber)
-      ? 'discrepancy'
-      : 'balanced'
-    : undefined;
+  const reconciliationStatus =
+    showReconciliation && reconciliationState.isSuccess
+      ? reconciliationState.discrepancies.has(summary.projectNumber)
+        ? 'discrepancy'
+        : 'balanced'
+      : undefined;
   const finjectorUrl = buildFinjectorUrl(
     summary.projectNumber,
     summary.taskNum,
@@ -112,14 +114,25 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
-  const showProjections = featureFlags?.projectionsEnabled;
   const showProjectCosts = featureFlags?.projectCostsEnabled;
 
   return (
     <main className="flex-1 min-w-0">
       <section className="mt-8 mb-2">
-        <h1 className="h1 max-w-4xl">{summary.displayName}</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-base-content/80">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 className="h1 max-w-4xl">
+            <Nickname
+              name={summary.displayName}
+              nickname={summary.projectNickname}
+            />
+          </h1>
+          <NicknameEditor
+            current={summary.projectNickname}
+            officialName={summary.displayName}
+            projectNumber={summary.projectNumber}
+          />
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-base-content/85">
           <span className="font-sans font-bold text-base-content">
             {summary.projectNumber}
           </span>
@@ -139,7 +152,7 @@ function ProjectContent({
               />
             </span>
           )}
-          <span aria-hidden="true" className="text-base-content/40">
+          <span aria-hidden="true" className="text-base-content/70">
             |
           </span>
           <span className="inline-flex items-center gap-2">
@@ -152,7 +165,7 @@ function ProjectContent({
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
           <span
-            className={`badge font-sans font-bold badge-sm ${summary.isInternal ? 'badge-accent' : 'badge-info'}`}
+            className={`badge font-sans font-bold badge-sm ${summary.isInternal ? 'badge-info' : 'badge-secondary'}`}
           >
             {`${projectRecords[0].projectType} Project`}
           </span>
@@ -162,7 +175,7 @@ function ProjectContent({
         </div>
         {summary.isInternal && (
           <div
-            className="alert alert-soft alert-accent mt-4 max-w-3xl"
+            className="alert alert-soft alert-info mt-4 max-w-3xl"
             role="alert"
           >
             Totals for internal projects do not reflect transactions that have
@@ -170,32 +183,17 @@ function ProjectContent({
             needed. Contact your fiscal officer with any questions.
           </div>
         )}
-        <div className="mt-6">
-          <ProjectAlerts
-            iamId={iamId}
-            reconciliationStatus={reconciliationStatus}
-            summary={summary}
-          />
-        </div>
+        <ProjectAlerts
+          iamId={iamId}
+          reconciliationStatus={reconciliationStatus}
+          summary={summary}
+        />
       </section>
 
       <ProjectDetails
         actions={
-          showProjections ||
-          summary.isInternal ||
-          showProjectBurndown ||
-          showProjectCosts ? (
+          summary.isInternal || showProjectBurndown || showProjectCosts ? (
             <>
-              {showProjections && (
-                <Link
-                  className="btn btn-lg"
-                  params={{ iamId }}
-                  to="/projections/$iamId"
-                >
-                  <ArrowTrendingUpIcon className="h-4 w-4" />
-                  Projections
-                </Link>
-              )}
               {summary.isInternal ? (
                 <Link
                   className="btn btn-lg"

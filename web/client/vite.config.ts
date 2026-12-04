@@ -9,6 +9,7 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite';
 const target = env.ASPNETCORE_URLS
   ? env.ASPNETCORE_URLS.split(';')[0]
   : 'http://localhost:5166';
+const backendProxy = { secure: false, target, xfwd: true };
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -26,27 +27,14 @@ export default defineConfig({
     },
   },
   server: {
-    host: true,
     open: true,
     port: 5174,
-    strictPort: true,
     proxy: {
-      '/health': {
-        secure: false,
-        target,
-      },
-      '/login': {
-        secure: false,
-        target,
-      },
-      '/signin-oidc': {
-        secure: false,
-        target,
-      },
-      '^/api': {
-        secure: false,
-        target,
-      },
+      '/health': backendProxy,
+      '/login': backendProxy,
+      '/signin-oidc': backendProxy,
+      '^/api': backendProxy,
     },
+    strictPort: true,
   },
 });

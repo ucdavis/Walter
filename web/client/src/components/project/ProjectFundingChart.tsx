@@ -11,10 +11,10 @@ import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import type { ProjectRecord } from '@/queries/project.ts';
 
 const FUNDING_COLORS: Record<string, string> = {
-  internal: 'var(--color-accent)',
-  sponsored: 'var(--color-info)',
-  'sponsored capital': 'color-mix(in srgb, var(--color-info) 88%, white)',
-  'sponsored fabrication': 'color-mix(in srgb, var(--color-info) 72%, white)',
+  internal: 'var(--color-info)',
+  sponsored: 'var(--color-secondary)',
+  'sponsored capital': 'color-mix(in srgb, var(--color-secondary) 88%, white)',
+  'sponsored fabrication': 'color-mix(in srgb, var(--color-secondary) 72%, white)',
 };
 
 const FALLBACK_COLORS = [

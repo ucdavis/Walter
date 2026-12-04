@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   ArrowTrendingUpIcon,
   CheckIcon,
+  PencilSquareIcon,
 } from '@heroicons/react/24/outline';
 import {
   PlanDurationField,
@@ -35,6 +36,8 @@ import { type SourceOperation } from '@/lib/projectionSources.ts';
 import {
   mergeSetupEdits,
   selectedSetupSession,
+  selectComparisonScope,
+  type SetupAppointmentEdits,
 } from '@/lib/projectionSetup.ts';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 import {
@@ -91,7 +94,7 @@ export function NewProjectionWizard({
   const [selectionTouched, setSelectionTouched] = useState(false);
   const [returningToReview, setReturningToReview] = useState(false);
   const seedStarted = useRef(false);
-  const editedAppointmentIds = useRef(new Set<number>());
+  const appointmentEdits = useRef<SetupAppointmentEdits>(new Map());
   const [roster, setRoster] = useState<ProjectionRosterEntry[]>([]);
   const currentSession = useRef<ProjectionSession<ProjectionDraft> | null>(
     null
@@ -119,7 +122,7 @@ export function NewProjectionWizard({
             catalog,
             selectedSourceIds,
             roster,
-            editedAppointmentIds.current,
+            appointmentEdits.current,
             forecastMonths
           )
         : null,
@@ -209,7 +212,7 @@ export function NewProjectionWizard({
       currentSession.current!,
       selectedSourceIds,
       roster,
-      editedAppointmentIds.current
+      appointmentEdits.current
     );
     const result = operation(before);
     if (result.ok) {
@@ -217,9 +220,9 @@ export function NewProjectionWizard({
         currentSession.current!,
         before,
         result.session,
-        editedAppointmentIds.current
+        appointmentEdits.current
       );
-      editedAppointmentIds.current = merged.editedAppointmentIds;
+      appointmentEdits.current = merged.edits;
       updateSession(merged.catalog);
     }
     return result;
@@ -352,6 +355,12 @@ export function NewProjectionWizard({
         draft: {
           content: {
             ...draft.content,
+            comparison: selectComparisonScope(
+              draft.content.comparison,
+              selectedSourceIds,
+              roster,
+              appointmentEdits.current
+            ),
             forecastMonths,
             notes: notes.trim() ? notes : null,
           },
@@ -425,12 +434,12 @@ export function NewProjectionWizard({
             ][step]
           }
         </h1>
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-base-content/80">
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-base-content/85">
           {
             [
               'Choose one or more of your projects to start your plan.',
               'Keep current appointments or adjust them for this plan.',
-              'Plan for supplies, travel, or a one-time purchase. Start with your historical spending estimates.',
+              'Plan for supplies, travel, or a one-time purchase. Start with your projected expenses.',
               'Check your assumptions, then create a plan you can explore and adjust.',
             ][step]
           }
@@ -457,7 +466,7 @@ export function NewProjectionWizard({
             >
               <span
                 aria-hidden="true"
-                className={`relative z-10 grid size-8 place-items-center rounded-full border font-semibold ${index === step ? 'border-primary bg-primary text-primary-content ring-4 ring-base-200' : index < step ? 'border-base-200 bg-base-200 text-primary' : 'border-main-border bg-base-200 text-base-content/60'}`}
+                className={`relative z-10 grid size-8 place-items-center rounded-full border font-semibold ${index === step ? 'border-primary bg-primary text-primary-content ring-4 ring-base-200' : index < step ? 'border-base-200 bg-base-200 text-primary' : 'border-main-border bg-base-200 text-base-content/70'}`}
               >
                 {index < step ? <CheckIcon className="size-4" /> : index + 1}
               </span>
@@ -465,7 +474,7 @@ export function NewProjectionWizard({
                 className={
                   index <= step
                     ? 'font-medium text-primary'
-                    : 'text-base-content/60'
+                    : 'text-base-content/70'
                 }
               >
                 {label}
@@ -492,11 +501,13 @@ export function NewProjectionWizard({
           <FundingSourcesEditor
             iamId={iamId}
             initialSelection={{
+              appointments: catalog!.draft.content.appointments,
               ids: selectedSourceIds,
               onChange: (ids) => {
                 setSelectionTouched(true);
                 setSelectedSourceIds(ids);
               },
+              roster,
               sources: catalog!.draft.content.fundingSources,
             }}
             onOperation={applySourceOperation}
@@ -546,7 +557,7 @@ export function NewProjectionWizard({
       )}
       {step === 0 && !loading && !session && (
         <button
-          className="btn btn-secondary mt-5"
+          className="btn btn-primary mt-5"
           onClick={() => void captureFunding()}
           type="button"
         >
@@ -564,18 +575,18 @@ export function NewProjectionWizard({
           {error}
         </p>
       )}
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-main-border pt-6">
+      <footer className="mt-8 grid grid-cols-2 items-center gap-4 border-t border-main-border pt-6 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <button
-          className="btn btn-ghost"
+          className="btn btn-ghost justify-self-start text-base-content/70"
           onClick={() => (hasWork() ? setCancelRequested(true) : leave())}
           type="button"
         >
           Cancel setup
         </button>
-        <p className="hidden text-sm text-base-content/60 lg:block">
+        <p className="order-3 col-span-2 text-center text-sm leading-relaxed text-base-content/70 sm:order-none sm:col-span-1">
           You can revisit every assumption in your workspace.
         </p>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap justify-end gap-3">
           {step > 0 && (
             <button
               className="btn btn-ghost"
@@ -594,7 +605,7 @@ export function NewProjectionWizard({
           )}
           {returningToReview && step < 3 && (
             <button
-              className="btn btn-outline"
+              className="btn"
               disabled={
                 Boolean(detailsValidationMessage) ||
                 loading ||
@@ -608,7 +619,7 @@ export function NewProjectionWizard({
           )}
           {step === 0 ? (
             <button
-              className="btn btn-primary"
+              className="btn btn-primary h-auto min-h-12 py-3 text-center whitespace-normal"
               disabled={
                 loading || !session || Boolean(detailsValidationMessage)
               }
@@ -620,7 +631,7 @@ export function NewProjectionWizard({
             </button>
           ) : step < 3 ? (
             <button
-              className="btn btn-primary"
+              className="btn btn-primary h-auto min-h-12 py-3 text-center whitespace-normal"
               onClick={() => navigateStep(step + 1)}
               type="button"
             >
@@ -629,7 +640,7 @@ export function NewProjectionWizard({
             </button>
           ) : (
             <button
-              className="btn btn-primary"
+              className="btn btn-primary h-auto min-h-12 py-3 text-center whitespace-normal"
               disabled={create.isPending || Boolean(validationMessage)}
               onClick={() => void finish()}
               type="button"
@@ -644,7 +655,7 @@ export function NewProjectionWizard({
             </button>
           )}
         </div>
-      </div>
+      </footer>
 
       {(cancelRequested || blocker.status === 'blocked') && (
         <ProjectionDialog
@@ -717,10 +728,11 @@ function PlanStep({
       <div>
         <button
           aria-expanded={notesOpen}
-          className="link link-primary text-sm"
+          className="btn"
           onClick={() => setNotesOpen((current) => !current)}
           type="button"
         >
+          <PencilSquareIcon aria-hidden="true" className="size-5" />
           {notesOpen
             ? 'Hide note'
             : notes

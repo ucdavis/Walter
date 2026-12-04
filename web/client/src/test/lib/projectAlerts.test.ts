@@ -208,3 +208,28 @@ describe('getProjectListAlerts', () => {
     });
   });
 });
+
+describe('alert text with nicknames', () => {
+  const projects = [
+    createProject({
+      balance: -500,
+      displayName: 'Official Name',
+      expenses: 10_500,
+      projectNumber: 'SP001',
+    }),
+  ];
+
+  it('uses the project nickname when one is set', () => {
+    const [alert] = getProjectListAlerts(
+      projects.map((p) => ({ ...p, projectNickname: 'Smith startup' })),
+      'E1'
+    );
+    expect(alert.message).toContain('SP001 Smith startup ');
+    expect(alert.message).not.toContain('Official Name');
+  });
+
+  it('uses the official name without a nickname', () => {
+    const [alert] = getProjectListAlerts(projects, 'E1');
+    expect(alert.message).toContain('SP001 Official Name ');
+  });
+});

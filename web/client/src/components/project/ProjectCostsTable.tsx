@@ -134,14 +134,19 @@ export function ProjectCostsTable({
       ...(isInternal
         ? [
             columnHelper.accessor(
-              (row) => [row.taskNumber, row.taskName].join(' '),
+              (row) =>
+                [row.taskNumber, row.taskNickname, row.taskName].join(' '),
               {
                 cell: (info) => (
                   <span className="text-sm whitespace-nowrap">
                     <TooltipLabel
                       focusable={false}
                       label={info.row.original.taskNumber}
-                      tooltip={info.row.original.taskName}
+                      tooltip={
+                        info.row.original.taskNickname
+                          ? `${info.row.original.taskNickname} · ${info.row.original.taskName}`
+                          : info.row.original.taskName
+                      }
                     />
                   </span>
                 ),
@@ -241,7 +246,7 @@ export function ProjectCostsTable({
     const taskNames = new Map<string, string>(task ? [[task, '']] : []);
 
     for (const record of projectCostRecords) {
-      taskNames.set(record.taskNumber, record.taskName);
+      taskNames.set(record.taskNumber, record.taskNickname || record.taskName);
     }
 
     return [...taskNames]
@@ -275,7 +280,7 @@ export function ProjectCostsTable({
       <div className="mb-6 sm:mb-8 mt-4">
         <div className="mb-6 flex flex-wrap items-end gap-4">
           <fieldset className="min-w-0 w-full sm:w-auto">
-            <legend className="mb-2 text-sm font-semibold text-base-content/80">
+            <legend className="mb-2 text-sm font-semibold text-base-content/85">
               Expenditure item date
             </legend>
             <div className="flex flex-wrap items-end gap-4">

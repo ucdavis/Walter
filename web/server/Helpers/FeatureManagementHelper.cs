@@ -9,22 +9,23 @@ public static class FeatureManagementHelper
 {
     /// <summary>
     /// Registers UI flag evaluation and IAM targeting. Returns whether request-driven Azure refresh is needed.
-    /// Legacy UI settings remain the fallback only when no store endpoint is configured.
     /// </summary>
     public static bool AddWalterFeatureManagement(
         this IServiceCollection services, ConfigurationManager configuration, string environmentName,
         IAzureClientFactory<ConfigurationClient>? clientFactory = null)
     {
+        var sandbox = string.Equals(environmentName, "Sandbox", StringComparison.OrdinalIgnoreCase);
         services.Configure<FeatureFlagOptions>(configuration.GetSection(FeatureFlagOptions.SectionName));
         services.PostConfigure<FeatureFlagOptions>(options =>
         {
+            if (sandbox) options.DemoDataEnabled = true;
             // Preserve the single-underscore environment key used for the GraphQL rollout switch.
-            options.UseGraphQLAPI = configuration.GetValue<bool?>("FeatureFlags_UseGraphQLAPI")
-                ?? options.UseGraphQLAPI;
+            options.UseGraphQLAPI = !sandbox && (configuration.GetValue<bool?>("FeatureFlags_UseGraphQLAPI")
+                ?? options.UseGraphQLAPI);
         });
 
         var endpoint = configuration["AppConfiguration:Endpoint"];
-        var useAzure = !string.IsNullOrWhiteSpace(endpoint);
+        var useAzure = !sandbox && !string.IsNullOrWhiteSpace(endpoint);
         IConfiguration featureConfiguration;
 
         if (useAzure)

@@ -44,12 +44,12 @@ export function SourceOutlookHeader({
         {outlook.label}
       </h2>
       {dates.length > 0 && (
-        <p className="text-sm text-base-content/80">{dates.join(' · ')}</p>
+        <p className="text-sm text-base-content/85">{dates.join(' · ')}</p>
       )}
       {(outlook.firstShortfallMonth ||
         outlook.categoryShortfalls.length === 0) && (
         <p
-          className={`text-sm ${outlook.firstShortfallMonth ? 'text-error' : 'text-base-content/80'}`}
+          className={`text-sm ${outlook.firstShortfallMonth ? 'text-error' : 'text-base-content/85'}`}
         >
           {outlook.firstShortfallMonth
             ? `First below zero in ${fundingMonthLabel(outlook.firstShortfallMonth)}`
@@ -68,14 +68,14 @@ export function SourceOutlookHeader({
       />
       <div className="flex flex-wrap gap-2 pt-1">
         <button
-          className="btn btn-outline btn-sm"
+          className="btn btn-sm"
           onClick={() => onNavigate({ section: 'funding', source: source.id })}
           type="button"
         >
           Edit funding source
         </button>
         <button
-          className="btn btn-outline btn-sm"
+          className="btn btn-sm"
           onClick={() => onNavigate({ section: 'expenses', source: source.id })}
           type="button"
         >

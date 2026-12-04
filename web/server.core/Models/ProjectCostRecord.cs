@@ -6,7 +6,7 @@ namespace server.core.Models;
 /// Maps output from usp_GetProjectCosts: one PPM expenditure item with every
 /// "PPM Project Expenses" report column. Expenditure category and type are 'CODE - Name'.
 /// </summary>
-public sealed class ProjectCostRecord
+public sealed class ProjectCostRecord : INicknamedRow
 {
     [JsonPropertyName("transactionNumber")]
     public long TransactionNumber { get; set; }
@@ -151,4 +151,14 @@ public sealed class ProjectCostRecord
 
     [JsonPropertyName("burdenedCost")]
     public decimal BurdenedCost { get; set; }
+
+    /// <summary>Shared project nickname from the app database; null when none is set.</summary>
+    [JsonPropertyName("projectNickname")]
+    public string? ProjectNickname { get; set; }
+
+    /// <summary>Shared nickname for this row's task; null when none is set.</summary>
+    [JsonPropertyName("taskNickname")]
+    public string? TaskNickname { get; set; }
+
+    string? INicknamedRow.NicknameTaskNumber => TaskNumber;
 }

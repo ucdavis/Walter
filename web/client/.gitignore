@@ -26,3 +26,4 @@ dist-ssr
 
 # MS files
 obj/*
+/obj\\*

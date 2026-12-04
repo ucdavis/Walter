@@ -81,7 +81,10 @@ function RouteComponent() {
         task: record.taskNum ?? '',
       };
       const key = JSON.stringify(filters);
-      const taskLabel = [filters.task || 'No task', record.taskName]
+      const taskLabel = [
+        filters.task || 'No task',
+        record.taskNickname || record.taskName,
+      ]
         .filter(Boolean)
         .join(' – ');
 
@@ -158,7 +161,7 @@ function RouteComponent() {
         <div className="mb-4 flex min-w-0 items-center">
           <button
             aria-label={`Task: ${selectedTask?.label ?? 'Choose a task'}`}
-            className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-xs py-1.5 text-left text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-xs py-1.5 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             ref={setReference}
             type="button"
             {...getReferenceProps()}
@@ -181,7 +184,7 @@ function RouteComponent() {
                   {taskOptions.map(({ filters, label, value }, index) => (
                     <button
                       aria-selected={selectedTask?.value === value}
-                      className={`block w-full rounded px-3 py-2 text-left text-sm hover:bg-base-200 focus:bg-base-200 focus:outline-none ${
+                      className={`block w-full rounded px-3 py-2 text-left text-sm hover:bg-base-200 focus:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
                         selectedTask?.value === value
                           ? 'bg-base-200 font-semibold'
                           : ''

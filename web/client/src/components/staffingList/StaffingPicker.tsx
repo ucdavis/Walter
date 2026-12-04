@@ -59,6 +59,7 @@ export function StaffingPicker({
       <div className="flex flex-col gap-2">
         <label className="text-sm uppercase font-sans font-bold">Financial Department</label>
         <MultiSelectFilter
+          label="Financial Department"
           loading={departmentOptions.isPending}
           onChange={onDepartmentsChange}
           options={deptOptions}
@@ -75,6 +76,7 @@ export function StaffingPicker({
               ? `Type at least ${MIN_EMPLOYEE_SEARCH} characters`
               : 'No matches'
           }
+          label="Employees"
           loading={employeeSearch.isFetching}
           onChange={onEmployeesChange}
           onSearchChange={setSearch}

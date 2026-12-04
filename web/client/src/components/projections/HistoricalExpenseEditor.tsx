@@ -83,13 +83,13 @@ export function HistoricalExpenseEditor({
   return (
     <ProjectionDialog
       onClose={onClose}
-      title={`Edit historical amount: ${category}`}
+      title={`Edit projected amount: ${category}`}
     >
-      <p className="mt-2 text-sm text-base-content/80">
+      <p className="mt-2 text-sm text-base-content/85">
         <span className="font-medium">Charge to:</span> {sourceLabel(source)}
       </p>
       {(source.projectNumber || source.taskNumber) && (
-        <p className="mt-1 text-sm text-base-content/80">
+        <p className="mt-1 text-sm text-base-content/85">
           {[
             source.projectNumber && `Project ${source.projectNumber}`,
             source.taskNumber && `Task ${source.taskNumber}`,
@@ -101,7 +101,7 @@ export function HistoricalExpenseEditor({
       <p className="mt-3 text-sm">
         {hasCapturedAmount
           ? `Captured ${historyMonths}-month average: ${formatCurrency(baselineAmount)} per month.`
-          : 'No costs captured in this window. The historical amount is $0.00 per month.'}
+          : 'No costs captured in this window. The projected amount is $0.00 per month.'}
       </p>
       <form
         className="mt-4 space-y-4"
@@ -128,7 +128,7 @@ export function HistoricalExpenseEditor({
           )}
         </form.Field>
         <button
-          className="btn btn-outline btn-sm"
+          className="btn btn-sm"
           onClick={() => {
             form.setFieldValue('amount', '0.00');
             form.setFieldValue('forceZero', true);
@@ -138,14 +138,14 @@ export function HistoricalExpenseEditor({
           Turn off estimate
         </button>
         {forceZero && amount === 0 && (
-          <p className="text-sm text-base-content/80">
+          <p className="text-sm text-base-content/85">
             This estimate will stay off when the history window changes.
           </p>
         )}
-        <p className="text-sm text-base-content/80">
+        <p className="text-sm text-base-content/85">
           Use Turn off estimate to keep it at zero across history windows. A
           negative amount reduces forecast costs. A custom amount stays in place
-          when the history window changes; Use historical amount restores the
+          when the history window changes; Use projected amount restores the
           selected history average.
         </p>
         {(validationMessage || error) && (

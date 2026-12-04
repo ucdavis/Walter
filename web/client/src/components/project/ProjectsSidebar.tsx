@@ -1,3 +1,4 @@
+import { Nickname } from '@/components/project/Nickname.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate } from '@/lib/date.ts';
 import {
@@ -23,6 +24,7 @@ interface ProjectSummary {
   displayName: string;
   endDate: string | null;
   isInternal: boolean;
+  projectNickname: string | null;
   projectNumber: string;
   totalBalance: number;
 }
@@ -52,6 +54,7 @@ function groupProjects(records: ProjectRecord[]): ProjectSummary[] {
         displayName: rec.displayName,
         endDate,
         isInternal: rec.projectType === 'Internal',
+        projectNickname: rec.projectNickname ?? null,
         projectNumber: rec.projectNumber,
         totalBalance: 0,
       };
@@ -101,14 +104,14 @@ const linkClasses = (isActive: boolean, isInternal?: boolean) => {
     isInternal === undefined
       ? 'border-l-primary bg-primary/10'
       : isInternal
-        ? 'border-l-accent bg-accent/10'
-        : 'border-l-info bg-info/10';
+        ? 'border-l-info bg-info/10'
+        : 'border-l-secondary bg-secondary/10';
   const hoverClasses =
     isInternal === undefined
       ? 'hover:bg-primary/5'
       : isInternal
-        ? 'hover:bg-accent/5'
-        : 'hover:bg-info/5';
+        ? 'hover:bg-info/5'
+        : 'hover:bg-secondary/5';
 
   return [
     'block mb-0 border-b border-l-4 border-l-transparent border-main-border px-3 py-2 text-left transition-colors',
@@ -117,7 +120,7 @@ const linkClasses = (isActive: boolean, isInternal?: boolean) => {
 };
 
 const projectNumberClasses = (isInternal: boolean) =>
-  isInternal ? 'text-accent' : 'text-info';
+  isInternal ? 'text-info' : 'text-secondary';
 
 export function ProjectsSidebar() {
   const user = useUser();
@@ -166,7 +169,7 @@ export function ProjectsSidebar() {
 
     return groupedProjects.filter((project) => {
       const haystack = normalizeSearchValue(
-        `${project.projectNumber} ${project.displayName}`
+        `${project.projectNumber} ${project.projectNickname ?? ''} ${project.displayName}`
       );
       return haystack.includes(normalizedSearchQuery);
     });
@@ -230,7 +233,7 @@ export function ProjectsSidebar() {
               {!collapsed && (
                 <div className="px-4 py-1">
                   <div className="relative">
-                    <MagnifyingGlassIcon className="w-4 h-4 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none text-base-content/55" />
+                    <MagnifyingGlassIcon className="w-4 h-4 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none text-base-content/70" />
 
                     <input
                       aria-label="Search projects"
@@ -280,7 +283,7 @@ export function ProjectsSidebar() {
                         <div className="flex justify-between items-start mb-1">
                           <span className="text-base">All Projects</span>
                         </div>
-                        <div className="flex justify-between text-sm items-center text-base-content/60">
+                        <div className="flex justify-between text-sm items-center text-base-content/70">
                           <Currency value={totalOverviewBalance} />
                         </div>
                       </>
@@ -323,10 +326,10 @@ export function ProjectsSidebar() {
                           </div>
                           <div className="flex justify-between items-start mb-1">
                             <span className="text-base truncate">
-                              {project.displayName}
+                              {project.projectNickname || project.displayName}
                             </span>
                           </div>
-                          <div className="flex text-sm justify-between items-center text-base-content/60">
+                          <div className="flex text-sm justify-between items-center text-base-content/70">
                             <Currency value={project.totalBalance} />
                             <span>
                               {formatDate(project.endDate, 'No end date')}
@@ -415,7 +418,7 @@ export function ProjectsSidebar() {
 
           <div className="px-4 py-1 border-b border-main-border">
             <div className="relative">
-              <MagnifyingGlassIcon className="w-4 h-4 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none text-base-content/55" />
+              <MagnifyingGlassIcon className="w-4 h-4 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none text-base-content/70" />
 
               <input
                 aria-label="Search projects"
@@ -449,7 +452,7 @@ export function ProjectsSidebar() {
               <div className="flex justify-between items-start mb-1">
                 <span className="text-base">All Projects</span>
               </div>
-              <div className="flex justify-between text-sm items-center text-base-content/60">
+              <div className="flex justify-between text-sm items-center text-base-content/70">
                 <Currency value={totalOverviewBalance} />
                 <span>total proj #</span>
               </div>
@@ -473,9 +476,14 @@ export function ProjectsSidebar() {
                   {project.projectNumber}
                 </div>
                 <div className="flex justify-between items-start mb-1">
-                  <span className="text-base">{project.displayName}</span>
+                  <span className="text-base">
+                    <Nickname
+                      name={project.displayName}
+                      nickname={project.projectNickname}
+                    />
+                  </span>
                 </div>
-                <div className="flex text-sm justify-between items-center text-base-content/60">
+                <div className="flex text-sm justify-between items-center text-base-content/70">
                   <Currency value={project.totalBalance} />
                   <span>{formatDate(project.endDate, 'No end date')}</span>
                 </div>
