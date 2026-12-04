@@ -192,7 +192,7 @@ describe('ProjectDetails', () => {
       'text-error'
     );
     const progressBar = screen.getByRole('img', {
-      name: /All Expenses: \$9,500\.00 \(86%\) spent, \$1,000\.00 \(9%\) committed, \$500\.00 \(5%\) over, \$500\.00 over budget, \$10,000\.00 budget/,
+      name: /All Expenses: \$9,500\.00 \(95%\) spent, \$1,000\.00 \(10%\) committed, \$500\.00 \(5%\) over, \$500\.00 over budget, \$10,000\.00 budget/,
     });
     const segmentWidths = [...progressBar.children].map((segment) =>
       Number((segment as HTMLElement).style.width.replace('%', ''))
