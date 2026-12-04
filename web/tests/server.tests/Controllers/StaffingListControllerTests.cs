@@ -86,24 +86,29 @@ public sealed class StaffingListControllerTests
         var datamart = new FakeDatamartService();
         var controller = MakeController(datamart);
 
-        var result = await controller.EmployeesAsync("a", CancellationToken.None);
+        var result = await controller.EmployeesAsync(" ab ", CancellationToken.None);
 
         result.Should().BeOfType<OkObjectResult>().Which.Value
             .Should().BeAssignableTo<IEnumerable<StaffingEmployeeOption>>().Which.Should().BeEmpty();
-        datamart.LastEmployeeSearch.Should().BeNull();
+        datamart.LastPeopleQuery.Should().BeNull();
     }
 
     [Fact]
-    public async Task Employees_trims_and_searches()
+    public async Task Employees_searches_people_through_the_shared_search()
     {
-        var people = new List<StaffingEmployeeOption> { new() { EmployeeId = "10000001", Name = "Smith,Pat" } };
-        var datamart = new FakeDatamartService(staffingEmployees: people);
+        var people = new List<SearchablePersonRecord>
+        {
+            new() { IamId = "1000000001", EmployeeId = "10000001", Name = "Pat Smith", Email = "pat@example.com" },
+        };
+        var datamart = new FakeDatamartService(searchPeople: people);
         var controller = MakeController(datamart);
 
         var result = await controller.EmployeesAsync("  smi ", CancellationToken.None);
 
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeEquivalentTo(people);
-        datamart.LastEmployeeSearch.Should().Be("smi");
+        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeEquivalentTo(
+            new[] { new StaffingEmployeeOption { EmployeeId = "10000001", Name = "Pat Smith" } });
+        datamart.LastPeopleQuery.Should().Be("smi");
+        datamart.LastPeopleLimit.Should().Be(20);
     }
 
     [Fact]

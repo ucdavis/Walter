@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { MultiSelectFilter, type FilterOption } from '@/shared/MultiSelectFilter.tsx';
 import { useDebouncedValue } from '@/lib/useDebouncedValue.ts';
 import {
+  MIN_EMPLOYEE_SEARCH,
   useFinancialDepartmentsQuery,
   useStaffingEmployeeSearch,
 } from '@/queries/staffingList.ts';
@@ -69,7 +70,11 @@ export function StaffingPicker({
       <div className="flex flex-col gap-2">
         <label className="text-sm uppercase font-sans font-bold">Or Employees</label>
         <MultiSelectFilter
-          emptyText={debounced.trim().length < 2 ? 'Type at least 2 characters' : 'No matches'}
+          emptyText={
+            debounced.trim().length < MIN_EMPLOYEE_SEARCH
+              ? `Type at least ${MIN_EMPLOYEE_SEARCH} characters`
+              : 'No matches'
+          }
           loading={employeeSearch.isFetching}
           onChange={onEmployeesChange}
           onSearchChange={setSearch}

@@ -68,10 +68,13 @@ export const useFinancialDepartmentsQuery = () =>
     staleTime: HOUR,
   });
 
+/** usp_GetSearchablePeople needs at least 3 characters. */
+export const MIN_EMPLOYEE_SEARCH = 3;
+
 export const useStaffingEmployeeSearch = (q: string) => {
   const term = q.trim();
   return useQuery({
-    enabled: term.length >= 2,
+    enabled: term.length >= MIN_EMPLOYEE_SEARCH,
     queryFn: () =>
       fetchJson<StaffingEmployeeOption[]>(
         `/api/staffinglist/employees?q=${encodeURIComponent(term)}`

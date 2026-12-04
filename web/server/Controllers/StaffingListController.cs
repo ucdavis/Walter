@@ -13,7 +13,8 @@ namespace Server.Controllers;
 [Authorize(Policy = AuthorizationHelper.Policies.CanViewDepartmentBalances)]
 public sealed class StaffingListController : ApiControllerBase
 {
-    private const int MinSearchLength = 2;
+    private const int MinSearchLength = 3;
+    private const int SearchLimit = 20;
     private const string ReportId = "staffing_list";
 
     private readonly IDatamartService _datamartService;
@@ -82,7 +83,8 @@ public sealed class StaffingListController : ApiControllerBase
             return Ok(Array.Empty<StaffingEmployeeOption>());
         }
 
-        return Ok(await _datamartService.SearchStaffingEmployeesAsync(term, cancellationToken));
+        var people = await _datamartService.SearchPeopleAsync(term, SearchLimit, cancellationToken);
+        return Ok(people.Select(p => new StaffingEmployeeOption { EmployeeId = p.EmployeeId, Name = p.Name }).ToList());
     }
 
     [HttpGet("departments")]

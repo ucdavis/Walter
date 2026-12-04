@@ -919,9 +919,6 @@ public sealed class SearchControllerTests
         public Task<IReadOnlyList<PositionBudgetRecord>> GetStaffingListAsync(StaffingListQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default)
             => throw new NotImplementedException();
 
-        public Task<IReadOnlyList<StaffingEmployeeOption>> SearchStaffingEmployeesAsync(string query, CancellationToken ct = default)
-            => throw new NotImplementedException();
-
         public Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default)
             => throw new NotImplementedException();
     }

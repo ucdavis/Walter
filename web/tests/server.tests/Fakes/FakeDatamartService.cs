@@ -14,10 +14,8 @@ public sealed class FakeDatamartService : IDatamartService
     private readonly IReadOnlyList<DepartmentBalanceRow> _summaryRows;
     private readonly IReadOnlyList<DepartmentBalanceOption> _options;
     private readonly IReadOnlyList<PositionBudgetRecord> _staffingRows;
-    private readonly IReadOnlyList<StaffingEmployeeOption> _staffingEmployees;
     private readonly IReadOnlyList<DepartmentBalanceOption> _departments;
     public StaffingListQuery? LastStaffingQuery { get; private set; }
-    public string? LastEmployeeSearch { get; private set; }
 
     private readonly bool _allowReports;
     public int ReportCalls { get; private set; }
@@ -33,11 +31,9 @@ public sealed class FakeDatamartService : IDatamartService
         bool allowReports = false,
         IReadOnlyList<SearchablePersonRecord>? searchPeople = null,
         IReadOnlyList<PositionBudgetRecord>? staffingRows = null,
-        IReadOnlyList<StaffingEmployeeOption>? staffingEmployees = null,
         IReadOnlyList<DepartmentBalanceOption>? departments = null)
     {
         _staffingRows = staffingRows ?? [];
-        _staffingEmployees = staffingEmployees ?? [];
         _departments = departments ?? [];
         _allowReports = allowReports;
         _person = person;
@@ -205,12 +201,6 @@ public sealed class FakeDatamartService : IDatamartService
     {
         LastStaffingQuery = query;
         return Task.FromResult(_staffingRows);
-    }
-
-    public Task<IReadOnlyList<StaffingEmployeeOption>> SearchStaffingEmployeesAsync(string query, CancellationToken ct = default)
-    {
-        LastEmployeeSearch = query;
-        return Task.FromResult(_staffingEmployees);
     }
 
     public Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default)

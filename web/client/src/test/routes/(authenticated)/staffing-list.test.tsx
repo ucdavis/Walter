@@ -107,6 +107,28 @@ const setPercent = async (table: HTMLElement, fund: string, value: string) => {
 };
 
 describe('staffing list route', () => {
+  it('asks for 3 characters before searching employees', async () => {
+    mockStaffingApi();
+    let searches = 0;
+    server.use(
+      http.get('/api/staffinglist/employees', () => {
+        searches += 1;
+        return HttpResponse.json([]);
+      })
+    );
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      await userEvent.click(await screen.findByText('Pick employees…'));
+      await userEvent.type(screen.getByPlaceholderText('Search by name or employee ID…'), 'sm');
+
+      expect(await screen.findByText('Type at least 3 characters')).toBeInTheDocument();
+      expect(searches).toBe(0);
+    } finally {
+      cleanup();
+    }
+  });
+
   it('shows a prompt and no list until something is picked', async () => {
     const bodies = mockStaffingApi();
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
