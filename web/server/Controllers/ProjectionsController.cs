@@ -108,7 +108,9 @@ public sealed class ProjectionsController(
         var available = sources.ToDictionary(p => ProjectionSeedPolicy.TaskKey(p.ProjectNumber, p.TaskNumber));
         // Validate the complete selection against this fresh authorized read; never return a partial import.
         if (selectedKeys.Any(k => !available.ContainsKey(k))) return BadRequest("A selected source is no longer available in this PI's portfolio.");
-        return Ok(selectedKeys.Select(k => available[k]).ToList());
+        var selected = selectedKeys.Select(k => available[k]).ToList();
+        await seeder.ApplyNicknamesAsync(selected, ct);
+        return Ok(selected);
     }
 
     /// <summary>Creates the reviewed snapshot without fetching new source or personnel data.</summary>
