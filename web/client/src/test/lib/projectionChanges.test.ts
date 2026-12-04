@@ -67,8 +67,8 @@ describe('plan changes', () => {
     expect(buildPlanChanges(reverted.draft).funding).toEqual([]);
     expect(buildPlanChanges(increased.draft).funding[0].total).toMatchObject({
       adjustment: 0.005,
-      original: 0,
-      revised: 0.005,
+      original: 100.3,
+      revised: expect.closeTo(100.305, 6),
     });
 
     for (const { draft } of [session, reverted]) {
@@ -76,8 +76,8 @@ describe('plan changes', () => {
       extended.content.fundingSources[0].endDate = '2026-09-30';
       expect(buildPlanChanges(extended).funding[0].total).toMatchObject({
         adjustment: 0,
-        original: 0,
-        revised: 0,
+        original: 100.3,
+        revised: 100.3,
       });
     }
   });
@@ -157,7 +157,7 @@ describe('plan changes', () => {
         { original: 'Dec 1, 2025', planned: 'Dec 1, 2025' },
         { original: 'Jun 30, 2026', planned: 'Jun 30, 2026' },
       ],
-      total: { adjustment: 0, original: 20_000, revised: 20_000 },
+      total: { adjustment: 0, original: 22_500, revised: 22_500 },
     });
 
     source.categoryAdjustments = [];
@@ -171,7 +171,7 @@ describe('plan changes', () => {
           planned: 'Sep 30, 2027',
         },
       ],
-      total: { adjustment: 0, original: 20_000, revised: 20_000 },
+      total: { adjustment: 0, original: 22_500, revised: 22_500 },
     });
     source.endDate = source.capturedEndDate;
     expect(buildPlanChanges(draft)).toMatchObject({
@@ -180,13 +180,13 @@ describe('plan changes', () => {
     });
   });
 
-  it('shows a pooled adjustment against the full available balance', () => {
+  it('shows a pooled adjustment against the full budget', () => {
     const plan = createSalaryExample();
     plan.content.fundingSources[0].projectType = 'Internal';
     plan.content.fundingSources[0].balanceAdjustment = 500.25;
     expect(buildPlanChanges(plan).funding[0]).toMatchObject({
       categories: [],
-      total: { adjustment: 500.25, original: 20_000, revised: 20_500.25 },
+      total: { adjustment: 500.25, original: 22_500, revised: 23_000.25 },
     });
   });
 
@@ -212,15 +212,15 @@ describe('plan changes', () => {
     const [funding] = buildPlanChanges(plan).funding;
     expect(funding.total).toMatchObject({
       adjustment: 0,
-      original: 34_000,
-      revised: 34_000,
+      original: 43_000,
+      revised: 43_000,
     });
     expect(funding.categories).toEqual([
       {
         adjustment: 10_000.01,
         category: salary,
-        original: 20_000,
-        revised: expect.closeTo(30_000.01, 2),
+        original: 22_500,
+        revised: expect.closeTo(32_500.01, 2),
       },
       {
         adjustment: 3999.99,
@@ -228,7 +228,12 @@ describe('plan changes', () => {
         original: null,
         revised: 3999.99,
       },
-      { adjustment: -14_000, category: supplies, original: 14_000, revised: 0 },
+      {
+        adjustment: -14_000,
+        category: supplies,
+        original: 20_500,
+        revised: 6500,
+      },
       { adjustment: 0, category: '04 - Equipment', original: null, revised: 0 },
     ]);
     source.categoryAdjustments[0].amount -= 100.25;
@@ -472,7 +477,7 @@ describe('plan changes', () => {
       funding: [
         {
           capturedAt: fresh.capturedAt,
-          total: { original: 25_000, revised: 25_010 },
+          total: { original: 27_500, revised: 27_510 },
         },
       ],
       fundingSourceCount: 1,

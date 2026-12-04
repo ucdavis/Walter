@@ -187,13 +187,13 @@ describe('projection plan header', () => {
     ).toBeVisible();
     expect(
       first.getByRole('table', { name: 'Overall funding decreased' })
-    ).toHaveTextContent('Source total$100.00$99.999-$0.001');
+    ).toHaveTextContent('Source total$2,600.00$2,599.999-$0.001');
     expect(
       first.getByRole('table', { name: 'Funding dates' })
     ).toHaveTextContent('Funding end dateJun 30, 2026Jun 30, 2026');
     expect(
       second.getByRole('table', { name: 'Available funding' })
-    ).toHaveTextContent('Source total$16,000.00$16,000.00$0.00');
+    ).toHaveTextContent('Source total$18,500.00$18,500.00$0.00');
     expect(
       second.getByRole('table', { name: 'Funding dates' })
     ).toHaveTextContent('Funding end dateJun 30, 2026Jul 31, 2026');

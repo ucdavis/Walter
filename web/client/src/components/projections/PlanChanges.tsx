@@ -320,11 +320,11 @@ function FundingEntry({
               </th>
               {!plannedSource && (
                 <th className="text-right" scope="col">
-                  Original available
+                  Original budget
                 </th>
               )}
               <th className="text-right" scope="col">
-                {plannedSource ? 'Proposed available' : 'Revised available'}
+                {plannedSource ? 'Proposed budget' : 'Revised budget'}
               </th>
               {!plannedSource && (
                 <th className="text-right" scope="col">
