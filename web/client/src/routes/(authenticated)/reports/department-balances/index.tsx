@@ -35,7 +35,7 @@ import {
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { DataTable } from '@/shared/DataTable.tsx';
-import { ExportDataButton } from '@/components/ExportDataButton.tsx';
+import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import { formatDate } from '@/lib/date.ts';
 import {
@@ -359,19 +359,6 @@ function RouteComponent() {
     [showBalanceSheet]
   );
 
-  const totals = useMemo(() => {
-    const sums = Object.fromEntries(measures.map((m) => [m.key, 0])) as Record<
-      MeasureDef['key'],
-      number
-    >;
-    for (const r of rows) {
-      for (const m of measures) {
-        sums[m.key] += r[m.key];
-      }
-    }
-    return sums;
-  }, [rows, measures]);
-
   const columns = useMemo(() => {
     const dimCols = cols.map((d, i) =>
       columnHelper.accessor((row) => rowGroupLabel(row, [d.key]), {
@@ -397,13 +384,19 @@ function RouteComponent() {
             {formatCurrency(info.getValue())}
           </span>
         ),
-        footer: () => (
-          <span
-            className={`block w-full text-right font-semibold tabular-nums whitespace-nowrap${overdraft(m, totals[m.key])}`}
-          >
-            {formatCurrency(totals[m.key])}
-          </span>
-        ),
+        // Totals follow the table filter, so they match the visible rows.
+        footer: ({ table }) => {
+          const total = table
+            .getFilteredRowModel()
+            .rows.reduce((sum, r) => sum + r.original[m.key], 0);
+          return (
+            <span
+              className={`block w-full text-right font-semibold tabular-nums whitespace-nowrap${overdraft(m, total)}`}
+            >
+              {formatCurrency(total)}
+            </span>
+          );
+        },
         header: () => (
           <span className="flex justify-end w-full">
             {m.key === 'endingBalance' ? (
@@ -450,15 +443,7 @@ function RouteComponent() {
       size: 260,
     });
     return [...dimCols, labelCol, ...measures.map(measure)];
-  }, [
-    cols,
-    totals,
-    dimensions,
-    department,
-    labelsEnabled,
-    labelsByKey,
-    measures,
-  ]);
+  }, [cols, dimensions, department, labelsEnabled, labelsByKey, measures]);
 
   const csvColumns = useMemo(
     () => [
@@ -629,6 +614,7 @@ function RouteComponent() {
                         </span>
                       </label>
                       <MultiSelectFilter
+                        label="Financial Department"
                         loading={deptOptions.isPending}
                         onChange={handleDeptChange}
                         options={toFilterOptions(deptOptions.data, true)}
@@ -662,6 +648,7 @@ function RouteComponent() {
                       </label>
                       <MultiSelectFilter
                         disabled={department.length === 0}
+                        label="Entity"
                         loading={entityOptions.isFetching}
                         onChange={(vals) => setFilter('entities', vals)}
                         options={toFilterOptions(entityOptions.data)}
@@ -678,6 +665,7 @@ function RouteComponent() {
                       </label>
                       <MultiSelectFilter
                         disabled={department.length === 0}
+                        label="Fund"
                         loading={fundOptions.isFetching}
                         onChange={(vals) => setFilter('funds', vals)}
                         options={toFilterOptions(fundOptions.data, true)}
@@ -694,6 +682,7 @@ function RouteComponent() {
                       </label>
                       <MultiSelectFilter
                         disabled={department.length === 0}
+                        label="Account"
                         loading={accountOptions.isFetching}
                         onChange={(vals) => setFilter('accounts', vals)}
                         options={toFilterOptions(accountOptions.data, true)}
@@ -710,6 +699,7 @@ function RouteComponent() {
                       </label>
                       <MultiSelectFilter
                         disabled={department.length === 0}
+                        label="Purpose"
                         loading={purposeOptions.isFetching}
                         onChange={(vals) => setFilter('purposes', vals)}
                         options={toFilterOptions(purposeOptions.data)}
@@ -726,6 +716,7 @@ function RouteComponent() {
                       </label>
                       <MultiSelectFilter
                         disabled={department.length === 0}
+                        label="Program"
                         loading={programOptions.isFetching}
                         onChange={(vals) => setFilter('programs', vals)}
                         options={toFilterOptions(programOptions.data)}
@@ -742,6 +733,7 @@ function RouteComponent() {
                       </label>
                       <MultiSelectFilter
                         disabled={department.length === 0}
+                        label="Project"
                         loading={projectOptions.isFetching}
                         onChange={(vals) => setFilter('projects', vals)}
                         options={toFilterOptions(projectOptions.data)}
@@ -758,6 +750,7 @@ function RouteComponent() {
                       </label>
                       <MultiSelectFilter
                         disabled={department.length === 0}
+                        label="Activity"
                         loading={activityOptions.isFetching}
                         onChange={(vals) => setFilter('activities', vals)}
                         options={toFilterOptions(activityOptions.data)}
@@ -860,15 +853,6 @@ function RouteComponent() {
                 Filters update these results automatically.
               </p>
             </div>
-            {department.length > 0 &&
-            dimensions.length > 0 &&
-            !isFetching &&
-            !isError ? (
-              <p aria-live="polite" className="text-sm text-base-content/70">
-                Showing {labeledRows.length}{' '}
-                {labeledRows.length === 1 ? 'row' : 'rows'}
-              </p>
-            ) : null}
           </div>
           <p className="mt-4 text-sm">
             Financial balances are presented using a sign convention that
@@ -904,13 +888,15 @@ function RouteComponent() {
                 data={labeledRows}
                 filterPlaceholder="Filter results..."
                 pagination="off"
-                tableActions={
-                  <ExportDataButton
+                tableActions={(table) => (
+                  <TableExportActions
+                    baseFilename={`department-balances-${effectivePeriod ?? 'current'}`}
                     columns={csvColumns}
                     data={labeledRows}
-                    filename={`department-balances-${effectivePeriod ?? 'current'}.csv`}
+                    table={table}
+                    toRows={(r) => r}
                   />
-                }
+                )}
               />
             </div>
           )}

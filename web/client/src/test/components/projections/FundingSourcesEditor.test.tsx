@@ -190,7 +190,7 @@ describe('funding source selection and grouping', () => {
     await chooseInitialProjects(user, ['Coastal research']);
     await user.click(
       screen.getByRole('button', {
-        name: 'Edit Renamed fieldwork · Task 01 · Fieldwork',
+        name: 'Edit details for Renamed fieldwork · Task 01 · Fieldwork',
       })
     );
     await user.clear(
@@ -232,7 +232,9 @@ describe('funding source selection and grouping', () => {
     expect(within(row).getByRole('checkbox')).toBeChecked();
     expect(row).toHaveTextContent('$42,000');
     expect(
-      within(row).getByRole('button', { name: 'Edit Project renewal' })
+      within(row).getByRole('button', {
+        name: 'Edit details for Project renewal',
+      })
     ).toBeVisible();
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
   });
@@ -247,7 +249,7 @@ describe('funding source selection and grouping', () => {
     ).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('button', {
-        name: 'Edit Renamed fieldwork · Task 01 · Fieldwork',
+        name: 'Edit details for Renamed fieldwork · Task 01 · Fieldwork',
       })
     );
     await user.click(

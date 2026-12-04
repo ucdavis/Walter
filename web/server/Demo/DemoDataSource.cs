@@ -168,7 +168,7 @@ public sealed class DemoDataSource(DateTime? referenceDate = null)
                 Committed = p.PpmCommitments,
                 RemainingNow = p.PpmBudBal,
             }).ToArray(),
-            Periods = rows.SelectMany(p => Enumerable.Range(-historyMonths, historyMonths + 13).Select(offset =>
+            Periods = rows.SelectMany(p => Enumerable.Range(-historyMonths, historyMonths + 1 + ProjectedMonths(p.AwardEndDate)).Select(offset =>
             {
                 var month = Month.AddMonths(offset);
                 var monthly = DemoDataSet.MonthlyAmount(p);
@@ -193,6 +193,11 @@ public sealed class DemoDataSource(DateTime? referenceDate = null)
             snapshotAtUtc is { } snapshot
                 ? new DateTime(snapshot.Year, snapshot.Month, 1, 0, 0, 0, DateTimeKind.Utc)
                 : Month), ct);
+
+    /// <summary>Same horizon as usp_GetProjectProjection: through the award end month, or 12 months when there is none.</summary>
+    private int ProjectedMonths(DateTime? awardEnd) => awardEnd is { } end
+        ? Math.Max(0, (end.Year - Month.Year) * 12 + end.Month - Month.Month)
+        : 12;
 
     private static int IsPersonnel(string? category) => category is DemoDataSet.SalaryCategory or DemoDataSet.BenefitsCategory ? 1 : 0;
     private static bool Equal(string? left, string? right) => string.Equals(left, right?.Trim(), StringComparison.OrdinalIgnoreCase);

@@ -99,7 +99,7 @@ const ppmTaskColumns = [
         <div className="text-sm">
           <div>{info.row.original.taskNum}</div>
           {(info.row.original.taskName || info.row.original.taskNickname) && (
-            <div className="text-xs text-base-content/80">
+            <div className="text-xs text-base-content/70">
               <Nickname
                 name={info.row.original.taskName}
                 nickname={info.row.original.taskNickname}
@@ -118,7 +118,7 @@ const ppmTaskColumns = [
       <div className="text-sm">
         <div>{info.getValue() ?? '-'}</div>
         {info.row.original.fundDesc && (
-          <div className="text-xs text-base-content/80">
+          <div className="text-xs text-base-content/70">
             {info.row.original.fundDesc}
           </div>
         )}
@@ -131,7 +131,7 @@ const ppmTaskColumns = [
       <div className="text-sm">
         <div>{info.getValue() ?? '-'}</div>
         {info.row.original.activityDesc && (
-          <div className="text-xs text-base-content/80">
+          <div className="text-xs text-base-content/70">
             {info.row.original.activityDesc}
           </div>
         )}
@@ -362,10 +362,12 @@ function RouteComponent() {
   );
 
   const filteredGlTransactions = glTransactions.filter((t) => {
-    if (accountFilter === 'revenue')
+    if (accountFilter === 'revenue') {
       return t.naturalAccountType?.startsWith('4');
-    if (accountFilter === 'expense')
+    }
+    if (accountFilter === 'expense') {
       return t.naturalAccountType?.startsWith('5');
+    }
     return true;
   });
 
@@ -443,17 +445,13 @@ function RouteComponent() {
             {ppmRecord ? (
               <div className="stats shadow stats-vertical bg-base-200 lg:stats-horizontal w-full">
                 <div className="stat">
-                  <div className="uppercase font-sans font-bold text-accent">
-                    GL
-                  </div>
+                  <div className="uppercase font-sans font-bold">GL</div>
                   <div className="text-2xl">
                     {formatCurrency(ppmRecord.glActualAmount)}
                   </div>
                 </div>
                 <div className="stat">
-                  <div className="uppercase font-sans font-bold text-primary">
-                    PPM
-                  </div>
+                  <div className="uppercase font-sans font-bold">PPM</div>
                   <div className="text-2xl">
                     {formatCurrency(ppmRecord.ppmBudBal)}
                   </div>
@@ -470,7 +468,7 @@ function RouteComponent() {
                 </div>
               </div>
             ) : (
-              <p className="text-base-content/80">No record found.</p>
+              <p className="text-base-content/85">No record found.</p>
             )}
           </section>
 
@@ -523,14 +521,14 @@ function RouteComponent() {
               </div>
             </div>
             {filteredGlTransactions.length === 0 ? (
-              <p className="text-base-content/80">No GL transactions found.</p>
+              <p className="text-base-content/85">No GL transactions found.</p>
             ) : (
               <DataTable
                 columns={glColumns}
                 data={filteredGlTransactions}
                 expandable={true}
                 initialState={{
-                  sorting: [{ id: 'journalAcctDate', desc: true }],
+                  sorting: [{ desc: true, id: 'journalAcctDate' }],
                 }}
                 pagination="auto"
                 tableActions={

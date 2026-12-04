@@ -154,11 +154,13 @@ describe('other expenses planning controls', () => {
     const plan = expensePlan();
     const { user } = openWorkspace(plan);
     await screen.findByText('No costs captured in this window');
-    await user.click(
-      screen.getByRole('button', {
-        name: `Edit projected amount for ${supplies}`,
-      })
+    const historicalAmount = screen.getByRole('button', {
+      name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
+    });
+    expect(historicalAmount).toHaveAccessibleName(
+      expect.stringContaining('$310 /mo')
     );
+    await user.click(historicalAmount);
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('310.12');
     await user.click(screen.getByRole('button', { name: 'Apply amount' }));
     expect(read().revision).toBe(0);
@@ -192,7 +194,7 @@ describe('other expenses planning controls', () => {
     const { user } = openWorkspace();
     await user.click(
       await screen.findByRole('button', {
-        name: `Edit projected amount for ${supplies}`,
+        name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
       })
     );
     await enter(user, 'Monthly amount', '-20');
@@ -229,13 +231,11 @@ describe('other expenses planning controls', () => {
     const { user } = openWorkspace();
     await user.click(
       await screen.findByRole('button', {
-        name: `Edit projected amount for ${travel}`,
+        name: (name) => name.endsWith(`Edit projected amount for ${travel}`),
       })
     );
     expect(
-      screen.getByText(
-        /No costs captured in this window. The projected amount/
-      )
+      screen.getByText(/No costs captured in this window. The projected amount/)
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Turn off estimate' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -244,7 +244,7 @@ describe('other expenses planning controls', () => {
     ).toEqual([]);
     await user.click(
       screen.getByRole('button', {
-        name: `Edit projected amount for ${travel}`,
+        name: (name) => name.endsWith(`Edit projected amount for ${travel}`),
       })
     );
     await user.click(screen.getByRole('button', { name: 'Turn off estimate' }));
@@ -272,7 +272,7 @@ describe('other expenses planning controls', () => {
     const { user } = openWorkspace(plan);
     await user.click(
       await screen.findByRole('button', {
-        name: `Edit projected amount for ${supplies}`,
+        name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
       })
     );
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('0.00');
@@ -283,7 +283,7 @@ describe('other expenses planning controls', () => {
     ).toBe(0.004);
     await user.click(
       screen.getByRole('button', {
-        name: `Edit projected amount for ${supplies}`,
+        name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
       })
     );
     await user.click(screen.getByRole('button', { name: 'Turn off estimate' }));
@@ -915,7 +915,7 @@ describe('combined expense tables', () => {
     expect(read().draft.content.fundingSources[0]).toEqual(originalFirst);
     await user.click(
       within(sourceRow('Projected expenses')).getByRole('button', {
-        name: `Edit projected amount for ${supplies}`,
+        name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
       })
     );
     expect(screen.getByRole('dialog')).toHaveTextContent(

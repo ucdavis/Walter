@@ -150,7 +150,7 @@ function RouteComponent() {
                 alert={{
                   id: `award-end-date-${summary.projectNumber}`,
                   message: `Award End Date: ${formattedAwardEndDate}`,
-                  severity: summary.isInternal ? 'accent' : 'info',
+                  severity: summary.isInternal ? 'info' : 'secondary',
                   type: 'ending-soon',
                 }}
                 balance={summary.totals.balance}

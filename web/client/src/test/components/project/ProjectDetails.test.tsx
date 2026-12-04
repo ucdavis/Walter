@@ -95,7 +95,7 @@ describe('ProjectDetails', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(screen.getByText('$4,000.00').closest('dd')).toHaveClass(
-      'text-info'
+      'text-secondary'
     );
     expect(screen.getAllByText('$10,000.00')[0]).toBeInTheDocument();
     expect(screen.getByText('$5,000.00')).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('ProjectDetails', () => {
       ) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(progressBar.firstElementChild).toHaveStyle({
-      backgroundColor: 'var(--color-info)',
+      backgroundColor: 'var(--color-secondary)',
     });
     expect(screen.queryByText('All Expenses')).not.toBeInTheDocument();
     expect(screen.getByText('Project Start')).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('ProjectDetails', () => {
     expect(screen.getByText('Project Manager')).toBeInTheDocument();
     expect(screen.getByText('Balance')).toBeInTheDocument();
     expect(screen.getByText('$4,000.00').closest('dd')).toHaveClass(
-      'text-accent'
+      'text-info'
     );
     expect(screen.getByText('Balance').closest('div')).toHaveClass(
       'lg:col-start-4'
@@ -192,7 +192,7 @@ describe('ProjectDetails', () => {
       'text-error'
     );
     const progressBar = screen.getByRole('img', {
-      name: /All Expenses: \$9,500\.00 \(86%\) spent, \$1,000\.00 \(9%\) committed, \$500\.00 \(5%\) over, \$500\.00 over budget, \$10,000\.00 budget/,
+      name: /All Expenses: \$9,500\.00 \(95%\) spent, \$1,000\.00 \(10%\) committed, \$500\.00 \(5%\) over, \$500\.00 over budget, \$10,000\.00 budget/,
     });
     const segmentWidths = [...progressBar.children].map((segment) =>
       Number((segment as HTMLElement).style.width.replace('%', ''))
