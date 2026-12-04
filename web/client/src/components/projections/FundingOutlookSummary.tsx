@@ -184,7 +184,7 @@ export function FundingOutlookNotice({
             data-funding-summary-icon
           />
           <div className="col-start-2 row-start-1 min-w-0 space-y-2">
-            <p className="font-semibold text-warning-content">
+            <p className="font-semibold text-base-content">
               {gaps > 0 &&
                 `${gaps} ${gaps === 1 ? "position isn't" : "positions aren't"} fully funded`}
               {gaps > 0 && overlaps > 0 && '; '}
