@@ -38,6 +38,12 @@ The scanner writes both reports to `sandbox/checks/a11y-results/` by default, ov
 
 Setup failures, interrupted journeys, axe rule exceptions and report write failures count as scan errors. The scanner also records uncaught page errors and same-origin HTTP 5xx responses. After sign-in, it also records HTTP 4xx responses to same-origin fetch or XHR requests under `/api/`. An interrupted journey may omit later states. A failed rule stays in that state's manual-review items. If the output path is an existing file or either report write fails, read the error in the redirected JSON. The report directory may still contain files from an earlier run.
 
+### Pull request check
+
+PRs targeting `main` that change files under `web/` run **PM accessibility** on a GitHub-hosted Linux runner. The workflow builds its own sandbox and starts independently of Azure Pipelines. A newer commit on the same qualifying PR cancels the older scan.
+
+Open the Actions run summary for the affected PM states. Expand a state to see its route, viewport, and an example selector and explanation for each violated rule. The downloadable report includes every affected element. Axe findings produce a warning. An interrupted scan, setup failure, or missing report fails the check.
+
 ### Adding coverage
 
 Add PM pages in [pm-states.mjs](../sandbox/checks/pm-states.mjs). Use `visit` with a name, path and locator for the loaded content. For example, project costs waits for a seeded transaction link. For an interaction, open the control, wait for the visible result and call `scan` while it is still open. The projection setup wizard is shared with the smoke check. Add its named states with `checkpoint` in [journeys.mjs](../sandbox/checks/journeys.mjs). Keep dependent steps together. Each independent journey can still run if another fails.
