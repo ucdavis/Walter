@@ -19,22 +19,28 @@ export const formatWholeDollars = (value: number) =>
   `${value < -0.5 ? '-' : ''}${wholeDollars.format(Math.abs(value))}`;
 
 const signedDollars = (value: number) =>
-  Math.abs(value) < 0.5 ? '$0' : `${value > 0 ? '+' : '-'}${wholeDollars.format(Math.abs(value))}`;
+  Math.abs(value) < 0.5
+    ? '$0'
+    : `${value > 0 ? '+' : '-'}${wholeDollars.format(Math.abs(value))}`;
 
 function ChangeCell({ value }: { value: number }) {
   const moved = Math.abs(value) >= 0.5;
   return (
-    <td
-      className={`whitespace-nowrap pt-2 pl-3 text-right tabular-nums ${
-        moved ? 'font-bold' : 'text-xs text-base-content/50'
-      }`}
-    >
-      {moved ? signedDollars(value) : 'no change'}
+    <td className="text-right tabular-nums">
+      <span
+        className={moved ? 'font-semibold' : 'text-sm text-base-content/70'}
+      >
+        {moved ? signedDollars(value) : 'no change'}
+      </span>
     </td>
   );
 }
 
-export function FundTotalsPanel({ includeOutside, mode, totals }: FundTotalsPanelProps) {
+export function FundTotalsPanel({
+  includeOutside,
+  mode,
+  totals,
+}: FundTotalsPanelProps) {
   const viewLabel =
     mode === 'departments' && !includeOutside
       ? 'Selected departments only'
@@ -44,90 +50,98 @@ export function FundTotalsPanel({ includeOutside, mode, totals }: FundTotalsPane
   return (
     <section
       aria-label="Totals by fund"
-      className="sticky top-24 max-h-[calc(100dvh-7rem)] min-w-[300px] flex-[1_1_340px] overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-4"
+      className="min-w-0 rounded-box border border-main-border bg-base-100 p-5 2xl:sticky 2xl:top-24 2xl:max-h-[calc(100dvh-7rem)] 2xl:overflow-y-auto"
     >
-      <h2 className="font-sans text-lg font-bold">Totals by fund</h2>
-      <p className="mb-3 text-xs text-base-content/60">{viewLabel}</p>
+      <h2 className="text-xl font-sans font-bold">Totals by fund</h2>
+      <p className="mt-1 mb-4 text-sm text-base-content/70">{viewLabel}</p>
 
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-base-300 text-xs text-base-content/60">
-            <th className="pb-1 text-left font-normal" scope="col">
-              Fund
-            </th>
-            <th className="pb-1 pl-3 text-right font-normal" scope="col">
-              Current
-            </th>
-            <th className="pb-1 pl-3 text-right font-normal" scope="col">
-              What-if
-            </th>
-            <th className="pb-1 pl-3 text-right font-normal" scope="col">
-              Change in cost
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {totals.rows.map((row) => {
-            const code = row.fundCode || 'No fund';
-            return (
-              <Fragment key={code}>
-                <tr>
-                  <th className="whitespace-nowrap pt-2 text-left font-semibold" scope="row">
-                    {code}
-                  </th>
-                  <td className="whitespace-nowrap pt-2 pl-3 text-right tabular-nums text-base-content/70">
-                    {formatWholeDollars(row.current)}
-                  </td>
-                  <td className="whitespace-nowrap pt-2 pl-3 text-right font-semibold tabular-nums">
-                    {formatWholeDollars(row.whatIf)}
-                  </td>
-                  <ChangeCell value={row.change} />
-                </tr>
-                <tr className="border-b border-base-200">
-                  <td className="pb-2 text-xs text-base-content/60" colSpan={4}>
-                    {/* Zero width so a long fund name never widens the table; it truncates instead. */}
-                    <div className="w-0 min-w-full truncate">{row.fundDescription}</div>
-                  </td>
-                </tr>
-              </Fragment>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr className="border-t border-base-300">
-            <th className="whitespace-nowrap pt-2 text-left font-semibold" scope="row">
-              All funds
-            </th>
-            <td className="whitespace-nowrap pt-2 pl-3 text-right tabular-nums text-base-content/70">
-              {formatWholeDollars(totals.current)}
-            </td>
-            <td className="whitespace-nowrap pt-2 pl-3 text-right font-semibold tabular-nums">
-              {formatWholeDollars(totals.whatIf)}
-            </td>
-            <ChangeCell value={change} />
-          </tr>
-        </tfoot>
-      </table>
-      <p className="mt-2 text-xs text-base-content/60">
+      <div className="overflow-x-auto">
+        <table className="table walter-table staffing-fund-totals">
+          <thead>
+            <tr>
+              <th className="text-left" scope="col">
+                Fund
+              </th>
+              <th className="text-right" scope="col">
+                Current
+              </th>
+              <th className="text-right" scope="col">
+                What-if
+              </th>
+              <th className="text-right" scope="col">
+                Change in cost
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {totals.rows.map((row) => {
+              const code = row.fundCode || 'No fund';
+              return (
+                <Fragment key={code}>
+                  <tr>
+                    <th className="text-left font-semibold" scope="row">
+                      {code}
+                    </th>
+                    <td className="text-right tabular-nums">
+                      <span className="text-base-content/85">
+                        {formatWholeDollars(row.current)}
+                      </span>
+                    </td>
+                    <td className="text-right font-semibold tabular-nums">
+                      {formatWholeDollars(row.whatIf)}
+                    </td>
+                    <ChangeCell value={row.change} />
+                  </tr>
+                  <tr>
+                    <td className="staffing-fund-description" colSpan={4}>
+                      {/* Zero width so a long fund name never widens the table; it truncates instead. */}
+                      <div className="w-0 min-w-full truncate text-sm text-base-content/70">
+                        {row.fundDescription}
+                      </div>
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="totaltr">
+              <th className="text-left font-semibold" scope="row">
+                All funds
+              </th>
+              <td className="text-right tabular-nums">
+                <span className="text-base-content/85">
+                  {formatWholeDollars(totals.current)}
+                </span>
+              </td>
+              <td className="text-right font-semibold tabular-nums">
+                {formatWholeDollars(totals.whatIf)}
+              </td>
+              <ChangeCell value={change} />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="mt-3 text-sm text-base-content/70">
         + means more salary and benefits charged to the fund.
       </p>
 
       {totals.unknownSplitCount > 0 ? (
-        <p className="mt-3 text-sm font-semibold">
+        <p className="alert alert-info alert-soft mt-4 text-sm" role="status">
           {totals.unknownSplitCount === 1
             ? "These totals are partial. 1 position's pay can't be split across funds because its UCP-310 is unavailable."
             : `These totals are partial. ${totals.unknownSplitCount} positions' pay can't be split across funds because their UCP-310 is unavailable.`}
         </p>
       ) : null}
       {totals.missingRateCount > 0 ? (
-        <p className="mt-3 text-sm">
+        <p className="alert alert-info alert-soft mt-4 text-sm" role="status">
           {totals.missingRateCount === 1
             ? '1 person has no benefit rate for their job code; only their salary is counted.'
             : `${totals.missingRateCount} people have no benefit rate for their job code; only their salary is counted.`}
         </p>
       ) : null}
       {totals.unbalancedCount > 0 ? (
-        <p className="mt-2 text-sm font-semibold text-error">
+        <p className="alert alert-error alert-soft mt-4 text-sm" role="status">
           {totals.unbalancedCount === 1
             ? '1 position in the what-if does not add up to 100% of pay.'
             : `${totals.unbalancedCount} positions in the what-if do not add up to 100% of pay.`}

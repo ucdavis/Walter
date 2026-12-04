@@ -9,7 +9,12 @@ const displayPercent = (value: number) => String(Math.round(value * 100) / 100);
 
 const parsePercent = (text: string) => {
   const value = Number(text);
-  return text.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+  return text.trim() !== '' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 100
+    ? value
+    : null;
 };
 
 /** What-if percent box; keeps the typed text while it is incomplete and commits only valid percents. */
@@ -41,8 +46,8 @@ export function PercentInput({
         {label}
       </label>
       <input
-        className={`input input-xs w-20 text-right tabular-nums ${
-          edited ? 'border-base-content font-bold' : 'input-bordered'
+        className={`input input-sm w-24 text-right tabular-nums ${
+          edited ? 'border-base-content font-semibold' : 'input-bordered'
         }`}
         id={id}
         max={100}
@@ -92,7 +97,7 @@ export function AddLineForm({
     <div className="flex flex-wrap items-center gap-2">
       <input
         aria-label="Fund"
-        className="input input-xs input-bordered w-28"
+        className="input input-sm input-bordered w-32"
         list={listId}
         onChange={(e) => setFund(e.target.value)}
         placeholder="Fund"
@@ -107,14 +112,14 @@ export function AddLineForm({
       </datalist>
       <input
         aria-label="Activity"
-        className="input input-xs input-bordered w-24"
+        className="input input-sm input-bordered w-28"
         onChange={(e) => setActivity(e.target.value)}
         placeholder="Activity"
         value={activity}
       />
       <input
         aria-label="Percent of pay"
-        className="input input-xs input-bordered w-20 text-right tabular-nums"
+        className="input input-sm input-bordered w-24 text-right tabular-nums"
         max={100}
         min={0}
         onChange={(e) => setPercent(e.target.value)}
@@ -124,14 +129,14 @@ export function AddLineForm({
         value={percent}
       />
       <button
-        className="btn btn-neutral btn-xs"
+        className="btn btn-primary btn-sm"
         disabled={!canAdd}
         onClick={() => onAdd(fund.trim(), activity.trim() || null, parsed ?? 0)}
         type="button"
       >
         Add
       </button>
-      <button className="btn btn-ghost btn-xs" onClick={onCancel} type="button">
+      <button className="btn btn-ghost btn-sm" onClick={onCancel} type="button">
         Cancel
       </button>
       {taken ? (

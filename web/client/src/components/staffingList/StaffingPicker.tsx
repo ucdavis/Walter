@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
-import { MultiSelectFilter, type FilterOption } from '@/shared/MultiSelectFilter.tsx';
+import {
+  MultiSelectFilter,
+  type FilterOption,
+} from '@/shared/MultiSelectFilter.tsx';
 import { useDebouncedValue } from '@/lib/useDebouncedValue.ts';
 import {
   MIN_EMPLOYEE_SEARCH,
@@ -50,14 +53,17 @@ export function StaffingPicker({
     const foundIds = new Set(found.map((o) => o.value));
     const picked = employees
       .filter((id) => !foundIds.has(id))
-      .map((id) => ({ label: employeeLabel(employeeNames.get(id) ?? id, id), value: id }));
+      .map((id) => ({
+        label: employeeLabel(employeeNames.get(id) ?? id, id),
+        value: id,
+      }));
     return [...picked, ...found];
   }, [employeeSearch.data, employees, employeeNames]);
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <div className="flex flex-col gap-2">
-        <label className="text-sm uppercase font-sans font-bold">Financial Department</label>
+        <span className="text-sm font-semibold">Financial department</span>
         <MultiSelectFilter
           label="Financial Department"
           loading={departmentOptions.isPending}
@@ -69,7 +75,7 @@ export function StaffingPicker({
         />
       </div>
       <div className="flex flex-col gap-2">
-        <label className="text-sm uppercase font-sans font-bold">Or Employees</label>
+        <span className="text-sm font-semibold">Or employees</span>
         <MultiSelectFilter
           emptyText={
             debounced.trim().length < MIN_EMPLOYEE_SEARCH

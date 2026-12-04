@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
+import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { ExportDataButton } from '@/components/ExportDataButton.tsx';
 import { FundTotalsPanel } from '@/components/staffingList/FundTotalsPanel.tsx';
 import { StaffingPicker } from '@/components/staffingList/StaffingPicker.tsx';
@@ -42,21 +43,24 @@ interface StaffingSearch {
   outside?: boolean;
 }
 
-export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')({
-  beforeLoad: async ({ context }: { context: RouterContext }) => {
-    const user = await context.queryClient.ensureQueryData(meQueryOptions());
+export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
+  {
+    beforeLoad: async ({ context }: { context: RouterContext }) => {
+      const user = await context.queryClient.ensureQueryData(meQueryOptions());
 
-    if (!canAccessDepartmentReports(user.roles)) {
-      throw redirect({ to: '/' });
-    }
-  },
-  component: RouteComponent,
-  validateSearch: (search: Record<string, unknown>): StaffingSearch => ({
-    depts: joinCodeList(parseCodeList(search.depts)),
-    employees: joinCodeList(parseCodeList(search.employees)),
-    outside: search.outside === true || search.outside === 'true' ? true : undefined,
-  }),
-});
+      if (!canAccessDepartmentReports(user.roles)) {
+        throw redirect({ to: '/' });
+      }
+    },
+    component: RouteComponent,
+    validateSearch: (search: Record<string, unknown>): StaffingSearch => ({
+      depts: joinCodeList(parseCodeList(search.depts)),
+      employees: joinCodeList(parseCodeList(search.employees)),
+      outside:
+        search.outside === true || search.outside === 'true' ? true : undefined,
+    }),
+  }
+);
 
 function RouteComponent() {
   const search = Route.useSearch();
@@ -65,8 +69,14 @@ function RouteComponent() {
   const [editedOnly, setEditedOnly] = useState(false);
   const [offHundredOnly, setOffHundredOnly] = useState(false);
 
-  const departments = useMemo(() => parseCodeList(search.depts), [search.depts]);
-  const employees = useMemo(() => parseCodeList(search.employees), [search.employees]);
+  const departments = useMemo(
+    () => parseCodeList(search.depts),
+    [search.depts]
+  );
+  const employees = useMemo(
+    () => parseCodeList(search.employees),
+    [search.employees]
+  );
   const selection = useMemo<StaffingSelection | null>(() => {
     if (departments.length > 0) {
       return { codes: departments, kind: 'departments' };
@@ -79,7 +89,10 @@ function RouteComponent() {
   const { data, isError, isFetching } = useStaffingListQuery(selection);
   const lines = useMemo(() => data ?? [], [data]);
   const positions = useMemo(() => selectedPositions(lines), [lines]);
-  const shown = useMemo(() => filterPositions(positions, filterText), [positions, filterText]);
+  const shown = useMemo(
+    () => filterPositions(positions, filterText),
+    [positions, filterText]
+  );
 
   const saved = useStaffingWhatIfQuery();
   const { isError: saveFailed, mutate: save } = useSaveStaffingWhatIf();
@@ -91,7 +104,10 @@ function RouteComponent() {
 
   // Start from the saved what-if, and on each load drop edits to shown lines that are gone.
   if (saved.data !== undefined && data !== undefined && draft.data !== data) {
-    const pruned = pruneStale(draft.state ?? saved.data, selectedPositions(data));
+    const pruned = pruneStale(
+      draft.state ?? saved.data,
+      selectedPositions(data)
+    );
     setDraft({ data, dropped: pruned.dropped, state: pruned.state });
   }
   const { dropped } = draft;
@@ -112,7 +128,10 @@ function RouteComponent() {
     const byCode = new Map<string, FundOption>();
     for (const line of lines) {
       if (line.fundCode && !byCode.has(line.fundCode)) {
-        byCode.set(line.fundCode, { code: line.fundCode, description: line.fundDescription });
+        byCode.set(line.fundCode, {
+          code: line.fundCode,
+          description: line.fundDescription,
+        });
       }
     }
     return [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code));
@@ -121,7 +140,8 @@ function RouteComponent() {
     () =>
       shown.filter(
         (p) =>
-          (!editedOnly || isPositionEdited(p, state)) && (!offHundredOnly || isOffHundred(p, state))
+          (!editedOnly || isPositionEdited(p, state)) &&
+          (!offHundredOnly || isOffHundred(p, state))
       ),
     [shown, editedOnly, offHundredOnly, state]
   );
@@ -142,16 +162,19 @@ function RouteComponent() {
 
   return (
     <main className="container">
-      <section className="mt-8 mb-6 flex flex-wrap items-end justify-between gap-4">
+      <section className="mt-8 mb-6 flex flex-wrap items-start justify-between gap-4">
         <h1 className="h1">Staffing List</h1>
         {changed.changes > 0 ? (
           <div className="flex items-center gap-3">
             <span className="text-sm font-semibold">
-              {plural(changed.changes, 'what-if change')} · {plural(changed.positions, 'position')}
+              {plural(changed.changes, 'what-if change')} ·{' '}
+              {plural(changed.positions, 'position')}
             </span>
             <button
-              className="btn btn-outline btn-sm"
-              onClick={() => updateState(positions.reduce(resetPosition, state))}
+              className="btn btn-sm"
+              onClick={() =>
+                updateState(positions.reduce(resetPosition, state))
+              }
               type="button"
             >
               Revert all
@@ -160,7 +183,10 @@ function RouteComponent() {
         ) : null}
       </section>
 
-      <section className="mb-6 flex flex-col gap-3 rounded-lg border border-base-300 bg-base-100 p-4">
+      <section
+        aria-label="Report criteria"
+        className="mb-6 flex flex-col gap-4"
+      >
         <StaffingPicker
           departments={departments}
           employeeNames={employeeNames}
@@ -168,7 +194,9 @@ function RouteComponent() {
           onDepartmentsChange={(codes) =>
             setSearch({ depts: joinCodeList(codes), outside: search.outside })
           }
-          onEmployeesChange={(ids) => setSearch({ employees: joinCodeList(ids) })}
+          onEmployeesChange={(ids) =>
+            setSearch({ employees: joinCodeList(ids) })
+          }
         />
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {selection?.kind === 'departments' ? (
@@ -185,7 +213,8 @@ function RouteComponent() {
                 type="checkbox"
               />
               <span>
-                Include lines paid from funds <strong>outside</strong> these departments
+                Include lines paid from funds <strong>outside</strong> these
+                departments
               </span>
             </label>
           ) : null}
@@ -193,77 +222,102 @@ function RouteComponent() {
       </section>
 
       {saveFailed ? (
-        <p className="mb-4 text-sm font-semibold text-error" role="status">
+        <div className="alert alert-error alert-soft mb-4" role="alert">
           Your what-if changes could not be saved.
-        </p>
+        </div>
       ) : null}
 
       {dropped > 0 ? (
-        <p className="mb-4 text-sm font-semibold" role="status">
+        <div className="alert alert-info alert-soft mb-4" role="status">
           {dropped === 1
             ? '1 what-if change no longer matches current funding and was removed.'
             : `${dropped} what-if changes no longer match current funding and were removed.`}
-        </p>
+        </div>
       ) : null}
 
       {selection === null ? (
-        <p className="text-base-content/70">
+        <div className="alert alert-info alert-soft" role="status">
           Pick financial departments or employees to see a staffing list.
-        </p>
+        </div>
       ) : isError || saved.isError ? (
         <div className="alert alert-error alert-soft" role="alert">
           We could not load the staffing list. Try again in a moment.
         </div>
       ) : (isFetching && lines.length === 0) || draft.state === null ? (
-        <span aria-label="Loading staffing list" className="loading loading-spinner" />
+        <div
+          aria-label="Loading staffing list"
+          className="flex items-center gap-3 py-6 text-base-content/70"
+          role="status"
+        >
+          <span
+            aria-hidden="true"
+            className="loading loading-spinner loading-sm"
+          />
+          Loading staffing list…
+        </div>
       ) : positions.length === 0 ? (
-        <p className="text-base-content/70">
+        <div className="alert alert-info alert-soft" role="status">
           {mode === 'departments'
             ? 'No one is funded in the selected departments.'
             : 'No current funding was found for the selected employees.'}
-        </p>
+        </div>
       ) : (
         <div className="flex flex-col gap-6">
           <SummaryStrip summary={summary} />
-          <div className="flex flex-wrap items-start gap-6">
-            <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <input
-                  aria-label="Filter by name, employee ID, title or job code"
-                  className="input input-sm input-bordered w-72"
-                  onChange={(e) => setFilterText(e.target.value)}
-                  placeholder="Filter by name, employee ID, title or job code"
-                  value={filterText}
-                />
-                <button
-                  aria-pressed={editedOnly}
-                  className={`btn btn-xs ${editedOnly ? 'btn-neutral' : 'btn-outline'}`}
-                  onClick={() => setEditedOnly((v) => !v)}
-                  type="button"
-                >
-                  Edited
-                </button>
-                <button
-                  aria-pressed={offHundredOnly}
-                  className={`btn btn-xs ${offHundredOnly ? 'btn-neutral' : 'btn-outline'}`}
-                  onClick={() => setOffHundredOnly((v) => !v)}
-                  type="button"
-                >
-                  Not at 100%
-                </button>
+          <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className="flex min-w-0 flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="input input-bordered flex w-full min-w-0 items-center gap-2 sm:max-w-sm sm:flex-1">
+                  <MagnifyingGlassIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-base-content/70"
+                  />
+                  <input
+                    aria-label="Filter by name, employee ID, title or job code"
+                    className="min-w-0 grow"
+                    onChange={(e) => setFilterText(e.target.value)}
+                    placeholder="Search positions…"
+                    value={filterText}
+                  />
+                  {filterText ? (
+                    <button
+                      aria-label="Clear table search"
+                      className="btn btn-ghost btn-sm btn-circle"
+                      onClick={() => setFilterText('')}
+                      type="button"
+                    >
+                      <XMarkIcon aria-hidden="true" className="size-4" />
+                    </button>
+                  ) : null}
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    aria-pressed={editedOnly}
+                    className={`btn btn-sm ${editedOnly ? 'btn-active' : ''}`}
+                    onClick={() => setEditedOnly((v) => !v)}
+                    type="button"
+                  >
+                    Edited
+                  </button>
+                  <button
+                    aria-pressed={offHundredOnly}
+                    className={`btn btn-sm ${offHundredOnly ? 'btn-active' : ''}`}
+                    onClick={() => setOffHundredOnly((v) => !v)}
+                    type="button"
+                  >
+                    Not at 100%
+                  </button>
+                  <ExportDataButton
+                    columns={STAFFING_EXPORT_COLUMNS}
+                    data={staffingExportRows(listed, state, includeOutside)}
+                    filename="staffing-list.csv"
+                    label="Export list"
+                  />
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-sm text-base-content/60">
-                <span>
-                  {listed.length} of {positions.length} positions
-                </span>
-                <ExportDataButton
-                  className="btn-ghost ml-auto"
-                  columns={STAFFING_EXPORT_COLUMNS}
-                  data={staffingExportRows(listed, state, includeOutside)}
-                  filename="staffing-list.csv"
-                  label="Export list"
-                />
-              </div>
+              <p className="text-sm text-base-content/70">
+                {listed.length} of {positions.length} positions
+              </p>
               <StaffingTable
                 fundOptions={fundOptions}
                 includeOutside={includeOutside}
@@ -274,7 +328,11 @@ function RouteComponent() {
                 state={state}
               />
             </div>
-            <FundTotalsPanel includeOutside={includeOutside} mode={mode} totals={totals} />
+            <FundTotalsPanel
+              includeOutside={includeOutside}
+              mode={mode}
+              totals={totals}
+            />
           </div>
         </div>
       )}

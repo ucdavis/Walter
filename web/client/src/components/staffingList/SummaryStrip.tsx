@@ -1,14 +1,36 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode, SVGProps } from 'react';
+import {
+  BanknotesIcon,
+  CalculatorIcon,
+  ClockIcon,
+  HeartIcon,
+  UsersIcon,
+} from '@heroicons/react/24/outline';
 import type { summarizePositions } from '@/lib/staffingListView.ts';
 import { formatWholeDollars } from '@/components/staffingList/FundTotalsPanel.tsx';
+import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
+import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
 type Summary = ReturnType<typeof summarizePositions>;
 
-function Cell({ label, value }: { label: string; value: ReactNode }) {
+function Cell({
+  Icon,
+  label,
+  tooltip,
+  value,
+}: {
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  label: string;
+  tooltip?: string;
+  value: ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-1 border-base-300 p-4 sm:border-l sm:first:border-l-0">
-      <span className="text-xs text-base-content/70">{label}</span>
-      <span className="text-2xl font-bold tabular-nums">{value}</span>
+    <div className="flex min-w-0 flex-col">
+      <Icon aria-hidden="true" className="size-4" />
+      <dt className="stat-label-lg">
+        {tooltip ? <TooltipLabel label={label} tooltip={tooltip} /> : label}
+      </dt>
+      <dd className="stat-value-lg break-words tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -18,13 +40,32 @@ export function SummaryStrip({ summary }: { summary: Summary }) {
   return (
     <section
       aria-label="Summary"
-      className="grid rounded-lg border border-base-300 bg-base-100 sm:grid-cols-5"
+      className="rounded-md border border-main-border bg-base-200 px-6 py-4"
     >
-      <Cell label="Positions" value={summary.positions} />
-      <Cell label="Total FTE" value={summary.fte.toFixed(2)} />
-      <Cell label="Annual salary" value={formatWholeDollars(summary.annualSalary)} />
-      <Cell label="CBR" value={formatWholeDollars(summary.annualBenefits)} />
-      <Cell label="Total cost" value={formatWholeDollars(summary.totalCost)} />
+      <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+        <Cell Icon={UsersIcon} label="Positions" value={summary.positions} />
+        <Cell
+          Icon={ClockIcon}
+          label="Total FTE"
+          value={summary.fte.toFixed(2)}
+        />
+        <Cell
+          Icon={BanknotesIcon}
+          label="Annual salary"
+          value={formatWholeDollars(summary.annualSalary)}
+        />
+        <Cell
+          Icon={HeartIcon}
+          label="CBR"
+          tooltip={tooltipDefinitions.staffingAnnualCbr}
+          value={formatWholeDollars(summary.annualBenefits)}
+        />
+        <Cell
+          Icon={CalculatorIcon}
+          label="Total cost"
+          value={formatWholeDollars(summary.totalCost)}
+        />
+      </dl>
     </section>
   );
 }

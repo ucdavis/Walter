@@ -49,6 +49,16 @@ export const tooltipDefinitions = {
     'Display Financial Department or select a single financial department to add labels',
   showFundingSummary:
     'Show funding shortfalls, unallocated time, and overlapping allocations.',
+  staffingAnnualCbr:
+    'Annual benefit cost, calculated for each position as annual salary multiplied by its composite benefit rate (CBR).',
+  staffingMonthlyRate:
+    'Monthly salary rate before applying the position’s FTE. Annual salary is this rate multiplied by FTE and 12.',
+  staffingPayPercent:
+    'Share of the position’s pay charged to this fund. The full distribution, including funding outside the selected departments, should total 100%.',
+  staffingWhatIfAmount:
+    'Annual salary and benefit cost charged to this fund using the what-if percentage.',
+  staffingWhatIfPercent:
+    'Try a different share of pay for this fund. What-if changes are saved for your account and do not update payroll funding.',
   taskBreakdown:
     'Summary of how project costs are organized by financial coding segments.',
   totalBalance:
