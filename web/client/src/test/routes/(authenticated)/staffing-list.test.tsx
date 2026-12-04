@@ -129,6 +129,31 @@ describe('staffing list route', () => {
     }
   });
 
+  it('starts the employee search over when the picker reopens', async () => {
+    mockStaffingApi();
+    server.use(
+      http.get('/api/staffinglist/employees', () =>
+        HttpResponse.json([{ employeeId: '10000001', name: 'Pat Smith' }])
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      await userEvent.click(await screen.findByText('Pick employees…'));
+      await userEvent.type(screen.getByPlaceholderText('Search by name or employee ID…'), 'smi');
+      expect(await screen.findByText('Pat Smith (10000001)')).toBeInTheDocument();
+
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(screen.getByText('Pick employees…'));
+
+      expect(screen.getByPlaceholderText('Search by name or employee ID…')).toHaveValue('');
+      expect(await screen.findByText('Type at least 3 characters')).toBeInTheDocument();
+      expect(screen.queryByText('Pat Smith (10000001)')).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
   it('shows a prompt and no list until something is picked', async () => {
     const bodies = mockStaffingApi();
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });

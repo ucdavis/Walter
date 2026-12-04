@@ -67,8 +67,16 @@ export function MultiSelectFilter({
   selected,
   shouldFilter = true,
 }: MultiSelectFilterProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // The search box remounts empty, so the caller's search must start over too.
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!next) {
+      onSearchChange?.('');
+    }
+  };
 
   const {
     context,
