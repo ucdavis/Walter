@@ -309,7 +309,7 @@ describe('projection creation and copies', () => {
       expect(screen.getByLabelText('Plan name')).toBeInTheDocument();
       await user.type(screen.getByLabelText('Plan name'), 'Revisited plan');
       await user.selectOptions(
-        screen.getByLabelText('Forecast duration'),
+        screen.getByLabelText('How far ahead to look'),
         '18'
       );
       await user.click(screen.getByRole('button', { name: 'Review' }));
@@ -390,7 +390,7 @@ describe('projection creation and copies', () => {
         screen.getByLabelText('What are you exploring? (optional)')
       ).toHaveValue('Keep the renewal assumption.');
       await user.selectOptions(
-        screen.getByLabelText('Forecast duration'),
+        screen.getByLabelText('How far ahead to look'),
         '18'
       );
       expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
@@ -407,7 +407,7 @@ describe('projection creation and copies', () => {
       expect(
         screen.getByLabelText('What are you exploring? (optional)')
       ).toHaveValue('Keep the renewal assumption.');
-      expect(screen.getByLabelText('Forecast duration')).toHaveValue('18');
+      expect(screen.getByLabelText('How far ahead to look')).toHaveValue('18');
       await reviewWizard(user);
       for (const label of [
         'Edit positions',
@@ -528,7 +528,7 @@ describe('projection creation and copies', () => {
       await chooseInitialProjects(user, ['Project A']);
       expect(screen.getByText(/Outside this forecast/)).toBeVisible();
       await user.selectOptions(
-        screen.getByLabelText('Forecast duration'),
+        screen.getByLabelText('How far ahead to look'),
         '18'
       );
       expect(
@@ -546,9 +546,9 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await startWizard(user, 'Detailed plan');
-      expect(screen.getByLabelText('Forecast duration')).toHaveValue('12');
+      expect(screen.getByLabelText('How far ahead to look')).toHaveValue('12');
       await user.selectOptions(
-        screen.getByLabelText('Forecast duration'),
+        screen.getByLabelText('How far ahead to look'),
         '18'
       );
       await reviewWizard(user);
@@ -576,9 +576,9 @@ describe('projection creation and copies', () => {
       await user.click(
         screen.getByRole('button', { name: 'Edit funding sources' })
       );
-      expect(screen.getByLabelText('Forecast duration')).toHaveValue('18');
+      expect(screen.getByLabelText('How far ahead to look')).toHaveValue('18');
       await user.selectOptions(
-        screen.getByLabelText('Forecast duration'),
+        screen.getByLabelText('How far ahead to look'),
         '12'
       );
       await user.click(screen.getByRole('button', { name: 'Continue' }));

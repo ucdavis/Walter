@@ -495,6 +495,7 @@ export function NewProjectionWizard({
             }
             onNameChange={(value) => form.setFieldValue('name', value)}
             onNotesChange={(value) => form.setFieldValue('notes', value)}
+            startMonth={catalog?.draft.seededAt.slice(0, 7)}
           />
         )}
         {step === 0 && session && (
@@ -686,6 +687,7 @@ function PlanStep({
   onForecastMonthsChange,
   onNameChange,
   onNotesChange,
+  startMonth,
 }: {
   forecastMonths: number;
   name: string;
@@ -694,6 +696,7 @@ function PlanStep({
   onForecastMonthsChange: (months: number) => void;
   onNameChange: (value: string) => void;
   onNotesChange: (notes: string) => void;
+  startMonth?: string;
 }) {
   const [notesOpen, setNotesOpen] = useState(Boolean(notes));
   return (
@@ -719,6 +722,7 @@ function PlanStep({
         </label>
         <PlanDurationField
           onChange={onForecastMonthsChange}
+          startMonth={startMonth}
           value={forecastMonths}
         />
       </div>

@@ -90,7 +90,9 @@ export function SetupPositionsStep<T extends ProjectionDraft>({
                     {percent.format(item.fte)} time
                   </span>
                   <span className="inline-block">
-                    Ends {formatDate(item.endDate, 'not set')}
+                    {item.endDate
+                      ? `Ends ${formatDate(item.endDate)}`
+                      : 'No Position End Date'}
                   </span>
                 </p>
                 {item.allocations.length === 0 && (
