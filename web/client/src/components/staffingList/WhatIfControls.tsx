@@ -47,6 +47,11 @@ export function PercentInput({
         id={id}
         max={100}
         min={0}
+        onBlur={() => {
+          if (parsePercent(text) !== value) {
+            setText(displayPercent(value));
+          }
+        }}
         onChange={(e) => {
           setText(e.target.value);
           const parsed = parsePercent(e.target.value);
