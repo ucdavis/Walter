@@ -60,7 +60,10 @@ export function useFundingSummaryMotion(hasWarnings: boolean) {
     const fromIcon = canAnimate ? from.querySelector('svg') : null;
     const fromIconRect = fromIcon?.getBoundingClientRect();
     const copy = canAnimate ? (notice.cloneNode(true) as HTMLElement) : null;
-    const surfaceStyle = canAnimate ? getComputedStyle(from) : null;
+    // The notice holds one or two alerts; the fold takes the first alert's colors.
+    const surfaceStyle = canAnimate
+      ? getComputedStyle(from.querySelector('.alert') ?? from)
+      : null;
     // Read computed values before hiding the source node changes its layout.
     const surfaceColors = surfaceStyle
       ? {
@@ -196,10 +199,9 @@ export function useFundingSummaryMotion(hasWarnings: boolean) {
         element.removeAttribute('id');
         element.removeAttribute('aria-controls');
       }
-      const copiedIcon = copy.querySelector<SVGElement>(
+      for (const copiedIcon of copy.querySelectorAll<SVGElement>(
         '[data-funding-summary-icon]'
-      );
-      if (copiedIcon) {
+      )) {
         copiedIcon.style.visibility = 'hidden';
       }
       Object.assign(copy.style, position(expandedRect), {

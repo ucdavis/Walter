@@ -507,10 +507,9 @@ describe('projection source focus', () => {
     const summary = await screen.findByRole('region', {
       name: 'Funding summary',
     });
-    expect(summary).toHaveTextContent(
-      'First category budget shortfall: Jan 2026'
-    );
-    expect(summary).toHaveClass('alert-error');
+    expect(summary).toHaveTextContent('First budget shortfall: Jan 2026');
+    expect(summary.querySelector('.alert-error')).not.toBeNull();
+    expect(summary.querySelector('.alert-warning')).toBeNull();
     const before = JSON.stringify(read().draft);
     await user.click(
       screen.getByRole('button', { name: 'Minimize funding summary' })

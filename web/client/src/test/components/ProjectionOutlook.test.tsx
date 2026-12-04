@@ -286,7 +286,7 @@ describe('funding outlook', () => {
     const { onViewCategoryBalances, user } = await show(draft);
     const summary = screen.getByRole('region', { name: 'Funding summary' });
     expect(summary).toHaveTextContent(
-      'First category budget shortfall: Jan 2026'
+      'First budget shortfall: Jan 2026'
     );
     expect(
       within(summary).getByRole('list', { name: 'Categories with a shortfall' })
