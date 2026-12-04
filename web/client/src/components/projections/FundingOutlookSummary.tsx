@@ -177,14 +177,14 @@ export function FundingOutlookNotice({
         </div>
       )}
       {hasPositionIssues && (
-        <div className={`${alertClass} alert-warning`}>
+        <div className={`${alertClass} alert-error`}>
           <ExclamationTriangleIcon
             aria-hidden="true"
-            className="mt-0.5 size-5 shrink-0 text-warning"
+            className="mt-0.5 size-5 shrink-0 text-error"
             data-funding-summary-icon
           />
           <div className="col-start-2 row-start-1 min-w-0 space-y-2">
-            <p className="font-semibold text-base-content">
+            <p className="font-semibold text-error">
               {gaps > 0 &&
                 `${gaps} ${gaps === 1 ? "position isn't" : "positions aren't"} fully funded`}
               {gaps > 0 && overlaps > 0 && '; '}
