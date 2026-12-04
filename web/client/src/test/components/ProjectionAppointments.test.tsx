@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { createRef } from 'react';
 import {
   act,
@@ -208,8 +209,11 @@ describe('appointment planning controls', () => {
     expect(screen.getByLabelText('Monthly fee remission')).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
     await enter(user, 'Appointment name', 'Future hire');
+    expect(screen.getByLabelText('Start date')).toHaveValue(
+      format(new Date(), 'yyyy-MM-dd')
+    );
     await enter(user, 'Full-time annual salary', '120000');
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Start date'), {
       target: { value: '2028-08-01' },
     });

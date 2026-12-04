@@ -34,7 +34,6 @@ export function SourceSelectionRows({
   selected: string[];
 }) {
   const [search, setSearch] = useState('');
-  const [selectedOnly, setSelectedOnly] = useState(false);
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const id = useId();
   const selectedKeys = new Set(selected);
@@ -79,10 +78,7 @@ export function SourceSelectionRows({
     .map(([key, group]) => ({
       group,
       key,
-      visible: group.filter(
-        (choice) =>
-          matches(choice) && (!selectedOnly || selectedKeys.has(choice.key))
-      ),
+      visible: group.filter((choice) => matches(choice)),
     }))
     .filter(({ visible }) => visible.length > 0);
   const projectCount = [...groups.values()].filter((group) =>
@@ -108,26 +104,6 @@ export function SourceSelectionRows({
             value={search}
           />
         </label>
-        {selectable && (
-          <div aria-label="Funding source view" className="join" role="group">
-            <button
-              aria-pressed={!selectedOnly}
-              className={`btn btn-sm join-item ${!selectedOnly ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setSelectedOnly(false)}
-              type="button"
-            >
-              All sources
-            </button>
-            <button
-              aria-pressed={selectedOnly}
-              className={`btn btn-sm join-item ${selectedOnly ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setSelectedOnly(true)}
-              type="button"
-            >
-              Selected ({selected.length})
-            </button>
-          </div>
-        )}
       </div>
       <div
         className={
@@ -141,9 +117,7 @@ export function SourceSelectionRows({
             className="px-4 py-8 text-center text-sm text-base-content/80"
             role="status"
           >
-            {selectedOnly && selected.length === 0
-              ? 'No funding sources selected.'
-              : 'No matching funding sources.'}
+            No matching funding sources.
           </p>
         )}
         {visibleGroups.map(({ group, key, visible }, index) => {

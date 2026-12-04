@@ -8,6 +8,7 @@ import {
   type Ref,
   type RefObject,
 } from 'react';
+import { format } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@/shared/forms/formContext.tsx';
@@ -155,6 +156,7 @@ export function AppointmentEditor({
   );
 }
 
+const today = () => format(new Date(), 'yyyy-MM-dd');
 const percentDisplay = (value: number) =>
   String(Number((value * 100).toPrecision(12)));
 const numeric = (value: string) => (value.trim() ? Number(value) : Number.NaN);
@@ -222,7 +224,7 @@ function AppointmentForm({
     jobCode: original?.jobCode ?? '',
     name: original?.name ?? '',
     rateSet: original?.rateSet ?? '',
-    startDate: original?.startDate ?? '',
+    startDate: original ? (original.startDate ?? '') : today(),
     title: original?.title ?? '',
   };
   const form = useAppForm({
