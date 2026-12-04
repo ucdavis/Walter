@@ -137,15 +137,16 @@ export function FundingOutlookNotice({
           >
             <p className="font-medium">
               {gaps > 0 &&
-                `${gaps} ${gaps === 1 ? 'appointment has' : 'appointments have'} unallocated time`}
+                `${gaps} ${gaps === 1 ? "position isn't" : "positions aren't"} fully funded`}
               {gaps > 0 && overlaps > 0 && '; '}
               {overlaps > 0 &&
-                `${overlaps} ${overlaps === 1 ? 'appointment has' : 'appointments have'} overlapping allocations`}
+                `${overlaps} ${overlaps === 1 ? 'position is' : 'positions are'} funded over 100%`}
               .
             </p>
             {gaps > 0 && (
               <p className="mt-1 text-base-content">
-                Unallocated shares do not charge a funding source.
+                Costs for the unfunded time aren&apos;t included in these
+                balances.
               </p>
             )}
           </div>

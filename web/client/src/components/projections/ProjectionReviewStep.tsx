@@ -143,14 +143,15 @@ export function ProjectionReviewStep({
           )}
           {gaps > 0 && (
             <p>
-              {gaps} {gaps === 1 ? 'position is' : 'positions are'} not fully
-              assigned to funding.
+              {gaps} {gaps === 1 ? "position isn't" : "positions aren't"} fully
+              funded. Costs for the unfunded time aren&apos;t included in these
+              balances.
             </p>
           )}
           {overlaps > 0 && (
             <p>
-              {overlaps} {overlaps === 1 ? 'position has' : 'positions have'}{' '}
-              overlapping funding.
+              {overlaps} {overlaps === 1 ? 'position is' : 'positions are'}{' '}
+              funded over 100%.
             </p>
           )}
           <p className="text-base-content/85">

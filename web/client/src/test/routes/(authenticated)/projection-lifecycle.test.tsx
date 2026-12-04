@@ -559,7 +559,7 @@ describe('projection creation and copies', () => {
       await user.type(screen.getByLabelText('Plan notes (optional)'), notes);
       expect(
         screen.getByRole('region', { name: 'Items to review' })
-      ).toHaveTextContent('1 position is not fully assigned to funding.');
+      ).toHaveTextContent("1 position isn't fully funded.");
       await user.click(screen.getByRole('button', { name: 'Edit positions' }));
       await screen.findByRole('button', {
         name: 'Edit Alex Example',

@@ -148,10 +148,8 @@ describe('minimal setup review', () => {
     expect(issues).toHaveTextContent(
       '1 funding source falls below zero, first in Jan 2026.'
     );
-    expect(issues).toHaveTextContent(
-      '1 position is not fully assigned to funding.'
-    );
-    expect(issues).toHaveTextContent('1 position has overlapping funding.');
+    expect(issues).toHaveTextContent("1 position isn't fully funded.");
+    expect(issues).toHaveTextContent('1 position is funded over 100%.');
     expect(issues).toHaveTextContent('You can create this plan');
     expect(screen.getByRole('table')).not.toBeVisible();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();

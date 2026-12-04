@@ -403,7 +403,7 @@ describe('funding outlook', () => {
     const { onNavigate, user } = await show();
     const summary = screen.getByRole('region', { name: 'Funding summary' });
     expect(summary).toHaveTextContent(
-      '1 appointment has unallocated time; 1 appointment has overlapping allocations'
+      "1 position isn't fully funded; 1 position is funded over 100%"
     );
     await user.click(
       within(summary).getByRole('button', { name: 'Review staffing' })
