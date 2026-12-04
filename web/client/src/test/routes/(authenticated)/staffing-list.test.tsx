@@ -1,0 +1,710 @@
+import { describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/mswUtils.ts';
+import { renderRoute } from '@/test/routerUtils.tsx';
+import { staffingLine } from '@/test/fixtures/staffingList.ts';
+
+const user = (roles: string[]) => ({
+  email: 'viewer@example.com',
+  employeeId: '1000',
+  id: 'user-1',
+  kerberos: 'viewer',
+  name: 'Department Viewer',
+  roles,
+});
+
+// Smith: $180k total cost, 60% inside on 13U00, 40% outside on 13U02. Lee: $90k, 100% inside on 13U00.
+const departmentLines = [
+  staffingLine({ accountCode: 'A', distributionPercent: 60 }),
+  staffingLine({
+    accountCode: 'B',
+    distributionPercent: 40,
+    financialDept: 'ADNO999',
+    financialDeptDescription: 'Other Unit',
+    fundCode: '13U02',
+    fundDescription: 'Other Core',
+    inSelection: false,
+  }),
+  staffingLine({
+    accountCode: 'C',
+    employeeId: '20000002',
+    monthlyRate: 5000,
+    name: 'Lee,Sam',
+    positionNumber: '40000002',
+  }),
+];
+
+const departments = [
+  { code: 'AAES00C', level: 'Parent', name: 'CA&ES' },
+  { code: 'ADNO001', level: 'Leaf', name: "Dean's Office" },
+];
+
+const mockStaffingApi = (roles = ['DepartmentViewer']) => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.get('/api/user/me', () => HttpResponse.json(user(roles))),
+    http.get('/api/staffinglist/what-if', () => new HttpResponse(null, { status: 204 })),
+    http.put('/api/staffinglist/what-if', () => new HttpResponse(null, { status: 204 })),
+    http.get('/api/staffinglist/departments', () => HttpResponse.json(departments)),
+    http.get('/api/staffinglist/employees', () => HttpResponse.json([])),
+    http.post('/api/staffinglist/query', async ({ request }) => {
+      const body = (await request.json()) as { employeeIds?: string[] };
+      bodies.push(body);
+      return HttpResponse.json(
+        body.employeeIds
+          ? departmentLines
+              .filter((l) => l.employeeId === body.employeeIds?.[0])
+              .map((l) => ({ ...l, inSelection: true }))
+          : departmentLines
+      );
+    })
+  );
+  return bodies;
+};
+
+/** Serves a saved what-if and records what the page saves. */
+const mockWhatIf = (saved?: unknown) => {
+  const puts: unknown[] = [];
+  server.use(
+    http.get('/api/staffinglist/what-if', () =>
+      saved === undefined ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(saved)
+    ),
+    http.put('/api/staffinglist/what-if', async ({ request }) => {
+      puts.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    })
+  );
+  return puts;
+};
+
+const totalsPanel = () => screen.getByRole('region', { name: 'Totals by fund' });
+const fundTotal = (code: string) =>
+  within(totalsPanel()).getByRole('rowheader', { name: code }).closest('tr') as HTMLElement;
+const queryFundTotal = (code: string) =>
+  within(totalsPanel()).queryByRole('rowheader', { name: code });
+const disclosure = (name: string) => screen.getByRole('button', { name: `Show funding for ${name}` });
+const positionRow = (name: string) => disclosure(name).closest('tr') as HTMLElement;
+const editor = (name: string) => screen.getByRole('table', { name: `Funding for ${name}` });
+
+const openDepartment = async () => {
+  mockStaffingApi();
+  const route = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+  await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+  return route;
+};
+
+const openEditor = async (name: string) => {
+  await userEvent.click(disclosure(name));
+  return editor(name);
+};
+
+const setPercent = async (table: HTMLElement, fund: string, value: string) => {
+  const input = within(table).getByRole('spinbutton', { name: `What-if % for ${fund}` });
+  await userEvent.clear(input);
+  await userEvent.type(input, value);
+};
+
+describe('staffing list route', () => {
+  it('asks for 3 characters before searching employees', async () => {
+    mockStaffingApi();
+    let searches = 0;
+    server.use(
+      http.get('/api/staffinglist/employees', () => {
+        searches += 1;
+        return HttpResponse.json([]);
+      })
+    );
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      await userEvent.click(await screen.findByText('Pick employees…'));
+      await userEvent.type(screen.getByPlaceholderText('Search by name or employee ID…'), 'sm');
+
+      expect(await screen.findByText('Type at least 3 characters')).toBeInTheDocument();
+      expect(searches).toBe(0);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('starts the employee search over when the picker reopens', async () => {
+    mockStaffingApi();
+    server.use(
+      http.get('/api/staffinglist/employees', () =>
+        HttpResponse.json([{ employeeId: '10000001', name: 'Pat Smith' }])
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      await userEvent.click(await screen.findByText('Pick employees…'));
+      await userEvent.type(screen.getByPlaceholderText('Search by name or employee ID…'), 'smi');
+      expect(await screen.findByText('Pat Smith (10000001)')).toBeInTheDocument();
+
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(screen.getByText('Pick employees…'));
+
+      expect(screen.getByPlaceholderText('Search by name or employee ID…')).toHaveValue('');
+      expect(await screen.findByText('Type at least 3 characters')).toBeInTheDocument();
+      expect(screen.queryByText('Pat Smith (10000001)')).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('shows a prompt and no list until something is picked', async () => {
+    const bodies = mockStaffingApi();
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      expect(
+        await screen.findByText('Pick financial departments or employees to see a staffing list.')
+      ).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Staffing List' })).toBeInTheDocument();
+      expect(bodies).toHaveLength(0);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('shows one row per position in a captioned table', async () => {
+    const bodies = mockStaffingApi();
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+    try {
+      const table = await screen.findByRole('table', { name: 'Staffing list positions' });
+      expect(bodies).toEqual([{ financialDepartments: ['ADNO001'] }]);
+      expect(screen.queryByText(/as of/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Export list' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Export fund totals' })).not.toBeInTheDocument();
+      expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+        'Employee & position',
+        'Funds',
+        'FTE',
+        'Monthly',
+        'Annual salary',
+        'CBR',
+        'Total cost',
+      ]);
+      const smith = positionRow('Smith,Pat');
+      expect(smith).toHaveTextContent('Analyst · 007920 · Position 40000001 · ID 10000001');
+      expect(smith).not.toHaveTextContent('13U02');
+      expect(smith).toHaveTextContent('1 fund');
+      expect(smith).not.toHaveTextContent('lines');
+      expect(smith).toHaveTextContent('1.00');
+      expect(smith).toHaveTextContent('$180,000.00');
+      expect(within(smith).getByText('50%')).toBeInTheDocument();
+      expect(disclosure('Smith,Pat')).toHaveAttribute('aria-expanded', 'false');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('hides positions with no lines in the selected departments', async () => {
+    mockStaffingApi();
+    server.use(
+      http.post('/api/staffinglist/query', () =>
+        HttpResponse.json([
+          ...departmentLines,
+          staffingLine({ accountCode: 'D', inSelection: false, positionNumber: '40000009' }),
+        ])
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+    try {
+      await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+      expect(screen.getAllByRole('button', { name: 'Show funding for Smith,Pat' })).toHaveLength(1);
+      expect(screen.queryByText('Position 40000009', { exact: false })).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('summarizes the whole result in one strip', async () => {
+    const { cleanup } = await openDepartment();
+
+    try {
+      const strip = screen.getByRole('region', { name: 'Summary' });
+      expect(within(strip).getByText('Positions').nextElementSibling).toHaveTextContent('2');
+      expect(within(strip).getByText('Total FTE').nextElementSibling).toHaveTextContent('2.00');
+      expect(within(strip).getByText('Total cost').nextElementSibling).toHaveTextContent('$270,000');
+      expect(within(strip).getByText('CBR')).toBeInTheDocument();
+      expect(strip).not.toHaveTextContent(/people|Appointment FTE|Before benefits/);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('shows fund totals for the selected departments in whole dollars', async () => {
+    const { cleanup } = await openDepartment();
+
+    try {
+      expect(fundTotal('13U00')).toHaveTextContent('$198,000$198,000no change');
+      expect(queryFundTotal('13U02')).not.toBeInTheDocument();
+      expect(
+        within(totalsPanel())
+          .getAllByRole('columnheader')
+          .map((h) => h.textContent)
+      ).toEqual(['Fund', 'Current', 'What-if', 'Change in cost']);
+      expect(within(totalsPanel()).getByRole('rowheader', { name: 'All funds' })).toBeInTheDocument();
+      expect(
+        within(totalsPanel()).getByText('+ means more salary and benefits charged to the fund.')
+      ).toBeInTheDocument();
+      expect(within(totalsPanel()).queryByText(/now /)).not.toBeInTheDocument();
+      expect(totalsPanel()).not.toHaveTextContent(/Balanced what-if|supplemental/);
+      expect(within(totalsPanel()).getByText('Selected departments only')).toBeInTheDocument();
+      expect(within(totalsPanel()).getByText('All funds').parentElement).toHaveTextContent('$198,000');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('marks people funded elsewhere and counts those lines with the switch', async () => {
+    const { cleanup } = await openDepartment();
+
+    try {
+      expect(positionRow('Smith,Pat')).toHaveTextContent('Also funded elsewhere');
+
+      const table = await openEditor('Smith,Pat');
+      expect(within(table).queryByText('Other Unit')).not.toBeInTheDocument();
+      expect(
+        within(table).getByRole('rowheader', { name: /Outside these departments/ }).closest('tr')
+      ).toHaveTextContent('40%$72,000.0040%$72,000.00');
+      expect(within(table).getByText('Distribution total').closest('tr')).toHaveTextContent('100%');
+
+      await userEvent.click(
+        screen.getByRole('checkbox', {
+          name: 'Include lines paid from funds outside these departments',
+        })
+      );
+      expect(within(table).getByText('Other Unit')).toBeInTheDocument();
+      expect(within(table).getByText('Outside')).toBeInTheDocument();
+      expect(
+        within(table).queryByRole('rowheader', { name: /Outside these departments/ })
+      ).not.toBeInTheDocument();
+      expect(positionRow('Smith,Pat')).toHaveTextContent('13U00, 13U02');
+      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
+      expect(within(totalsPanel()).getByText('All funding for these people')).toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('opens the employee lookup from "All funding for this person"', async () => {
+    const { cleanup, router } = await openDepartment();
+
+    try {
+      const table = await openEditor('Smith,Pat');
+      await userEvent.click(
+        within(table.closest('td') as HTMLElement).getByRole('button', {
+          name: 'All funding for this person',
+        })
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.search).toEqual({ employees: '10000001' });
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('loads an employee lookup without the switch', async () => {
+    const bodies = mockStaffingApi();
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?employees=10000001' });
+
+    try {
+      await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+      expect(bodies).toEqual([{ employeeIds: ['10000001'] }]);
+      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps only one position open at a time', async () => {
+    const { cleanup } = await openDepartment();
+
+    try {
+      await openEditor('Smith,Pat');
+      await openEditor('Lee,Sam');
+
+      expect(disclosure('Lee,Sam')).toHaveAttribute('aria-expanded', 'true');
+      expect(disclosure('Smith,Pat')).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('table', { name: 'Funding for Smith,Pat' })).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('filters by text', async () => {
+    const { cleanup } = await openDepartment();
+
+    try {
+      await userEvent.type(
+        screen.getByRole('textbox', { name: 'Filter by name, employee ID, title or job code' }),
+        'lee'
+      );
+      expect(screen.queryByRole('button', { name: 'Show funding for Smith,Pat' })).not.toBeInTheDocument();
+      expect(disclosure('Lee,Sam')).toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  describe('what-if', () => {
+    const smithInside = '10000001|40000001|A|';
+
+    it('recomputes the line, the header and the fund panel as you edit', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+
+        const line = within(table)
+          .getByRole('spinbutton', { name: 'What-if % for 13U00' })
+          .closest('tr');
+        expect(line).toHaveTextContent('$108,000.00');
+        expect(line).toHaveTextContent('$72,000.00');
+        expect(fundTotal('13U00')).toHaveTextContent('$198,000$162,000-$36,000');
+        expect(screen.getByText('1 what-if change · 1 position')).toBeInTheDocument();
+        expect(positionRow('Smith,Pat')).toHaveTextContent('Edited');
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows one editable line per fund, whatever the rest of the chart string', async () => {
+      mockStaffingApi();
+      server.use(
+        http.post('/api/staffinglist/query', () =>
+          HttpResponse.json([
+            staffingLine({ accountCode: 'A', activity: '202037', distributionPercent: 30 }),
+            staffingLine({ accountCode: 'B', activity: '900095', distributionPercent: 30 }),
+            staffingLine({ accountCode: 'C', distributionPercent: 40, fundCode: '13U02' }),
+          ])
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+        expect(positionRow('Smith,Pat')).toHaveTextContent('2 funds');
+
+        const table = await openEditor('Smith,Pat');
+        const inputs = within(table).getAllByRole('spinbutton', { name: 'What-if % for 13U00' });
+        expect(inputs).toHaveLength(1);
+        expect(inputs[0]).toHaveValue(60);
+        expect(inputs[0].closest('tr')).toHaveTextContent('202037, 900095');
+
+        await setPercent(table, '13U00', '40');
+        expect(
+          within(table.closest('td') as HTMLElement).getByText(
+            'Distribution is 80%, but payroll needs exactly 100%.'
+          )
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('validates that the distribution adds up to 100%', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        const cell = table.closest('td') as HTMLElement;
+        expect(within(cell).getByText('✓ Distribution is 100%')).toBeInTheDocument();
+
+        await setPercent(table, '13U00', '40');
+
+        expect(
+          within(cell).getByText('Distribution is 80%, but payroll needs exactly 100%.')
+        ).toBeInTheDocument();
+        expect(within(table).getByText('Distribution total').closest('tr')).toHaveTextContent('80%');
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows pay with no known split as unknown and marks fund totals partial', async () => {
+      mockStaffingApi();
+      server.use(
+        http.post('/api/staffinglist/query', () =>
+          HttpResponse.json([
+            ...departmentLines,
+            staffingLine({
+              accountCode: 'D',
+              earnCode: 'NNC',
+              earnCodeShare: null,
+              earnCodeStatus: 'Unsplit',
+              employeeId: '30000003',
+              name: 'Ng,Kai',
+              positionNumber: '40000003',
+            }),
+          ])
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        await screen.findByRole('button', { name: 'Show funding for Ng,Kai' });
+        expect(positionRow('Ng,Kai')).toHaveTextContent('$180,000.00');
+
+        const table = await openEditor('Ng,Kai');
+        expect(
+          within(table).getByText('Unknown, UCP-310 unavailable').closest('tr')
+        ).toHaveTextContent('13U00');
+        const total = within(table).getByText('Distribution total').closest('tr') as HTMLElement;
+        expect(total).not.toHaveTextContent('0%');
+        expect(total).toHaveTextContent('Unknown');
+
+        expect(
+          within(totalsPanel()).getByText(
+            "These totals are partial. 1 position's pay can't be split across funds because its UCP-310 is unavailable."
+          )
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('adds a funding line and removes it', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        const cell = table.closest('td') as HTMLElement;
+        await userEvent.click(within(cell).getByRole('button', { name: 'Add funding line' }));
+        await userEvent.type(within(cell).getByRole('combobox', { name: 'Fund' }), '75172');
+        await userEvent.type(within(cell).getByRole('spinbutton', { name: 'Percent of pay' }), '20');
+        await userEvent.click(within(cell).getByRole('button', { name: 'Add' }));
+
+        expect(fundTotal('75172')).toHaveTextContent('+$36,000');
+
+        await userEvent.click(within(cell).getByRole('button', { name: 'Remove 75172' }));
+        expect(queryFundTotal('75172')).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('does not add a fund the position already has', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        const cell = table.closest('td') as HTMLElement;
+        await userEvent.click(within(cell).getByRole('button', { name: 'Add funding line' }));
+        await userEvent.type(within(cell).getByRole('combobox', { name: 'Fund' }), '13u00');
+        await userEvent.type(within(cell).getByRole('spinbutton', { name: 'Percent of pay' }), '20');
+
+        expect(within(cell).getByRole('button', { name: 'Add' })).toBeDisabled();
+        expect(
+          within(cell).getByText('13U00 is already on this position. Change its what-if % instead.')
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('filters to edited positions', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+
+        const pill = screen.getByRole('button', { name: 'Edited' });
+        expect(pill).toHaveAttribute('aria-pressed', 'false');
+        await userEvent.click(pill);
+
+        expect(pill).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.queryByRole('button', { name: 'Show funding for Lee,Sam' })).not.toBeInTheDocument();
+        expect(disclosure('Smith,Pat')).toBeInTheDocument();
+        expect(screen.getByText('1 of 2 positions')).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('filters to positions that are not at 100%', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+
+        expect(screen.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
+
+        const pill = screen.getByRole('button', { name: 'Not at 100%' });
+        expect(pill).toHaveAttribute('aria-pressed', 'false');
+        await userEvent.click(pill);
+
+        expect(pill).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.queryByRole('button', { name: 'Show funding for Lee,Sam' })).not.toBeInTheDocument();
+        expect(disclosure('Smith,Pat')).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('resets one position', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+        await userEvent.click(
+          within(table.closest('td') as HTMLElement).getByRole('button', { name: 'Revert this position' })
+        );
+
+        expect(within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' })).toHaveValue(60);
+        expect(screen.queryByText(/what-if change/)).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('saves each edit for the user', async () => {
+      const { cleanup } = await openDepartment();
+      const puts = mockWhatIf();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+        await userEvent.tab();
+
+        await waitFor(() => expect(puts.at(-1)).toEqual({ added: [], percents: { [smithInside]: 40 } }));
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('restores the saved what-if and drops only stale edits on shown positions', async () => {
+      mockStaffingApi();
+      const puts = mockWhatIf({
+        added: [],
+        percents: { '10000001|40000001|Z|': 5, '99|99|Z|': 7, [smithInside]: 40 },
+      });
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+        const table = await openEditor('Smith,Pat');
+        expect(within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' })).toHaveValue(40);
+        expect(
+          screen.getByText('1 what-if change no longer matches current funding and was removed.')
+        ).toBeInTheDocument();
+        await waitFor(() =>
+          expect(puts.at(-1)).toEqual({ added: [], percents: { '99|99|Z|': 7, [smithInside]: 40 } })
+        );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('says when the what-if cannot be loaded', async () => {
+      mockStaffingApi();
+      server.use(
+        http.get('/api/staffinglist/what-if', () => new HttpResponse(null, { status: 500 }))
+      );
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'We could not load the staffing list.'
+        );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('says when an edit cannot be saved', async () => {
+      const { cleanup } = await openDepartment();
+      server.use(
+        http.put('/api/staffinglist/what-if', () => new HttpResponse(null, { status: 500 }))
+      );
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '40');
+        await userEvent.tab();
+
+        expect(await screen.findByText('Your what-if changes could not be saved.')).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('reverts all shown positions and keeps what-if saved for others', async () => {
+      mockStaffingApi();
+      const puts = mockWhatIf({ added: [], percents: { '99|99|Z|': 7, [smithInside]: 40 } });
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        await userEvent.click(await screen.findByRole('button', { name: 'Revert all' }));
+
+        const table = await openEditor('Smith,Pat');
+        expect(within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' })).toHaveValue(60);
+        expect(screen.queryByText(/what-if change/)).not.toBeInTheDocument();
+        await waitFor(() => expect(puts.at(-1)).toEqual({ added: [], percents: { '99|99|Z|': 7 } }));
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('rounds the prefilled what-if % to two decimals', async () => {
+      mockStaffingApi();
+      server.use(
+        http.post('/api/staffinglist/query', () =>
+          HttpResponse.json([staffingLine({ distributionPercent: 100, earnCodeShare: 0.07 })])
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+      try {
+        await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+        const table = await openEditor('Smith,Pat');
+        expect(
+          (within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' }) as HTMLInputElement)
+            .value
+        ).toBe('7');
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('shows only the title in the header', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        expect(screen.queryByText(/Everyone funded|private draft/)).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+  });
+
+  it('redirects users without DepartmentViewer', async () => {
+    mockStaffingApi(['ProjectManager']);
+    server.use(
+      http.get('/api/project/by-iam/:iamId', () => HttpResponse.json([])),
+      http.get('/api/project/personnel', () => HttpResponse.json([]))
+    );
+    const { cleanup, router } = renderRoute({ initialPath: '/reports/staffing-list?depts=ADNO001' });
+
+    try {
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/');
+      });
+    } finally {
+      cleanup();
+    }
+  });
+});

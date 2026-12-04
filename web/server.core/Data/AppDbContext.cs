@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ChartStringLabel> ChartStringLabels => Set<ChartStringLabel>();
     public DbSet<Projection> Projections => Set<Projection>();
     public DbSet<ProjectNickname> ProjectNicknames => Set<ProjectNickname>();
+    public DbSet<UserReport> UserReports => Set<UserReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,5 +27,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ChartStringLabel.OnModelCreating(modelBuilder);
         Projection.OnModelCreating(modelBuilder);
         ProjectNickname.OnModelCreating(modelBuilder);
+        UserReport.OnModelCreating(modelBuilder);
     }
 }
