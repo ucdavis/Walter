@@ -208,29 +208,12 @@ async function reviewWizard(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('button', { name: 'Continue' });
   await user.click(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByRole('button', {
-    name: 'Edit appointment for Alex Example',
+    name: 'Edit Alex Example',
   });
   await user.click(screen.getByRole('button', { name: 'Continue' }));
-  await screen.findByRole('button', { name: 'Change history window' });
+  await screen.findByRole('button', { name: 'Add a large expense' });
   await user.click(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByRole('button', { name: /^Create plan/ });
-}
-
-async function changeHistoryWindow(
-  user: ReturnType<typeof userEvent.setup>,
-  historyMonths: string
-) {
-  await user.click(
-    screen.getByRole('button', { name: 'Change history window' })
-  );
-  await screen.findByRole('dialog', { name: 'Change spending history' });
-  await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Averaging window' }),
-    historyMonths
-  );
-  await user.click(
-    screen.getByRole('button', { name: 'Apply history window' })
-  );
 }
 
 describe('projection creation and copies', () => {
@@ -317,7 +300,7 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await startWizard(user);
-      expect(screen.getByRole('button', { name: 'Staffing' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Positions' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled();
       await reviewWizard(user);
       await user.click(screen.getByRole('button', { name: 'Funding sources' }));
@@ -427,15 +410,15 @@ describe('projection creation and copies', () => {
       expect(screen.getByLabelText('Forecast duration')).toHaveValue('18');
       await reviewWizard(user);
       for (const label of [
-        'Edit staffing',
+        'Edit positions',
         'Edit funding sources',
-        'Edit other expenses',
+        'Edit large expenses',
       ]) {
         await user.click(screen.getByRole('button', { name: label }));
-        if (label === 'Edit staffing') {
+        if (label === 'Edit positions') {
           await user.click(
             screen.getByRole('button', {
-              name: 'Edit appointment for Alex Example',
+              name: 'Edit Alex Example',
             })
           );
           await user.clear(screen.getByLabelText('Full-time annual salary'));
@@ -576,18 +559,18 @@ describe('projection creation and copies', () => {
       await user.type(screen.getByLabelText('Plan notes (optional)'), notes);
       expect(
         screen.getByRole('region', { name: 'Items to review' })
-      ).toHaveTextContent('1 appointment has unallocated time.');
-      await user.click(screen.getByRole('button', { name: 'Edit staffing' }));
+      ).toHaveTextContent('1 position is not fully assigned to funding.');
+      await user.click(screen.getByRole('button', { name: 'Edit positions' }));
       await screen.findByRole('button', {
-        name: 'Edit appointment for Alex Example',
+        name: 'Edit Alex Example',
       });
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(screen.getByLabelText('Plan notes (optional)')).toHaveValue(notes);
       await user.click(
-        screen.getByRole('button', { name: 'Edit other expenses' })
+        screen.getByRole('button', { name: 'Edit large expenses' })
       );
-      await screen.findByRole('button', { name: 'Change history window' });
+      await screen.findByRole('button', { name: 'Add a large expense' });
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(screen.getByLabelText('Plan notes (optional)')).toHaveValue(notes);
       await user.click(
@@ -631,7 +614,7 @@ describe('projection creation and copies', () => {
     }
   });
 
-  it('reviews allocations during wizard staffing and saves the acknowledged import notice', async () => {
+  it('leaves funding splits and import notices for the workspace', async () => {
     const api = handleLifecycle();
     api.seed.content.appointments[0].hasUnmatchedFunding = true;
     const route = renderPlans();
@@ -643,20 +626,13 @@ describe('projection creation and copies', () => {
         expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
       );
       await user.click(await screen.findByRole('button', { name: 'Continue' }));
-      await screen.findByText(/An imported funding task could not be matched/);
-      await user.click(
-        screen.getByRole('button', {
-          name: /Alex Example, Jan 2026:.*Edit allocations/,
-        })
-      );
-      await screen.findByRole('dialog', {
-        name: 'Alex Example funding',
-      });
-      await user.click(screen.getByRole('button', { name: /^Replace / }));
+      await screen.findByRole('button', { name: 'Edit Alex Example' });
       expect(
         screen.queryByText(/An imported funding task could not be matched/)
       ).not.toBeInTheDocument();
-      expect(api.creates).toHaveLength(0);
+      expect(
+        screen.queryByRole('button', { name: /Edit allocations/ })
+      ).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(
@@ -665,7 +641,7 @@ describe('projection creation and copies', () => {
       await waitFor(() => expect(api.creates).toHaveLength(1));
       expect(
         api.creates[0].draft.content.appointments[0].hasUnmatchedFunding
-      ).toBe(false);
+      ).toBe(true);
       expect(api.creates[0].draft.content.appointments[0].allocations).toEqual(
         api.seed.content.appointments[0].allocations
       );
@@ -690,7 +666,7 @@ describe('projection creation and copies', () => {
       await user.click(screen.getByRole('button', { name: 'Back' }));
       await user.click(
         screen.getByRole('button', {
-          name: 'Edit appointment for Alex Example',
+          name: 'Edit Alex Example',
         })
       );
       await user.type(
@@ -730,7 +706,7 @@ describe('projection creation and copies', () => {
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(
         await screen.findByRole('button', {
-          name: 'Edit appointment for Alex Example',
+          name: 'Edit Alex Example',
         })
       );
       const salary = screen.getByRole('textbox', {
@@ -740,7 +716,6 @@ describe('projection creation and copies', () => {
       await user.type(salary, '132000');
       await user.click(screen.getByRole('button', { name: 'Apply' }));
       await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await changeHistoryWindow(user, '6');
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(api.creates).toHaveLength(0);
       expect(
@@ -759,7 +734,7 @@ describe('projection creation and copies', () => {
           content: {
             appointments: [{ monthlySalary: 11_000 }],
             fundingSources: api.seed.content.fundingSources,
-            historyMonths: 6,
+            historyMonths: 3,
           },
           name: 'Reviewed plan',
           seededAt: api.seed.seededAt,
@@ -833,10 +808,10 @@ describe('projection creation and copies', () => {
       );
       await user.click(await screen.findByRole('button', { name: 'Continue' }));
       await screen.findByRole('button', {
-        name: 'Edit appointment for Alex Example',
+        name: 'Edit Alex Example',
       });
       await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await changeHistoryWindow(user, '12');
+      await screen.findByRole('button', { name: 'Add a large expense' });
       expect(attempts).toBe(2);
       await user.click(screen.getByRole('button', { name: 'Cancel setup' }));
       await screen.findByRole('dialog', { name: 'Leave setup?' });
@@ -849,12 +824,11 @@ describe('projection creation and copies', () => {
     }
   });
 
-  it('creates the reviewed expense assumptions and history window without replacing captured inputs', async () => {
+  it('adds large one-time expenses without changing projected spending', async () => {
     const api = handleLifecycle();
     const category = SUPPLIES_CATEGORY;
     api.seed.content.fundingSources[0].runRates = [
       { expenditureCategory: category, historyMonths: 3, monthlyAmount: 500 },
-      { expenditureCategory: category, historyMonths: 6, monthlyAmount: 600 },
     ];
     const captured = structuredClone(api.seed);
     const route = renderPlans();
@@ -866,39 +840,25 @@ describe('projection creation and copies', () => {
         expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
       );
       await user.click(await screen.findByRole('button', { name: 'Continue' }));
-      await screen.findByRole('button', {
-        name: 'Edit appointment for Alex Example',
-      });
+      await screen.findByRole('button', { name: 'Edit Alex Example' });
       await user.click(screen.getByRole('button', { name: 'Continue' }));
-      expect(screen.getByLabelText('View expenses for')).toHaveValue('');
+      expect(
+        screen.queryByRole('button', { name: 'Change history window' })
+      ).not.toBeInTheDocument();
       await user.click(
-        screen.getByRole('button', {
-          name: (name) =>
-            name.endsWith(`Edit projected amount for ${category}`),
-        })
+        screen.getByRole('button', { name: 'Add a large expense' })
       );
-      await user.clear(screen.getByLabelText('Monthly amount'));
-      await user.type(screen.getByLabelText('Monthly amount'), '300');
-      await user.click(screen.getByRole('button', { name: 'Apply amount' }));
-      await user.click(
-        screen.getAllByRole('button', { name: 'Add new expense' })[0]
-      );
+      expect(screen.queryByLabelText('Frequency')).not.toBeInTheDocument();
       expect(screen.getByLabelText('Charge to')).toHaveValue('');
-      await user.type(
-        screen.getByLabelText('Expense name'),
-        'Planned supply credit'
-      );
+      await user.type(screen.getByLabelText('Expense name'), 'Sequencer');
       await user.selectOptions(screen.getByLabelText('Category'), category);
-      await user.type(screen.getByLabelText('Monthly amount'), '-125.50');
+      await user.type(screen.getByLabelText('Amount'), '25000');
       expect(
         screen.getByRole('button', { name: 'Apply expense' })
       ).toBeDisabled();
       await user.selectOptions(screen.getByLabelText('Charge to'), '1');
-      expect(
-        screen.getByRole('button', { name: 'Apply expense' })
-      ).toBeEnabled();
       await user.click(screen.getByRole('button', { name: 'Apply expense' }));
-      await changeHistoryWindow(user, '6');
+      await screen.findByRole('button', { name: 'Edit Sequencer' });
       expect(api.creates).toHaveLength(0);
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(
@@ -918,27 +878,22 @@ describe('projection creation and copies', () => {
               ...captured.content.fundingSources[0],
               expenses: [
                 {
-                  amount: -125.5,
-                  description: 'Planned supply credit',
+                  amount: 25_000,
+                  description: 'Sequencer',
                   endMonth: null,
                   expenditureCategory: category,
                   id: 1,
-                  kind: 'Monthly',
+                  kind: 'OneTime',
                   startMonth: '2026-01-01',
                 },
-              ],
-              historicalExpenseOverrides: [
-                { amount: 300, expenditureCategory: category },
               ],
             },
             captured.content.fundingSources[1],
           ],
-          historyMonths: 6,
         },
         name: 'Reviewed expense plan',
       });
       expect(api.seedReads()).toBe(1);
-      expect(api.seedHistoryWindows).toEqual([3]);
       expect(api.seed).toEqual(captured);
     } finally {
       route.cleanup();
@@ -971,8 +926,8 @@ describe('projection creation and copies', () => {
       expect(screen.getByLabelText('Plan notes (optional)')).toBeDisabled();
       for (const name of [
         'Edit funding sources',
-        'Edit staffing',
-        'Edit other expenses',
+        'Edit positions',
+        'Edit large expenses',
       ]) {
         expect(screen.getByRole('button', { name })).toBeDisabled();
       }

@@ -49,6 +49,7 @@ export function ExpenseEditor({
   lookupFailed,
   onApply,
   onClose,
+  oneTimeOnly = false,
   onRetryCategories,
   ref,
   source: initialSource,
@@ -63,6 +64,7 @@ export function ExpenseEditor({
     sourceId: number
   ) => { error: string; ok: false } | { ok: true };
   onClose: () => void;
+  oneTimeOnly?: boolean;
   onRetryCategories: () => void;
   ref?: Ref<ExpenseEditorHandle>;
   source?: ProjectionFundingSource;
@@ -80,7 +82,7 @@ export function ExpenseEditor({
     end: expense?.endMonth?.slice(0, 7) ?? defaults.end,
     endMode: expense?.endMonth ? ('fixed' as const) : ('source' as const),
     focusExpenseName: Boolean(initialSource || expense),
-    kind: expense?.kind ?? 'Monthly',
+    kind: expense?.kind ?? (oneTimeOnly ? 'OneTime' : 'Monthly'),
     preciseAmount: expense?.amount ?? null,
     start: expense?.startMonth?.slice(0, 7) ?? defaults.start,
   }));
@@ -286,25 +288,27 @@ export function ExpenseEditor({
           </p>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <form.Field name="kind">
-            {(field) => (
-              <label className="flex flex-col gap-1.5 text-sm font-medium">
-                Frequency
-                <select
-                  className="select select-bordered w-full"
-                  onChange={(event) =>
-                    field.handleChange(
-                      event.target.value as 'Monthly' | 'OneTime'
-                    )
-                  }
-                  value={field.state.value}
-                >
-                  <option value="Monthly">Monthly</option>
-                  <option value="OneTime">One time</option>
-                </select>
-              </label>
-            )}
-          </form.Field>
+          {!oneTimeOnly && (
+            <form.Field name="kind">
+              {(field) => (
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  Frequency
+                  <select
+                    className="select select-bordered w-full"
+                    onChange={(event) =>
+                      field.handleChange(
+                        event.target.value as 'Monthly' | 'OneTime'
+                      )
+                    }
+                    value={field.state.value}
+                  >
+                    <option value="Monthly">Monthly</option>
+                    <option value="OneTime">One time</option>
+                  </select>
+                </label>
+              )}
+            </form.Field>
+          )}
           <form.Field name="amount">
             {(field) => (
               <label className="flex flex-col gap-1.5 text-sm font-medium">

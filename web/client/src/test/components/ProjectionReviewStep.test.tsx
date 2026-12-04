@@ -71,8 +71,13 @@ function show(draft = example()) {
   return userEvent.setup();
 }
 
+const largeExpensesCard = () =>
+  screen
+    .getByRole('button', { name: 'Edit large expenses' })
+    .closest('div.flex-col')!;
+
 describe('minimal setup review', () => {
-  it('shows forecast expense dollars even when all costs come from historical estimates', () => {
+  it('shows only large one-time expenses, not projected day-to-day spending', () => {
     const draft = createSalaryExample();
     draft.content.appointments = [];
     draft.content.historyMonths = 3;
@@ -96,12 +101,23 @@ describe('minimal setup review', () => {
       },
     ];
     show(draft);
-    const card = screen
-      .getByRole('button', { name: 'Edit other expenses' })
-      .closest('div.flex-col')!;
-    expect(card).toHaveTextContent('$1,100 forecast');
-    expect(card).toHaveTextContent('0 added expenses');
-    expect(card).toHaveTextContent('3-month history');
+    expect(largeExpensesCard()).toHaveTextContent('$0');
+    expect(largeExpensesCard()).toHaveTextContent('None added');
+    cleanup();
+    source.expenses = [
+      {
+        amount: 5000,
+        description: 'Freezer',
+        endMonth: null,
+        expenditureCategory: SUPPLIES_CATEGORY,
+        id: 1,
+        kind: 'OneTime',
+        startMonth: '2026-03-01',
+      },
+    ];
+    show(draft);
+    expect(largeExpensesCard()).toHaveTextContent('$5,000');
+    expect(largeExpensesCard()).toHaveTextContent('1 planned expense');
   });
 
   it('includes category shortfalls in setup review when the combined balance stays positive', () => {
@@ -132,10 +148,10 @@ describe('minimal setup review', () => {
     expect(issues).toHaveTextContent(
       '1 funding source falls below zero, first in Jan 2026.'
     );
-    expect(issues).toHaveTextContent('1 appointment has unallocated time.');
     expect(issues).toHaveTextContent(
-      '1 appointment has overlapping allocations.'
+      '1 position is not fully assigned to funding.'
     );
+    expect(issues).toHaveTextContent('1 position has overlapping funding.');
     expect(issues).toHaveTextContent('You can create this plan');
     expect(screen.getByRole('table')).not.toBeVisible();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
