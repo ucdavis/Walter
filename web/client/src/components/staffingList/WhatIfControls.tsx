@@ -17,7 +17,7 @@ const parsePercent = (text: string) => {
     : null;
 };
 
-/** What-if percent box; keeps the typed text while it is incomplete and commits only valid percents. */
+/** What-if percent box; commits a changed, valid percent on blur or Enter, and puts back the last value otherwise. */
 export function PercentInput({
   edited = false,
   label,
@@ -53,15 +53,20 @@ export function PercentInput({
         max={100}
         min={0}
         onBlur={() => {
-          if (parsePercent(text) !== value) {
+          if (text === displayPercent(value)) {
+            return;
+          }
+          const parsed = parsePercent(text);
+          if (parsed === null) {
             setText(displayPercent(value));
+          } else if (parsed !== value) {
+            onCommit(parsed);
           }
         }}
-        onChange={(e) => {
-          setText(e.target.value);
-          const parsed = parsePercent(e.target.value);
-          if (parsed !== null) {
-            onCommit(parsed);
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.currentTarget.blur();
           }
         }}
         step="any"

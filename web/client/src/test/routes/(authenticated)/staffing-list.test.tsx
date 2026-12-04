@@ -104,6 +104,7 @@ const setPercent = async (table: HTMLElement, fund: string, value: string) => {
   const input = within(table).getByRole('spinbutton', { name: `What-if % for ${fund}` });
   await userEvent.clear(input);
   await userEvent.type(input, value);
+  await userEvent.tab();
 };
 
 describe('staffing list route', () => {
@@ -571,16 +572,15 @@ describe('staffing list route', () => {
       }
     });
 
-    it('saves each edit for the user', async () => {
+    it('saves each edit once, when you leave the box', async () => {
       const { cleanup } = await openDepartment();
       const puts = mockWhatIf();
 
       try {
         const table = await openEditor('Smith,Pat');
-        await setPercent(table, '13U00', '40');
-        await userEvent.tab();
+        await setPercent(table, '13U00', '45');
 
-        await waitFor(() => expect(puts.at(-1)).toEqual({ added: [], percents: { [smithInside]: 40 } }));
+        await waitFor(() => expect(puts).toEqual([{ added: [], percents: { [smithInside]: 45 } }]));
       } finally {
         cleanup();
       }
