@@ -169,7 +169,7 @@ describe('switching saved projection plans', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Edit appointment for Blair Example',
+          name: 'Edit details for Blair Example',
         })
       );
       await user.clear(salaryInput());

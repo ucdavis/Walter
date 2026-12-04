@@ -40,7 +40,7 @@ export function ExpenseSourceLink({
       asChild
       label={
         <button
-          aria-label={`View expenses for ${sourceLabel(source)}`}
+          aria-label={`View expenses for ${label} ${detail}`}
           className="block max-w-56 text-left text-sm"
           onClick={() => onSelect(source.id)}
           type="button"

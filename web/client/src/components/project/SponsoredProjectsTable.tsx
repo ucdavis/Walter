@@ -279,7 +279,7 @@ export function SponsoredProjectsTable({
               const ninetyDaysFromToday = getLocalDateOnly();
               ninetyDaysFromToday.setDate(ninetyDaysFromToday.getDate() + 90);
               if (endDate <= ninetyDaysFromToday) {
-                colorClass = 'text-warning';
+                colorClass = 'text-base-content font-semibold';
               }
             }
           }

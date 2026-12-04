@@ -281,7 +281,7 @@ export function AllocationEditor({
             <div className="flex items-center gap-3">
               <span
                 aria-live="polite"
-                className={`badge badge-soft gap-2 p-3 ${total > 1 ? 'badge-error' : datesLimitFunding ? 'badge-warning' : 'badge-primary'}`}
+                className={`badge badge-soft gap-2 p-3 ${total > 1 ? 'badge-error' : datesLimitFunding ? 'badge-warning text-base-content' : 'badge-primary'}`}
               >
                 <CalendarDaysIcon aria-hidden="true" className="size-4" />
                 {Number.isFinite(total)

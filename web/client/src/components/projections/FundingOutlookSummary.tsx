@@ -69,7 +69,7 @@ export function FundingOutlookNotice({
       <div className="col-start-2 row-start-1 min-w-0 space-y-3">
         <div>
           <p
-            className={`font-semibold ${first ? 'text-error' : 'text-warning-content'}`}
+            className={`font-semibold ${first ? 'text-error' : 'text-base-content'}`}
           >
             {first
               ? `${categoryFirst ? 'First category budget shortfall' : 'First funding shortfall'}: ${fundingMonthLabel(firstMonth!)}`

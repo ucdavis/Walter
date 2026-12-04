@@ -43,7 +43,7 @@ export function AlertCard({ alert, balance, linkParams }: AlertCardProps) {
   const content = (
     <>
       <AlertIcon type={alert.type} />
-      <span>
+      <span className="text-base-content">
         {alert.message}
         {showBalance && ` (${formatCurrency(balance)})`}
       </span>
@@ -53,26 +53,28 @@ export function AlertCard({ alert, balance, linkParams }: AlertCardProps) {
   if (linkParams) {
     if (isReconciliationAlert(alert.type)) {
       return (
-        <Link
-          className={`alert alert-${alert.severity} alert-soft`}
-          params={{ projectNumber: linkParams.projectNumber }}
-          role="alert"
-          to="/reports/reconciliation/$projectNumber/"
-        >
-          {content}
-        </Link>
+        <div role="alert">
+          <Link
+            className={`alert alert-${alert.severity} alert-soft`}
+            params={{ projectNumber: linkParams.projectNumber }}
+            to="/reports/reconciliation/$projectNumber/"
+          >
+            {content}
+          </Link>
+        </div>
       );
     }
 
     return (
-      <Link
-        className={`alert alert-${alert.severity} alert-soft`}
-        params={linkParams}
-        role="alert"
-        to="/projects/$iamId/$projectNumber/"
-      >
-        {content}
-      </Link>
+      <div role="alert">
+        <Link
+          className={`alert alert-${alert.severity} alert-soft`}
+          params={linkParams}
+          to="/projects/$iamId/$projectNumber/"
+        >
+          {content}
+        </Link>
+      </div>
     );
   }
 

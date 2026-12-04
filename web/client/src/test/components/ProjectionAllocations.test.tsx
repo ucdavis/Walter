@@ -294,7 +294,7 @@ describe('appointment allocation period editor', () => {
       screen.getByText(/This period has no active appointment dates/)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Jul 2026\s*Not active/ })
+      screen.getByRole('button', { name: /Alex Example, Jul 2026: Not active/ })
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add allocation' }));
     await user.selectOptions(

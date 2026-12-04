@@ -208,7 +208,7 @@ async function reviewWizard(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('button', { name: 'Continue' });
   await user.click(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByRole('button', {
-    name: 'Edit appointment for Alex Example',
+    name: 'Edit details for Alex Example',
   });
   await user.click(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByRole('button', { name: 'Change history window' });
@@ -435,7 +435,7 @@ describe('projection creation and copies', () => {
         if (label === 'Edit staffing') {
           await user.click(
             screen.getByRole('button', {
-              name: 'Edit appointment for Alex Example',
+              name: 'Edit details for Alex Example',
             })
           );
           await user.clear(screen.getByLabelText('Full-time annual salary'));
@@ -579,7 +579,7 @@ describe('projection creation and copies', () => {
       ).toHaveTextContent('1 appointment has unallocated time.');
       await user.click(screen.getByRole('button', { name: 'Edit staffing' }));
       await screen.findByRole('button', {
-        name: 'Edit appointment for Alex Example',
+        name: 'Edit details for Alex Example',
       });
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -690,7 +690,7 @@ describe('projection creation and copies', () => {
       await user.click(screen.getByRole('button', { name: 'Back' }));
       await user.click(
         screen.getByRole('button', {
-          name: 'Edit appointment for Alex Example',
+          name: 'Edit details for Alex Example',
         })
       );
       await user.type(
@@ -730,7 +730,7 @@ describe('projection creation and copies', () => {
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(
         await screen.findByRole('button', {
-          name: 'Edit appointment for Alex Example',
+          name: 'Edit details for Alex Example',
         })
       );
       const salary = screen.getByRole('textbox', {
@@ -770,7 +770,7 @@ describe('projection creation and copies', () => {
       await user.click(await screen.findByRole('button', { name: 'Staffing' }));
       await user.click(
         screen.getByRole('button', {
-          name: 'Edit appointment for Alex Example',
+          name: 'Edit details for Alex Example',
         })
       );
       expect(
@@ -833,7 +833,7 @@ describe('projection creation and copies', () => {
       );
       await user.click(await screen.findByRole('button', { name: 'Continue' }));
       await screen.findByRole('button', {
-        name: 'Edit appointment for Alex Example',
+        name: 'Edit details for Alex Example',
       });
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await changeHistoryWindow(user, '12');
@@ -867,7 +867,7 @@ describe('projection creation and copies', () => {
       );
       await user.click(await screen.findByRole('button', { name: 'Continue' }));
       await screen.findByRole('button', {
-        name: 'Edit appointment for Alex Example',
+        name: 'Edit details for Alex Example',
       });
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(screen.getByLabelText('View expenses for')).toHaveValue('');
@@ -1018,7 +1018,9 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await user.click(
-        await screen.findByRole('button', { name: 'Duplicate Saved original' })
+        await screen.findByRole('button', {
+          name: 'Duplicate plan Saved original',
+        })
       );
       await user.click(
         await screen.findByRole('button', {
@@ -1134,7 +1136,9 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await user.click(
-        await screen.findByRole('button', { name: 'Duplicate Saved original' })
+        await screen.findByRole('button', {
+          name: 'Duplicate plan Saved original',
+        })
       );
       await waitFor(() => expect(api.duplicates).toHaveLength(1));
       await user.click(
@@ -1316,7 +1320,7 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       const duplicate = await screen.findByRole('button', {
-        name: 'Duplicate Saved version',
+        name: 'Duplicate plan Saved version',
       });
       expect(duplicate).toBeEnabled();
       await user.click(
@@ -1478,7 +1482,9 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await user.click(
-        await screen.findByRole('button', { name: 'Duplicate Copy source' })
+        await screen.findByRole('button', {
+          name: 'Duplicate plan Copy source',
+        })
       );
       await waitFor(() => expect(api.duplicates).toHaveLength(1));
       await user.click(

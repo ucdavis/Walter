@@ -274,9 +274,7 @@ function CommandPaletteDialog({
       teamProjectsQuery.data?.myProjects ??
       teamProjectsQuery.data?.projects ??
       [];
-    const raw = rawProjects.map((p) =>
-      projectToItem(p, user.iamId, false)
-    );
+    const raw = rawProjects.map((p) => projectToItem(p, user.iamId, false));
     return filterAndSort(raw, query);
   }, [
     query,
@@ -435,7 +433,7 @@ function CommandPaletteDialog({
           <div className="min-w-0">
             <div className="truncate">{item.label}</div>
             {item.secondary ? (
-              <div className="truncate text-xs text-base-content/70">
+              <div className="truncate text-xs text-base-content/85">
                 {item.secondary}
               </div>
             ) : null}
@@ -575,9 +573,12 @@ function CommandPaletteDialog({
             ) : null}
 
             {showEmptyState ? (
-              <div className="px-4 py-8 text-sm text-base-content/70">
+              <Command.Item
+                className="px-4 py-8 text-sm text-base-content/70"
+                disabled
+              >
                 No matches found.
-              </div>
+              </Command.Item>
             ) : null}
           </Command.List>
         </Command>

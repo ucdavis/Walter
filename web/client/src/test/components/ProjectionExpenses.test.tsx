@@ -713,10 +713,14 @@ describe('combined expense tables', () => {
       name: 'Projected expenses',
     });
     const expiredRow = within(historical)
-      .getByRole('button', { name: 'View expenses for Project A' })
+      .getByRole('button', {
+        name: 'View expenses for Project A Project SYNTHETIC-1',
+      })
       .closest('tr')!;
     const futureRow = within(historical)
-      .getByRole('button', { name: 'View expenses for Project B' })
+      .getByRole('button', {
+        name: 'View expenses for Project B Project SYNTHETIC-2',
+      })
       .closest('tr')!;
     expect(expiredRow).toHaveTextContent('No active months in this plan');
     expect(expiredRow).not.toHaveTextContent('Jan 2026 – Dec 2025');
@@ -746,7 +750,9 @@ describe('combined expense tables', () => {
     const added = screen.getByRole('rowgroup', { name: 'Added expenses' });
     expect(within(added).getAllByText('Shared order')).toHaveLength(2);
     await user.click(
-      within(added).getByRole('button', { name: 'View expenses for Project B' })
+      within(added).getByRole('button', {
+        name: 'View expenses for Project B Project SYNTHETIC-2',
+      })
     );
     expect(screen.getByLabelText('View expenses for')).toHaveValue('2');
     expectSummary('Projected monthly expenses', '$168');
@@ -824,14 +830,14 @@ describe('combined expense tables', () => {
       name: 'Added expenses',
     });
     const task = within(added).getByRole('button', {
-      name: `View expenses for ${name} · Task COFCME`,
+      name: 'View expenses for Task COFCME Project FPAFST4784',
     });
     expect(task).toHaveTextContent('Project FPAFST4784');
     expect(task).toHaveTextContent('Task COFCME');
     expect(task).not.toHaveTextContent(name);
     expect(
       within(added).getByRole('button', {
-        name: `View expenses for ${name} · Task COFAES`,
+        name: 'View expenses for Task COFAES Project FPAFST4784',
       })
     ).toBeInTheDocument();
     await user.click(task);
@@ -895,7 +901,9 @@ describe('combined expense tables', () => {
     await screen.findByLabelText('View expenses for');
     const sourceRow = (region: string) =>
       within(screen.getByRole('rowgroup', { name: region }))
-        .getByRole('button', { name: 'View expenses for Project B' })
+        .getByRole('button', {
+          name: 'View expenses for Project B Project SYNTHETIC-2',
+        })
         .closest('tr')!;
     await user.click(
       within(sourceRow('Added expenses')).getByRole('button', {
