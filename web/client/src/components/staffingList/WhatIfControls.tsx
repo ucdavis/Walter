@@ -71,17 +71,22 @@ export function AddLineForm({
   fundOptions,
   onAdd,
   onCancel,
+  takenFunds,
 }: {
   fundOptions: FundOption[];
   onAdd: (fundCode: string, activity: string | null, percent: number) => void;
   onCancel: () => void;
+  /** Funds the position already has; each fund gets one editor row. */
+  takenFunds: string[];
 }) {
   const listId = useId();
   const [fund, setFund] = useState('');
   const [activity, setActivity] = useState('');
   const [percent, setPercent] = useState('');
   const parsed = parsePercent(percent);
-  const canAdd = fund.trim() !== '' && parsed !== null && parsed > 0;
+  const code = fund.trim().toUpperCase();
+  const taken = takenFunds.some((f) => f.toUpperCase() === code);
+  const canAdd = code !== '' && !taken && parsed !== null && parsed > 0;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -129,6 +134,11 @@ export function AddLineForm({
       <button className="btn btn-ghost btn-xs" onClick={onCancel} type="button">
         Cancel
       </button>
+      {taken ? (
+        <p className="w-full text-sm text-error">
+          {code} is already on this position. Change its what-if % instead.
+        </p>
+      ) : null}
     </div>
   );
 }

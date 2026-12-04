@@ -240,6 +240,10 @@ export function FundingEditor({
               setAdding(false);
             }}
             onCancel={() => setAdding(false)}
+            takenFunds={[
+              ...position.lines.flatMap((l) => (l.fundCode ? [l.fundCode] : [])),
+              ...added.map((a) => a.fundCode),
+            ]}
           />
         ) : (
           <button className="btn btn-outline btn-xs" onClick={() => setAdding(true)} type="button">

@@ -469,6 +469,25 @@ describe('staffing list route', () => {
       }
     });
 
+    it('does not add a fund the position already has', async () => {
+      const { cleanup } = await openDepartment();
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        const cell = table.closest('td') as HTMLElement;
+        await userEvent.click(within(cell).getByRole('button', { name: 'Add funding line' }));
+        await userEvent.type(within(cell).getByRole('combobox', { name: 'Fund' }), '13u00');
+        await userEvent.type(within(cell).getByRole('spinbutton', { name: 'Percent of pay' }), '20');
+
+        expect(within(cell).getByRole('button', { name: 'Add' })).toBeDisabled();
+        expect(
+          within(cell).getByText('13U00 is already on this position. Change its what-if % instead.')
+        ).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
     it('filters to edited positions', async () => {
       const { cleanup } = await openDepartment();
 
