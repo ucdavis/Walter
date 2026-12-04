@@ -86,7 +86,7 @@ it('marks only the short source share and month, preserves gap warnings, and edi
     />
   );
   const february = screen.getByRole('button', {
-    name: /Alex Example, Feb 2026: Funding gaps. Projected funding shortfall. Project A: projected total remaining at the end of Feb 2026 is -\$100/,
+    name: /Alex Example, Feb 2026: Not fully funded. Projected funding shortfall. Project A: projected total remaining at the end of Feb 2026 is -\$100/,
   });
   const shortShare = within(february).getByText('Project A').parentElement!;
   expect(shortShare.style.backgroundImage).toContain(
@@ -122,7 +122,7 @@ it('marks only the short source share and month, preserves gap warnings, and edi
   expect(
     within(keyboardCard).getByText(/explicitly funded outside this plan/)
   ).toBeInTheDocument();
-  expect(within(february).getByText('Funding gap')).toBeInTheDocument();
+  expect(within(february).getByText('Not fully funded')).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: /Alex Example, Mar 2026:/ })
   ).not.toHaveAccessibleName(/shortfall/);

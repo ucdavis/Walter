@@ -75,8 +75,12 @@ export function SourcePicker<T extends ProjectionDraft>({
       key: JSON.stringify([source.projectNumber, source.taskNumber]),
       label: [
         names.projectName,
-        source.taskNumber && `Task ${source.taskNumber}`,
-        names.taskName,
+        !/^sponsored/i.test(source.projectType?.trim() ?? '') &&
+          source.taskNumber &&
+          `Task ${source.taskNumber}`,
+        !/^sponsored/i.test(source.projectType?.trim() ?? '') &&
+          names.taskName !== source.taskNumber &&
+          names.taskName,
       ]
         .filter(Boolean)
         .join(' · '),

@@ -1,6 +1,10 @@
 import { projectionExpenseSourceTooltip } from '@/shared/tooltips.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
-import { isSponsoredProject, sourceLabel } from '@/lib/projectionSources.ts';
+import {
+  displayTaskNumber,
+  isSponsoredProject,
+  sourceLabel,
+} from '@/lib/projectionSources.ts';
 import type { ProjectionFundingSource } from '@/queries/projections.ts';
 
 export function ExpenseSourceLink({
@@ -13,7 +17,7 @@ export function ExpenseSourceLink({
   const identity =
     [
       source.projectNumber && `Project ${source.projectNumber}`,
-      source.taskNumber && `Task ${source.taskNumber}`,
+      displayTaskNumber(source) && `Task ${source.taskNumber}`,
     ]
       .filter(Boolean)
       .join(' · ') || 'Planned funding';

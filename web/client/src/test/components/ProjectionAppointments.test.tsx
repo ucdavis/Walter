@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { createRef } from 'react';
 import {
   act,
@@ -208,17 +209,20 @@ describe('appointment planning controls', () => {
     expect(screen.getByLabelText('Monthly fee remission')).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
     await enter(user, 'Appointment name', 'Future hire');
+    expect(screen.getByLabelText('Start date')).toHaveValue(
+      format(new Date(), 'yyyy-MM-dd')
+    );
     await enter(user, 'Full-time annual salary', '120000');
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Start date'), {
       target: { value: '2028-08-01' },
     });
-    await user.selectOptions(screen.getByLabelText('Job code'), 'EXAMPLE');
+    for (const label of ['Title', 'Job code', 'Business unit']) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
     expect(
-      screen.getByRole('option', { name: 'EXAMPLE · Research specialist' })
-    ).toHaveValue('EXAMPLE');
-    await user.selectOptions(screen.getByLabelText('Business unit'), 'UCANR');
-    expect(screen.getByLabelText('CBR (%)')).toHaveValue('20');
+      screen.queryByRole('button', { name: /CBR/ })
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     await screen.findByText('No funding assigned.');
     expect(read().draft.content.appointments[1]).toMatchObject({
@@ -231,11 +235,11 @@ describe('appointment planning controls', () => {
       feeRemissionMonthly: null,
       fte: 1,
       isSeeded: false,
-      jobCode: 'EXAMPLE',
+      jobCode: null,
       name: 'Future hire',
       positionNumber: null,
-      rateSet: 'UCANR',
       startDate: '2028-08-01',
+      title: null,
       vacationAccrualRate: 0,
     });
     if (!screen.queryByRole('dialog')) {

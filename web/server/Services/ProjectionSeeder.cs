@@ -5,7 +5,8 @@ using server.core.Services;
 namespace server.Services;
 
 /// <summary>Builds a plan's funding sources and appointments from a fresh datamart snapshot.</summary>
-public sealed class ProjectionSeeder(IProjectionDataSource data, TimeProvider? timeProvider = null)
+public sealed class ProjectionSeeder(IProjectionDataSource data, TimeProvider? timeProvider = null,
+    ProjectNicknameService? nicknames = null)
 {
     /// <summary>Captures editable inputs and setup-only roster provenance using one UTC anchor, without constructing a saved entity.</summary>
     public async Task<ProjectionSeedResponse> CaptureDraftAsync(string piEmployeeId, int historyMonths,
@@ -16,6 +17,7 @@ public sealed class ProjectionSeeder(IProjectionDataSource data, TimeProvider? t
             (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime);
         var seed = await data.GetProjectionSeedAsync(piEmployeeId, snapshotAtUtc, applicationUser, emulatingUser, ct);
         var prepared = ProjectionSeedPolicy.Prepare(seed, snapshotAtUtc);
+        await ApplyNicknamesAsync(prepared.FundingSources, ct);
         // Include excluded source projects so their dated funding remains outside the prepared plan.
         var projectNumbers = seed.Projects.Select(p => p.ProjectNumber).Distinct().ToList();
         var personnel = projectNumbers.Count == 0
@@ -57,6 +59,23 @@ public sealed class ProjectionSeeder(IProjectionDataSource data, TimeProvider? t
             LastAppointmentId = appointments.Select(a => a.Id).DefaultIfEmpty().Max(),
             LastFundingSourceId = prepared.FundingSources.Select(s => s.Id).DefaultIfEmpty().Max(),
         }), roster);
+    }
+
+    /// <summary>
+    /// Copies current shared nicknames into newly captured sources. Plans keep the copy: later nickname
+    /// changes do not reach existing plans, and renames made in a plan stay in that plan.
+    /// </summary>
+    public async Task ApplyNicknamesAsync(IReadOnlyCollection<ProjectionFundingSource> sources, CancellationToken ct)
+    {
+        if (nicknames is null) return;
+        var map = await nicknames.GetAsync(sources.Select(s => s.ProjectNumber), ct);
+        foreach (var source in sources)
+        {
+            var (project, task) = ProjectNicknameService.Find(map, source.ProjectNumber, source.TaskNumber);
+            // Name and ProjectName move together so the client still reads the source as not renamed.
+            if (project is not null) source.Name = source.ProjectName = project;
+            if (task is not null) source.TaskName = task;
+        }
     }
 
     /// <summary>Captures eligible task financials for Add without querying personnel or changing any saved plan.</summary>

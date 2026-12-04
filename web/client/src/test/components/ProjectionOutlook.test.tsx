@@ -285,9 +285,7 @@ describe('funding outlook', () => {
     draft.content.fundingSources[0].budgets[0].budget = 500;
     const { onViewCategoryBalances, user } = await show(draft);
     const summary = screen.getByRole('region', { name: 'Funding summary' });
-    expect(summary).toHaveTextContent(
-      'First category budget shortfall: Jan 2026'
-    );
+    expect(summary).toHaveTextContent('First budget shortfall: Jan 2026');
     expect(
       within(summary).getByRole('list', { name: 'Categories with a shortfall' })
     ).toHaveTextContent('Supplies / Services / Other Expenses');
@@ -301,7 +299,7 @@ describe('funding outlook', () => {
     expect(screen.getByLabelText('Outlook totals')).toHaveTextContent('$1,500');
     await user.click(
       within(summary).getByRole('button', {
-        name: 'View category balances for Source 1 · Task 1',
+        name: 'View category balances for Source 1',
       })
     );
     expect(onViewCategoryBalances).toHaveBeenLastCalledWith(1);
@@ -312,7 +310,7 @@ describe('funding outlook', () => {
       within(table).getByRole('button', { name: /Field research/ })
     );
     const warning = within(table).getByRole('button', {
-      name: 'View category shortfalls for Source 1 · Task 1',
+      name: 'View category shortfalls for Source 1',
     });
     expect(warning).toHaveTextContent('Recovers by plan end');
     await user.hover(warning);
@@ -336,7 +334,7 @@ describe('funding outlook', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: 'View category shortfalls for Source 1 · Task 1',
+        name: 'View category shortfalls for Source 1',
       })
     ).toBeInTheDocument();
   });
@@ -403,7 +401,7 @@ describe('funding outlook', () => {
     const { onNavigate, user } = await show();
     const summary = screen.getByRole('region', { name: 'Funding summary' });
     expect(summary).toHaveTextContent(
-      '1 appointment has unallocated time; 1 appointment has overlapping allocations'
+      "1 position isn't fully funded; 1 position is funded over 100%"
     );
     await user.click(
       within(summary).getByRole('button', { name: 'Review staffing' })

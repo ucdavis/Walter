@@ -17,9 +17,9 @@ import {
   validatePlanDetails,
 } from '@/lib/projectionDetails.ts';
 import {
-  ExpensesEditor,
-  type ExpensesEditorHandle,
-} from '@/components/projections/ExpensesEditor.tsx';
+  SetupExpensesStep,
+  type SetupExpensesStepHandle,
+} from '@/components/projections/SetupExpensesStep.tsx';
 import {
   validateProjectionExpenses,
   type ExpenseOperation,
@@ -41,9 +41,9 @@ import {
 } from '@/lib/projectionSetup.ts';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 import {
-  StaffingEditor,
-  type StaffingEditorHandle,
-} from '@/components/projections/StaffingEditor.tsx';
+  SetupPositionsStep,
+  type SetupPositionsStepHandle,
+} from '@/components/projections/SetupPositionsStep.tsx';
 import {
   validateProjectionAppointments,
   type AppointmentOperation,
@@ -63,7 +63,7 @@ import {
   type ProjectionRosterEntry,
 } from '@/queries/projections.ts';
 
-const steps = ['Funding sources', 'Staffing', 'Other expenses', 'Review'];
+const steps = ['Funding sources', 'Positions', 'Large expenses', 'Review'];
 
 export function NewProjectionWizard({
   iamId,
@@ -100,8 +100,8 @@ export function NewProjectionWizard({
     null
   );
   const sourceEditorRef = useRef<FundingSourcesEditorHandle>(null);
-  const expenseEditorRef = useRef<ExpensesEditorHandle>(null);
-  const staffingEditorRef = useRef<StaffingEditorHandle>(null);
+  const expenseEditorRef = useRef<SetupExpensesStepHandle>(null);
+  const positionsRef = useRef<SetupPositionsStepHandle>(null);
   const [step, setStep] = useState(0);
   const [visitedStep, setVisitedStep] = useState(0);
   const [catalog, setSession] =
@@ -153,7 +153,7 @@ export function NewProjectionWizard({
         (session?.revision ?? 0) > 0 ||
         submitted ||
         sourceEditorRef.current?.read()?.hasChanges ||
-        staffingEditorRef.current?.read()?.hasChanges ||
+        positionsRef.current?.read()?.hasChanges ||
         expenseEditorRef.current?.read()?.hasChanges
     );
   const blocker = useBlocker({
@@ -294,7 +294,7 @@ export function NewProjectionWizard({
   function pendingEdits() {
     return (
       sourceEditorRef.current?.read()?.hasChanges ||
-      staffingEditorRef.current?.read()?.hasChanges ||
+      positionsRef.current?.read()?.hasChanges ||
       expenseEditorRef.current?.read()?.hasChanges
     );
   }
@@ -428,8 +428,8 @@ export function NewProjectionWizard({
           {
             [
               'Which funding will you use?',
-              'Review your team.',
-              'Plan for everything else.',
+              'Who is paid from this funding?',
+              'Any large expenses coming up?',
               'Ready to explore your plan.',
             ][step]
           }
@@ -438,8 +438,8 @@ export function NewProjectionWizard({
           {
             [
               'Choose one or more of your projects to start your plan.',
-              'Keep current appointments or adjust them for this plan.',
-              'Plan for supplies, travel, or a one-time purchase. Start with your projected expenses.',
+              'These positions are paid from the funding you chose. Check salaries, CBR rates, and end dates, and add anyone you plan to hire. You can split positions across funding after the plan is created.',
+              'Your projection assumes day-to-day spending, like supplies and travel, continues at its recent pace. Add any large one-time costs it would miss, such as equipment or a subaward payment.',
               'Check your assumptions, then create a plan you can explore and adjust.',
             ][step]
           }
@@ -495,6 +495,7 @@ export function NewProjectionWizard({
             }
             onNameChange={(value) => form.setFieldValue('name', value)}
             onNotesChange={(value) => form.setFieldValue('notes', value)}
+            startMonth={catalog?.draft.seededAt.slice(0, 7)}
           />
         )}
         {step === 0 && session && (
@@ -515,18 +516,15 @@ export function NewProjectionWizard({
             session={session}
           />
         )}
-        {step === 1 && session && results && (
-          <StaffingEditor
-            appointmentFunding={results.appointmentFunding}
-            forecastWindow={results.forecastWindow}
+        {step === 1 && session && (
+          <SetupPositionsStep
             onOperation={applyAppointmentOperation}
-            ref={staffingEditorRef}
-            results={results}
+            ref={positionsRef}
             session={session}
           />
         )}
         {step === 2 && session && (
-          <ExpensesEditor
+          <SetupExpensesStep
             onOperation={applyExpenseOperation}
             ref={expenseEditorRef}
             session={session}
@@ -689,6 +687,7 @@ function PlanStep({
   onForecastMonthsChange,
   onNameChange,
   onNotesChange,
+  startMonth,
 }: {
   forecastMonths: number;
   name: string;
@@ -697,6 +696,7 @@ function PlanStep({
   onForecastMonthsChange: (months: number) => void;
   onNameChange: (value: string) => void;
   onNotesChange: (notes: string) => void;
+  startMonth?: string;
 }) {
   const [notesOpen, setNotesOpen] = useState(Boolean(notes));
   return (
@@ -722,6 +722,7 @@ function PlanStep({
         </label>
         <PlanDurationField
           onChange={onForecastMonthsChange}
+          startMonth={startMonth}
           value={forecastMonths}
         />
       </div>
