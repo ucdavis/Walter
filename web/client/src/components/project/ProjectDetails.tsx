@@ -67,17 +67,31 @@ function getSummaryBudgetProgress(
   };
 }
 
+// Labels read as a share of budget; bar widths stay normalized so an overrun fits the track.
+const budgetPercent = (
+  value: number,
+  barPercent: number,
+  progress: BudgetProgressSummary
+) =>
+  formatPacingPercent(
+    progress.budget > 0 ? (value / progress.budget) * 100 : barPercent
+  );
+
 function getBudgetRemainingText(progress: BudgetProgressSummary) {
   if (progress.overrun > 0) {
     return progress.budget > 0
-      ? `${formatCurrency(progress.overrun)} (${formatPacingPercent(
-          progress.overrunPercent
+      ? `${formatCurrency(progress.overrun)} (${budgetPercent(
+          progress.overrun,
+          progress.overrunPercent,
+          progress
         )}) over`
       : `${formatCurrency(progress.overrun)} over`;
   }
 
-  return `${formatCurrency(progress.remaining)} (${formatPacingPercent(
-    progress.remainingPercent
+  return `${formatCurrency(progress.remaining)} (${budgetPercent(
+    progress.remaining,
+    progress.remainingPercent,
+    progress
   )})`;
 }
 
@@ -88,8 +102,8 @@ function AllExpensesProgress({
   baseColor: string;
   progress: BudgetProgressSummary;
 }) {
-  const spentText = `${formatCurrency(progress.spent)} (${formatPacingPercent(progress.spentPercent)}) spent`;
-  const committedText = `${formatCurrency(progress.committed)} (${formatPacingPercent(progress.committedPercent)}) committed`;
+  const spentText = `${formatCurrency(progress.spent)} (${budgetPercent(progress.spent, progress.spentPercent, progress)}) spent`;
+  const committedText = `${formatCurrency(progress.committed)} (${budgetPercent(progress.committed, progress.committedPercent, progress)}) committed`;
   const remainingText = getBudgetRemainingText(progress);
   const budgetText = `${formatCurrency(progress.budget)} budget`;
   const overrunText =

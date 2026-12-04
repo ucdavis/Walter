@@ -93,12 +93,22 @@ public sealed class DemoDataSourceTests
     public async Task Burndown_honors_history_and_only_the_short_project_runs_out(int history)
     {
         var shortfall = await _data.GetProjectProjectionAsync("SP0DEMO102", history);
-        shortfall.Periods.Should().HaveCount(shortfall.Categories.Count * (history + 13));
+        shortfall.Periods.Should().HaveCount(shortfall.Categories.Count * (history + 3));
         shortfall.Periods.Count(p => p.Kind == "actual").Should().Be(shortfall.Categories.Count * history);
         shortfall.Periods.Should().Contain(p => p.Remaining < 0m);
 
         var healthy = await _data.GetProjectProjectionAsync("SP0DEMO101", history);
         healthy.Periods.Should().OnlyContain(p => p.Remaining > 0m);
+    }
+
+    [Theory]
+    [InlineData("SP0DEMO101", "2028-07")]
+    [InlineData("SP0DEMO103", "2028-01")]
+    [InlineData("FPDEMO0104", "2028-01")]
+    public async Task Burndown_projects_through_the_award_end_month_or_12_months_without_one(string project, string lastMonth)
+    {
+        var projection = await _data.GetProjectProjectionAsync(project, 3);
+        projection.Periods.Max(p => p.Month).Should().Be(lastMonth);
     }
 
     [Fact]
