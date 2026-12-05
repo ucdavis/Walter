@@ -39,7 +39,7 @@ describe('help route', () => {
 
       expect(
         within(knowledgeBaseCard!).getByRole('link', {
-          name: 'Open Knowledge Base',
+          name: /^Knowledge Base Search the knowledge base/,
         })
       ).toHaveAttribute(
         'href',
@@ -47,12 +47,12 @@ describe('help route', () => {
       );
       expect(
         within(helpCard!).getByRole('link', {
-          name: 'Open Help',
+          name: /^Help For questions/,
         })
       ).toHaveAttribute('href', 'https://caeshelp.ucdavis.edu/?appname=Walter');
       expect(
-        within(feedbackCard!).getByRole('link', {
-          name: 'Open Feedback',
+        screen.getByRole('link', {
+          name: /^Feedback\b/,
         })
       ).toHaveAttribute('href', 'https://feedback.ucdavis.edu/app/walter');
     } finally {

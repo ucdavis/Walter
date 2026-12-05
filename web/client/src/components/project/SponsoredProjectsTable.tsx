@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { createColumnHelper } from '@tanstack/react-table';
+import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import {
@@ -270,7 +271,8 @@ export function SponsoredProjectsTable({
       columnHelper.accessor('awardEndDate', {
         cell: (info) => {
           const value = info.getValue();
-          let colorClass = '';
+          let colorClass = 'text-base-content';
+          let endingSoon = false;
           const endDate = parseProjectDate(value);
           if (endDate) {
             if (isExpired(info.row.original)) {
@@ -279,12 +281,23 @@ export function SponsoredProjectsTable({
               const ninetyDaysFromToday = getLocalDateOnly();
               ninetyDaysFromToday.setDate(ninetyDaysFromToday.getDate() + 90);
               if (endDate <= ninetyDaysFromToday) {
-                colorClass = 'text-warning';
+                endingSoon = true;
               }
             }
           }
           return (
-            <span className={`flex justify-end ${colorClass}`}>
+            <span
+              className={`flex items-center justify-end gap-1.5 ${colorClass}`}
+            >
+              {endingSoon && (
+                <>
+                  <ExclamationTriangleIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-warning"
+                  />
+                  <span className="sr-only">Ends within 90 days: </span>
+                </>
+              )}
               {formatDate(value)}
             </span>
           );

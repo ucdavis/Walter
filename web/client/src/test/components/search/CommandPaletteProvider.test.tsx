@@ -107,6 +107,15 @@ describe('CommandPaletteProvider', () => {
         'Search projects, people, reports...'
       );
       await waitFor(() => expect(input).toHaveFocus());
+
+      await user.type(input, 'No matching projects');
+      const empty = await screen.findByRole('option', {
+        name: 'No matches found.',
+      });
+      expect(empty).toHaveAttribute('aria-disabled', 'true');
+      await user.keyboard('{ArrowDown}{Enter}');
+      expect(dialog).toHaveAttribute('open');
+      expect(empty).toHaveAttribute('aria-selected', 'false');
     } finally {
       cleanup();
     }

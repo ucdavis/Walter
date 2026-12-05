@@ -118,7 +118,6 @@ export function FundingTimeline({
               label={
                 <button
                   aria-haspopup="dialog"
-                  aria-label={`${appointment.name}, ${fundingMonthLabel(month)}: ${status}${shortfallSummary ? `. ${budgetShortfallLabel(shortfalls)}. ${shortfallSummary}` : ''}. Edit allocations`}
                   className="group/month min-w-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   id={`funding-${appointment.id}-${month}`}
                   onClick={() => onEdit(month)}
@@ -126,6 +125,9 @@ export function FundingTimeline({
                   onMouseEnter={() => setHoveredShare(null)}
                   type="button"
                 >
+                  <span className="sr-only">
+                    {`${appointment.name}, ${fundingMonthLabel(month)}: ${status}${shortfallSummary ? `. ${budgetShortfallLabel(shortfalls)}. ${shortfallSummary}` : ''}. Edit allocations. `}
+                  </span>
                   <span className="mb-2 block text-center text-xs font-medium text-base-content/70">
                     {fundingMonthLabel(month)}
                   </span>

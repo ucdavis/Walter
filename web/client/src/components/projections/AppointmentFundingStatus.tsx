@@ -68,7 +68,7 @@ export function AppointmentFundingBadges({
             key={label}
             label={
               <button
-                className={`badge badge-soft gap-1 ${tone}`}
+                className={`badge badge-soft gap-1 ${tone} ${tone === 'badge-warning' ? 'text-base-content' : ''}`}
                 type="button"
               >
                 <ExclamationTriangleIcon

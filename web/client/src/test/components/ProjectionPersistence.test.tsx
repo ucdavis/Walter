@@ -84,7 +84,7 @@ async function applySalary(
 ) {
   await user.click(
     await screen.findByRole('button', {
-      name: 'Edit appointment for Alex Example',
+      name: 'Edit details for Alex Example',
     })
   );
   const input = screen.getByRole('textbox', {
@@ -161,7 +161,7 @@ describe('projection saving through the workspace', () => {
       });
     });
     await screen.findByRole('button', {
-      name: 'Edit appointment for Alex Example',
+      name: 'Edit details for Alex Example',
     });
     expect(read().draft.content.appointments[0].monthlySalary).toBe(
       140_000 / 12
@@ -414,7 +414,7 @@ describe('projection saving through the workspace', () => {
   it('allows same-plan navigation and protects departure from unapplied input with Stay and Discard', async () => {
     const { router, user } = openWorkspace({ browserHistory: true });
     await screen.findByRole('button', {
-      name: 'Edit appointment for Alex Example',
+      name: 'Edit details for Alex Example',
     });
     await user.click(screen.getByRole('button', { name: 'Overview' }));
     expect(
@@ -422,7 +422,7 @@ describe('projection saving through the workspace', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Staffing' }));
     await user.click(
-      screen.getByRole('button', { name: 'Edit appointment for Alex Example' })
+      screen.getByRole('button', { name: 'Edit details for Alex Example' })
     );
     const input = screen.getByRole('textbox', {
       name: 'Full-time annual salary',
@@ -482,7 +482,7 @@ describe('projection saving through the workspace', () => {
       });
     });
     await screen.findByRole('button', {
-      name: 'Edit appointment for Alex Example',
+      name: 'Edit details for Alex Example',
     });
     expect(read().dirty).toBe(false);
     expect(read().draft.content.appointments[0].monthlySalary).toBe(11_000);

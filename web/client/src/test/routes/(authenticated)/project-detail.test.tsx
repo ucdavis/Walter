@@ -330,7 +330,7 @@ describe('project detail page', () => {
 
     try {
       const message = await screen.findByText('Award ended on 01/15/2000');
-      const alert = message.closest('[role="alert"]');
+      const alert = message.closest('a');
 
       expect(alert).toHaveClass('alert-soft', 'alert-secondary');
     } finally {
@@ -354,7 +354,7 @@ describe('project detail page', () => {
 
     try {
       const message = await screen.findByText('Award ended on 01/15/2000');
-      const alert = message.closest('[role="alert"]');
+      const alert = message.closest('a');
 
       expect(alert).toHaveClass('alert-soft', 'alert-info');
     } finally {
@@ -1676,9 +1676,15 @@ describe('project detail page', () => {
           {},
           { timeout: 3000 }
         );
-        const alert = message.closest('[role="alert"]');
+        const alert = message.closest('a');
 
         expect(alert).toHaveClass('alert-soft', 'alert-success');
+        expect(
+          screen.getByRole('link', {
+            name: 'GL/PPM is Balanced. Click here to view.',
+          })
+        ).toBe(alert);
+        expect(alert?.parentElement).toHaveAttribute('role', 'alert');
         expect(
           screen.queryByRole('link', { name: /Reconciliation/ })
         ).not.toBeInTheDocument();
@@ -1793,9 +1799,7 @@ describe('project detail page', () => {
             {},
             { timeout: 3000 }
           );
-          expect(message.closest('[role="alert"]')).toHaveClass(
-            'alert-success'
-          );
+          expect(message.closest('a')).toHaveClass('alert-success');
           expect(message.closest('a')).toHaveAttribute(
             'href',
             '/reports/reconciliation/P1'
@@ -1824,10 +1828,7 @@ describe('project detail page', () => {
           {},
           { timeout: 3000 }
         );
-        expect(message.closest('[role="alert"]')).toHaveClass(
-          'alert-soft',
-          'alert-warning'
-        );
+        expect(message.closest('a')).toHaveClass('alert-soft', 'alert-warning');
         expect(message.closest('a')).toHaveAttribute(
           'href',
           '/reports/reconciliation/P1'
@@ -1865,7 +1866,7 @@ describe('project detail page', () => {
         const message = await screen.findByText(
           /has a gl\/ppm reconciliation discrepancy/i
         );
-        expect(message.closest('[role="alert"]')).toHaveClass('alert-warning');
+        expect(message.closest('a')).toHaveClass('alert-warning');
       } finally {
         finishRequest();
         cleanup();
