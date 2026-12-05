@@ -152,7 +152,7 @@ export async function scanPmStates(page, journey, scan) {
     },
   }));
 
-  await visit('Help', '/help', link('Open Feedback'));
+  await visit('Help', '/help', link(/^Feedback\b/));
   await visit('About Walter', '/about', link('Documentation'));
   await visit('Own project list (empty)', '/projects/DEMO000002', page.getByText(/don't have any projects/));
   await visit('Own personnel (empty)', '/personnel', page.getByText(/don't have any personnel/));

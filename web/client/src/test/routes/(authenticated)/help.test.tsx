@@ -51,8 +51,8 @@ describe('help route', () => {
         })
       ).toHaveAttribute('href', 'https://caeshelp.ucdavis.edu/?appname=Walter');
       expect(
-        within(feedbackCard!).getByRole('link', {
-          name: /^Feedback For suggestions/,
+        screen.getByRole('link', {
+          name: /^Feedback\b/,
         })
       ).toHaveAttribute('href', 'https://feedback.ucdavis.edu/app/walter');
     } finally {

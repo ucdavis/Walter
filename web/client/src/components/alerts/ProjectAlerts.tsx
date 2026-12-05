@@ -43,7 +43,7 @@ export function AlertCard({ alert, balance, linkParams }: AlertCardProps) {
   const content = (
     <>
       <AlertIcon type={alert.type} />
-      <span className="text-base-content">
+      <span>
         {alert.message}
         {showBalance && ` (${formatCurrency(balance)})`}
       </span>

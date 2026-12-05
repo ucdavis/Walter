@@ -87,6 +87,13 @@
   border-radius: var(--radius-sm);
   font-weight: 600;
 }
+.alert.alert-soft {
+  color: var(--color-base-content);
+
+  > svg {
+    color: var(--alert-color, var(--color-base-content));
+  }
+}
 .alert-primary {
   --alert-color: var(--color-primary);
 }
