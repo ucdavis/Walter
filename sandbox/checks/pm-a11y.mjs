@@ -54,6 +54,9 @@ try {
         needsReview: findings(result.incomplete),
       };
     }, tags);
+    // Save completed axe findings before any further browser operation can navigate or fail.
+    const scanned = { state, url: page.url(), viewport: page.viewportSize(), ...result };
+    const stateNumber = report.states.push(scanned);
     for (const rule of result.needsReview) {
       if (rule.error) {
         report.errors.push({ journey: state, url: page.url(), ruleId: rule.id, message: rule.id + ': ' + rule.error.message });
@@ -63,8 +66,7 @@ try {
       .filter(link => link.origin === location.origin)
       .map(link => link.pathname));
     for (const path of links) linkedPaths.add(normalizePath(path));
-    const evidence = await captureFindings(page, outputDir, report.states.length + 1, result);
-    report.states.push({ state, url: page.url(), viewport: page.viewportSize(), ...result, ...evidence });
+    Object.assign(scanned, await captureFindings(page, outputDir, stateNumber, result));
     console.error(state + ': ' + result.violations.length + ' violated rules, ' + result.needsReview.length + ' need review');
   }
 

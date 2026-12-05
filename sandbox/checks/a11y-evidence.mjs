@@ -18,38 +18,45 @@ export async function captureFindings(page, dir, stateNumber, result) {
   const context = await capturePage(page, dir, prefix);
   // Playwright scrolls elements into view for screenshots. Restore scrollable
   // containers before the PM journey continues from this state.
-  const scrollPositions = await page.evaluateHandle(() => [...document.querySelectorAll('*')]
-    .filter(el => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
-    .map(el => ({ el, left: el.scrollLeft, top: el.scrollTop })));
-  const captured = new Map();
-  for (const rule of rules) {
-    for (const node of rule.nodes) {
-      const key = JSON.stringify(node.target);
-      if (!captured.has(key)) {
-        const screenshot = 'screenshots/' + prefix + '-element-' + (captured.size + 1) + '.png';
-        try {
-          // axe can return nested paths for frames and shadow trees. Use the state
-          // image when the path cannot be identified as a single CSS selector.
-          if (node.target.length !== 1 || typeof node.target[0] !== 'string') {
-            throw new Error('Nested target');
+  let scrollPositions;
+  try {
+    scrollPositions = await page.evaluateHandle(() => [...document.querySelectorAll('*')]
+      .filter(el => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
+      .map(el => ({ el, left: el.scrollLeft, top: el.scrollTop })));
+    const captured = new Map();
+    for (const rule of rules) {
+      for (const node of rule.nodes) {
+        const key = JSON.stringify(node.target);
+        if (!captured.has(key)) {
+          const screenshot = 'screenshots/' + prefix + '-element-' + (captured.size + 1) + '.png';
+          try {
+            // axe can return nested paths for frames and shadow trees. Use the state
+            // image when the path cannot be identified as a single CSS selector.
+            if (node.target.length !== 1 || typeof node.target[0] !== 'string') {
+              throw new Error('Nested target');
+            }
+            await page.locator('css=' + node.target[0]).screenshot({ path: join(dir, screenshot), timeout: 1500 });
+            captured.set(key, { screenshot });
+          } catch (error) {
+            captured.set(key, { screenshotError: error.message.split('\n')[0] });
           }
-          await page.locator('css=' + node.target[0]).screenshot({ path: join(dir, screenshot), timeout: 1500 });
-          captured.set(key, { screenshot });
-        } catch (error) {
-          captured.set(key, { screenshotError: error.message.split('\n')[0] });
+        }
+        Object.assign(node, captured.get(key));
+      }
+    }
+    await scrollPositions.evaluate(positions => {
+      for (const { el, left, top } of positions) {
+        if (el.scrollLeft !== left || el.scrollTop !== top) {
+          el.scrollTo({ left, top, behavior: 'instant' });
         }
       }
-      Object.assign(node, captured.get(key));
-    }
+    });
+  } catch (error) {
+    console.warn('Screenshot capture or scroll restoration interrupted:', error.message);
+  } finally {
+    // Navigating or closing the page can also invalidate the handle during disposal.
+    await scrollPositions?.dispose().catch(error => console.warn('Scroll handle cleanup:', error.message));
   }
-  await scrollPositions.evaluate(positions => {
-    for (const { el, left, top } of positions) {
-      if (el.scrollLeft !== left || el.scrollTop !== top) {
-        el.scrollTo({ left, top, behavior: 'instant' });
-      }
-    }
-  });
-  await scrollPositions.dispose();
   return context;
 }
 
