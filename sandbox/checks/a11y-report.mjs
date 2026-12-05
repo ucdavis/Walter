@@ -1,3 +1,4 @@
+import { evidenceHtml } from './a11y-evidence.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -20,6 +21,7 @@ export async function writeReport(report, dir) {
     '',
     'Target: WCAG 2.1 Level AA. Counts describe automated checks on the rendered states. ' +
       'See results.json for selectors, HTML, failure details and items that axe flagged for human review.',
+    '', 'Download and extract the pm-accessibility artifact, then open screenshots.html to see each finding.',
     '', '## Violations', '',
   ];
   if (!rules.size) summary.push('No automated violations found in the scanned states.', '');
@@ -54,5 +56,6 @@ export async function writeReport(report, dir) {
   }
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'summary.md'), summary.join('\n') + '\n');
+  await writeFile(join(dir, 'screenshots.html'), evidenceHtml(report));
   await writeFile(join(dir, 'results.json'), JSON.stringify(report, null, 2) + '\n');
 }

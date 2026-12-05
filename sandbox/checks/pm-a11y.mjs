@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { captureFindings, capturePage } from './a11y-evidence.mjs';
 import { writeReport } from './a11y-report.mjs';
 import { chromium } from 'playwright';
 import { signIn } from './journeys.mjs';
@@ -62,7 +63,8 @@ try {
       .filter(link => link.origin === location.origin)
       .map(link => link.pathname));
     for (const path of links) linkedPaths.add(normalizePath(path));
-    report.states.push({ state, url: page.url(), viewport: page.viewportSize(), ...result });
+    const evidence = await captureFindings(page, outputDir, report.states.length + 1, result);
+    report.states.push({ state, url: page.url(), viewport: page.viewportSize(), ...result, ...evidence });
     console.error(state + ': ' + result.violations.length + ' violated rules, ' + result.needsReview.length + ' need review');
   }
 
@@ -71,7 +73,8 @@ try {
     try {
       await run();
     } catch (error) {
-      report.errors.push({ journey: label, url: page.url(), message: error.message });
+      const evidence = await capturePage(page, outputDir, 'error-' + (report.errors.length + 1));
+      report.errors.push({ journey: label, url: page.url(), message: error.message, ...evidence });
       console.error('Incomplete journey: ' + label + '\n' + error.message);
     }
   }
