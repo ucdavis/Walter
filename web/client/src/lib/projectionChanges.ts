@@ -112,6 +112,15 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
 
   const categories: BudgetChange[] = [];
   const { basis, categories: balances } = buildSourceFundingBalance(source, []);
+  // Balances are available amounts; adding spent and committed back gives the total budget.
+  const used = (category?: string) =>
+    source.budgets
+      .filter((row) => !category || row.expenditureCategory === category)
+      .reduce(
+        (sum, { committed, spentToDate }) =>
+          sum + Math.round(spentToDate * 100) + Math.round(committed * 100),
+        0
+      ) / 100;
   let original = 0;
   for (const row of balances) {
     original += row.capturedAvailable;
@@ -124,8 +133,10 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
       categories.push({
         adjustment: row.adjustment,
         category: row.expenditureCategory,
-        original: row.budgetRecorded ? row.capturedAvailable : null,
-        revised: row.revisedAvailable,
+        original: row.budgetRecorded
+          ? row.capturedAvailable + used(row.expenditureCategory)
+          : null,
+        revised: row.revisedAvailable + used(row.expenditureCategory),
       });
     }
   }
@@ -169,8 +180,8 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
     total: {
       adjustment,
       category: 'Source total',
-      original,
-      revised,
+      original: original + used(),
+      revised: revised + used(),
     },
   };
 }

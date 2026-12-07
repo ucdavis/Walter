@@ -235,7 +235,7 @@ export function ProjectionWorkspace({
                       aria-controls={summaryId}
                       aria-expanded="false"
                       aria-label="Show funding summary"
-                      className={`btn btn-ghost btn-sm btn-square shrink-0 ${hasShortfall ? 'border-error/30 bg-error/5 text-error' : 'border-warning/50 bg-warning/5 text-warning'}`}
+                      className="btn btn-ghost btn-sm btn-square shrink-0 border-error/30 bg-error/5 text-error"
                       onClick={toggleSummary}
                       ref={restoreSummaryRef}
                       type="button"

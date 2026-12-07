@@ -1,7 +1,11 @@
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { projectionSeriesColor as chartSeriesColor } from '@/components/projections/projectionFormatting.ts';
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
-import { sourceLabel, sourcePlanningBalance } from '@/lib/projectionSources.ts';
+import {
+  displayTaskNumber,
+  sourceLabel,
+  sourcePlanningBalance,
+} from '@/lib/projectionSources.ts';
 import {
   getSourceForecastWindow,
   type ProjectionForecastWindow,
@@ -62,9 +66,11 @@ export function FundingSourceCard({
         </div>
         <div className="mt-auto mb-3 flex min-h-5 items-center justify-between gap-x-4 pt-2 text-sm text-base-content/85">
           <span className="min-w-0 truncate" title={sourceLabel(source)}>
-            {source.taskNumber
+            {displayTaskNumber(source)
               ? `${grouped ? '' : `Project ${source.projectNumber} · `}Task ${source.taskNumber}`
-              : 'Planned funding'}
+              : source.projectNumber
+                ? `Project ${source.projectNumber}`
+                : 'Planned funding'}
           </span>
           <span className="ms-auto shrink-0">
             {source.endDate

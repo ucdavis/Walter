@@ -15,6 +15,8 @@ export interface SourceSelectionChoice {
   projectNumber: string | null;
   projectType?: string | null;
   searchText?: string;
+  /** The plan's own name for this source, when it differs from the project name. */
+  sourceName?: string | null;
   taskName?: string | null;
   taskNumber?: string | null;
 }
@@ -34,7 +36,6 @@ export function SourceSelectionRows({
   selected: string[];
 }) {
   const [search, setSearch] = useState('');
-  const [selectedOnly, setSelectedOnly] = useState(false);
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const id = useId();
   const selectedKeys = new Set(selected);
@@ -79,10 +80,7 @@ export function SourceSelectionRows({
     .map(([key, group]) => ({
       group,
       key,
-      visible: group.filter(
-        (choice) =>
-          matches(choice) && (!selectedOnly || selectedKeys.has(choice.key))
-      ),
+      visible: group.filter((choice) => matches(choice)),
     }))
     .filter(({ visible }) => visible.length > 0);
   const projectCount = [...groups.values()].filter((group) =>
@@ -108,26 +106,6 @@ export function SourceSelectionRows({
             value={search}
           />
         </label>
-        {selectable && (
-          <div aria-label="Funding source view" className="join" role="group">
-            <button
-              aria-pressed={!selectedOnly}
-              className={`btn btn-sm join-item ${!selectedOnly ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setSelectedOnly(false)}
-              type="button"
-            >
-              Browse all
-            </button>
-            <button
-              aria-pressed={selectedOnly}
-              className={`btn btn-sm join-item ${selectedOnly ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setSelectedOnly(true)}
-              type="button"
-            >
-              Selected · {selected.length}
-            </button>
-          </div>
-        )}
       </div>
       <div
         className={
@@ -141,9 +119,7 @@ export function SourceSelectionRows({
             className="px-4 py-8 text-center text-sm text-base-content/80"
             role="status"
           >
-            {selectedOnly && selected.length === 0
-              ? 'No funding sources selected.'
-              : 'No matching funding sources.'}
+            No matching funding sources.
           </p>
         )}
         {visibleGroups.map(({ group, key, visible }, index) => {
@@ -153,14 +129,18 @@ export function SourceSelectionRows({
           )
             ? new Set(group.flatMap((choice) => choice.personnelIds ?? [])).size
             : undefined;
-          const name = first.projectName ?? first.projectNumber ?? first.label;
+          const hasTasks = group.length > 1;
+          const projectName =
+            first.projectName ?? first.projectNumber ?? first.label;
+          // A single source is the project, so its own name (a plan rename) is the heading.
+          const name = hasTasks ? projectName : first.sourceName || projectName;
+          const sponsored = /^sponsored/i.test(first.projectType?.trim() ?? '');
           const available = group.filter((choice) => !choice.disabled);
           const count = available.filter((choice) =>
             selectedKeys.has(choice.key)
           ).length;
           const allSelected =
             available.length > 0 && count === available.length;
-          const hasTasks = group.length > 1;
           const expanded = !collapsed.has(key);
           const tasksId = `${id}-${index}`;
           return (
@@ -200,11 +180,13 @@ export function SourceSelectionRows({
                       {first.projectNumber}
                     </span>
                     {!hasTasks &&
+                      !sponsored &&
                       (first.taskNumber ||
                         (first.taskName && first.taskName !== name)) &&
                       ` · ${first.taskName || 'Task'}${first.taskNumber ? ` · ${first.taskNumber}` : ''}`}
                     {available.length === 0 && ' · Already included'}
                     {!hasTasks &&
+                      !sponsored &&
                       ` · ${first.projectNumber ? '1 task' : 'Planned funding'}`}
                   </p>
                 </div>
@@ -306,7 +288,10 @@ export function SourceSelectionRows({
                             />
                           )}
                           <span className="min-w-0 flex-1 break-words">
-                            {choice.taskName || choice.label}
+                            {(choice.sourceName &&
+                            choice.sourceName !== choice.projectName
+                              ? choice.sourceName
+                              : choice.taskName) || choice.label}
                             {choice.disabled && (
                               <span className="ml-2 text-xs">
                                 Already included

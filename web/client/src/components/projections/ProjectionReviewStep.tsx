@@ -9,7 +9,6 @@ import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
 import { buildProjectionOutlook } from '@/lib/projectionOutlook.ts';
 import { computeExpenseForecast } from '@/lib/piProjection.ts';
-import { getHistoricalExpenseRows } from '@/lib/projectionExpenses.ts';
 import type { ProjectionResults } from '@/lib/projectionWorkspace.ts';
 import type { ProjectionDraft } from '@/queries/projections.ts';
 
@@ -38,31 +37,15 @@ export function ProjectionReviewStep({
   const overlaps = outlook.overlapAppointmentIds.length;
   const sourceCount = draft.content.fundingSources.length;
   const appointmentCount = draft.content.appointments.length;
-  const expenseCount = draft.content.fundingSources.reduce(
-    (count, source) => count + source.expenses.length,
-    0
+  const largeExpenses = draft.content.fundingSources.flatMap((source) =>
+    source.expenses
+      .filter(({ kind }) => kind === 'OneTime')
+      .map(
+        (expense) =>
+          computeExpenseForecast(source, expense, results.forecastWindow).total
+      )
   );
-  const expenseForecast = draft.content.fundingSources.reduce(
-    (total, source) =>
-      total +
-      [
-        ...source.expenses,
-        ...getHistoricalExpenseRows(source, draft.content.historyMonths).map(
-          (row) => ({
-            amount: row.effectiveAmount,
-            endMonth: null,
-            kind: 'Monthly' as const,
-            startMonth: null,
-          })
-        ),
-      ].reduce(
-        (sourceTotal, expense) =>
-          sourceTotal +
-          computeExpenseForecast(source, expense, results.forecastWindow).total,
-        0
-      ),
-    0
-  );
+  const largeExpenseTotal = largeExpenses.reduce((sum, x) => sum + x, 0);
   return (
     <div className="space-y-6">
       <div className="text-center">
@@ -86,20 +69,23 @@ export function ProjectionReviewStep({
             value: `${sourceCount} funding ${sourceCount === 1 ? 'source' : 'sources'}`,
           },
           {
-            action: 'Edit staffing',
-            detail: 'Salary, benefits, dates, and funding allocations.',
+            action: 'Edit positions',
+            detail: 'Salary, CBR, time, and end dates.',
             icon: UserGroupIcon,
             step: 1 as const,
-            title: 'Staffing',
-            value: `${appointmentCount} ${appointmentCount === 1 ? 'appointment' : 'appointments'}`,
+            title: 'Positions',
+            value: `${appointmentCount} ${appointmentCount === 1 ? 'position' : 'positions'}`,
           },
           {
-            action: 'Edit other expenses',
-            detail: `${draft.content.historyMonths}-month history · ${expenseCount} added ${expenseCount === 1 ? 'expense' : 'expenses'}. Staff fees appear under Staffing.`,
+            action: 'Edit large expenses',
+            detail:
+              largeExpenses.length === 0
+                ? 'None added. Day-to-day spending is projected from recent months.'
+                : `${largeExpenses.length} planned ${largeExpenses.length === 1 ? 'expense' : 'expenses'}, on top of day-to-day spending.`,
             icon: ListBulletIcon,
             step: 2 as const,
-            title: 'Other expenses',
-            value: `${formatCurrency(expenseForecast)} forecast`,
+            title: 'Large expenses',
+            value: formatCurrency(largeExpenseTotal),
           },
         ].map(({ action, detail, icon: Icon, step, title, value }) => (
           <div
@@ -157,15 +143,15 @@ export function ProjectionReviewStep({
           )}
           {gaps > 0 && (
             <p>
-              {gaps} {gaps === 1 ? 'appointment has' : 'appointments have'}{' '}
-              unallocated time.
+              {gaps} {gaps === 1 ? "position isn't" : "positions aren't"} fully
+              funded. Costs for the unfunded time aren&apos;t included in these
+              balances.
             </p>
           )}
           {overlaps > 0 && (
             <p>
-              {overlaps}{' '}
-              {overlaps === 1 ? 'appointment has' : 'appointments have'}{' '}
-              overlapping allocations.
+              {overlaps} {overlaps === 1 ? 'position is' : 'positions are'}{' '}
+              funded over 100%.
             </p>
           )}
           <p className="text-base-content/85">

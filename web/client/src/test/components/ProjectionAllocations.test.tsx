@@ -239,7 +239,7 @@ describe('appointment allocation period editor', () => {
     ];
     const { user } = openWorkspace(plan);
     expect(
-      await screen.findByRole('button', { name: 'Funding gaps' })
+      await screen.findByRole('button', { name: 'Not fully funded' })
     ).toBeVisible();
     await openJuly(user);
     expect(screen.queryByLabelText('Funding source 1')).not.toBeInTheDocument();
@@ -251,7 +251,7 @@ describe('appointment allocation period editor', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
     expect(
-      screen.queryByRole('button', { name: 'Funding gaps' })
+      screen.queryByRole('button', { name: 'Not fully funded' })
     ).not.toBeInTheDocument();
     expect(read().draft.content.appointments[0].allocations).toEqual([
       ...plan.content.appointments[0].allocations,
@@ -352,7 +352,7 @@ describe('appointment allocation period editor', () => {
     );
     expect(
       screen.getByRole('button', {
-        name: /Alex Example, Jul 2026: Funding gaps/,
+        name: /Alex Example, Jul 2026: Not fully funded/,
       })
     ).toBeInTheDocument();
     await openJuly(user);
@@ -618,9 +618,9 @@ describe('appointment allocation period editor', () => {
     ];
     const { user } = openWorkspace(plan);
     await screen.findByRole('button', {
-      name: /Alex Example, Apr 2026: Funding gaps and overallocations/,
+      name: /Alex Example, Apr 2026: Not fully funded and overallocated/,
     });
-    await user.click(screen.getByRole('button', { name: 'Funding gaps' }));
+    await user.click(screen.getByRole('button', { name: 'Not fully funded' }));
     expect(
       await screen.findByText('Partially allocated April 2026')
     ).toBeVisible();
