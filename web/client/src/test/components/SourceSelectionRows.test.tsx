@@ -50,6 +50,35 @@ function Picker() {
 
 describe('funding source rows', () => {
   afterEach(cleanup);
+  it('heads a single source with its plan name and hides sponsored task details', () => {
+    render(
+      <SourceSelectionRows
+        choices={[
+          {
+            key: 's',
+            label: 'Circular Ecologies',
+            projectName: 'Circular Ecologies: Production and Politics',
+            projectNumber: 'SP0A252322',
+            projectType: 'Sponsored',
+            sourceName: 'Circular Ecologies',
+            taskName: 'Circular Ecologies',
+            taskNumber: 'TASK01',
+          },
+        ]}
+        onChange={vi.fn()}
+        selected={[]}
+      />
+    );
+    const group = screen.getByRole('region', {
+      name: 'Circular Ecologies funding sources',
+    });
+    expect(within(group).getByRole('heading')).toHaveTextContent(
+      /^Circular Ecologies$/
+    );
+    expect(group).toHaveTextContent('SP0A252322');
+    expect(group).not.toHaveTextContent('TASK01');
+    expect(group).not.toHaveTextContent('1 task');
+  });
   it.each([
     {
       detail: 'PA · Task One · 1 task',
@@ -217,20 +246,14 @@ describe('funding source rows', () => {
       '2 sources across 1 project'
     );
     await user.clear(screen.getByRole('searchbox'));
-    await user.click(screen.getByRole('button', { name: 'Selected · 2' }));
     expect(
-      screen.queryByRole('region', { name: 'Project B funding sources' })
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText('Existing')).not.toBeInTheDocument();
-    const group = screen.getByRole('region', {
-      name: 'Project A funding sources',
-    });
-    expect(
-      within(group).getByRole('checkbox', {
-        name: 'Include Project A Task One',
-      })
+      within(
+        screen.getByRole('region', { name: 'Project A funding sources' })
+      ).getByRole('checkbox', { name: 'Include Project A Task One' })
     ).toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Browse all' }));
+    expect(
+      screen.queryByRole('button', { name: /^Selected/ })
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Project B funding sources' })
     ).toBeInTheDocument();

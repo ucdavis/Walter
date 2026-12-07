@@ -48,7 +48,7 @@ export const tooltipDefinitions = {
   selectSingleDepartmentToLabel:
     'Display Financial Department or select a single financial department to add labels',
   showFundingSummary:
-    'Show funding shortfalls, unallocated time, and overlapping allocations.',
+    'Show funding shortfalls and positions that are not funded at exactly 100%.',
   taskBreakdown:
     'Summary of how project costs are organized by financial coding segments.',
   totalBalance:

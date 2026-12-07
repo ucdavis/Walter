@@ -32,7 +32,7 @@ import {
   changeProjectionHistoryMonths,
   editProjectionExpense,
   getHistoricalExpenseRows,
-  isManualExpenseCategory,
+  manualExpenseCategories,
   removeProjectionExpense,
   restoreHistoricalExpense,
   setHistoricalExpenseOverride,
@@ -108,23 +108,10 @@ export function ExpensesEditor<T extends ProjectionDraft>({
           ({ expenditureCategory }) => expenditureCategory === editing.category
         )
       : undefined;
-  const categories = [
-    ...new Set([
-      ...(lookup.data?.expenditureCategories ?? []),
-      ...draft.content.fundingSources.flatMap((source) =>
-        [
-          ...source.budgets,
-          ...source.categoryAdjustments,
-          ...source.actuals,
-          ...source.runRates,
-          ...source.expenses,
-          ...source.historicalExpenseOverrides,
-        ].map(({ expenditureCategory }) => expenditureCategory)
-      ),
-    ]),
-  ]
-    .filter(isManualExpenseCategory)
-    .sort();
+  const categories = manualExpenseCategories(
+    lookup.data?.expenditureCategories ?? [],
+    draft.content.fundingSources
+  );
   useImperativeHandle(ref, () => ({
     read: () =>
       manualRef.current?.read() ??

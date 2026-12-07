@@ -105,9 +105,9 @@ export function FundingTimeline({
           const status = !funding
             ? 'Not active'
             : funding.hasGap && funding.hasOverlap
-              ? 'Funding gaps and overallocations'
+              ? 'Not fully funded and overallocated'
               : funding.hasGap
-                ? 'Funding gaps'
+                ? 'Not fully funded'
                 : funding.hasOverlap
                   ? 'Overallocated funding'
                   : `${percent.format(funding.fundedPercent)} funded`;
@@ -216,7 +216,7 @@ export function FundingTimeline({
                       : funding?.hasOverlap
                         ? 'Overallocated'
                         : funding?.hasGap
-                          ? 'Funding gap'
+                          ? 'Not fully funded'
                           : ''}
                   </span>
                 </button>

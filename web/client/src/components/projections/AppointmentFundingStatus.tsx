@@ -53,7 +53,7 @@ export function AppointmentFundingBadges({
   return (
     <>
       {[
-        { label: 'Funding gaps', ranges: gaps, tone: 'badge-warning' },
+        { label: 'Not fully funded', ranges: gaps, tone: 'badge-warning' },
         {
           label: 'Overallocated funding',
           ranges: overlaps,

@@ -1,3 +1,4 @@
+import { displayTaskNumber } from '@/lib/projectionSources.ts';
 import type { OutlookSeries } from '@/components/projections/FundingOutlookChart.tsx';
 import type { ProjectionOutlook } from '@/lib/projectionOutlook.ts';
 
@@ -35,7 +36,7 @@ export function fundingOutlookSeries(
       colorIndex,
       contextLabel: [
         source.source.projectNumber,
-        source.source.taskNumber && `Task ${source.source.taskNumber}`,
+        displayTaskNumber(source.source) && `Task ${source.source.taskNumber}`,
       ]
         .filter(Boolean)
         .join(' · '),
@@ -57,7 +58,9 @@ export function fundingOutlookSeries(
             source.source.projectName,
             source.source.name,
             source.source.projectNumber,
-            source.source.taskNumber && `Task ${source.source.taskNumber}`,
+            displayTaskNumber(source.source) &&
+              `Task ${source.source.taskNumber}`,
+            displayTaskNumber(source.source) &&
             source.source.taskName !== source.source.taskNumber
               ? source.source.taskName
               : null,

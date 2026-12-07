@@ -16,6 +16,8 @@ export interface SourceInputs {
   endDate: string | null;
   name: string;
   startDate: string | null;
+  /** Plan-only task label; omit to keep it. Blank falls back to the task number. */
+  taskName?: string;
 }
 
 export interface PlannedSourceInputs extends SourceInputs {
@@ -44,14 +46,20 @@ export const sourcePlanningBalance = (source: ProjectionFundingSource) =>
   source.balanceAdjustment +
   source.categoryAdjustments.reduce((sum, row) => sum + row.amount, 0);
 
+/** Sponsored projects are shown by project only; their single task number means nothing to readers. */
+export const displayTaskNumber = (source: ProjectionFundingSource) =>
+  isSponsoredProject(source) ? null : source.taskNumber;
+
 export const sourceLabel = (source: ProjectionFundingSource) =>
-  [
-    source.name,
-    source.taskNumber && `Task ${source.taskNumber}`,
-    source.taskName,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  isSponsoredProject(source)
+    ? source.name
+    : [
+        source.name,
+        source.taskNumber && `Task ${source.taskNumber}`,
+        source.taskName !== source.taskNumber ? source.taskName : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
 export const isSponsoredProject = (source: ProjectionFundingSource) =>
   source.sourceKind === 'Task' &&
@@ -79,6 +87,9 @@ export function sourcesOverlap(a: SourceIdentity, b: SourceIdentity) {
 function validation(inputs: SourceInputs, planned: boolean) {
   if (!inputs.name.trim() || inputs.name.trim().length > 200) {
     return 'Enter a funding source name of 1 to 200 characters.';
+  }
+  if ((inputs.taskName?.trim().length ?? 0) > 200) {
+    return 'Enter a task name of up to 200 characters.';
   }
   if (!Number.isFinite(inputs.balance)) {
     return 'Enter a finite available balance.';
@@ -157,8 +168,13 @@ export function editProjectionSource<T extends ProjectionDraft>(
   if (!Number.isFinite(balanceAdjustment)) {
     return { error: 'Enter a finite available balance.', ok: false };
   }
+  const taskName =
+    inputs.taskName === undefined
+      ? source.taskName
+      : inputs.taskName.trim() || null;
   if (
     inputs.name.trim() === source.name &&
+    taskName === source.taskName &&
     inputs.startDate === source.startDate &&
     inputs.endDate === source.endDate &&
     balanceAdjustment === source.balanceAdjustment &&
@@ -180,6 +196,7 @@ export function editProjectionSource<T extends ProjectionDraft>(
               endDate: inputs.endDate,
               name: inputs.name.trim(),
               startDate: inputs.startDate,
+              taskName,
             }
           : candidate
       ),

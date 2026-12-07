@@ -187,13 +187,13 @@ describe('projection plan header', () => {
     ).toBeVisible();
     expect(
       first.getByRole('table', { name: 'Overall funding decreased' })
-    ).toHaveTextContent('Source total$100.00$99.999-$0.001');
+    ).toHaveTextContent('Source total$2,600.00$2,599.999-$0.001');
     expect(
       first.getByRole('table', { name: 'Funding dates' })
     ).toHaveTextContent('Funding end dateJun 30, 2026Jun 30, 2026');
     expect(
       second.getByRole('table', { name: 'Available funding' })
-    ).toHaveTextContent('Source total$16,000.00$16,000.00$0.00');
+    ).toHaveTextContent('Source total$18,500.00$18,500.00$0.00');
     expect(
       second.getByRole('table', { name: 'Funding dates' })
     ).toHaveTextContent('Funding end dateJun 30, 2026Jul 31, 2026');
@@ -334,7 +334,7 @@ describe('projection plan header', () => {
   });
 
   it.each([0.25, 0.75])(
-    'uses an amber minimized warning for allocation shares of %s without a funding shortfall',
+    'uses a red minimized warning for allocation shares of %s without a funding shortfall',
     async (percent) => {
       const plan = createSalaryExample();
       for (const source of plan.content.fundingSources) {
@@ -349,7 +349,7 @@ describe('projection plan header', () => {
       );
       expect(
         screen.getByRole('button', { name: 'Show funding summary' })
-      ).toHaveClass('text-warning');
+      ).toHaveClass('text-error');
       await user.click(
         screen.getByRole('button', { name: 'Show funding summary' })
       );
@@ -507,10 +507,9 @@ describe('projection source focus', () => {
     const summary = await screen.findByRole('region', {
       name: 'Funding summary',
     });
-    expect(summary).toHaveTextContent(
-      'First category budget shortfall: Jan 2026'
-    );
-    expect(summary).toHaveClass('alert-error');
+    expect(summary).toHaveTextContent('First budget shortfall: Jan 2026');
+    expect(summary.querySelector('.alert-error')).not.toBeNull();
+    expect(summary.querySelectorAll('.alert')).toHaveLength(1);
     const before = JSON.stringify(read().draft);
     await user.click(
       screen.getByRole('button', { name: 'Minimize funding summary' })

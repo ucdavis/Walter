@@ -145,8 +145,8 @@ export function FundingSourcesEditor<T extends ProjectionDraft>({
           searchText: [source.awardName, source.awardNumber, source.projectType]
             .filter(Boolean)
             .join(' '),
-          taskName:
-            source.name !== source.projectName ? source.name : source.taskName,
+          sourceName: source.name,
+          taskName: source.taskName,
           taskNumber: source.taskNumber,
         }))}
         onChange={(keys) => initialSelection?.onChange(keys.map(Number))}
@@ -191,8 +191,7 @@ export function FundingSourcesEditor<T extends ProjectionDraft>({
         </button>
       )}
       <p className="mt-5 text-sm text-base-content/85">
-        Balances already account for recorded expenses and commitments. Your
-        changes apply to this plan only.
+        Balances already subtract spending and commitments to date.
       </p>
       {error && (
         <p className="mt-4 text-error" role="alert">
