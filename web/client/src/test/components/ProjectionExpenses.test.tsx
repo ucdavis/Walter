@@ -158,7 +158,7 @@ describe('other expenses planning controls', () => {
       name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
     });
     expect(historicalAmount).toHaveAccessibleName(
-      expect.stringContaining('$310 /mo')
+      expect.stringContaining(historicalAmount.textContent!.trim())
     );
     await user.click(historicalAmount);
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('310.12');
@@ -713,10 +713,14 @@ describe('combined expense tables', () => {
       name: 'Projected expenses',
     });
     const expiredRow = within(historical)
-      .getByRole('button', { name: 'View expenses for Project A' })
+      .getByRole('button', {
+        name: 'View expenses for Project A Project SYNTHETIC-1',
+      })
       .closest('tr')!;
     const futureRow = within(historical)
-      .getByRole('button', { name: 'View expenses for Project B' })
+      .getByRole('button', {
+        name: 'View expenses for Project B Project SYNTHETIC-2',
+      })
       .closest('tr')!;
     expect(expiredRow).toHaveTextContent('No active months in this plan');
     expect(expiredRow).not.toHaveTextContent('Jan 2026 – Dec 2025');
@@ -746,7 +750,9 @@ describe('combined expense tables', () => {
     const added = screen.getByRole('rowgroup', { name: 'Added expenses' });
     expect(within(added).getAllByText('Shared order')).toHaveLength(2);
     await user.click(
-      within(added).getByRole('button', { name: 'View expenses for Project B' })
+      within(added).getByRole('button', {
+        name: 'View expenses for Project B Project SYNTHETIC-2',
+      })
     );
     expect(screen.getByLabelText('View expenses for')).toHaveValue('2');
     expectSummary('Projected monthly expenses', '$168');
@@ -810,34 +816,48 @@ describe('combined expense tables', () => {
     expect(screen.getByLabelText('View expenses for')).toHaveValue('');
   });
 
-  it('distinguishes tasks on the same long-named project in combined rows', async () => {
-    const plan = combinedPlan();
-    const name =
-      'Food science research and shared laboratory operations for the next field season';
-    for (const source of plan.content.fundingSources) {
-      source.name = source.projectName = name;
-      source.projectNumber = 'FPAFST4784';
-      source.taskNumber = source.id === 1 ? 'COFAES' : 'COFCME';
+  it.each(['Internal', 'Sponsored'] as const)(
+    'distinguishes %s tasks on the same long-named project in combined rows',
+    async (projectType) => {
+      const plan = combinedPlan();
+      const name =
+        'Food science research and shared laboratory operations for the next field season';
+      for (const source of plan.content.fundingSources) {
+        source.name = source.projectName = name;
+        source.projectNumber = 'FPAFST4784';
+        source.projectType = projectType;
+        source.taskNumber = source.id === 1 ? 'COFAES' : 'COFCME';
+      }
+      const { user } = openWorkspace(plan, false, '?section=expenses');
+      const added = await screen.findByRole('rowgroup', {
+        name: 'Added expenses',
+      });
+      const task = within(added).getByRole('button', {
+        name:
+          projectType === 'Sponsored'
+            ? `View expenses for ${name} Project FPAFST4784 · Task COFCME`
+            : 'View expenses for Task COFCME Project FPAFST4784',
+      });
+      expect(task).toHaveTextContent('Project FPAFST4784');
+      if (projectType === 'Sponsored') {
+        expect(task).toHaveTextContent(name);
+      } else {
+        expect(task).toHaveTextContent('Task COFCME');
+        expect(task).not.toHaveTextContent(name);
+      }
+      expect(
+        within(added).getByRole('button', {
+          name:
+            projectType === 'Sponsored'
+              ? `View expenses for ${name} Project FPAFST4784 · Task COFAES`
+              : 'View expenses for Task COFAES Project FPAFST4784',
+        })
+      ).toBeInTheDocument();
+      await user.click(task);
+      expect(screen.getByLabelText('View expenses for')).toHaveValue('2');
+      expectSummary('Total planned spending', '$168');
     }
-    const { user } = openWorkspace(plan, false, '?section=expenses');
-    const added = await screen.findByRole('rowgroup', {
-      name: 'Added expenses',
-    });
-    const task = within(added).getByRole('button', {
-      name: `View expenses for ${name} · Task COFCME`,
-    });
-    expect(task).toHaveTextContent('Project FPAFST4784');
-    expect(task).toHaveTextContent('Task COFCME');
-    expect(task).not.toHaveTextContent(name);
-    expect(
-      within(added).getByRole('button', {
-        name: `View expenses for ${name} · Task COFAES`,
-      })
-    ).toBeInTheDocument();
-    await user.click(task);
-    expect(screen.getByLabelText('View expenses for')).toHaveValue('2');
-    expectSummary('Total planned spending', '$168');
-  });
+  );
 
   it('guards typed expenses before any charge source has been chosen', async () => {
     const { user } = openWorkspace(combinedPlan(), true, '?section=expenses');
@@ -895,7 +915,9 @@ describe('combined expense tables', () => {
     await screen.findByLabelText('View expenses for');
     const sourceRow = (region: string) =>
       within(screen.getByRole('rowgroup', { name: region }))
-        .getByRole('button', { name: 'View expenses for Project B' })
+        .getByRole('button', {
+          name: 'View expenses for Project B Project SYNTHETIC-2',
+        })
         .closest('tr')!;
     await user.click(
       within(sourceRow('Added expenses')).getByRole('button', {

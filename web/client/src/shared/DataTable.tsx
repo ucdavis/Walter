@@ -369,9 +369,10 @@ export const DataTable = <TData extends object>({
         ) : null}
 
         <div
-          className={
-            isOverlayActive ? 'flex-1 min-h-0 overflow-auto' : 'overflow-x-auto'
-          }
+          aria-label={caption ? `${caption} scroll area` : 'Table scroll area'}
+          className={`focus-visible:outline-2 focus-visible:outline-primary ${isOverlayActive ? 'flex-1 min-h-0 overflow-auto' : 'overflow-x-auto'}`}
+          role="region"
+          tabIndex={0}
         >
           <table
             className={['table walter-table', tableClassName]
@@ -431,17 +432,11 @@ export const DataTable = <TData extends object>({
                               )}
                         </div>
                         {header.column.getIsSorted() === 'asc' ? (
-                          <span
-                            aria-label="Sorted ascending"
-                            className="shrink-0"
-                          >
+                          <span aria-hidden="true" className="shrink-0">
                             <ArrowUpIcon className="h-3 w-3" />
                           </span>
                         ) : header.column.getIsSorted() === 'desc' ? (
-                          <span
-                            aria-label="Sorted descending"
-                            className="shrink-0"
-                          >
+                          <span aria-hidden="true" className="shrink-0">
                             <ArrowDownIcon className="h-3 w-3" />
                           </span>
                         ) : null}

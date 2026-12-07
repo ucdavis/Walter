@@ -88,6 +88,9 @@ it('marks only the short source share and month, preserves gap warnings, and edi
   const february = screen.getByRole('button', {
     name: /Alex Example, Feb 2026: Not fully funded. Projected funding shortfall. Project A: projected total remaining at the end of Feb 2026 is -\$100/,
   });
+  expect(february).toHaveAccessibleName(
+    /Feb 2026\s*25%\s*Project A\s*25%\s*Project B\s*25%\s*Outside this plan\s*25% open\s*Not fully funded/
+  );
   const shortShare = within(february).getByText('Project A').parentElement!;
   expect(shortShare.style.backgroundImage).toContain(
     'repeating-linear-gradient'

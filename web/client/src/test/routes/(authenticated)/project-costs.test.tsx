@@ -835,7 +835,7 @@ describe('project costs page', () => {
         );
       }
       await user.click(
-        within(fromCalendar).getByRole('button', { name: /June 15th, 2026/ })
+        within(fromCalendar).getByRole('button', { name: /June 15, 2026/ })
       );
       expect(screen.queryByText('March Entry')).not.toBeInTheDocument();
       expect(screen.getByText('June Entry')).toBeInTheDocument();
@@ -844,10 +844,10 @@ describe('project costs page', () => {
       await user.click(screen.getByLabelText('To'));
       const toCalendar = screen.getByRole('dialog', { name: 'Choose to date' });
       expect(
-        within(toCalendar).getByRole('button', { name: /June 14th, 2026/ })
+        within(toCalendar).getByRole('button', { name: /June 14, 2026/ })
       ).toBeDisabled();
       await user.click(
-        within(toCalendar).getByRole('button', { name: /June 15th, 2026/ })
+        within(toCalendar).getByRole('button', { name: /June 15, 2026/ })
       );
       expect(screen.getByText('June Entry')).toBeInTheDocument();
       expect(screen.queryByText('September Entry')).not.toBeInTheDocument();

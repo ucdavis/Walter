@@ -33,6 +33,10 @@ describe('DataTable expandable overlay', () => {
     );
     const header = screen.getByRole('columnheader', { name: 'Name' });
     await user.tab();
+    expect(
+      screen.getByRole('region', { name: 'Table scroll area' })
+    ).toHaveFocus();
+    await user.tab();
     expect(header).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(header).toHaveAttribute('aria-sort', 'ascending');
@@ -98,7 +102,10 @@ describe('DataTable expandable overlay', () => {
     await user.type(searchInput, 'Row');
 
     await user.click(screen.getByRole('columnheader', { name: /^name$/i }));
-    expect(screen.getByLabelText('Sorted ascending')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveAttribute(
+      'aria-sort',
+      'ascending'
+    );
 
     await user.click(screen.getByRole('button', { name: /next/i }));
     expect(screen.getByText('Row2')).toBeInTheDocument();
@@ -116,7 +123,10 @@ describe('DataTable expandable overlay', () => {
     expect(screen.getByPlaceholderText('Search all columns...')).toHaveValue(
       'Row'
     );
-    expect(screen.getByLabelText('Sorted ascending')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveAttribute(
+      'aria-sort',
+      'ascending'
+    );
     expect(screen.getByText('Row2')).toBeInTheDocument();
     expect(screen.queryByText('Row1')).not.toBeInTheDocument();
   });
