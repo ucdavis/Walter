@@ -32,12 +32,13 @@ import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx'
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
 import {
   addPlannedSource,
+  displayTaskNumber,
   editProjectionSource,
+  type PlannedSourceInputs,
   sourceCapturedBalance,
   sourceLabel,
-  sourcePlanningBalance,
-  type PlannedSourceInputs,
   type SourceOperationResult,
+  sourcePlanningBalance,
 } from '@/lib/projectionSources.ts';
 import type {
   PendingSourceEditor,
@@ -114,6 +115,7 @@ export function SourceEditor<T extends ProjectionDraft>({
         source?.plannedBudgetMode ??
         ('GeneralPool' as 'GeneralPool' | 'Categories'),
       startDate: source?.startDate ?? '',
+      taskName: source?.taskName ?? '',
     },
     onSubmit: ({ value }) => {
       const result = onApply(inputsFrom(value), categories);
@@ -143,6 +145,8 @@ export function SourceEditor<T extends ProjectionDraft>({
       name: value.name,
       plannedBudgetMode: value.plannedBudgetMode,
       startDate: value.startDate || null,
+      taskName:
+        source && displayTaskNumber(source) ? value.taskName : undefined,
     };
   }
   const validation = source
@@ -321,6 +325,23 @@ export function SourceEditor<T extends ProjectionDraft>({
             </label>
           )}
         </form.Field>
+        {source && displayTaskNumber(source) && (
+          <form.Field name="taskName">
+            {(field) => (
+              <label className="flex flex-col gap-2 text-sm">
+                Task name
+                <input
+                  className="input input-bordered w-full"
+                  maxLength={200}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                  placeholder={`Task ${source.taskNumber}`}
+                  value={field.state.value}
+                />
+              </label>
+            )}
+          </form.Field>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <form.Field name="startDate">
             {(field) => (

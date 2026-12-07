@@ -61,6 +61,29 @@ export function getHistoricalExpenseRows(
 export const isManualExpenseCategory = (category: string) =>
   !!category.trim() && !/^(01|02)(?:\s|-|$)/.test(category.trim());
 
+/** Categories offered when entering an expense: lookup categories plus any already captured on the plan's sources. */
+export const manualExpenseCategories = (
+  lookupCategories: string[],
+  sources: ProjectionFundingSource[]
+) =>
+  [
+    ...new Set([
+      ...lookupCategories,
+      ...sources.flatMap((source) =>
+        [
+          ...source.budgets,
+          ...source.categoryAdjustments,
+          ...source.actuals,
+          ...source.runRates,
+          ...source.expenses,
+          ...source.historicalExpenseOverrides,
+        ].map(({ expenditureCategory }) => expenditureCategory)
+      ),
+    ]),
+  ]
+    .filter(isManualExpenseCategory)
+    .sort();
+
 export const isHistoricalExpenseCategory = (category: string) =>
   !!category.trim() && !/^(01|02|04)(?:\s|-|$)/.test(category.trim());
 
@@ -279,7 +302,8 @@ export function setHistoricalExpenseOverride<T extends ProjectionDraft>(
   const category = expenditureCategory.trim();
   if (!isHistoricalExpenseCategory(category) || !Number.isFinite(amount)) {
     return {
-      error: 'Choose an eligible projected expense category and enter a valid amount.',
+      error:
+        'Choose an eligible projected expense category and enter a valid amount.',
       ok: false,
     };
   }

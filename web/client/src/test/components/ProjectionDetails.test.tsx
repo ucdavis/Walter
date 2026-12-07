@@ -68,7 +68,7 @@ describe('projection plan details', () => {
   it('keeps an open unapplied details buffer when a prior save is acknowledged', async () => {
     const user = openWorkspace();
     await openDetails(user);
-    await user.selectOptions(screen.getByLabelText('Forecast duration'), '18');
+    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
     );
@@ -97,13 +97,13 @@ describe('projection plan details', () => {
     const plan = createSalaryExample();
     const user = openWorkspace(plan);
     await openDetails(user);
-    expect(screen.getByLabelText('Forecast duration')).toHaveValue('12');
+    expect(screen.getByLabelText('How far ahead to look')).toHaveValue('12');
     expect(screen.getByLabelText('Plan notes (optional)')).toHaveAttribute(
       'maxLength',
       '2000'
     );
     await enter(user, 'Plan name', 'Longer plan');
-    await user.selectOptions(screen.getByLabelText('Forecast duration'), '18');
+    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
     await enter(
       user,
       'Plan notes (optional)',
@@ -122,7 +122,7 @@ describe('projection plan details', () => {
     await openDetails(user);
     expect(screen.getByLabelText('Plan name')).toHaveValue(plan.name);
     await enter(user, 'Plan name', 'Longer plan');
-    await user.selectOptions(screen.getByLabelText('Forecast duration'), '18');
+    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
     const notes = '<b>Planning assumption</b>\n  Second line';
     await enter(user, 'Plan notes (optional)', notes);
     await user.click(
@@ -219,7 +219,7 @@ describe('projection plan details', () => {
     expect(within(row('Open monthly')).getByText('$3,710')).toBeInTheDocument();
     expect(within(row('Fixed monthly')).getByText('$920')).toBeInTheDocument();
     await openDetails(user);
-    await user.selectOptions(screen.getByLabelText('Forecast duration'), '18');
+    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
     );
@@ -262,7 +262,7 @@ describe('projection plan details', () => {
       false
     );
     await openDetails(user);
-    await user.selectOptions(screen.getByLabelText('Forecast duration'), '18');
+    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
     );
@@ -278,7 +278,7 @@ describe('projection plan details', () => {
   it('retains newer metadata after a delayed save and submits it with the next explicit Save', async () => {
     const user = openWorkspace();
     await openDetails(user);
-    await user.selectOptions(screen.getByLabelText('Forecast duration'), '18');
+    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
     await enter(user, 'Plan notes (optional)', 'First submitted note');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
@@ -290,7 +290,7 @@ describe('projection plan details', () => {
     await openDetails(user);
     await enter(user, 'Plan name', 'Newer draft');
     await enter(user, 'Plan notes (optional)', 'Newer note');
-    await user.selectOptions(screen.getByLabelText('Forecast duration'), '12');
+    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '12');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
     );

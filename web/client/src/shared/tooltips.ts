@@ -48,7 +48,7 @@ export const tooltipDefinitions = {
   selectSingleDepartmentToLabel:
     'Display Financial Department or select a single financial department to add labels',
   showFundingSummary:
-    'Show funding shortfalls, unallocated time, and overlapping allocations.',
+    'Show funding shortfalls and positions that are not funded at exactly 100%.',
   staffingAnnualCbr:
     'Annual benefit cost, calculated for each position as annual salary multiplied by its composite benefit rate (CBR).',
   staffingMonthlyRate:

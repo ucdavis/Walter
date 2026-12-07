@@ -116,6 +116,7 @@ export function PlanDetailsEditor({
             {(field) => (
               <PlanDurationField
                 onChange={field.handleChange}
+                startMonth={plan.seededAt.slice(0, 7)}
                 value={field.state.value}
               />
             )}

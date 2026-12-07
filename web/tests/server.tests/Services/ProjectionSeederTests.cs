@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Microsoft.FeatureManagement;
+using Server.Tests;
 using server.core.Domain;
 using server.core.Models;
 using server.Services;
@@ -44,6 +46,25 @@ public sealed class ProjectionSeederTests
 
     private static async Task<ProjectionDraft> SeedAsync(FakeProjectionDataSource data, int historyMonths = 6) =>
         (await new ProjectionSeeder(data).CaptureDraftAsync("PI", historyMonths, null, null, default)).Draft;
+
+    [Fact]
+    public async Task Copies_current_nicknames_into_captured_sources_and_their_comparison()
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        ctx.ProjectNicknames.AddRange(
+            new ProjectNickname { ProjectNumber = "P1", TaskNumber = "", Nickname = "Smith lab" },
+            new ProjectNickname { ProjectNumber = "P1", TaskNumber = "TASK01", Nickname = "Field work" });
+        ctx.SaveChanges();
+        var seeder = new ProjectionSeeder(Data(), nicknames: new ProjectNicknameService(ctx, new EnabledFeatures()));
+
+        var content = (await seeder.CaptureDraftAsync("PI", 6, null, null, default)).Draft.Content;
+
+        var source = content.FundingSources.Single();
+        source.Name.Should().Be("Smith lab");
+        source.ProjectName.Should().Be("Smith lab");
+        source.TaskName.Should().Be("Field work");
+        content.Comparison.FundingSources.Single().Name.Should().Be("Smith lab");
+    }
 
     [Fact]
     public async Task Keeps_the_query_snapshot_when_the_clock_crosses_a_month_while_awaiting_data()
@@ -257,5 +278,18 @@ public sealed class ProjectionSeederTests
     {
         public DateTime UtcNow { get; set; } = utcNow;
         public override DateTimeOffset GetUtcNow() => new(UtcNow);
+    }
+
+    private sealed class EnabledFeatures : IFeatureManager
+    {
+        public async IAsyncEnumerable<string> GetFeatureNamesAsync()
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+
+        public Task<bool> IsEnabledAsync(string feature) => Task.FromResult(true);
+
+        public Task<bool> IsEnabledAsync<TContext>(string feature, TContext context) => Task.FromResult(true);
     }
 }

@@ -210,8 +210,8 @@ describe('funding source lifecycle', () => {
       await screen.findByText('0 sources across 0 projects');
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(
-        screen.queryByRole('button', { name: /^Edit appointment for / })
-      ).not.toBeInTheDocument();
+        screen.getByText(/No one is paid from these funding sources/)
+      ).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(
@@ -348,16 +348,16 @@ describe('funding source lifecycle', () => {
       ).toHaveTextContent('1 of 2 tasks');
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await screen.findByRole('button', {
-        name: 'Edit appointment for Alex Example',
+        name: 'Edit Alex Example',
       });
       expect(
         screen.queryByRole('button', {
-          name: 'Edit appointment for Blair Example',
+          name: 'Edit Blair Example',
         })
       ).not.toBeInTheDocument();
       expect(
         screen.queryByRole('button', {
-          name: 'Edit appointment for Casey Example',
+          name: 'Edit Casey Example',
         })
       ).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -422,7 +422,7 @@ describe('funding source lifecycle', () => {
       );
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       await screen.findByRole('button', {
-        name: 'Edit appointment for Alex Example',
+        name: 'Edit Alex Example',
       });
       await user.click(screen.getByRole('button', { name: 'Funding sources' }));
       expect(
@@ -441,12 +441,12 @@ describe('funding source lifecycle', () => {
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(
         screen.getByRole('button', {
-          name: 'Edit appointment for Blair Example',
+          name: 'Edit Blair Example',
         })
       ).toBeInTheDocument();
       expect(
         screen.queryByRole('button', {
-          name: 'Edit appointment for Casey Example',
+          name: 'Edit Casey Example',
         })
       ).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Continue' }));

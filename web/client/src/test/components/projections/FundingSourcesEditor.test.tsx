@@ -60,7 +60,7 @@ function Harness({
       {
         ...structuredClone(source),
         id: 3,
-        name: 'Equipment',
+        name: 'Equipment grant',
         projectName: 'Equipment grant',
         projectNumber: 'P200',
         taskName: 'Equipment',
@@ -270,9 +270,10 @@ describe('funding source selection and grouping', () => {
       })
     );
     expect(screen.getAllByRole('button', { name: /^Edit / })).toHaveLength(2);
+    // The project's one remaining source carries the plan's own name.
     expect(
       screen.getByRole('region', {
-        name: 'Coastal research funding sources',
+        name: 'Analysis funding sources',
       })
     ).toHaveTextContent('P100');
   });
