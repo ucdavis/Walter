@@ -14,6 +14,12 @@ describe('DatePicker navigation', () => {
 
     await user.click(screen.getByLabelText('From'));
     const calendar = within(screen.getByRole('dialog'));
+    for (const button of calendar.getAllByRole('button')) {
+      const text = button.textContent?.trim() ?? '';
+      if (/^\d+$/.test(text)) {
+        expect(button).toHaveAccessibleName(new RegExp(`\\b${text}\\b`));
+      }
+    }
     const year = calendar.getByRole('spinbutton', { name: 'Calendar year' });
     await user.clear(year);
     await user.type(year, String(futureYear));
@@ -24,7 +30,7 @@ describe('DatePicker navigation', () => {
     );
     await user.click(
       calendar.getByRole('button', {
-        name: new RegExp(`June 15th, ${futureYear}`),
+        name: new RegExp(`June 15, ${futureYear}`),
       })
     );
 
@@ -52,7 +58,7 @@ describe('DatePicker navigation', () => {
     await user.tab();
 
     expect(
-      calendar.getByRole('button', { name: /June 15th, 2033/ })
+      calendar.getByRole('button', { name: /June 15, 2033/ })
     ).toBeDisabled();
   });
 });

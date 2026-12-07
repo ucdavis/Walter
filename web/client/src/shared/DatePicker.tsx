@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { format } from 'date-fns';
 import {
   DayPicker,
+  labelDayButton,
   type MonthCaptionProps,
   useDayPicker,
 } from '@daypicker/react';
@@ -176,6 +177,13 @@ export function DatePicker({
                   ...(minDate ? [{ before: minDate }] : []),
                   ...(maxDate ? [{ after: maxDate }] : []),
                 ]}
+                labels={{
+                  labelDayButton: (date, modifiers, options, dateLib) =>
+                    labelDayButton(date, modifiers, options, dateLib).replaceAll(
+                      /\b(\d+)(st|nd|rd|th)\b/g,
+                      '$1'
+                    ),
+                }}
                 mode="single"
                 navLayout="after"
                 onSelect={(date: Date | undefined) => {

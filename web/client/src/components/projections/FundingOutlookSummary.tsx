@@ -92,7 +92,7 @@ export function FundingOutlookNotice({
             data-funding-summary-icon
           />
           <div className="col-start-2 row-start-1 min-w-0 space-y-2">
-            <p className="font-semibold text-error">
+            <p className="font-semibold">
               {categoryFirst
                 ? 'First budget shortfall'
                 : 'First funding shortfall'}
@@ -186,7 +186,7 @@ export function FundingOutlookNotice({
             data-funding-summary-icon
           />
           <div className="col-start-2 row-start-1 min-w-0 space-y-2">
-            <p className="font-semibold text-error">
+            <p className="font-semibold">
               {gaps > 0 &&
                 `${gaps} ${gaps === 1 ? "position isn't" : "positions aren't"} fully funded`}
               {gaps > 0 && overlaps > 0 && '; '}

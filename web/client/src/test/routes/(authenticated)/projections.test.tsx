@@ -109,7 +109,7 @@ describe('saved projection route', () => {
         screen.queryByText('Projections are not available.')
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: `Duplicate ${plan.name}` })
+        screen.queryByRole('button', { name: `Duplicate plan ${plan.name}` })
       ).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /^Save plan/ }));
       await screen.findByRole('button', { name: '✓ Saved' });
@@ -196,7 +196,7 @@ describe('saved projection route', () => {
       expect(membershipReads).toBe(0);
       await user.click(
         screen.getByRole('button', {
-          name: 'Edit appointment for Alex Example',
+          name: 'Edit details for Alex Example',
         })
       );
       expect(salaryInput()).toHaveValue('132000.00');
@@ -223,7 +223,7 @@ describe('saved projection route', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Edit appointment for Alex Example',
+          name: 'Edit details for Alex Example',
         })
       );
       await user.clear(salaryInput());
@@ -267,7 +267,7 @@ describe('saved projection route', () => {
       await screen.findByRole('alert');
       expect(
         screen.queryByRole('button', {
-          name: 'Edit appointment for Alex Example',
+          name: 'Edit details for Alex Example',
         })
       ).not.toBeInTheDocument();
       expect(

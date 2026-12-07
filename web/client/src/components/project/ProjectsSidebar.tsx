@@ -120,7 +120,7 @@ const linkClasses = (isActive: boolean, isInternal?: boolean) => {
 };
 
 const projectNumberClasses = (isInternal: boolean) =>
-  isInternal ? 'text-info' : 'text-secondary';
+  `font-semibold ${isInternal ? 'text-info' : 'text-secondary'}`;
 
 export function ProjectsSidebar() {
   const user = useUser();

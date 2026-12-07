@@ -28,7 +28,7 @@ export function ExpenseSourceLink({
     source.taskName !== source.taskNumber
       ? source.taskName
       : null;
-  // Sponsored projects are shown by project only; their task adds nothing for the reader.
+  // Show sponsored projects by project, retaining task context in the accessible name.
   const sponsored = isSponsoredProject(source);
   const label = sponsored
     ? source.name
@@ -39,12 +39,15 @@ export function ExpenseSourceLink({
     (sponsored || label === `Task ${source.taskNumber}`) && source.projectNumber
       ? `Project ${source.projectNumber}`
       : identity;
+  const taskIdentity = source.taskNumber
+    ? `Task ${source.taskNumber}`
+    : taskName;
   return (
     <TooltipLabel
       asChild
       label={
         <button
-          aria-label={`View expenses for ${sourceLabel(source)}`}
+          aria-label={`View expenses for ${label} ${detail}${sponsored && taskIdentity ? ` · ${taskIdentity}` : ''}`}
           className="block max-w-56 text-left text-sm"
           onClick={() => onSelect(source.id)}
           type="button"

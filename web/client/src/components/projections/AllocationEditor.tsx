@@ -281,7 +281,7 @@ export function AllocationEditor({
             <div className="flex items-center gap-3">
               <span
                 aria-live="polite"
-                className={`badge badge-soft gap-2 p-3 ${total > 1 ? 'badge-error' : datesLimitFunding ? 'badge-warning' : 'badge-primary'}`}
+                className={`badge badge-soft gap-2 p-3 ${total > 1 ? 'badge-error' : datesLimitFunding ? 'badge-warning text-base-content' : 'badge-primary'}`}
               >
                 <CalendarDaysIcon aria-hidden="true" className="size-4" />
                 {Number.isFinite(total)
@@ -487,7 +487,7 @@ export function AllocationEditor({
               <p className="mt-3 text-sm text-base-content/85" role="status">
                 Appointment dates: {appointment.startDate ?? 'No start limit'}{' '}
                 to {appointment.endDate ?? 'no end limit'}. Funding outside
-                these dates stays inactive. Use Edit appointment to extend them.
+                these dates stays inactive. Use Edit details to extend them.
               </p>
             )}
             {outsideAppointment && (
@@ -496,8 +496,8 @@ export function AllocationEditor({
                 role="status"
               >
                 This period has no active appointment dates. Applying funding
-                will keep these months inactive. Use Edit appointment to change
-                the appointment dates first.
+                will keep these months inactive. Use Edit details to change the
+                appointment dates first.
               </p>
             )}
             {seed.mixed && (

@@ -186,12 +186,11 @@ const Header: React.FC = () => {
       <div
         aria-hidden={!mobileOpen}
         className={`md:hidden bg-light-bg-200 overflow-hidden
-          transition-[height,opacity] duration-300 ease-out
+          transition-[height] duration-300 ease-out
           ${mobileOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
         inert={!mobileOpen}
         style={{
           height: mobileOpen ? menuHeight : 0,
-          opacity: mobileOpen ? 1 : 0,
         }}
       >
         <div className="container py-2 flex flex-col gap-2" ref={menuRef}>

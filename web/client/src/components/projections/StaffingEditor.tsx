@@ -206,7 +206,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
               <div className="ms-auto flex flex-wrap gap-2">
                 <button
                   aria-haspopup="dialog"
-                  aria-label={`Edit appointment for ${item.name}`}
+                  aria-label={`Edit details for ${item.name}`}
                   className="btn btn-sm"
                   id={`edit-appointment-${item.id}`}
                   onClick={() =>

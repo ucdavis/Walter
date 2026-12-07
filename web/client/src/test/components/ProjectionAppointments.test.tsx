@@ -77,7 +77,7 @@ describe('appointment planning controls', () => {
       await user.click(screen.getByRole('button', { name: 'Apply' }));
       await user.click(
         await screen.findByRole('button', {
-          name: 'Edit appointment for Planned hire',
+          name: 'Edit details for Planned hire',
         })
       );
       expect(
@@ -107,7 +107,7 @@ describe('appointment planning controls', () => {
     );
     expect(read().revision).toBe(0);
     await user.click(
-      screen.getByRole('button', { name: 'Edit appointment for Alex Example' })
+      screen.getByRole('button', { name: 'Edit details for Alex Example' })
     );
     await enter(user, 'FTE (%)', '0');
     await enter(user, 'CBR (%)', '25');
@@ -126,7 +126,7 @@ describe('appointment planning controls', () => {
       plan.content.appointments
     );
     await user.click(
-      screen.getByRole('button', { name: 'Edit appointment for Alex Example' })
+      screen.getByRole('button', { name: 'Edit details for Alex Example' })
     );
     await enter(user, 'FTE (%)', '0');
     await enter(user, 'CBR (%)', '25');
@@ -185,7 +185,7 @@ describe('appointment planning controls', () => {
       0.0123
     );
     await user.click(
-      screen.getByRole('button', { name: 'Edit appointment for Alex Example' })
+      screen.getByRole('button', { name: 'Edit details for Alex Example' })
     );
     expect(screen.getByLabelText('CBR (%)')).toHaveValue('17.5');
     await user.click(screen.getByRole('button', { name: 'Use 30% CBR' }));
@@ -244,7 +244,7 @@ describe('appointment planning controls', () => {
     });
     if (!screen.queryByRole('dialog')) {
       await user.click(
-        screen.getByRole('button', { name: 'Edit appointment for Future hire' })
+        screen.getByRole('button', { name: 'Edit details for Future hire' })
       );
     }
     await user.click(
@@ -256,7 +256,7 @@ describe('appointment planning controls', () => {
     expect(read().draft.content.appointments).toHaveLength(2);
     if (!screen.queryByRole('dialog')) {
       await user.click(
-        screen.getByRole('button', { name: 'Edit appointment for Future hire' })
+        screen.getByRole('button', { name: 'Edit details for Future hire' })
       );
     }
     await user.click(
@@ -321,13 +321,13 @@ describe('appointment planning controls', () => {
     await screen.findByText('Salary needs input');
     expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
     await user.click(
-      screen.getByRole('button', { name: 'Edit appointment for Alex Example' })
+      screen.getByRole('button', { name: 'Edit details for Alex Example' })
     );
     await enter(user, 'CBR (%)', '25');
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await user.click(
-      screen.getByRole('button', { name: 'Edit appointment for Alex Example' })
+      screen.getByRole('button', { name: 'Edit details for Alex Example' })
     );
     await user.click(
       screen.getByRole('button', {

@@ -93,12 +93,12 @@ export function DuplicateProjectionButton({
       <button
         aria-label={
           duplicate.isPending
-            ? `Duplicating ${projection.name}...`
+            ? `Duplicating... ${projection.name}`
             : created
               ? `Open copy of ${projection.name}`
               : failed
                 ? `Retry duplicate ${projection.name}`
-                : `Duplicate ${projection.name}`
+                : `Duplicate plan ${projection.name}`
         }
         className="btn"
         disabled={disabled || duplicate.isPending}
