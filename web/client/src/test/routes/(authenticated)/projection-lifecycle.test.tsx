@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -217,6 +217,47 @@ async function reviewWizard(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('projection creation and copies', () => {
+  it('opens and cancels the setup dialogs used by the sandbox scanner', async () => {
+    const api = handleLifecycle();
+    const route = renderPlans();
+    const user = userEvent.setup();
+    try {
+      await startWizard(user);
+      await chooseInitialProjects(user, ['Project A', 'Project B']);
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await user.click(
+        await screen.findByRole('button', { name: 'Add a planned hire' })
+      );
+      const appointment = within(
+        await screen.findByRole('dialog', { name: 'Add appointment' })
+      );
+      await appointment.findByRole('textbox', {
+        name: 'Full-time annual salary',
+      });
+      expect(appointment.queryByLabelText('Job code')).not.toBeInTheDocument();
+      await user.click(appointment.getByRole('button', { name: 'Cancel' }));
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await user.click(
+        await screen.findByRole('button', { name: 'Add a large expense' })
+      );
+      const expense = within(
+        await screen.findByRole('dialog', { name: 'Add expense' })
+      );
+      await user.selectOptions(
+        expense.getByRole('combobox', { name: /^Category\b/ }),
+        SUPPLIES_CATEGORY
+      );
+      await user.click(expense.getByRole('button', { name: 'Cancel' }));
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(
+        await screen.findByRole('button', { name: /^Create plan/ })
+      ).toBeEnabled();
+      expect(api.creates).toHaveLength(0);
+    } finally {
+      route.cleanup();
+    }
+  });
+
   it('lets an open wizard save after the flag turns off without opening a new editing session', async () => {
     const api = handleLifecycle();
     const route = renderPlans();
