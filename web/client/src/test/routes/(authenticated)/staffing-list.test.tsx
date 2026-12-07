@@ -586,6 +586,35 @@ describe('staffing list route', () => {
       }
     });
 
+    it('keeps edits after leaving the page and coming back', async () => {
+      const { cleanup, router } = await openDepartment();
+      let stored: unknown;
+      server.use(
+        http.get('/api/staffinglist/what-if', () =>
+          stored === undefined ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(stored)
+        ),
+        http.put('/api/staffinglist/what-if', async ({ request }) => {
+          stored = await request.json();
+          return new HttpResponse(null, { status: 204 });
+        })
+      );
+
+      try {
+        await setPercent(await openEditor('Smith,Pat'), '13U00', '45');
+        await waitFor(() => expect(stored).toEqual({ added: [], percents: { [smithInside]: 45 } }));
+
+        await router.navigate({ to: '/help' });
+        await screen.findByRole('heading', { level: 1, name: 'Help' });
+        await router.navigate({ href: '/reports/staffing-list?depts=ADNO001' });
+        await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+
+        const table = await openEditor('Smith,Pat');
+        expect(within(table).getByRole('spinbutton', { name: 'What-if % for 13U00' })).toHaveValue(45);
+      } finally {
+        cleanup();
+      }
+    });
+
     it('restores the saved what-if and drops only stale edits on shown positions', async () => {
       mockStaffingApi();
       const puts = mockWhatIf({

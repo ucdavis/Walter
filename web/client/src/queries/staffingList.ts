@@ -46,9 +46,11 @@ export const useStaffingListQuery = (selection: StaffingSelection | null) =>
 
 const WHAT_IF_URL = '/api/staffinglist/what-if';
 
-/** The user's saved what-if, read once per visit; the page owns it after that. */
+/** The user's saved what-if, read fresh on each visit; the page owns it after that. */
 export const useStaffingWhatIfQuery = () =>
   useQuery({
+    // Saves don't update this cache, so drop it on leave or a return visit starts from the old copy.
+    gcTime: 0,
     queryFn: async () => (await fetchJson<WhatIfState | undefined>(WHAT_IF_URL)) ?? EMPTY_WHAT_IF,
     queryKey: ['staffing-list-what-if'] as const,
     refetchOnWindowFocus: false,
