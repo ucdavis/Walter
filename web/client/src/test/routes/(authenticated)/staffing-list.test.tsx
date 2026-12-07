@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
 import { staffingLine } from '@/test/fixtures/staffingList.ts';
@@ -581,6 +581,34 @@ describe('staffing list route', () => {
         await setPercent(table, '13U00', '45');
 
         await waitFor(() => expect(puts).toEqual([{ added: [], percents: { [smithInside]: 45 } }]));
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('saves edits one at a time, in order', async () => {
+      const { cleanup } = await openDepartment();
+      const finished: unknown[] = [];
+      let first = true;
+      server.use(
+        http.put('/api/staffinglist/what-if', async ({ request }) => {
+          const body = await request.json();
+          if (first) {
+            first = false;
+            await delay(200);
+          }
+          finished.push(body);
+          return new HttpResponse(null, { status: 204 });
+        })
+      );
+
+      try {
+        const table = await openEditor('Smith,Pat');
+        await setPercent(table, '13U00', '45');
+        await setPercent(table, '13U00', '50');
+
+        await waitFor(() => expect(finished).toHaveLength(2));
+        expect(finished.at(-1)).toEqual({ added: [], percents: { [smithInside]: 50 } });
       } finally {
         cleanup();
       }

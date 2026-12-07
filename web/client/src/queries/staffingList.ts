@@ -61,6 +61,8 @@ export const useSaveStaffingWhatIf = () =>
   useMutation({
     mutationFn: (state: WhatIfState) =>
       fetchJson<void>(WHAT_IF_URL, { body: JSON.stringify(state), method: 'PUT' }),
+    // Run saves one at a time so an older what-if can't land after a newer one.
+    scope: { id: 'staffing-what-if' },
   });
 
 export const useFinancialDepartmentsQuery = () =>
