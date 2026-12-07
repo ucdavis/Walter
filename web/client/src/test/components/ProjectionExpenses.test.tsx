@@ -158,7 +158,7 @@ describe('other expenses planning controls', () => {
       name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
     });
     expect(historicalAmount).toHaveAccessibleName(
-      expect.stringContaining('$310 /mo')
+      expect.stringContaining(historicalAmount.textContent!.trim())
     );
     await user.click(historicalAmount);
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('310.12');
