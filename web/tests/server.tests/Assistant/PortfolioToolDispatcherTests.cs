@@ -178,6 +178,53 @@ public sealed class PortfolioToolDispatcherTests
     }
 
     [Fact]
+    public async Task Project_costs_summarize_the_last_year_without_listing_personnel_charges()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var thisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var datamart = new FakeDatamartService(costs:
+        [
+            Cost("P-PI", 1, thisMonth, "05 - Supplies", 300, "Microscope slides"),
+            Cost("P-PI", 2, thisMonth.AddMonths(-1), "01 - Salaries and Wages", 5000),
+            Cost("P-PI", 3, thisMonth.AddMonths(-1), "02 - Fringe Benefits", 1500),
+            Cost("P-PI", 4, thisMonth.AddMonths(-2), "07 - Travel", 800),
+            Cost("P-PI", 5, thisMonth.AddMonths(-13), "05 - Supplies", 9999),
+            Cost("P-OTHER", 6, thisMonth, "05 - Supplies", 7777),
+        ]);
+
+        var response = await CreateDispatcher(ctx, datamart)
+            .ExecuteAsync(Request(ProjectArgument("P-PI"), PortfolioToolManifest.GetProjectCosts), user.Id.ToString(), default);
+
+        response.Ok.Should().BeTrue();
+        var data = DataOf(response);
+        data["transactionCount"]!.GetValue<int>().Should().Be(4);
+        data["totalAmount"]!.GetValue<decimal>().Should().Be(7600);
+        data["byMonth"]!.AsArray().Select(m => m!["amount"]!.GetValue<decimal>()).Should().Equal(800, 6500, 300);
+        data["byCategory"]!.AsArray().Select(c => c!["category"]!.GetValue<string>())
+            .Should().Equal("Salaries and Wages", "Fringe Benefits", "Travel", "Supplies");
+        data["recentItems"]!.AsArray().Select(i => i!["category"]!.GetValue<string>())
+            .Should().Equal("Supplies", "Travel");
+        data["recentItems"]![0]!["description"]!.GetValue<string>().Should().Be("Microscope slides");
+        data["personnelItemsNotListed"]!.GetValue<int>().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Project_costs_reject_projects_the_user_is_not_on_before_reading_data()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var datamart = new FakeDatamartService(costs: []);
+
+        var response = await CreateDispatcher(ctx, datamart).ExecuteAsync(
+            Request(JsonDocument.Parse(OtherProjectArgument).RootElement, PortfolioToolManifest.GetProjectCosts),
+            user.Id.ToString(), default);
+
+        response.Error!.Code.Should().Be("project_not_available");
+        datamart.ReportCalls.Should().Be(0);
+    }
+
+    [Fact]
     public async Task Rejects_unknown_tools()
     {
         await using var ctx = TestDbContextFactory.CreateInMemory();
@@ -253,6 +300,21 @@ public sealed class PortfolioToolDispatcherTests
 
     private static FakeFinancialProject Project(string number, params (string Role, string EmployeeId)[] members) =>
         new(number, members.Select(m => new FakeFinancialProjectTeamMember(m.Role, m.EmployeeId, m.EmployeeId, null)).ToArray(), []);
+
+    private static ProjectCostRecord Cost(
+        string number, long transaction, DateTime date, string category, decimal amount, string? comment = null) =>
+        new()
+        {
+            TransactionNumber = transaction,
+            ProjectNumber = number,
+            TaskNumber = "1",
+            ExpenditureCategory = category,
+            ExpenditureType = "DEMO - Item",
+            ExpenditureItemDate = date,
+            AccountingDate = date,
+            Comment = comment,
+            BurdenedCost = amount,
+        };
 
     private static FacultyPortfolioRecord Record(
         string number, string status, decimal budget, decimal expenses, decimal commitments, DateTime? end,

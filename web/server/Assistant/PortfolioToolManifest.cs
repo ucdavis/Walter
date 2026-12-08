@@ -7,6 +7,7 @@ public static class PortfolioToolManifest
 {
     public const string GetMyPortfolio = "get_my_portfolio";
     public const string GetProjectDetail = "get_project_detail";
+    public const string GetProjectCosts = "get_project_costs";
 
     public static IReadOnlyList<ApplicationToolManifest> Build() =>
     [
@@ -33,7 +34,51 @@ public static class PortfolioToolManifest
             ProjectNumberInput(),
             ProjectDetailDataSchema(),
             new ToolPresentation("walter-project", "Project details")),
+        new(
+            GetProjectCosts,
+            "Returns spending on one of the signed-in user's projects over the last 12 months, by accounting date: " +
+            "the total, totals by month and by expenditure category, and the 25 most recent individual charges with " +
+            "date, task, category, type, description, and amount in US dollars (including indirect costs). Salary and " +
+            "benefit charges count toward the totals but are never listed individually. Fails for projects the user is " +
+            "not PI or PM on.",
+            CaesAiToolExecution.Server,
+            CaesAiToolRisk.Read,
+            false,
+            ProjectNumberInput(),
+            ProjectCostsDataSchema(),
+            new ToolPresentation("walter-costs", "Recent spending")),
     ];
+
+    private static JsonObject ProjectCostsDataSchema() => CaesAiJsonSchema.Object(new JsonObject
+    {
+        ["projectNumber"] = CaesAiJsonSchema.String(),
+        ["nickname"] = NullableString(),
+        ["fromDate"] = CaesAiJsonSchema.String(),
+        ["toDate"] = CaesAiJsonSchema.String(),
+        ["transactionCount"] = CaesAiJsonSchema.Integer(),
+        ["totalAmount"] = Number(),
+        ["byMonth"] = Array(CaesAiJsonSchema.Object(new JsonObject
+        {
+            ["month"] = CaesAiJsonSchema.String(),
+            ["amount"] = Number(),
+        }, "month", "amount")),
+        ["byCategory"] = Array(CaesAiJsonSchema.Object(new JsonObject
+        {
+            ["category"] = CaesAiJsonSchema.String(),
+            ["amount"] = Number(),
+        }, "category", "amount")),
+        ["recentItems"] = Array(CaesAiJsonSchema.Object(new JsonObject
+        {
+            ["date"] = CaesAiJsonSchema.String(),
+            ["taskNumber"] = CaesAiJsonSchema.String(),
+            ["category"] = CaesAiJsonSchema.String(),
+            ["expenditureType"] = CaesAiJsonSchema.String(),
+            ["description"] = NullableString(),
+            ["amount"] = Number(),
+        }, "date", "taskNumber", "category", "expenditureType", "description", "amount")),
+        ["personnelItemsNotListed"] = CaesAiJsonSchema.Integer(),
+    }, "projectNumber", "nickname", "fromDate", "toDate", "transactionCount", "totalAmount",
+       "byMonth", "byCategory", "recentItems", "personnelItemsNotListed");
 
     private static JsonObject ProjectNumberInput() => CaesAiJsonSchema.Object(new JsonObject
     {

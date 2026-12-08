@@ -21,6 +21,13 @@ public sealed class PortfolioToolDispatcher(
     ProjectNicknameService? nicknames = null) : ICaesAiToolDispatcher
 {
     private const string ActiveStatus = "ACTIVE";
+    private const int CostHistoryMonths = 12;
+    private const int RecentItemLimit = 25;
+    private const int CommentLimit = 100;
+
+    // Individual salary and benefit lines reveal a person's pay, so they count toward totals but are never listed.
+    private static readonly HashSet<string> PersonnelCategories =
+        new(["01 - Salaries and Wages", "02 - Fringe Benefits"], StringComparer.OrdinalIgnoreCase);
 
     public async Task<ToolExecutionResponse> ExecuteAsync(
         ToolExecutionRequest request,
@@ -42,6 +49,7 @@ public sealed class PortfolioToolDispatcher(
             {
                 PortfolioToolManifest.GetMyPortfolio => await GetMyPortfolioAsync(user, cancellationToken),
                 PortfolioToolManifest.GetProjectDetail => await GetProjectDetailAsync(user, request.Arguments, cancellationToken),
+                PortfolioToolManifest.GetProjectCosts => await GetProjectCostsAsync(user, request.Arguments, cancellationToken),
                 _ => ToolExecutionResponse.Failure("unknown_tool", "The requested tool is not available."),
             };
         }
@@ -148,6 +156,57 @@ public sealed class PortfolioToolDispatcher(
             tasks));
     }
 
+    private async Task<ToolExecutionResponse> GetProjectCostsAsync(
+        User user, JsonElement arguments, CancellationToken cancellationToken)
+    {
+        var rolesByProject = await GetRolesByProjectAsync(user, cancellationToken);
+        if (FindOwnProject(arguments, rolesByProject) is not { } projectNumber)
+        {
+            return NotOwnProject();
+        }
+
+        var today = DateTime.Today;
+        var from = new DateTime(today.Year, today.Month, 1).AddMonths(1 - CostHistoryMonths);
+        var rows = (await datamart.GetProjectCostsAsync(projectNumber, user.Kerberos, emulatingUser: null, cancellationToken))
+            .Where(r => r.AccountingDate >= from)
+            .ToList();
+
+        if (nicknames is not null)
+        {
+            await nicknames.ApplyAsync(rows, cancellationToken);
+        }
+
+        var nonPersonnel = rows.Where(r => !PersonnelCategories.Contains(r.ExpenditureCategory)).ToList();
+        return ToolExecutionResponse.Success(new ProjectCosts(
+            projectNumber,
+            rows.FirstOrDefault()?.ProjectNickname,
+            FormatDate(from)!,
+            FormatDate(today)!,
+            rows.Count,
+            rows.Sum(r => r.BurdenedCost),
+            rows.GroupBy(r => r.AccountingDate.ToString("yyyy-MM"))
+                .Select(g => new MonthAmount(g.Key, g.Sum(r => r.BurdenedCost)))
+                .OrderBy(m => m.Month, StringComparer.Ordinal)
+                .ToList(),
+            rows.GroupBy(r => StripCode(r.ExpenditureCategory))
+                .Select(g => new CategoryAmount(g.Key, g.Sum(r => r.BurdenedCost)))
+                .OrderByDescending(c => c.Amount)
+                .ToList(),
+            nonPersonnel
+                .OrderByDescending(r => r.ExpenditureItemDate)
+                .ThenByDescending(r => r.TransactionNumber)
+                .Take(RecentItemLimit)
+                .Select(r => new CostItem(
+                    FormatDate(r.ExpenditureItemDate)!,
+                    r.TaskNumber,
+                    StripCode(r.ExpenditureCategory),
+                    StripCode(r.ExpenditureType),
+                    Truncate(r.Comment),
+                    r.BurdenedCost))
+                .ToList(),
+            rows.Count - nonPersonnel.Count));
+    }
+
     /// <summary>
     /// Project numbers where the user is PI or PM, with their roles. Tool arguments are matched against
     /// this set so the model cannot reach a project the user does not own.
@@ -196,18 +255,23 @@ public sealed class PortfolioToolDispatcher(
     }
 
     private static List<CategoryTotals> ByCategory(IEnumerable<FacultyPortfolioRecord> rows) =>
-        rows.GroupBy(r => CategoryName(r.ExpenditureCategoryName))
+        rows.GroupBy(r => StripCode(r.ExpenditureCategoryName))
             .Select(g => new CategoryTotals(g.Key, Totals(g)))
             .OrderBy(c => c.Category, StringComparer.Ordinal)
             .ToList();
 
-    /// <summary>Drops the "01 - " code prefix PPM puts on expenditure category names.</summary>
-    private static string CategoryName(string? category)
+    /// <summary>Drops the "01 - " code prefix PPM puts on expenditure category and type names.</summary>
+    private static string StripCode(string? value)
     {
-        if (string.IsNullOrWhiteSpace(category)) return "Uncategorized";
-        var separator = category.IndexOf(" - ", StringComparison.Ordinal);
-        return separator < 0 ? category.Trim() : category[(separator + 3)..].Trim();
+        if (string.IsNullOrWhiteSpace(value)) return "Uncategorized";
+        var separator = value.IndexOf(" - ", StringComparison.Ordinal);
+        return separator < 0 ? value.Trim() : value[(separator + 3)..].Trim();
     }
+
+    private static string? Truncate(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null
+        : value.Length <= CommentLimit ? value.Trim()
+        : value[..CommentLimit].Trim() + "...";
 
     private static PortfolioProject ToProject(IReadOnlyList<FacultyPortfolioRecord> rows, string[] roles)
     {
@@ -278,4 +342,28 @@ public sealed class PortfolioToolDispatcher(
         PortfolioTotals Totals,
         IReadOnlyList<CategoryTotals> Categories,
         IReadOnlyList<ProjectTask> Tasks);
+
+    public sealed record MonthAmount(string Month, decimal Amount);
+
+    public sealed record CategoryAmount(string Category, decimal Amount);
+
+    public sealed record CostItem(
+        string Date,
+        string TaskNumber,
+        string Category,
+        string ExpenditureType,
+        string? Description,
+        decimal Amount);
+
+    public sealed record ProjectCosts(
+        string ProjectNumber,
+        string? Nickname,
+        string FromDate,
+        string ToDate,
+        int TransactionCount,
+        decimal TotalAmount,
+        IReadOnlyList<MonthAmount> ByMonth,
+        IReadOnlyList<CategoryAmount> ByCategory,
+        IReadOnlyList<CostItem> RecentItems,
+        int PersonnelItemsNotListed);
 }

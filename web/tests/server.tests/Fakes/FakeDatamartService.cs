@@ -11,6 +11,7 @@ public sealed class FakeDatamartService : IDatamartService
     public int? LastPeopleLimit { get; private set; }
     private readonly ProjectProjectionResult? _projection;
     private readonly IReadOnlyList<FacultyPortfolioRecord>? _portfolio;
+    private readonly IReadOnlyList<ProjectCostRecord>? _costs;
     private readonly IReadOnlyList<DepartmentBalanceRow> _summaryRows;
     private readonly IReadOnlyList<DepartmentBalanceOption> _options;
     private readonly IReadOnlyList<PositionBudgetRecord> _staffingRows;
@@ -31,8 +32,10 @@ public sealed class FakeDatamartService : IDatamartService
         bool allowReports = false,
         IReadOnlyList<SearchablePersonRecord>? searchPeople = null,
         IReadOnlyList<PositionBudgetRecord>? staffingRows = null,
-        IReadOnlyList<DepartmentBalanceOption>? departments = null)
+        IReadOnlyList<DepartmentBalanceOption>? departments = null,
+        IReadOnlyList<ProjectCostRecord>? costs = null)
     {
+        _costs = costs;
         _staffingRows = staffingRows ?? [];
         _departments = departments ?? [];
         _allowReports = allowReports;
@@ -175,6 +178,11 @@ public sealed class FakeDatamartService : IDatamartService
         CancellationToken ct = default)
     {
         ReportCalls++;
+        if (_costs is not null)
+        {
+            return Task.FromResult<IReadOnlyList<ProjectCostRecord>>(
+                _costs.Where(c => string.Equals(c.ProjectNumber, projectNumber, StringComparison.OrdinalIgnoreCase)).ToList());
+        }
         if (_allowReports) return Task.FromResult<IReadOnlyList<ProjectCostRecord>>([]);
         throw new InvalidOperationException("Datamart should not be called for unauthorized users.");
     }

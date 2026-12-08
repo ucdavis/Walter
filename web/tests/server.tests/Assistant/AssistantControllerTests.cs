@@ -49,7 +49,7 @@ public sealed class AssistantControllerTests
         result.Should().BeOfType<OkObjectResult>();
         sessions.Definition!.UserReference.Should().Be(UserId.ToString());
         sessions.Definition.Tools.Select(t => t.Name).Should().Equal(
-            PortfolioToolManifest.GetMyPortfolio, PortfolioToolManifest.GetProjectDetail);
+            PortfolioToolManifest.GetMyPortfolio, PortfolioToolManifest.GetProjectDetail, PortfolioToolManifest.GetProjectCosts);
     }
 
     [Fact]
