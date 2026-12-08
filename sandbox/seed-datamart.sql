@@ -70,6 +70,12 @@ VALUES (p.Number, p.Name, @projectStart, p.EndDate,
     p.ProjectType, p.ProjectType, IIF(p.ProjectType = 'Sponsored', 1, 0), @now, 'sandbox',
     'DEMO', 'DEMO-DEPT', p.Number, p.PmEmail, p.PmName);
 
+-- Project search lists only projects with ACTIVE portfolio rows.
+INSERT dbo.FacultyDeptPortfolio (ProjectNumber, ProjectName, ProjectType, ProjectStatus)
+SELECT p.Number, p.Name, p.ProjectType, 'ACTIVE'
+FROM @projects p
+WHERE NOT EXISTS (SELECT 1 FROM dbo.FacultyDeptPortfolio t WHERE t.ProjectNumber = p.Number);
+
 MERGE dbo.PpmPersonRoles AS t
 USING (
     SELECT p.Number, person.EmployeeId, person.Email, person.FullName, r.RoleName

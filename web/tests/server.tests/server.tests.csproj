@@ -29,6 +29,8 @@
 
   <ItemGroup>
     <None Include="../../../datamart/StoredProcedures/usp_GetProjectionSeed.sql" Link="Sql/usp_GetProjectionSeed.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../datamart/Tables/PpmProjects.sql" Link="Sql/PpmProjects.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../datamart/Tables/FacultyDeptPortfolio.sql" Link="Sql/FacultyDeptPortfolio.sql" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 

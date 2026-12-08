@@ -169,7 +169,10 @@ public sealed class DatamartService : IDatamartService, IPpmPortfolioReader, IAc
             );
     }
 
-    /// <summary>Searches the imported PPM snapshot with the existing AE percent/underscore wildcard semantics.</summary>
+    /// <summary>
+    /// Searches the imported PPM snapshot with the existing AE percent/underscore wildcard semantics,
+    /// limited to projects with ACTIVE portfolio rows, the only ones the project page can show.
+    /// </summary>
     public Task<IReadOnlyList<ProjectSearchRecord>> SearchProjectsAsync(
         string fuzzyQuery, string exactProjectNumber, CancellationToken ct = default)
     {
@@ -177,13 +180,16 @@ public sealed class DatamartService : IDatamartService, IPpmPortfolioReader, IAc
         var pattern = "%" + fuzzyQuery.Replace("[", "[[]", StringComparison.Ordinal) + "%";
         // Bound wildcard searches before transfer; retain an exact match before filling the candidate pool.
         return ExecuteQueryAsync<ProjectSearchRecord>("""
-            SELECT TOP (20) ProjectNumber, Name AS ProjectName
-            FROM dbo.PpmProjects
-            WHERE Name COLLATE Latin1_General_100_CI_AS LIKE @Pattern
-               OR ProjectNumber COLLATE Latin1_General_100_CI_AS LIKE @Pattern
-               OR ProjectNumber COLLATE Latin1_General_100_CI_AS = @ExactProjectNumber
-            ORDER BY CASE WHEN ProjectNumber COLLATE Latin1_General_100_CI_AS = @ExactProjectNumber THEN 0 ELSE 1 END,
-                     Name COLLATE Latin1_General_100_CI_AS, ProjectNumber
+            SELECT TOP (20) p.ProjectNumber, p.Name AS ProjectName
+            FROM dbo.PpmProjects p
+            WHERE (p.Name COLLATE Latin1_General_100_CI_AS LIKE @Pattern
+                OR p.ProjectNumber COLLATE Latin1_General_100_CI_AS LIKE @Pattern
+                OR p.ProjectNumber COLLATE Latin1_General_100_CI_AS = @ExactProjectNumber)
+              AND EXISTS (
+                SELECT 1 FROM dbo.FacultyDeptPortfolio f
+                WHERE f.ProjectNumber = p.ProjectNumber AND f.ProjectStatus = 'ACTIVE')
+            ORDER BY CASE WHEN p.ProjectNumber COLLATE Latin1_General_100_CI_AS = @ExactProjectNumber THEN 0 ELSE 1 END,
+                     p.Name COLLATE Latin1_General_100_CI_AS, p.ProjectNumber
             """, new { Pattern = pattern, ExactProjectNumber = exactProjectNumber }, ct: ct);
     }
 
