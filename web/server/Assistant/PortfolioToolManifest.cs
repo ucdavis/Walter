@@ -24,7 +24,8 @@ public static class PortfolioToolManifest
             new ToolPresentation("walter-portfolio", "Your projects")),
         new(
             GetProjectDetail,
-            "Returns one of the signed-in user's active projects in detail: award, sponsor, PI and PM names, dates, " +
+            "Returns one of the signed-in user's active projects in detail: award, sponsor, PI and PM names, " +
+            "financial department code, dates, " +
             "and budget, expenses, commitments, and balance in US dollars for the whole project, for each expenditure " +
             "category, and for each task with its own category breakdown. Use get_my_portfolio first to find project numbers. " +
             "Fails for projects the user is not PI or PM on.",
@@ -73,9 +74,10 @@ public static class PortfolioToolManifest
             ["taskNumber"] = CaesAiJsonSchema.String(),
             ["category"] = CaesAiJsonSchema.String(),
             ["expenditureType"] = CaesAiJsonSchema.String(),
+            ["expenditureTypeCode"] = NullableString(),
             ["description"] = NullableString(),
             ["amount"] = Number(),
-        }, "date", "taskNumber", "category", "expenditureType", "description", "amount")),
+        }, "date", "taskNumber", "category", "expenditureType", "expenditureTypeCode", "description", "amount")),
         ["personnelItemsNotListed"] = CaesAiJsonSchema.Integer(),
     }, "projectNumber", "nickname", "fromDate", "toDate", "transactionCount", "totalAmount",
        "byMonth", "byCategory", "recentItems", "personnelItemsNotListed");
@@ -105,6 +107,7 @@ public static class PortfolioToolManifest
         ["awardName"] = NullableString(),
         ["principalInvestigator"] = NullableString(),
         ["projectManager"] = NullableString(),
+        ["financialDepartmentCode"] = NullableString(),
         ["projectStartDate"] = NullableString(),
         ["projectEndDate"] = NullableString(),
         ["awardEndDate"] = NullableString(),
@@ -120,7 +123,7 @@ public static class PortfolioToolManifest
             ["categories"] = CategoryTotals(),
         }, "taskNumber", "name", "nickname", "status", "totals", "categories")),
     }, "projectNumber", "name", "nickname", "roles", "projectType", "sponsor", "awardNumber", "awardName",
-       "principalInvestigator", "projectManager", "projectStartDate", "projectEndDate", "awardEndDate",
+       "principalInvestigator", "projectManager", "financialDepartmentCode", "projectStartDate", "projectEndDate", "awardEndDate",
        "totals", "categories", "tasks");
 
     private static JsonObject NullableString() => new() { ["type"] = CaesAiJsonSchema.NullableTypes("string") };

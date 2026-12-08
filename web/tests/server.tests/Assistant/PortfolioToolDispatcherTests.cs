@@ -150,6 +150,7 @@ public sealed class PortfolioToolDispatcherTests
         var data = DataOf(response);
         data["projectNumber"]!.GetValue<string>().Should().Be("P-PI");
         data["roles"]!.AsArray().Select(r => r!.GetValue<string>()).Should().Equal("PI");
+        data["financialDepartmentCode"]!.GetValue<string>().Should().Be("ORG001");
         data["totals"]!["balance"]!.GetValue<decimal>().Should().Be(110);
         data["categories"]!.AsArray().Select(c => c!["category"]!.GetValue<string>())
             .Should().Equal("Salaries and Wages", "Supplies", "Travel");
@@ -206,6 +207,8 @@ public sealed class PortfolioToolDispatcherTests
         data["recentItems"]!.AsArray().Select(i => i!["category"]!.GetValue<string>())
             .Should().Equal("Supplies", "Travel");
         data["recentItems"]![0]!["description"]!.GetValue<string>().Should().Be("Microscope slides");
+        data["recentItems"]![0]!["expenditureType"]!.GetValue<string>().Should().Be("Item");
+        data["recentItems"]![0]!["expenditureTypeCode"]!.GetValue<string>().Should().Be("DEMO");
         data["personnelItemsNotListed"]!.GetValue<int>().Should().Be(2);
     }
 
@@ -325,6 +328,7 @@ public sealed class PortfolioToolDispatcherTests
             TaskNum = task,
             TaskName = $"Task {task}",
             ExpenditureCategoryName = category,
+            ProjectOwningOrgCode = "ORG001",
             ProjectName = $"{number} Study",
             ProjectStatus = status,
             ProjectEndDate = end,

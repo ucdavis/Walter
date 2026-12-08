@@ -148,6 +148,7 @@ public sealed class PortfolioToolDispatcher(
             first.AwardName,
             first.Pi,
             first.Pm,
+            first.ProjectOwningOrgCode,
             FormatDate(rows.Min(r => r.ProjectStartDate)),
             FormatDate(rows.Max(r => r.ProjectEndDate)),
             FormatDate(rows.Max(r => r.AwardEndDate)),
@@ -201,6 +202,7 @@ public sealed class PortfolioToolDispatcher(
                     r.TaskNumber,
                     StripCode(r.ExpenditureCategory),
                     StripCode(r.ExpenditureType),
+                    CodeOf(r.ExpenditureType),
                     Truncate(r.Comment),
                     r.BurdenedCost))
                 .ToList(),
@@ -266,6 +268,12 @@ public sealed class PortfolioToolDispatcher(
         if (string.IsNullOrWhiteSpace(value)) return "Uncategorized";
         var separator = value.IndexOf(" - ", StringComparison.Ordinal);
         return separator < 0 ? value.Trim() : value[(separator + 3)..].Trim();
+    }
+
+    private static string? CodeOf(string? value)
+    {
+        var separator = value?.IndexOf(" - ", StringComparison.Ordinal) ?? -1;
+        return separator > 0 ? value![..separator].Trim() : null;
     }
 
     private static string? Truncate(string? value) =>
@@ -336,6 +344,7 @@ public sealed class PortfolioToolDispatcher(
         string? AwardName,
         string? PrincipalInvestigator,
         string? ProjectManager,
+        string? FinancialDepartmentCode,
         string? ProjectStartDate,
         string? ProjectEndDate,
         string? AwardEndDate,
@@ -352,6 +361,7 @@ public sealed class PortfolioToolDispatcher(
         string TaskNumber,
         string Category,
         string ExpenditureType,
+        string? ExpenditureTypeCode,
         string? Description,
         decimal Amount);
 
