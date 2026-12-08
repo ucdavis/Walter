@@ -151,6 +151,7 @@ public sealed class PortfolioToolDispatcherTests
         data["projectNumber"]!.GetValue<string>().Should().Be("P-PI");
         data["roles"]!.AsArray().Select(r => r!.GetValue<string>()).Should().Equal("PI");
         data["financialDepartmentCode"]!.GetValue<string>().Should().Be("ORG001");
+        data["award"].Should().BeNull();
         data["totals"]!["balance"]!.GetValue<decimal>().Should().Be(110);
         data["categories"]!.AsArray().Select(c => c!["category"]!.GetValue<string>())
             .Should().Equal("Salaries and Wages", "Supplies", "Travel");
@@ -160,6 +161,33 @@ public sealed class PortfolioToolDispatcherTests
         tasks[0]!["totals"]!["budget"]!.GetValue<decimal>().Should().Be(120);
         tasks[0]!["categories"]!.AsArray().Select(c => c!["category"]!.GetValue<string>())
             .Should().Equal("Supplies", "Travel");
+    }
+
+    [Fact]
+    public async Task Project_detail_includes_award_terms_for_sponsored_projects()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var row = Record("P-PI", "ACTIVE", budget: 100, expenses: 0, commitments: 0, end: new DateTime(2027, 6, 30));
+        row.AwardNumber = "AWD-1";
+        row.PrimarySponsorName = "National Science Foundation";
+        row.ProjectBurdenCostRate = "0.575";
+        row.ProjectBurdenScheduleBase = "MTDC - Modified Total Direct Costs";
+        row.CostShareRequiredBySponsor = "No";
+        row.AwardEndDate = new DateTime(2027, 6, 30);
+        var datamart = new FakeDatamartService(portfolio: [row]);
+
+        var response = await CreateDispatcher(ctx, datamart)
+            .ExecuteAsync(Request(ProjectArgument("P-PI"), PortfolioToolManifest.GetProjectDetail), user.Id.ToString(), default);
+
+        var award = DataOf(response)["award"]!;
+        award["number"]!.GetValue<string>().Should().Be("AWD-1");
+        award["sponsor"]!.GetValue<string>().Should().Be("National Science Foundation");
+        award["indirectRate"]!.GetValue<string>().Should().Be("57.5%");
+        award["burdenStructure"]!.GetValue<string>().Should().Be("MTDC");
+        award["costShareRequired"]!.GetValue<string>().Should().Be("No");
+        award["endDate"]!.GetValue<string>().Should().Be("2027-06-30");
+        award["flowThroughFunds"].Should().BeNull();
     }
 
     [Theory]

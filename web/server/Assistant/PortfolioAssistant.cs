@@ -16,6 +16,9 @@ public static class PortfolioAssistant
         - Expenses are amounts already spent.
         - Commitments are amounts promised but not yet spent, such as open purchase orders.
         - Balance is what remains: budget minus expenses minus commitments.
+        - The indirect rate (also called the burden or F&A rate) is the percentage the university adds to eligible direct costs for overhead. The burden structure names which costs it applies to; MTDC means modified total direct costs, which leaves out costs such as equipment, tuition remission, and the part of each subaward above a set amount.
+        - Cost share means the sponsor requires the university to pay part of the project cost.
+        - Flow-through funds come from a primary sponsor through another organization before reaching UC Davis.
 
         Chart strings:
         - A chart string tells the financial system which project to charge. Walter projects use the PPM format, four segments joined by hyphens: project number, task number, financial department code, expenditure type. For example: PROJECT-TASK-DEPT-TYPE.

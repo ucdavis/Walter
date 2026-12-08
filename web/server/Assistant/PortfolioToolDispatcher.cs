@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -146,15 +147,12 @@ public sealed class PortfolioToolDispatcher(
             first.ProjectNickname,
             rolesByProject[projectNumber],
             first.ProjectType,
-            first.PrimarySponsorName,
-            first.AwardNumber,
-            first.AwardName,
             first.Pi,
             first.Pm,
             first.ProjectOwningOrgCode,
             FormatDate(rows.Min(r => r.ProjectStartDate)),
             FormatDate(rows.Max(r => r.ProjectEndDate)),
-            FormatDate(rows.Max(r => r.AwardEndDate)),
+            ToAward(rows),
             Totals(rows),
             ByCategory(rows),
             tasks));
@@ -265,6 +263,51 @@ public sealed class PortfolioToolDispatcher(
             categories,
             projection.Categories.Select(c => c.UnsplitPeople).DefaultIfEmpty(0).Max()));
     }
+
+    /// <summary>The award terms shown in the project page's additional information; null for internal projects.</summary>
+    private static AwardInfo? ToAward(IReadOnlyList<FacultyPortfolioRecord> rows)
+    {
+        var first = rows[0];
+        if (string.IsNullOrWhiteSpace(first.AwardNumber))
+        {
+            return null;
+        }
+
+        return new AwardInfo(
+            first.AwardNumber,
+            first.AwardName,
+            first.AwardStatus,
+            first.AwardType,
+            first.AwardPi,
+            FormatDate(rows.Min(r => r.AwardStartDate)),
+            FormatDate(rows.Max(r => r.AwardEndDate)),
+            FormatDate(rows.Max(r => r.AwardCloseDate)),
+            first.PostReportingPeriod,
+            first.PrimarySponsorName,
+            first.SponsorAwardNumber,
+            FormatRate(first.ProjectBurdenCostRate),
+            first.ProjectBurdenScheduleBase?.Split('-')[0].Trim() is { Length: > 0 } structure ? structure : null,
+            first.BillingCycle,
+            first.CostShareRequiredBySponsor,
+            first.GrantAdministrator,
+            first.ContractAdministrator,
+            string.IsNullOrWhiteSpace(first.FlowThroughFundsPrimarySponsor)
+                ? null
+                : new FlowThroughFunds(
+                    first.FlowThroughFundsPrimarySponsor,
+                    first.FlowThroughFundsReferenceAwardName,
+                    FormatDate(first.FlowThroughFundsStartDate),
+                    FormatDate(first.FlowThroughFundsEndDate),
+                    decimal.TryParse(first.FlowThroughFundsAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)
+                        ? amount
+                        : null));
+    }
+
+    /// <summary>The burden rate arrives as a fraction string such as "0.575"; the page shows it as 57.5%.</summary>
+    private static string? FormatRate(string? rate) =>
+        decimal.TryParse(rate, NumberStyles.Number, CultureInfo.InvariantCulture, out var value)
+            ? Math.Round(value * 100, 4).ToString("0.####", CultureInfo.InvariantCulture) + "%"
+            : null;
 
     /// <summary>
     /// Project numbers where the user is PI or PM, with their roles. Tool arguments are matched against
@@ -396,18 +439,42 @@ public sealed class PortfolioToolDispatcher(
         string? Nickname,
         string[] Roles,
         string? ProjectType,
-        string? Sponsor,
-        string? AwardNumber,
-        string? AwardName,
         string? PrincipalInvestigator,
         string? ProjectManager,
         string? FinancialDepartmentCode,
         string? ProjectStartDate,
         string? ProjectEndDate,
-        string? AwardEndDate,
+        AwardInfo? Award,
         PortfolioTotals Totals,
         IReadOnlyList<CategoryTotals> Categories,
         IReadOnlyList<ProjectTask> Tasks);
+
+    public sealed record FlowThroughFunds(
+        string PrimarySponsor,
+        string? ReferenceAwardName,
+        string? StartDate,
+        string? EndDate,
+        decimal? Amount);
+
+    public sealed record AwardInfo(
+        string Number,
+        string? Name,
+        string? Status,
+        string? Type,
+        string? AwardPi,
+        string? StartDate,
+        string? EndDate,
+        string? CloseDate,
+        string? PostReportingPeriod,
+        string? Sponsor,
+        string? SponsorAwardNumber,
+        string? IndirectRate,
+        string? BurdenStructure,
+        string? BillingCycle,
+        string? CostShareRequired,
+        string? GrantAdministrator,
+        string? ContractAdministrator,
+        FlowThroughFunds? FlowThroughFunds);
 
     public sealed record MonthAmount(string Month, decimal Amount);
 

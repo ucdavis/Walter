@@ -25,8 +25,9 @@ public static class PortfolioToolManifest
             new ToolPresentation("walter-portfolio", "Your projects")),
         new(
             GetProjectDetail,
-            "Returns one of the signed-in user's active projects in detail: award, sponsor, PI and PM names, " +
-            "financial department code, dates, " +
+            "Returns one of the signed-in user's active projects in detail: PI and PM names, financial department code, " +
+            "dates, award terms for sponsored projects (sponsor, award dates, indirect rate, burden structure, billing " +
+            "cycle, cost share, grant and contract administrators, flow-through funds), " +
             "and budget, expenses, commitments, and balance in US dollars for the whole project, for each expenditure " +
             "category, and for each task with its own category breakdown. Use get_my_portfolio first to find project numbers. " +
             "Fails for projects the user is not PI or PM on.",
@@ -143,15 +144,12 @@ public static class PortfolioToolManifest
         ["nickname"] = NullableString(),
         ["roles"] = Array(CaesAiJsonSchema.String("PI", "PM")),
         ["projectType"] = NullableString(),
-        ["sponsor"] = NullableString(),
-        ["awardNumber"] = NullableString(),
-        ["awardName"] = NullableString(),
         ["principalInvestigator"] = NullableString(),
         ["projectManager"] = NullableString(),
         ["financialDepartmentCode"] = NullableString(),
         ["projectStartDate"] = NullableString(),
         ["projectEndDate"] = NullableString(),
-        ["awardEndDate"] = NullableString(),
+        ["award"] = Nullable(AwardSchema()),
         ["totals"] = Totals(),
         ["categories"] = CategoryTotals(),
         ["tasks"] = Array(CaesAiJsonSchema.Object(new JsonObject
@@ -163,9 +161,46 @@ public static class PortfolioToolManifest
             ["totals"] = Totals(),
             ["categories"] = CategoryTotals(),
         }, "taskNumber", "name", "nickname", "status", "totals", "categories")),
-    }, "projectNumber", "name", "nickname", "roles", "projectType", "sponsor", "awardNumber", "awardName",
-       "principalInvestigator", "projectManager", "financialDepartmentCode", "projectStartDate", "projectEndDate", "awardEndDate",
-       "totals", "categories", "tasks");
+    }, "projectNumber", "name", "nickname", "roles", "projectType", "principalInvestigator", "projectManager",
+       "financialDepartmentCode", "projectStartDate", "projectEndDate", "award", "totals", "categories", "tasks");
+
+    /// <summary>Allows null alongside an object schema, for sections that do not apply to every project.</summary>
+    private static JsonObject Nullable(JsonObject schema)
+    {
+        schema["type"] = CaesAiJsonSchema.NullableTypes("object");
+        return schema;
+    }
+
+    private static JsonObject AwardSchema() => CaesAiJsonSchema.Object(new JsonObject
+    {
+        ["number"] = CaesAiJsonSchema.String(),
+        ["name"] = NullableString(),
+        ["status"] = NullableString(),
+        ["type"] = NullableString(),
+        ["awardPi"] = NullableString(),
+        ["startDate"] = NullableString(),
+        ["endDate"] = NullableString(),
+        ["closeDate"] = NullableString(),
+        ["postReportingPeriod"] = NullableString(),
+        ["sponsor"] = NullableString(),
+        ["sponsorAwardNumber"] = NullableString(),
+        ["indirectRate"] = NullableString(),
+        ["burdenStructure"] = NullableString(),
+        ["billingCycle"] = NullableString(),
+        ["costShareRequired"] = NullableString(),
+        ["grantAdministrator"] = NullableString(),
+        ["contractAdministrator"] = NullableString(),
+        ["flowThroughFunds"] = Nullable(CaesAiJsonSchema.Object(new JsonObject
+        {
+            ["primarySponsor"] = CaesAiJsonSchema.String(),
+            ["referenceAwardName"] = NullableString(),
+            ["startDate"] = NullableString(),
+            ["endDate"] = NullableString(),
+            ["amount"] = NullableNumber(),
+        }, "primarySponsor", "referenceAwardName", "startDate", "endDate", "amount")),
+    }, "number", "name", "status", "type", "awardPi", "startDate", "endDate", "closeDate", "postReportingPeriod",
+       "sponsor", "sponsorAwardNumber", "indirectRate", "burdenStructure", "billingCycle", "costShareRequired",
+       "grantAdministrator", "contractAdministrator", "flowThroughFunds");
 
     private static JsonObject NullableString() => new() { ["type"] = CaesAiJsonSchema.NullableTypes("string") };
 
