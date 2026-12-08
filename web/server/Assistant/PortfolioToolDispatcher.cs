@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using server.core.Domain;
 using server.core.Models;
@@ -16,7 +17,8 @@ public sealed class PortfolioToolDispatcher(
     IAuthorizationService authorization,
     PpmPortfolioService portfolio,
     IDatamartService datamart,
-    ILogger<PortfolioToolDispatcher> logger) : ICaesAiToolDispatcher
+    ILogger<PortfolioToolDispatcher> logger,
+    ProjectNicknameService? nicknames = null) : ICaesAiToolDispatcher
 {
     private const string ActiveStatus = "ACTIVE";
 
@@ -39,6 +41,7 @@ public sealed class PortfolioToolDispatcher(
             return request.ToolName switch
             {
                 PortfolioToolManifest.GetMyPortfolio => await GetMyPortfolioAsync(user, cancellationToken),
+                PortfolioToolManifest.GetProjectDetail => await GetProjectDetailAsync(user, request.Arguments, cancellationToken),
                 _ => ToolExecutionResponse.Failure("unknown_tool", "The requested tool is not available."),
             };
         }
@@ -70,18 +73,7 @@ public sealed class PortfolioToolDispatcher(
 
     private async Task<ToolExecutionResponse> GetMyPortfolioAsync(User user, CancellationToken cancellationToken)
     {
-        var piTask = portfolio.GetEmployeeProjectsAsync(user.EmployeeId, PpmRole.PrincipalInvestigator, cancellationToken);
-        var pmTask = portfolio.GetEmployeeProjectsAsync(user.EmployeeId, PpmRole.ProjectManager, cancellationToken);
-        await Task.WhenAll(piTask, pmTask);
-
-        var rolesByProject = (await piTask).Select(p => (p.ProjectNumber, Role: "PI"))
-            .Concat((await pmTask).Select(p => (p.ProjectNumber, Role: "PM")))
-            .GroupBy(p => p.ProjectNumber, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                g => g.Key,
-                g => g.Select(p => p.Role).Distinct().Order().ToArray(),
-                StringComparer.OrdinalIgnoreCase);
-
+        var rolesByProject = await GetRolesByProjectAsync(user, cancellationToken);
         var records = rolesByProject.Count == 0
             ? []
             : await datamart.GetFacultyPortfolioAsync(rolesByProject.Keys, user.Kerberos, emulatingUser: null, cancellationToken);
@@ -102,6 +94,121 @@ public sealed class PortfolioToolDispatcher(
         });
     }
 
+    private async Task<ToolExecutionResponse> GetProjectDetailAsync(
+        User user, JsonElement arguments, CancellationToken cancellationToken)
+    {
+        var rolesByProject = await GetRolesByProjectAsync(user, cancellationToken);
+        if (FindOwnProject(arguments, rolesByProject) is not { } projectNumber)
+        {
+            return NotOwnProject();
+        }
+
+        var rows = (await datamart.GetFacultyPortfolioAsync([projectNumber], user.Kerberos, emulatingUser: null, cancellationToken))
+            .Where(r => r.ProjectStatus == ActiveStatus)
+            .ToList();
+        if (rows.Count == 0)
+        {
+            return NotOwnProject();
+        }
+
+        if (nicknames is not null)
+        {
+            await nicknames.ApplyAsync(rows, cancellationToken);
+        }
+
+        var first = rows[0];
+        var tasks = rows
+            .GroupBy(r => r.TaskNum ?? "", StringComparer.OrdinalIgnoreCase)
+            .Select(g => new ProjectTask(
+                g.Key,
+                g.First().TaskName,
+                g.First().TaskNickname,
+                g.First().TaskStatus,
+                Totals(g),
+                ByCategory(g)))
+            .OrderBy(t => t.TaskNumber, StringComparer.Ordinal)
+            .ToList();
+
+        return ToolExecutionResponse.Success(new ProjectDetail(
+            first.ProjectNumber,
+            first.DisplayName,
+            first.ProjectNickname,
+            rolesByProject[projectNumber],
+            first.ProjectType,
+            first.PrimarySponsorName,
+            first.AwardNumber,
+            first.AwardName,
+            first.Pi,
+            first.Pm,
+            FormatDate(rows.Min(r => r.ProjectStartDate)),
+            FormatDate(rows.Max(r => r.ProjectEndDate)),
+            FormatDate(rows.Max(r => r.AwardEndDate)),
+            Totals(rows),
+            ByCategory(rows),
+            tasks));
+    }
+
+    /// <summary>
+    /// Project numbers where the user is PI or PM, with their roles. Tool arguments are matched against
+    /// this set so the model cannot reach a project the user does not own.
+    /// </summary>
+    private async Task<Dictionary<string, string[]>> GetRolesByProjectAsync(User user, CancellationToken cancellationToken)
+    {
+        var piTask = portfolio.GetEmployeeProjectsAsync(user.EmployeeId, PpmRole.PrincipalInvestigator, cancellationToken);
+        var pmTask = portfolio.GetEmployeeProjectsAsync(user.EmployeeId, PpmRole.ProjectManager, cancellationToken);
+        await Task.WhenAll(piTask, pmTask);
+
+        return (await piTask).Select(p => (p.ProjectNumber, Role: "PI"))
+            .Concat((await pmTask).Select(p => (p.ProjectNumber, Role: "PM")))
+            .GroupBy(p => p.ProjectNumber, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(p => p.Role).Distinct().Order().ToArray(),
+                StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string? FindOwnProject(JsonElement arguments, Dictionary<string, string[]> rolesByProject)
+    {
+        var requested = arguments.ValueKind == JsonValueKind.Object
+            && arguments.TryGetProperty("projectNumber", out var value)
+            && value.ValueKind == JsonValueKind.String
+                ? value.GetString()?.Trim()
+                : null;
+
+        return string.IsNullOrEmpty(requested)
+            ? null
+            : rolesByProject.Keys.FirstOrDefault(k => string.Equals(k, requested, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static ToolExecutionResponse NotOwnProject() =>
+        ToolExecutionResponse.Failure(
+            "project_not_available",
+            "That project is not one of the signed-in user's active projects.");
+
+    private static PortfolioTotals Totals(IEnumerable<FacultyPortfolioRecord> rows)
+    {
+        var list = rows.ToList();
+        return new PortfolioTotals(
+            list.Sum(r => r.Budget),
+            list.Sum(r => r.Expenses),
+            list.Sum(r => r.Commitments),
+            list.Sum(r => r.Balance));
+    }
+
+    private static List<CategoryTotals> ByCategory(IEnumerable<FacultyPortfolioRecord> rows) =>
+        rows.GroupBy(r => CategoryName(r.ExpenditureCategoryName))
+            .Select(g => new CategoryTotals(g.Key, Totals(g)))
+            .OrderBy(c => c.Category, StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>Drops the "01 - " code prefix PPM puts on expenditure category names.</summary>
+    private static string CategoryName(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category)) return "Uncategorized";
+        var separator = category.IndexOf(" - ", StringComparison.Ordinal);
+        return separator < 0 ? category.Trim() : category[(separator + 3)..].Trim();
+    }
+
     private static PortfolioProject ToProject(IReadOnlyList<FacultyPortfolioRecord> rows, string[] roles)
     {
         var first = rows[0];
@@ -115,11 +222,7 @@ public sealed class PortfolioToolDispatcher(
             FormatDate(rows.Min(r => r.ProjectStartDate)),
             FormatDate(rows.Max(r => r.ProjectEndDate)),
             FormatDate(rows.Max(r => r.AwardEndDate)),
-            new PortfolioTotals(
-                rows.Sum(r => r.Budget),
-                rows.Sum(r => r.Expenses),
-                rows.Sum(r => r.Commitments),
-                rows.Sum(r => r.Balance)));
+            Totals(rows));
     }
 
     private static PortfolioTotals SumTotals(IEnumerable<PortfolioTotals> totals)
@@ -147,4 +250,32 @@ public sealed class PortfolioToolDispatcher(
         string? ProjectEndDate,
         string? AwardEndDate,
         PortfolioTotals Totals);
+
+    public sealed record CategoryTotals(string Category, PortfolioTotals Totals);
+
+    public sealed record ProjectTask(
+        string TaskNumber,
+        string? Name,
+        string? Nickname,
+        string? Status,
+        PortfolioTotals Totals,
+        IReadOnlyList<CategoryTotals> Categories);
+
+    public sealed record ProjectDetail(
+        string ProjectNumber,
+        string Name,
+        string? Nickname,
+        string[] Roles,
+        string? ProjectType,
+        string? Sponsor,
+        string? AwardNumber,
+        string? AwardName,
+        string? PrincipalInvestigator,
+        string? ProjectManager,
+        string? ProjectStartDate,
+        string? ProjectEndDate,
+        string? AwardEndDate,
+        PortfolioTotals Totals,
+        IReadOnlyList<CategoryTotals> Categories,
+        IReadOnlyList<ProjectTask> Tasks);
 }

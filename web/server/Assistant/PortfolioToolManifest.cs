@@ -6,6 +6,7 @@ namespace Server.Assistant;
 public static class PortfolioToolManifest
 {
     public const string GetMyPortfolio = "get_my_portfolio";
+    public const string GetProjectDetail = "get_project_detail";
 
     public static IReadOnlyList<ApplicationToolManifest> Build() =>
     [
@@ -20,7 +21,62 @@ public static class PortfolioToolManifest
             CaesAiJsonSchema.Object(new JsonObject()),
             PortfolioDataSchema(),
             new ToolPresentation("walter-portfolio", "Your projects")),
+        new(
+            GetProjectDetail,
+            "Returns one of the signed-in user's active projects in detail: award, sponsor, PI and PM names, dates, " +
+            "and budget, expenses, commitments, and balance in US dollars for the whole project, for each expenditure " +
+            "category, and for each task with its own category breakdown. Use get_my_portfolio first to find project numbers. " +
+            "Fails for projects the user is not PI or PM on.",
+            CaesAiToolExecution.Server,
+            CaesAiToolRisk.Read,
+            false,
+            ProjectNumberInput(),
+            ProjectDetailDataSchema(),
+            new ToolPresentation("walter-project", "Project details")),
     ];
+
+    private static JsonObject ProjectNumberInput() => CaesAiJsonSchema.Object(new JsonObject
+    {
+        ["projectNumber"] = CaesAiJsonSchema.String(),
+    }, "projectNumber");
+
+    private static JsonObject Array(JsonObject items) => new() { ["type"] = "array", ["items"] = items };
+
+    private static JsonObject CategoryTotals() => Array(CaesAiJsonSchema.Object(new JsonObject
+    {
+        ["category"] = CaesAiJsonSchema.String(),
+        ["totals"] = Totals(),
+    }, "category", "totals"));
+
+    private static JsonObject ProjectDetailDataSchema() => CaesAiJsonSchema.Object(new JsonObject
+    {
+        ["projectNumber"] = CaesAiJsonSchema.String(),
+        ["name"] = CaesAiJsonSchema.String(),
+        ["nickname"] = NullableString(),
+        ["roles"] = Array(CaesAiJsonSchema.String("PI", "PM")),
+        ["projectType"] = NullableString(),
+        ["sponsor"] = NullableString(),
+        ["awardNumber"] = NullableString(),
+        ["awardName"] = NullableString(),
+        ["principalInvestigator"] = NullableString(),
+        ["projectManager"] = NullableString(),
+        ["projectStartDate"] = NullableString(),
+        ["projectEndDate"] = NullableString(),
+        ["awardEndDate"] = NullableString(),
+        ["totals"] = Totals(),
+        ["categories"] = CategoryTotals(),
+        ["tasks"] = Array(CaesAiJsonSchema.Object(new JsonObject
+        {
+            ["taskNumber"] = CaesAiJsonSchema.String(),
+            ["name"] = NullableString(),
+            ["nickname"] = NullableString(),
+            ["status"] = NullableString(),
+            ["totals"] = Totals(),
+            ["categories"] = CategoryTotals(),
+        }, "taskNumber", "name", "nickname", "status", "totals", "categories")),
+    }, "projectNumber", "name", "nickname", "roles", "projectType", "sponsor", "awardNumber", "awardName",
+       "principalInvestigator", "projectManager", "projectStartDate", "projectEndDate", "awardEndDate",
+       "totals", "categories", "tasks");
 
     private static JsonObject NullableString() => new() { ["type"] = CaesAiJsonSchema.NullableTypes("string") };
 
@@ -38,27 +94,19 @@ public static class PortfolioToolManifest
     {
         ["projectCount"] = CaesAiJsonSchema.Integer(),
         ["totals"] = Totals(),
-        ["projects"] = new JsonObject
+        ["projects"] = Array(CaesAiJsonSchema.Object(new JsonObject
         {
-            ["type"] = "array",
-            ["items"] = CaesAiJsonSchema.Object(new JsonObject
-            {
-                ["projectNumber"] = CaesAiJsonSchema.String(),
-                ["name"] = CaesAiJsonSchema.String(),
-                ["roles"] = new JsonObject
-                {
-                    ["type"] = "array",
-                    ["items"] = CaesAiJsonSchema.String("PI", "PM"),
-                },
-                ["projectType"] = NullableString(),
-                ["sponsor"] = NullableString(),
-                ["awardNumber"] = NullableString(),
-                ["projectStartDate"] = NullableString(),
-                ["projectEndDate"] = NullableString(),
-                ["awardEndDate"] = NullableString(),
-                ["totals"] = Totals(),
-            }, "projectNumber", "name", "roles", "projectType", "sponsor", "awardNumber",
-               "projectStartDate", "projectEndDate", "awardEndDate", "totals"),
-        },
+            ["projectNumber"] = CaesAiJsonSchema.String(),
+            ["name"] = CaesAiJsonSchema.String(),
+            ["roles"] = Array(CaesAiJsonSchema.String("PI", "PM")),
+            ["projectType"] = NullableString(),
+            ["sponsor"] = NullableString(),
+            ["awardNumber"] = NullableString(),
+            ["projectStartDate"] = NullableString(),
+            ["projectEndDate"] = NullableString(),
+            ["awardEndDate"] = NullableString(),
+            ["totals"] = Totals(),
+        }, "projectNumber", "name", "roles", "projectType", "sponsor", "awardNumber",
+           "projectStartDate", "projectEndDate", "awardEndDate", "totals")),
     }, "projectCount", "totals", "projects");
 }

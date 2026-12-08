@@ -23,6 +23,7 @@ public sealed class PortfolioToolDispatcherTests
 {
     private const string EmployeeId = "1000";
     private const string OtherEmployeeId = "2000";
+    private const string OtherProjectArgument = """{"projectNumber":"P-OTHER"}""";
 
     private static readonly FakeFinancialProject[] Projects =
     [
@@ -130,6 +131,53 @@ public sealed class PortfolioToolDispatcherTests
     }
 
     [Fact]
+    public async Task Project_detail_breaks_an_own_project_down_by_task_and_category()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var datamart = new FakeDatamartService(portfolio:
+        [
+            Record("P-PI", "ACTIVE", budget: 100, expenses: 40, commitments: 10, end: null, task: "1", category: "05 - Supplies"),
+            Record("P-PI", "ACTIVE", budget: 20, expenses: 5, commitments: 0, end: null, task: "1", category: "07 - Travel"),
+            Record("P-PI", "ACTIVE", budget: 50, expenses: 5, commitments: 0, end: null, task: "2", category: "01 - Salaries and Wages"),
+            Record("P-PI", "CLOSED", budget: 999, expenses: 0, commitments: 0, end: null, task: "3"),
+        ]);
+
+        var response = await CreateDispatcher(ctx, datamart)
+            .ExecuteAsync(Request(ProjectArgument("p-pi"), PortfolioToolManifest.GetProjectDetail), user.Id.ToString(), default);
+
+        response.Ok.Should().BeTrue();
+        var data = DataOf(response);
+        data["projectNumber"]!.GetValue<string>().Should().Be("P-PI");
+        data["roles"]!.AsArray().Select(r => r!.GetValue<string>()).Should().Equal("PI");
+        data["totals"]!["balance"]!.GetValue<decimal>().Should().Be(110);
+        data["categories"]!.AsArray().Select(c => c!["category"]!.GetValue<string>())
+            .Should().Equal("Salaries and Wages", "Supplies", "Travel");
+
+        var tasks = data["tasks"]!.AsArray();
+        tasks.Select(t => t!["taskNumber"]!.GetValue<string>()).Should().Equal("1", "2");
+        tasks[0]!["totals"]!["budget"]!.GetValue<decimal>().Should().Be(120);
+        tasks[0]!["categories"]!.AsArray().Select(c => c!["category"]!.GetValue<string>())
+            .Should().Equal("Supplies", "Travel");
+    }
+
+    [Theory]
+    [InlineData(OtherProjectArgument)]
+    [InlineData("{}")]
+    public async Task Project_detail_rejects_projects_the_user_is_not_on_before_reading_data(string arguments)
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var datamart = new FakeDatamartService(portfolio: Records);
+
+        var response = await CreateDispatcher(ctx, datamart).ExecuteAsync(
+            Request(JsonDocument.Parse(arguments).RootElement, PortfolioToolManifest.GetProjectDetail), user.Id.ToString(), default);
+
+        response.Error!.Code.Should().Be("project_not_available");
+        datamart.ReportCalls.Should().Be(0);
+    }
+
+    [Fact]
     public async Task Rejects_unknown_tools()
     {
         await using var ctx = TestDbContextFactory.CreateInMemory();
@@ -197,6 +245,9 @@ public sealed class PortfolioToolDispatcherTests
             arguments ?? JsonDocument.Parse("{}").RootElement,
             "context-token");
 
+    private static JsonElement ProjectArgument(string projectNumber) =>
+        JsonDocument.Parse(JsonSerializer.Serialize(new { projectNumber })).RootElement;
+
     private static JsonNode DataOf(ToolExecutionResponse response) =>
         JsonNode.Parse(JsonSerializer.Serialize(response.Output!.Data, JsonSerializerOptions.Web))!;
 
@@ -204,10 +255,14 @@ public sealed class PortfolioToolDispatcherTests
         new(number, members.Select(m => new FakeFinancialProjectTeamMember(m.Role, m.EmployeeId, m.EmployeeId, null)).ToArray(), []);
 
     private static FacultyPortfolioRecord Record(
-        string number, string status, decimal budget, decimal expenses, decimal commitments, DateTime? end) =>
+        string number, string status, decimal budget, decimal expenses, decimal commitments, DateTime? end,
+        string task = "1", string category = "05 - Supplies") =>
         new()
         {
             ProjectNumber = number,
+            TaskNum = task,
+            TaskName = $"Task {task}",
+            ExpenditureCategoryName = category,
             ProjectName = $"{number} Study",
             ProjectStatus = status,
             ProjectEndDate = end,
