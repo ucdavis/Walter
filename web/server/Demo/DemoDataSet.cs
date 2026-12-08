@@ -93,6 +93,8 @@ public static class DemoDataSet
             GlBeginningBalance = 0m, GlRevenue = -category.Monthly * project.BudgetMonths,
             GlExpenses = category.Monthly * 12.5m,
             BillingCycle = "Monthly", CostShareRequiredBySponsor = "No",
+            ProjectBurdenCostRate = project.Internal ? null : "0.575",
+            ProjectBurdenScheduleBase = project.Internal ? null : "MTDC - Modified Total Direct Costs",
             PostReportingPeriod = month.ToString("MMM-yy", CultureInfo.InvariantCulture),
         })).ToArray();
     }
