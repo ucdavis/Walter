@@ -31,6 +31,7 @@ import { Route as authenticatedAdminEmailPreviewRouteImport } from './routes/(au
 import { Route as authenticatedAccrualsOverviewRouteImport } from './routes/(authenticated)/accruals/overview'
 import { Route as authenticatedAccrualsAboutRouteImport } from './routes/(authenticated)/accruals/about'
 import { Route as authenticatedProjectsIamIdRouteRouteImport } from './routes/(authenticated)/projects/$iamId/route'
+import { Route as authenticatedReportsStaffingListIndexRouteImport } from './routes/(authenticated)/reports/staffing-list/index'
 import { Route as authenticatedReportsDepartmentBalancesIndexRouteImport } from './routes/(authenticated)/reports/department-balances/index'
 import { Route as authenticatedProjectsIamIdIndexRouteImport } from './routes/(authenticated)/projects/$iamId/index'
 import { Route as authenticatedProjectionsIamIdIndexRouteImport } from './routes/(authenticated)/projections/$iamId/index'
@@ -164,6 +165,12 @@ const authenticatedProjectsIamIdRouteRoute =
     path: '/$iamId',
     getParentRoute: () => authenticatedProjectsRouteRoute,
   } as any)
+const authenticatedReportsStaffingListIndexRoute =
+  authenticatedReportsStaffingListIndexRouteImport.update({
+    id: '/staffing-list/',
+    path: '/staffing-list/',
+    getParentRoute: () => authenticatedReportsRoute,
+  } as any)
 const authenticatedReportsDepartmentBalancesIndexRoute =
   authenticatedReportsDepartmentBalancesIndexRouteImport.update({
     id: '/department-balances/',
@@ -269,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/projections/$iamId': typeof authenticatedProjectionsIamIdIndexRoute
   '/projects/$iamId/': typeof authenticatedProjectsIamIdIndexRoute
   '/reports/department-balances': typeof authenticatedReportsDepartmentBalancesIndexRoute
+  '/reports/staffing-list': typeof authenticatedReportsStaffingListIndexRoute
   '/projects/$iamId/$projectNumber/expenditure-categories': typeof authenticatedProjectsIamIdProjectNumberExpenditureCategoriesRoute
   '/reports/reconciliation/$projectNumber/detail': typeof authenticatedReportsReconciliationProjectNumberDetailRoute
   '/projects/$iamId/$projectNumber': typeof authenticatedProjectsIamIdProjectNumberIndexRoute
@@ -301,6 +309,7 @@ export interface FileRoutesByTo {
   '/projections/$iamId': typeof authenticatedProjectionsIamIdIndexRoute
   '/projects/$iamId': typeof authenticatedProjectsIamIdIndexRoute
   '/reports/department-balances': typeof authenticatedReportsDepartmentBalancesIndexRoute
+  '/reports/staffing-list': typeof authenticatedReportsStaffingListIndexRoute
   '/projects/$iamId/$projectNumber/expenditure-categories': typeof authenticatedProjectsIamIdProjectNumberExpenditureCategoriesRoute
   '/reports/reconciliation/$projectNumber/detail': typeof authenticatedReportsReconciliationProjectNumberDetailRoute
   '/projects/$iamId/$projectNumber': typeof authenticatedProjectsIamIdProjectNumberIndexRoute
@@ -338,6 +347,7 @@ export interface FileRoutesById {
   '/(authenticated)/projections/$iamId/': typeof authenticatedProjectionsIamIdIndexRoute
   '/(authenticated)/projects/$iamId/': typeof authenticatedProjectsIamIdIndexRoute
   '/(authenticated)/reports/department-balances/': typeof authenticatedReportsDepartmentBalancesIndexRoute
+  '/(authenticated)/reports/staffing-list/': typeof authenticatedReportsStaffingListIndexRoute
   '/(authenticated)/projects/$iamId/$projectNumber/expenditure-categories': typeof authenticatedProjectsIamIdProjectNumberExpenditureCategoriesRoute
   '/(authenticated)/reports/reconciliation/$projectNumber/detail': typeof authenticatedReportsReconciliationProjectNumberDetailRoute
   '/(authenticated)/projects/$iamId/$projectNumber/': typeof authenticatedProjectsIamIdProjectNumberIndexRoute
@@ -375,6 +385,7 @@ export interface FileRouteTypes {
     | '/projections/$iamId'
     | '/projects/$iamId/'
     | '/reports/department-balances'
+    | '/reports/staffing-list'
     | '/projects/$iamId/$projectNumber/expenditure-categories'
     | '/reports/reconciliation/$projectNumber/detail'
     | '/projects/$iamId/$projectNumber'
@@ -407,6 +418,7 @@ export interface FileRouteTypes {
     | '/projections/$iamId'
     | '/projects/$iamId'
     | '/reports/department-balances'
+    | '/reports/staffing-list'
     | '/projects/$iamId/$projectNumber/expenditure-categories'
     | '/reports/reconciliation/$projectNumber/detail'
     | '/projects/$iamId/$projectNumber'
@@ -443,6 +455,7 @@ export interface FileRouteTypes {
     | '/(authenticated)/projections/$iamId/'
     | '/(authenticated)/projects/$iamId/'
     | '/(authenticated)/reports/department-balances/'
+    | '/(authenticated)/reports/staffing-list/'
     | '/(authenticated)/projects/$iamId/$projectNumber/expenditure-categories'
     | '/(authenticated)/reports/reconciliation/$projectNumber/detail'
     | '/(authenticated)/projects/$iamId/$projectNumber/'
@@ -610,6 +623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authenticatedProjectsIamIdRouteRouteImport
       parentRoute: typeof authenticatedProjectsRouteRoute
     }
+    '/(authenticated)/reports/staffing-list/': {
+      id: '/(authenticated)/reports/staffing-list/'
+      path: '/staffing-list'
+      fullPath: '/reports/staffing-list'
+      preLoaderRoute: typeof authenticatedReportsStaffingListIndexRouteImport
+      parentRoute: typeof authenticatedReportsRoute
+    }
     '/(authenticated)/reports/department-balances/': {
       id: '/(authenticated)/reports/department-balances/'
       path: '/department-balances'
@@ -758,6 +778,7 @@ const authenticatedProjectsRouteRouteWithChildren =
 interface authenticatedReportsRouteChildren {
   authenticatedReportsIndexRoute: typeof authenticatedReportsIndexRoute
   authenticatedReportsDepartmentBalancesIndexRoute: typeof authenticatedReportsDepartmentBalancesIndexRoute
+  authenticatedReportsStaffingListIndexRoute: typeof authenticatedReportsStaffingListIndexRoute
   authenticatedReportsReconciliationProjectNumberDetailRoute: typeof authenticatedReportsReconciliationProjectNumberDetailRoute
   authenticatedReportsReconciliationProjectNumberIndexRoute: typeof authenticatedReportsReconciliationProjectNumberIndexRoute
 }
@@ -766,6 +787,8 @@ const authenticatedReportsRouteChildren: authenticatedReportsRouteChildren = {
   authenticatedReportsIndexRoute: authenticatedReportsIndexRoute,
   authenticatedReportsDepartmentBalancesIndexRoute:
     authenticatedReportsDepartmentBalancesIndexRoute,
+  authenticatedReportsStaffingListIndexRoute:
+    authenticatedReportsStaffingListIndexRoute,
   authenticatedReportsReconciliationProjectNumberDetailRoute:
     authenticatedReportsReconciliationProjectNumberDetailRoute,
   authenticatedReportsReconciliationProjectNumberIndexRoute:

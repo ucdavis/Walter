@@ -1,12 +1,14 @@
 import { useMemo } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useHasRole } from '@/shared/auth/UserContext.tsx';
 import { PageEmpty } from '../states/PageEmpty.tsx';
 import {
   ArrowRightIcon,
   BanknotesIcon,
   CalendarDaysIcon,
+  UserGroupIcon,
 } from '@heroicons/react/24/outline';
+import { canAccessDepartmentReports } from '@/shared/auth/roleAccess.ts';
+import { useHasRole, useUser } from '@/shared/auth/UserContext.tsx';
 
 type Report = {
   description: string;
@@ -19,6 +21,7 @@ type Report = {
 export function Reports() {
   const canViewAccruals = useHasRole('AccrualViewer');
   const canViewDepartmentBalances = useHasRole('DepartmentViewer');
+  const canViewStaffingList = canAccessDepartmentReports(useUser().roles);
 
   const reports = useMemo(() => {
     const availableReports: Report[] = [];
@@ -45,8 +48,19 @@ export function Reports() {
       });
     }
 
+    if (canViewStaffingList) {
+      availableReports.push({
+        description:
+          'See who is funded by your departments, totals by fund, and try funding changes.',
+        Icon: UserGroupIcon,
+        id: 'staffing-list',
+        title: 'Staffing List',
+        url: '/reports/staffing-list',
+      });
+    }
+
     return availableReports;
-  }, [canViewAccruals, canViewDepartmentBalances]);
+  }, [canViewAccruals, canViewDepartmentBalances, canViewStaffingList]);
 
   if (reports.length === 0) {
     return (

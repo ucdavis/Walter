@@ -418,6 +418,27 @@ namespace server.core.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("server.core.Domain.UserReport", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReportId")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId", "ReportId");
+
+                    b.ToTable("UserReports");
+                });
+
             modelBuilder.Entity("server.core.Domain.Permission", b =>
                 {
                     b.HasOne("server.core.Domain.User", "GrantedByUser")
@@ -442,6 +463,15 @@ namespace server.core.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("server.core.Domain.UserReport", b =>
+                {
+                    b.HasOne("server.core.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("server.core.Domain.Role", b =>

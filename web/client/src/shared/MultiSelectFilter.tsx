@@ -37,10 +37,14 @@ interface MultiSelectFilterProps {
   /** Single-select when false: picking a value replaces the selection and closes. */
   multiple?: boolean;
   onChange: (values: string[]) => void;
+  /** Called with the typed search text, for options fetched from the server. */
+  onSearchChange?: (search: string) => void;
   options: FilterOption[];
   placeholder?: string;
   searchPlaceholder?: string;
   selected: string[];
+  /** False when the options are already filtered by the server. */
+  shouldFilter?: boolean;
 }
 
 /**
@@ -56,13 +60,23 @@ export function MultiSelectFilter({
   loading = false,
   multiple = true,
   onChange,
+  onSearchChange,
   options,
   placeholder = 'Select…',
   searchPlaceholder = 'Search…',
   selected,
+  shouldFilter = true,
 }: MultiSelectFilterProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // The search box remounts empty, so the caller's search must start over too.
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!next) {
+      onSearchChange?.('');
+    }
+  };
 
   const {
     context,
@@ -202,11 +216,13 @@ export function MultiSelectFilter({
                 }
                 label={`Search ${label}`}
                 loop
+                shouldFilter={shouldFilter}
               >
                 <div className="border-b border-base-200 p-2">
                   <Command.Input
                     aria-label={`Search ${label}`}
                     className="input input-sm input-bordered w-full"
+                    onValueChange={onSearchChange}
                     placeholder={searchPlaceholder}
                     ref={inputRef}
                   />

@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canAccessDepartmentBalances,
+  canAccessDepartmentReports,
   canViewProjectDiscrepancy,
 } from '@/shared/auth/roleAccess.ts';
 
-describe('canAccessDepartmentBalances', () => {
+describe('canAccessDepartmentReports', () => {
   it('allows a DepartmentViewer', () => {
-    expect(canAccessDepartmentBalances(['DepartmentViewer'])).toBe(true);
+    expect(canAccessDepartmentReports(['DepartmentViewer'])).toBe(true);
   });
 
   it('allows an Admin (mirrors the server AdminBypassHandler)', () => {
-    expect(canAccessDepartmentBalances(['Admin'])).toBe(true);
+    expect(canAccessDepartmentReports(['Admin'])).toBe(true);
   });
 
   it('denies other roles', () => {
-    expect(canAccessDepartmentBalances(['Manager', 'AccrualViewer'])).toBe(false);
+    expect(canAccessDepartmentReports(['Manager', 'AccrualViewer', 'ProjectManager'])).toBe(false);
   });
 });
 

@@ -117,6 +117,14 @@ public interface IDatamartService
     /// <summary>Scoped picker options for one department-balances filter facet.</summary>
     Task<IReadOnlyList<DepartmentBalanceOption>> GetGlBalanceFilterOptionsAsync(
         DepartmentBalancesOptionsQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default);
+
+    /// <summary>Current 391 funding lines for the staffing list, by financial departments (subtree) or employee ids. Always reads the Cognos table.</summary>
+    Task<IReadOnlyList<PositionBudgetRecord>> GetStaffingListAsync(
+        StaffingListQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default);
+
+
+    /// <summary>Every financial department; Level is "Parent" for rollups and "Leaf" otherwise.</summary>
+    Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default);
 }
 
 public sealed class DatamartService : IDatamartService, IPpmPortfolioReader, IAccrualReportDataSource, IProjectionDataSource
@@ -568,6 +576,37 @@ public sealed class DatamartService : IDatamartService, IPpmPortfolioReader, IAc
             },
             ct: ct);
     }
+
+    public Task<IReadOnlyList<PositionBudgetRecord>> GetStaffingListAsync(
+        StaffingListQuery query, string? applicationUser = null, string? emulatingUser = null, CancellationToken ct = default) =>
+        ExecuteSprocAsync<PositionBudgetRecord>(
+            "dbo.usp_GetPositionBudgetsCognos",
+            new
+            {
+                FinancialDepartments = ToCsvParam(query.FinancialDepartments),
+                EmployeeIds = ToCsvParam(query.EmployeeIds),
+                ApplicationName = _appName,
+                ApplicationUser = applicationUser,
+                EmulatingUser = emulatingUser,
+            },
+            ct: ct);
+
+    public Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default) =>
+        ExecuteQueryAsync<DepartmentBalanceOption>(
+            """
+            SELECT d.Code, COALESCE(d.Description, d.Code) AS Name,
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM dbo.ChartStringSegment c
+                    WHERE c.SegmentName = N'UCD Financial Department'
+                      AND c.Code <> d.Code
+                      AND d.Code IN (c.ParentLevel0Code, c.ParentLevel1Code, c.ParentLevel2Code,
+                                     c.ParentLevel3Code, c.ParentLevel4Code, c.ParentLevel5Code))
+                THEN 'Parent' ELSE 'Leaf' END AS Level
+            FROM dbo.ChartStringSegment d
+            WHERE d.SegmentName = N'UCD Financial Department'
+            ORDER BY d.Code
+            """,
+            ct: ct);
 
     private async Task<IReadOnlyList<T>> ExecuteSprocAsync<T>(
         string sprocName,
