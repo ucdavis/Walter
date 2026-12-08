@@ -8,6 +8,7 @@ public static class PortfolioToolManifest
     public const string GetMyPortfolio = "get_my_portfolio";
     public const string GetProjectDetail = "get_project_detail";
     public const string GetProjectCosts = "get_project_costs";
+    public const string GetProjection = "get_projection";
 
     public static IReadOnlyList<ApplicationToolManifest> Build() =>
     [
@@ -48,7 +49,47 @@ public static class PortfolioToolManifest
             ProjectNumberInput(),
             ProjectCostsDataSchema(),
             new ToolPresentation("walter-costs", "Recent spending")),
+        new(
+            GetProjection,
+            "Projects one of the signed-in user's projects forward about 12 months from its current balance. For the " +
+            "project and for each expenditure category it returns the remaining balance now, the projected remaining " +
+            "balance at the end of the projection, and the month (YYYY-MM) the balance is projected to go below zero, " +
+            "or null if it does not. Non-personnel categories include an average monthly spending rate based on the last " +
+            "3 months; personnel is one combined line projected from current appointments, with no monthly amount. " +
+            "Fails for projects the user is not PI or PM on.",
+            CaesAiToolExecution.Server,
+            CaesAiToolRisk.Read,
+            false,
+            ProjectNumberInput(),
+            ProjectionDataSchema(),
+            new ToolPresentation("walter-projection", "Spending projection")),
     ];
+
+    private static JsonObject NullableNumber() => new() { ["type"] = CaesAiJsonSchema.NullableTypes("number") };
+
+    private static JsonObject ProjectionDataSchema() => CaesAiJsonSchema.Object(new JsonObject
+    {
+        ["projectNumber"] = CaesAiJsonSchema.String(),
+        ["projectedThrough"] = NullableString(),
+        ["remainingNow"] = Number(),
+        ["projectedRemaining"] = Number(),
+        ["runsOutIn"] = NullableString(),
+        ["categories"] = Array(CaesAiJsonSchema.Object(new JsonObject
+        {
+            ["category"] = CaesAiJsonSchema.String(),
+            ["isPersonnel"] = new JsonObject { ["type"] = "boolean" },
+            ["budget"] = Number(),
+            ["spentToDate"] = Number(),
+            ["committed"] = Number(),
+            ["remainingNow"] = Number(),
+            ["monthlySpendingRate"] = NullableNumber(),
+            ["projectedRemaining"] = Number(),
+            ["runsOutIn"] = NullableString(),
+        }, "category", "isPersonnel", "budget", "spentToDate", "committed", "remainingNow",
+           "monthlySpendingRate", "projectedRemaining", "runsOutIn")),
+        ["peopleLeftOutOfSalaryProjection"] = CaesAiJsonSchema.Integer(),
+    }, "projectNumber", "projectedThrough", "remainingNow", "projectedRemaining", "runsOutIn",
+       "categories", "peopleLeftOutOfSalaryProjection");
 
     private static JsonObject ProjectCostsDataSchema() => CaesAiJsonSchema.Object(new JsonObject
     {

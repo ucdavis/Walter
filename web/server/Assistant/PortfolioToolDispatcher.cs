@@ -24,6 +24,8 @@ public sealed class PortfolioToolDispatcher(
     private const int CostHistoryMonths = 12;
     private const int RecentItemLimit = 25;
     private const int CommentLimit = 100;
+    private const int ProjectionHistoryMonths = 3;
+    private const string PersonnelLabel = "Personnel (salaries and benefits)";
 
     // Individual salary and benefit lines reveal a person's pay, so they count toward totals but are never listed.
     private static readonly HashSet<string> PersonnelCategories =
@@ -50,6 +52,7 @@ public sealed class PortfolioToolDispatcher(
                 PortfolioToolManifest.GetMyPortfolio => await GetMyPortfolioAsync(user, cancellationToken),
                 PortfolioToolManifest.GetProjectDetail => await GetProjectDetailAsync(user, request.Arguments, cancellationToken),
                 PortfolioToolManifest.GetProjectCosts => await GetProjectCostsAsync(user, request.Arguments, cancellationToken),
+                PortfolioToolManifest.GetProjection => await GetProjectionAsync(user, request.Arguments, cancellationToken),
                 _ => ToolExecutionResponse.Failure("unknown_tool", "The requested tool is not available."),
             };
         }
@@ -207,6 +210,60 @@ public sealed class PortfolioToolDispatcher(
                     r.BurdenedCost))
                 .ToList(),
             rows.Count - nonPersonnel.Count));
+    }
+
+    private async Task<ToolExecutionResponse> GetProjectionAsync(
+        User user, JsonElement arguments, CancellationToken cancellationToken)
+    {
+        var rolesByProject = await GetRolesByProjectAsync(user, cancellationToken);
+        if (FindOwnProject(arguments, rolesByProject) is not { } projectNumber)
+        {
+            return NotOwnProject();
+        }
+
+        var projection = await datamart.GetProjectProjectionAsync(
+            projectNumber, ProjectionHistoryMonths, user.Kerberos, emulatingUser: null, cancellationToken);
+
+        // Salaries and benefits are merged into one line with no monthly amount, so a project with
+        // one or two people paid from it does not reveal their pay.
+        string Group(string category, int isPersonnel) => isPersonnel == 1 ? PersonnelLabel : StripCode(category);
+
+        var future = projection.Periods.Where(p => p.Kind != "actual").ToList();
+        var months = future.Select(p => p.Month).Distinct().Order(StringComparer.Ordinal).ToList();
+
+        var categories = projection.Categories
+            .GroupBy(c => Group(c.ExpenditureCategory, c.IsPersonnel))
+            .Select(g =>
+            {
+                var periods = future.Where(p => Group(p.ExpenditureCategory, p.IsPersonnel) == g.Key).ToList();
+                var remainingByMonth = months.Select(m => (Month: m, Remaining: periods.Where(p => p.Month == m).Sum(p => p.Remaining))).ToList();
+                var projected = periods.Where(p => p.Kind == "projected").ToList();
+                var isPersonnel = g.Key == PersonnelLabel;
+                return new ProjectionCategory(
+                    g.Key,
+                    isPersonnel,
+                    g.Sum(c => c.Budget),
+                    g.Sum(c => c.SpentToDate),
+                    g.Sum(c => c.Committed),
+                    g.Sum(c => c.RemainingNow),
+                    isPersonnel || projected.Count == 0
+                        ? null
+                        : Math.Round(projected.Sum(p => p.ProjectedAmount) / projected.Select(p => p.Month).Distinct().Count(), 2),
+                    remainingByMonth.LastOrDefault().Remaining,
+                    remainingByMonth.FirstOrDefault(r => r.Remaining < 0).Month);
+            })
+            .OrderBy(c => c.Category, StringComparer.Ordinal)
+            .ToList();
+
+        var totalByMonth = months.Select(m => (Month: m, Remaining: future.Where(p => p.Month == m).Sum(p => p.Remaining))).ToList();
+        return ToolExecutionResponse.Success(new ProjectProjection(
+            projectNumber,
+            months.LastOrDefault(),
+            categories.Sum(c => c.RemainingNow),
+            totalByMonth.LastOrDefault().Remaining,
+            totalByMonth.FirstOrDefault(r => r.Remaining < 0).Month,
+            categories,
+            projection.Categories.Select(c => c.UnsplitPeople).DefaultIfEmpty(0).Max()));
     }
 
     /// <summary>
@@ -376,4 +433,24 @@ public sealed class PortfolioToolDispatcher(
         IReadOnlyList<CategoryAmount> ByCategory,
         IReadOnlyList<CostItem> RecentItems,
         int PersonnelItemsNotListed);
+
+    public sealed record ProjectionCategory(
+        string Category,
+        bool IsPersonnel,
+        decimal Budget,
+        decimal SpentToDate,
+        decimal Committed,
+        decimal RemainingNow,
+        decimal? MonthlySpendingRate,
+        decimal ProjectedRemaining,
+        string? RunsOutIn);
+
+    public sealed record ProjectProjection(
+        string ProjectNumber,
+        string? ProjectedThrough,
+        decimal RemainingNow,
+        decimal ProjectedRemaining,
+        string? RunsOutIn,
+        IReadOnlyList<ProjectionCategory> Categories,
+        int PeopleLeftOutOfSalaryProjection);
 }

@@ -228,6 +228,79 @@ public sealed class PortfolioToolDispatcherTests
     }
 
     [Fact]
+    public async Task Projection_summarizes_runway_and_merges_personnel_without_monthly_amounts()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var datamart = new FakeDatamartService(projection: new ProjectProjectionResult
+        {
+            Categories =
+            [
+                Category("05 - Supplies", 0, remaining: 1000, unsplit: 2),
+                Category("01 - Salaries and Wages", 1, remaining: 3000, unsplit: 2),
+                Category("02 - Fringe Benefits", 1, remaining: 900, unsplit: 2),
+            ],
+            Periods =
+            [
+                Period("2026-09", "actual", "05 - Supplies", 0, projected: 0, remaining: 1200),
+                Period("2026-10", "blended", "05 - Supplies", 0, projected: 200, remaining: 800),
+                Period("2026-11", "projected", "05 - Supplies", 0, projected: 300, remaining: 500),
+                Period("2026-12", "projected", "05 - Supplies", 0, projected: 300, remaining: 200),
+                Period("2026-10", "blended", "01 - Salaries and Wages", 1, projected: 1000, remaining: 2000),
+                Period("2026-11", "projected", "01 - Salaries and Wages", 1, projected: 1000, remaining: 1000),
+                Period("2026-12", "projected", "01 - Salaries and Wages", 1, projected: 1500, remaining: -500),
+                Period("2026-10", "blended", "02 - Fringe Benefits", 1, projected: 300, remaining: 600),
+                Period("2026-11", "projected", "02 - Fringe Benefits", 1, projected: 300, remaining: 300),
+                Period("2026-12", "projected", "02 - Fringe Benefits", 1, projected: 450, remaining: -150),
+            ],
+        });
+
+        var response = await CreateDispatcher(ctx, datamart)
+            .ExecuteAsync(Request(ProjectArgument("P-PI"), PortfolioToolManifest.GetProjection), user.Id.ToString(), default);
+
+        response.Ok.Should().BeTrue();
+        datamart.LastHistoryMonths.Should().Be(3);
+        var data = DataOf(response);
+        data["projectedThrough"]!.GetValue<string>().Should().Be("2026-12");
+        data["remainingNow"]!.GetValue<decimal>().Should().Be(4900);
+        data["projectedRemaining"]!.GetValue<decimal>().Should().Be(-450);
+        data["runsOutIn"]!.GetValue<string>().Should().Be("2026-12");
+        data["peopleLeftOutOfSalaryProjection"]!.GetValue<int>().Should().Be(2);
+
+        var categories = data["categories"]!.AsArray();
+        categories.Select(c => c!["category"]!.GetValue<string>())
+            .Should().Equal("Personnel (salaries and benefits)", "Supplies");
+
+        var personnel = categories[0]!;
+        personnel["remainingNow"]!.GetValue<decimal>().Should().Be(3900);
+        personnel["monthlySpendingRate"].Should().BeNull();
+        personnel["projectedRemaining"]!.GetValue<decimal>().Should().Be(-650);
+        personnel["runsOutIn"]!.GetValue<string>().Should().Be("2026-12");
+
+        var supplies = categories[1]!;
+        supplies["monthlySpendingRate"]!.GetValue<decimal>().Should().Be(300);
+        supplies["projectedRemaining"]!.GetValue<decimal>().Should().Be(200);
+        supplies["runsOutIn"].Should().BeNull();
+
+        data.ToJsonString().Should().NotContain("Salaries and Wages").And.NotContain("Fringe");
+    }
+
+    [Fact]
+    public async Task Projection_rejects_projects_the_user_is_not_on_before_reading_data()
+    {
+        await using var ctx = TestDbContextFactory.CreateInMemory();
+        var user = await SeedUserAsync(ctx, Role.Names.AssistantUser);
+        var datamart = new FakeDatamartService(projection: new ProjectProjectionResult());
+
+        var response = await CreateDispatcher(ctx, datamart).ExecuteAsync(
+            Request(JsonDocument.Parse(OtherProjectArgument).RootElement, PortfolioToolManifest.GetProjection),
+            user.Id.ToString(), default);
+
+        response.Error!.Code.Should().Be("project_not_available");
+        datamart.ReportCalls.Should().Be(0);
+    }
+
+    [Fact]
     public async Task Rejects_unknown_tools()
     {
         await using var ctx = TestDbContextFactory.CreateInMemory();
@@ -303,6 +376,28 @@ public sealed class PortfolioToolDispatcherTests
 
     private static FakeFinancialProject Project(string number, params (string Role, string EmployeeId)[] members) =>
         new(number, members.Select(m => new FakeFinancialProjectTeamMember(m.Role, m.EmployeeId, m.EmployeeId, null)).ToArray(), []);
+
+    private static ProjectProjectionCategory Category(string category, int isPersonnel, decimal remaining, int unsplit) =>
+        new()
+        {
+            ExpenditureCategory = category,
+            IsPersonnel = isPersonnel,
+            Budget = remaining,
+            RemainingNow = remaining,
+            UnsplitPeople = unsplit,
+        };
+
+    private static ProjectProjectionPeriod Period(
+        string month, string kind, string category, int isPersonnel, decimal projected, decimal remaining) =>
+        new()
+        {
+            Month = month,
+            Kind = kind,
+            ExpenditureCategory = category,
+            IsPersonnel = isPersonnel,
+            ProjectedAmount = projected,
+            Remaining = remaining,
+        };
 
     private static ProjectCostRecord Cost(
         string number, long transaction, DateTime date, string category, decimal amount, string? comment = null) =>
