@@ -39,9 +39,9 @@ fi
 binding="$(docker port "$container" 1433/tcp)"
 port="${binding##*:}"
 export WALTER_PROJECTION_SQL_CONNECTION="Server=127.0.0.1,$port;Database=master;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True"
-echo 'Running projection contract tests against an isolated SQL Server 2022 instance.'
+echo 'Running SQL Server contract tests against an isolated SQL Server 2022 instance.'
 dotnet test "$script_dir/server.tests.csproj" \
-    --filter 'FullyQualifiedName~server.tests.Integration.ProjectionSqlServerTests' \
+    --filter 'Category=SqlServer' \
     --logger 'trx;LogFileName=projection-sql.trx' --results-directory "$scratch/results" "$@"
 
 # An opt-in suite must not report success when its tests were skipped or not discovered.
