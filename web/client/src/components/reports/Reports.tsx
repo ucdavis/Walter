@@ -7,6 +7,7 @@ import {
   CalendarDaysIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
+import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import { canAccessDepartmentReports } from '@/shared/auth/roleAccess.ts';
 import { useHasRole, useUser } from '@/shared/auth/UserContext.tsx';
 
@@ -21,7 +22,10 @@ type Report = {
 export function Reports() {
   const canViewAccruals = useHasRole('AccrualViewer');
   const canViewDepartmentBalances = useHasRole('DepartmentViewer');
-  const canViewStaffingList = canAccessDepartmentReports(useUser().roles);
+  const { roles } = useUser();
+  const { data: featureFlags } = useFeatureFlagsQuery();
+  const canViewStaffingList =
+    Boolean(featureFlags?.staffingListEnabled) && canAccessDepartmentReports(roles);
 
   const reports = useMemo(() => {
     const availableReports: Report[] = [];

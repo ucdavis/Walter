@@ -45,6 +45,7 @@ public class FeatureManagementTests
             ["FeatureManagement:walter.ProjectCostsEnabled"] = "true",
             ["FeatureManagement:walter.ProjectionsEnabled"] = "false",
             ["FeatureManagement:walter.NicknamesEnabled"] = "true",
+            ["FeatureManagement:walter.StaffingListEnabled"] = "false",
         });
         host.SignIn();
         var response = await host.Client.GetAsync("/api/system/features");
@@ -59,6 +60,7 @@ public class FeatureManagementTests
             ["projectCostsEnabled"] = true,
             ["projectionsEnabled"] = false,
             ["nicknamesEnabled"] = true,
+            ["staffingListEnabled"] = false,
         });
         (await host.Client.GetAsync("/api/system/emulate/someone")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         host.Client.DefaultRequestHeaders.Add("X-Test-Role", "System");
@@ -72,6 +74,7 @@ public class FeatureManagementTests
     [InlineData("walter.ProjectCostsEnabled", "projectCostsEnabled")]
     [InlineData("walter.ProjectionsEnabled", "projectionsEnabled")]
     [InlineData("walter.NicknamesEnabled", "nicknamesEnabled")]
+    [InlineData("walter.StaffingListEnabled", "staffingListEnabled")]
     public async Task Each_native_id_controls_only_its_contract_property(string feature, string property)
     {
         await using var host = await FeatureHost.Start(new Dictionary<string, string?>
@@ -193,6 +196,7 @@ public class FeatureManagementTests
             ["FeatureFlags:ProjectCostsEnabled"] = "false",
             ["FeatureFlags:ProjectionsEnabled"] = "true",
             ["FeatureFlags:NicknamesEnabled"] = "true",
+            ["FeatureFlags:StaffingListEnabled"] = "false",
         };
         var nativeOverrides = new Dictionary<string, bool>
         {
@@ -201,6 +205,7 @@ public class FeatureManagementTests
             ["walter.ProjectCostsEnabled"] = true,
             ["walter.ProjectionsEnabled"] = false,
             ["walter.NicknamesEnabled"] = false,
+            ["walter.StaffingListEnabled"] = true,
         };
         var index = 0;
         foreach (var flag in nativeOverrides)
@@ -220,7 +225,7 @@ public class FeatureManagementTests
         {
             ["burndownEnabled"] = true, ["expenditureProgressEnabled"] = false,
             ["projectCostsEnabled"] = false, ["projectionsEnabled"] = true,
-            ["nicknamesEnabled"] = true,
+            ["nicknamesEnabled"] = true, ["staffingListEnabled"] = false,
         });
     }
 

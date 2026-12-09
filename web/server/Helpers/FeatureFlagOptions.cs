@@ -27,6 +27,9 @@ public sealed class FeatureFlagOptions
 
     public bool NicknamesEnabled { get; set; }
 
+    /// <summary>Shows the Staffing List card on the Reports page. Does not gate the route or API.</summary>
+    public bool StaffingListEnabled { get; set; }
+
     /// <summary>Enables the in-memory fictional portfolios at startup.</summary>
     public bool DemoDataEnabled { get; set; }
 

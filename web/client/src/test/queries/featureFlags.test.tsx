@@ -13,6 +13,7 @@ const flags = (enabled: boolean) => ({
   nicknamesEnabled: enabled,
   projectCostsEnabled: enabled,
   projectionsEnabled: enabled,
+  staffingListEnabled: enabled,
 });
 
 let client: QueryClient;
