@@ -121,7 +121,7 @@ _Avoid_: Allocation when referring to a scheduled expense
 - Walter users and permissions remain keyed by Entra object ID, allowing grants before first login; reading and removing roles resolve the existing Walter user by **IAM ID** without Graph
 - Admin grants save the selected People record's name, **Employee ID**, and nullable email to Walter; campus IAM supplies the Kerberos username. Missing email is not inferred from a login ID
 - The [normal login profile refresh](web/server/Services/UserProfileOrchestrator.cs) can later replace these saved fields, including the email read by the **Accrual Viewer Report** recipient provider
-- A conflicting account link blocks the grant. Imported identities can lag campus changes until the next successful People refresh
+- After Graph returns an eligible account, Walter rejects the grant with HTTP 409 if the selected **Person** is linked to another account or the returned account is linked to another **Person**. Imported identities can lag campus changes until the next successful People refresh
 - An **Accrual Snapshot** classifies each employee as active, **Approaching Cap**, or **At Cap**
 - An **Accrual Snapshot** identifies the employee recipient email for each employee row
 - Employees who are **Approaching Cap** or **At Cap** are eligible for accrual notifications
