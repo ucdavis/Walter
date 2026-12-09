@@ -765,3 +765,206 @@ describe('staffing list route', () => {
     }
   });
 });
+
+const glRow = (fund: string, fundDesc: string, endingBalance: number) => ({
+  assets: 0,
+  endingBalance,
+  expenses: 0,
+  fund,
+  fundDesc,
+  liabilities: 0,
+  netPosition: 0,
+  periodName: 'Nov-26',
+  revenue: 0,
+});
+
+const NEWEST_FIRST = [
+  { code: 'Nov-26', name: 'Nov-26' },
+  { code: 'Oct-26', name: 'Oct-26' },
+];
+
+/** Serves GL periods and balances and records each balances query. */
+const mockAppropriations = (rows: ReturnType<typeof glRow>[] | 'error', periods = NEWEST_FIRST) => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.post('/api/departmentbalances/options', () => HttpResponse.json(periods)),
+    http.post('/api/departmentbalances/query', async ({ request }) => {
+      bodies.push(await request.json());
+      return rows === 'error' ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(rows);
+    })
+  );
+  return bodies;
+};
+
+const fundingTab = () => screen.getByRole('tab', { name: 'Funding comparison' });
+const fundingTable = () => screen.getByRole('table', { name: 'Funding comparison by fund' });
+const fundingRow = (code: string) =>
+  within(fundingTable())
+    .queryByRole('rowheader', { name: new RegExp(`^${code}`) })
+    ?.closest('tr') ?? null;
+const fundingStrip = () => screen.getByRole('region', { name: 'Funding summary' });
+const stripValue = (label: string) =>
+  within(fundingStrip()).getByText(label).nextElementSibling as HTMLElement;
+
+const openFunding = async (
+  rows: Parameters<typeof mockAppropriations>[0],
+  periods?: typeof NEWEST_FIRST
+) => {
+  const route = await openDepartment();
+  const bodies = mockAppropriations(rows, periods);
+  await userEvent.click(fundingTab());
+  return { ...route, bodies };
+};
+
+describe('staffing list funding comparison', () => {
+  it('opens from a tab and keeps it in the URL', async () => {
+    const { cleanup, router } = await openFunding([]);
+
+    try {
+      expect(fundingTab()).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Personnel commitments' })).toHaveAttribute(
+        'aria-selected',
+        'false'
+      );
+      await waitFor(() => {
+        expect(router.state.location.search).toMatchObject({ depts: 'ADNO001', tab: 'funding' });
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('asks for ongoing appropriations in the newest period for the picked departments', async () => {
+    const { bodies, cleanup } = await openFunding([glRow('13U00', 'Core', 250_000)]);
+
+    try {
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      expect(bodies).toEqual([
+        {
+          accounts: ['775B00', '775B05'],
+          dimensions: ['Fund'],
+          financialDepartments: ['ADNO001'],
+          periodName: 'Nov-26',
+        },
+      ]);
+      expect(screen.getByText(/as of Nov-26/)).toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('compares appropriations with what-if cost per fund', async () => {
+    const { cleanup } = await openFunding([
+      glRow('13U00', 'Core', 250_000),
+      glRow('13U20', 'ICR', 40_000),
+    ]);
+
+    try {
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      expect(
+        within(fundingTable())
+          .getAllByRole('columnheader')
+          .map((h) => h.textContent)
+      ).toEqual([
+        'Fund',
+        'Appropriations ongoing',
+        'Current',
+        'What-if',
+        'Change in cost',
+        'Staffing balance',
+      ]);
+      expect(fundingRow('13U00')).toHaveTextContent('$250,000$198,000$198,000$0$52,000');
+      expect(fundingRow('13U20')).toHaveTextContent('$40,000$0$0$0$40,000');
+      expect(fundingRow('13U02')).toBeNull();
+      expect(screen.getByRole('tabpanel', { name: 'Funding comparison' })).not.toHaveTextContent(
+        /net position/i
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('shows staffing balances below zero in red and counts funds over', async () => {
+    const { cleanup } = await openFunding([
+      glRow('13U00', 'Core', 150_000),
+      glRow('13U20', 'ICR', 40_000),
+    ]);
+
+    try {
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      expect(within(fundingRow('13U00') as HTMLElement).getByText('-$48,000')).toHaveClass(
+        'text-error'
+      );
+      expect(
+        within(fundingRow('13U20') as HTMLElement)
+          .getAllByText('$40,000')
+          .some((el) => el.classList.contains('text-error'))
+      ).toBe(false);
+      expect(stripValue('Staffing balance')).toHaveTextContent('-$8,000');
+      expect(within(fundingStrip()).getByText('-$8,000')).toHaveClass('text-error');
+      expect(stripValue('Funds over')).toHaveTextContent('1 of 2');
+      expect(stripValue('Personnel commitments')).toHaveTextContent('$198,000');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('stays on the tab when the outside switch changes', async () => {
+    const { cleanup, router } = await openFunding([glRow('13U00', 'Core', 250_000)]);
+
+    try {
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      await userEvent.click(
+        screen.getByRole('checkbox', {
+          name: 'Include lines paid from funds outside these departments',
+        })
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.search).toMatchObject({ outside: true, tab: 'funding' });
+      });
+      expect(fundingTab()).toHaveAttribute('aria-selected', 'true');
+      expect(fundingRow('13U02')).toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('hides the tabs when picking by employee', async () => {
+    mockStaffingApi();
+    const { cleanup } = renderRoute({
+      initialPath: '/reports/staffing-list?employees=10000001&tab=funding',
+    });
+
+    try {
+      await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('says when appropriations cannot be loaded', async () => {
+    const { cleanup } = await openFunding('error');
+
+    try {
+      expect(
+        await screen.findByText('We could not load appropriations. Try again in a moment.')
+      ).toHaveAttribute('role', 'alert');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('says when no accounting periods are loaded', async () => {
+    const { cleanup } = await openFunding([], []);
+
+    try {
+      expect(await screen.findByText('No GL balances are loaded yet.')).toBeInTheDocument();
+      expect(screen.queryByText('Loading appropriations…')).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+});

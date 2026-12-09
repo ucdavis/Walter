@@ -18,7 +18,7 @@ const wholeDollars = new Intl.NumberFormat('en-US', {
 export const formatWholeDollars = (value: number) =>
   `${value < -0.5 ? '-' : ''}${wholeDollars.format(Math.abs(value))}`;
 
-const signedDollars = (value: number) =>
+export const formatSignedDollars = (value: number) =>
   Math.abs(value) < 0.5
     ? '$0'
     : `${value > 0 ? '+' : '-'}${wholeDollars.format(Math.abs(value))}`;
@@ -30,7 +30,7 @@ function ChangeCell({ value }: { value: number }) {
       <span
         className={moved ? 'font-semibold' : 'text-sm text-base-content/70'}
       >
-        {moved ? signedDollars(value) : 'no change'}
+        {moved ? formatSignedDollars(value) : 'no change'}
       </span>
     </td>
   );
@@ -126,6 +126,15 @@ export function FundTotalsPanel({
         + means more salary and benefits charged to the fund.
       </p>
 
+      <TotalsNotes totals={totals} />
+    </section>
+  );
+}
+
+/** Why the fund totals may be partial or off. */
+export function TotalsNotes({ totals }: { totals: FundTotals }) {
+  return (
+    <>
       {totals.unknownSplitCount > 0 ? (
         <p className="alert alert-info alert-soft mt-4 text-sm" role="status">
           {totals.unknownSplitCount === 1
@@ -147,6 +156,6 @@ export function FundTotalsPanel({
             : `${totals.unbalancedCount} positions in the what-if do not add up to 100% of pay.`}
         </p>
       ) : null}
-    </section>
+    </>
   );
 }

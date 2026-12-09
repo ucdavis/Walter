@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { ExportDataButton } from '@/components/ExportDataButton.tsx';
+import { FundingComparison } from '@/components/staffingList/FundingComparison.tsx';
 import { FundTotalsPanel } from '@/components/staffingList/FundTotalsPanel.tsx';
 import { StaffingPicker } from '@/components/staffingList/StaffingPicker.tsx';
 import { StaffingTable } from '@/components/staffingList/StaffingTable.tsx';
@@ -41,6 +42,7 @@ interface StaffingSearch {
   depts?: string;
   employees?: string;
   outside?: boolean;
+  tab?: 'funding';
 }
 
 export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
@@ -58,6 +60,7 @@ export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
       employees: joinCodeList(parseCodeList(search.employees)),
       outside:
         search.outside === true || search.outside === 'true' ? true : undefined,
+      tab: search.tab === 'funding' ? 'funding' : undefined,
     }),
   }
 );
@@ -84,6 +87,7 @@ function RouteComponent() {
     return employees.length > 0 ? { ids: employees, kind: 'employees' } : null;
   }, [departments, employees]);
   const mode = selection?.kind ?? 'departments';
+  const fundingTab = mode === 'departments' && search.tab === 'funding';
   const includeOutside = mode === 'employees' || search.outside === true;
 
   const { data, isError, isFetching } = useStaffingListQuery(selection);
@@ -192,7 +196,11 @@ function RouteComponent() {
           employeeNames={employeeNames}
           employees={employees}
           onDepartmentsChange={(codes) =>
-            setSearch({ depts: joinCodeList(codes), outside: search.outside })
+            setSearch({
+              depts: joinCodeList(codes),
+              outside: search.outside,
+              tab: search.tab,
+            })
           }
           onEmployeesChange={(ids) =>
             setSearch({ employees: joinCodeList(ids) })
@@ -208,6 +216,7 @@ function RouteComponent() {
                   setSearch({
                     depts: search.depts,
                     outside: e.target.checked ? true : undefined,
+                    tab: search.tab,
                   })
                 }
                 type="checkbox"
@@ -263,77 +272,120 @@ function RouteComponent() {
         </div>
       ) : (
         <div className="flex flex-col gap-6">
-          <SummaryStrip summary={summary} />
-          <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_24rem]">
-            <div className="flex min-w-0 flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="input input-bordered flex w-full min-w-0 items-center gap-2 sm:max-w-sm sm:flex-1">
-                  <MagnifyingGlassIcon
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-base-content/70"
-                  />
-                  <input
-                    aria-label="Filter by name, employee ID, title or job code"
-                    className="min-w-0 grow"
-                    onChange={(e) => setFilterText(e.target.value)}
-                    placeholder="Search positions…"
-                    value={filterText}
-                  />
-                  {filterText ? (
-                    <button
-                      aria-label="Clear table search"
-                      className="btn btn-ghost btn-sm btn-circle"
-                      onClick={() => setFilterText('')}
-                      type="button"
-                    >
-                      <XMarkIcon aria-hidden="true" className="size-4" />
-                    </button>
-                  ) : null}
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    aria-pressed={editedOnly}
-                    className={`btn btn-sm ${editedOnly ? 'btn-active' : ''}`}
-                    onClick={() => setEditedOnly((v) => !v)}
-                    type="button"
-                  >
-                    Edited
-                  </button>
-                  <button
-                    aria-pressed={offHundredOnly}
-                    className={`btn btn-sm ${offHundredOnly ? 'btn-active' : ''}`}
-                    onClick={() => setOffHundredOnly((v) => !v)}
-                    type="button"
-                  >
-                    Not at 100%
-                  </button>
-                  <ExportDataButton
-                    columns={STAFFING_EXPORT_COLUMNS}
-                    data={staffingExportRows(listed, state, includeOutside)}
-                    filename="staffing-list.csv"
-                    label="Export list"
-                  />
-                </div>
-              </div>
-              <p className="text-sm text-base-content/70">
-                {listed.length} of {positions.length} positions
-              </p>
-              <StaffingTable
-                fundOptions={fundOptions}
-                includeOutside={includeOutside}
-                mode={mode}
-                onChange={updateState}
-                onOpenEmployee={(id) => setSearch({ employees: id })}
-                positions={listed}
+          {mode === 'departments' ? (
+            <div
+              aria-label="Staffing List views"
+              className="tabs tabs-border"
+              role="tablist"
+            >
+              {(
+                [
+                  [undefined, 'Personnel commitments'],
+                  ['funding', 'Funding comparison'],
+                ] as const
+              ).map(([tab, label]) => (
+                <button
+                  aria-selected={fundingTab === (tab === 'funding')}
+                  className={`tab ${fundingTab === (tab === 'funding') ? 'tab-active' : ''}`}
+                  key={label}
+                  onClick={() => setSearch({ ...search, tab })}
+                  role="tab"
+                  type="button"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {fundingTab ? (
+            <div aria-label="Funding comparison" role="tabpanel">
+              <FundingComparison
+                departments={departments}
+                positions={positions}
                 state={state}
               />
             </div>
-            <FundTotalsPanel
-              includeOutside={includeOutside}
-              mode={mode}
-              totals={totals}
-            />
-          </div>
+          ) : (
+            <div
+              aria-label={
+                mode === 'departments' ? 'Personnel commitments' : undefined
+              }
+              className="flex flex-col gap-6"
+              role={mode === 'departments' ? 'tabpanel' : undefined}
+            >
+              <SummaryStrip summary={summary} />
+              <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_24rem]">
+                <div className="flex min-w-0 flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="input input-bordered flex w-full min-w-0 items-center gap-2 sm:max-w-sm sm:flex-1">
+                      <MagnifyingGlassIcon
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-base-content/70"
+                      />
+                      <input
+                        aria-label="Filter by name, employee ID, title or job code"
+                        className="min-w-0 grow"
+                        onChange={(e) => setFilterText(e.target.value)}
+                        placeholder="Search positions…"
+                        value={filterText}
+                      />
+                      {filterText ? (
+                        <button
+                          aria-label="Clear table search"
+                          className="btn btn-ghost btn-sm btn-circle"
+                          onClick={() => setFilterText('')}
+                          type="button"
+                        >
+                          <XMarkIcon aria-hidden="true" className="size-4" />
+                        </button>
+                      ) : null}
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        aria-pressed={editedOnly}
+                        className={`btn btn-sm ${editedOnly ? 'btn-active' : ''}`}
+                        onClick={() => setEditedOnly((v) => !v)}
+                        type="button"
+                      >
+                        Edited
+                      </button>
+                      <button
+                        aria-pressed={offHundredOnly}
+                        className={`btn btn-sm ${offHundredOnly ? 'btn-active' : ''}`}
+                        onClick={() => setOffHundredOnly((v) => !v)}
+                        type="button"
+                      >
+                        Not at 100%
+                      </button>
+                      <ExportDataButton
+                        columns={STAFFING_EXPORT_COLUMNS}
+                        data={staffingExportRows(listed, state, includeOutside)}
+                        filename="staffing-list.csv"
+                        label="Export list"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-sm text-base-content/70">
+                    {listed.length} of {positions.length} positions
+                  </p>
+                  <StaffingTable
+                    fundOptions={fundOptions}
+                    includeOutside={includeOutside}
+                    mode={mode}
+                    onChange={updateState}
+                    onOpenEmployee={(id) => setSearch({ employees: id })}
+                    positions={listed}
+                    state={state}
+                  />
+                </div>
+                <FundTotalsPanel
+                  includeOutside={includeOutside}
+                  mode={mode}
+                  totals={totals}
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
     </main>
