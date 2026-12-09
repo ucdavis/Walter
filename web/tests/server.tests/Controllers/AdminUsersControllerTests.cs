@@ -4,6 +4,7 @@ using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Graph;
 using Microsoft.Identity.Web;
@@ -322,7 +323,11 @@ public sealed class AdminUsersControllerTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             request.Method.Should().Be(HttpMethod.Get);
-            var path = request.RequestUri!.AbsolutePath;
+            var uri = request.RequestUri!;
+            var select = QueryHelpers.ParseQuery(uri.Query).GetValueOrDefault("$select");
+            select.ToString().Split(',', StringSplitOptions.TrimEntries).Should()
+                .Contain(["id", "accountEnabled", "userType", "onPremisesExtensionAttributes"]);
+            var path = uri.AbsolutePath;
             Paths.Add(path);
             object? body = path == "/v1.0/users" ? new { value = _accounts.Values } : _accounts.GetValueOrDefault(path);
             return Task.FromResult(new HttpResponseMessage(body is null ? HttpStatusCode.NotFound : HttpStatusCode.OK)
