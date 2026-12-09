@@ -129,6 +129,7 @@ public sealed class AdminUsersController : ApiControllerBase
         }
 
         // Never move existing permissions to another account or overwrite a different campus identity.
+        existingUser ??= await _userService.GetByIamIdAsync(person.IamId, cancellationToken);
         var linkedUser = await _userService.GetByIdAsync(entraUserId, cancellationToken);
         if ((existingUser is not null && existingUser.Id != entraUserId) ||
             (linkedUser is not null && linkedUser.IamId != person.IamId))
