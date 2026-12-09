@@ -35,7 +35,10 @@ import type {
   PendingAppointmentEditor,
   ProjectionSession,
 } from '@/lib/projectionWorkspace.ts';
-import type { ProjectionDraft } from '@/queries/projections.ts';
+import type {
+  ProjectionAppointment,
+  ProjectionDraft,
+} from '@/queries/projections.ts';
 
 const shareFormat = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
@@ -73,9 +76,11 @@ export function StaffingEditor<T extends ProjectionDraft>({
   };
 }) {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
-  const [funding, setFunding] = useState<{ id: number; month: string } | null>(
-    null
-  );
+  const [funding, setFunding] = useState<{
+    entire?: boolean;
+    id: number;
+    month: string;
+  } | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const editorRef = useRef<AppointmentEditorHandle>(null);
@@ -87,22 +92,39 @@ export function StaffingEditor<T extends ProjectionDraft>({
   );
   const appointment = draft.content.appointments.find(
     ({ id }) =>
-      id === (target ? (target.fundingMonth ? null : target.id) : editing)
+      id ===
+      (funding
+        ? null
+        : target
+          ? target.fundingMonth
+            ? null
+            : target.id
+          : editing)
   );
-  const fundingTarget = target
-    ? target.id !== null && target.fundingMonth
+  const fundingTarget =
+    funding ??
+    (target && target.id !== null && target.fundingMonth
       ? {
           anchorDate: target.fundingDate,
           id: target.id,
           month: target.fundingMonth,
         }
-      : null
-    : funding;
+      : null);
   const fundingAppointment = draft.content.appointments.find(
     ({ id }) => id === fundingTarget?.id
   );
   const editFunding = (id: number, month: string) =>
     target ? target.onChange(id, month) : setFunding({ id, month });
+  function editDistribution(item: ProjectionAppointment) {
+    let month = forecastWindow.startMonth;
+    if (item.startDate && item.startDate.slice(0, 7) > month) {
+      month = item.startDate.slice(0, 7);
+    }
+    if (item.endDate && item.endDate.slice(0, 7) < month) {
+      month = item.endDate.slice(0, 7);
+    }
+    setFunding({ entire: true, id: item.id, month });
+  }
   const removed = draft.content.appointments.find(({ id }) => id === removing);
   useImperativeHandle(ref, () => ({
     read: () =>
@@ -137,6 +159,9 @@ export function StaffingEditor<T extends ProjectionDraft>({
         </button>
       </div>
       <p className="mb-5 rounded-md bg-base-200 px-4 py-3 text-sm leading-relaxed text-base-content/85">
+        <span className="font-semibold text-base-content">
+          Select a monthly card to edit its funding distribution.
+        </span>{' '}
         Each share is a percentage of the appointment. Shares should add up to
         100%. Outside plan shares count toward the appointment but do not charge
         these funding sources.
@@ -206,7 +231,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
               <div className="ms-auto flex flex-wrap gap-2">
                 <button
                   aria-haspopup="dialog"
-                  aria-label={`Edit details for ${item.name}`}
+                  aria-label={`Edit appointment for ${item.name}`}
                   className="btn btn-sm"
                   id={`edit-appointment-${item.id}`}
                   onClick={() =>
@@ -214,7 +239,17 @@ export function StaffingEditor<T extends ProjectionDraft>({
                   }
                   type="button"
                 >
-                  Edit details
+                  Edit appointment
+                </button>
+                <button
+                  aria-haspopup="dialog"
+                  aria-label={`Edit distribution for ${item.name}`}
+                  className="btn btn-sm"
+                  id={`edit-funding-${item.id}`}
+                  onClick={() => editDistribution(item)}
+                  type="button"
+                >
+                  Edit distribution
                 </button>
               </div>
             </div>
@@ -266,6 +301,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
             'anchorDate' in fundingTarget ? fundingTarget.anchorDate : undefined
           }
           appointment={fundingAppointment}
+          defaultRange={funding?.entire ? 'entire' : 'dates'}
           forecastWindow={forecastWindow}
           key={`${fundingAppointment.id}:${fundingTarget.month}:${'anchorDate' in fundingTarget ? fundingTarget.anchorDate : ''}`}
           month={fundingTarget.month}
@@ -279,7 +315,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
               )
             )
           }
-          onClose={() => (target ? target.onChange(null) : setFunding(null))}
+          onClose={() => (funding ? setFunding(null) : target?.onChange(null))}
           plan={draft}
           ref={allocationRef}
         />

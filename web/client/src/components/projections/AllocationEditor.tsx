@@ -61,6 +61,7 @@ const shareInput = (share: AllocationShare): EditorShare => ({
 export function AllocationEditor({
   anchorDate,
   appointment,
+  defaultRange = 'dates',
   forecastWindow,
   month,
   onApply,
@@ -70,6 +71,7 @@ export function AllocationEditor({
 }: {
   anchorDate?: string | null;
   appointment: ProjectionAppointment;
+  defaultRange?: 'dates' | 'entire';
   forecastWindow: { endMonth: string; startMonth: string };
   month: string;
   onApply: (
@@ -85,6 +87,7 @@ export function AllocationEditor({
   );
   const [applyError, setApplyError] = useState<string | null>(null);
   const startRef = useRef<HTMLInputElement>(null);
+  const entireRef = useRef<HTMLButtonElement>(null);
   const errorId = useId();
   const selectedMonthRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -95,17 +98,22 @@ export function AllocationEditor({
   }, []);
   const returnFocusTo = useCallback(
     () =>
-      document.getElementById(`funding-${appointment.id}-${month}`) ??
-      document.getElementById(`edit-funding-${appointment.id}`),
-    [appointment.id, month]
+      document.getElementById(
+        defaultRange === 'entire'
+          ? `edit-funding-${appointment.id}`
+          : `funding-${appointment.id}-${month}`
+      ) ?? document.getElementById(`edit-funding-${appointment.id}`),
+    [appointment.id, defaultRange, month]
   );
+  // Stable row IDs prevent repeated default-value resets while the form is untouched.
+  const [initialValues] = useState(() => ({
+    end: seed.range.endDate ?? fundingMonthRange(month).endDate!,
+    mode: defaultRange as 'dates' | 'entire' | 'throughEnd',
+    shares: seed.shares.map(shareInput),
+    start: seed.range.startDate ?? fundingMonthRange(month).startDate!,
+  }));
   const form = useAppForm({
-    defaultValues: {
-      end: seed.range.endDate ?? fundingMonthRange(month).endDate!,
-      mode: 'dates' as 'dates' | 'entire' | 'throughEnd',
-      shares: seed.shares.map(shareInput),
-      start: seed.range.startDate ?? fundingMonthRange(month).startDate!,
-    },
+    defaultValues: initialValues,
     onSubmit: () => {
       const result = onApply(range, shares);
       if (result.ok) {
@@ -299,12 +307,21 @@ export function AllocationEditor({
             </div>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-base-content/85">
-            Editing {fundingMonthLabel(month)}. Expand the range to replace
-            nearby months with this same setup.
+            {defaultRange === 'entire' ? (
+              <>
+                Starting shares are from {fundingMonthLabel(month)}. Choose the
+                period to replace with this funding distribution.
+              </>
+            ) : (
+              <>
+                Editing {fundingMonthLabel(month)}. Expand the range to replace
+                nearby months with this same setup.
+              </>
+            )}
           </p>
         </header>
       )}
-      initialFocusRef={startRef}
+      initialFocusRef={defaultRange === 'entire' ? entireRef : startRef}
       onClose={onClose}
       returnFocusTo={returnFocusTo}
       title={`${appointment.name} funding`}
@@ -337,6 +354,7 @@ export function AllocationEditor({
                     aria-pressed={values.mode === 'entire'}
                     className={`btn btn-xs ${values.mode === 'entire' ? 'btn-primary' : ''}`}
                     onClick={() => form.setFieldValue('mode', 'entire')}
+                    ref={entireRef}
                     type="button"
                   >
                     Entire appointment
@@ -487,7 +505,7 @@ export function AllocationEditor({
               <p className="mt-3 text-sm text-base-content/85" role="status">
                 Appointment dates: {appointment.startDate ?? 'No start limit'}{' '}
                 to {appointment.endDate ?? 'no end limit'}. Funding outside
-                these dates stays inactive. Use Edit details to extend them.
+                these dates stays inactive. Use Edit appointment to extend them.
               </p>
             )}
             {outsideAppointment && (
@@ -496,15 +514,16 @@ export function AllocationEditor({
                 role="status"
               >
                 This period has no active appointment dates. Applying funding
-                will keep these months inactive. Use Edit details to change the
-                appointment dates first.
+                will keep these months inactive. Use Edit appointment to change
+                the appointment dates first.
               </p>
             )}
             {seed.mixed && (
               <p className="mt-2 text-sm text-base-content/85">
-                Funding changes within {fundingMonthLabel(month)}. An unchanged
-                portion is selected with its exact dates. Expanding the period
-                replaces the other splits too.
+                Funding changes within {fundingMonthLabel(month)}.{' '}
+                {values.mode === 'dates'
+                  ? 'An unchanged portion is selected with its exact dates. Expanding the period replaces the other splits too.'
+                  : 'Applying replaces the existing splits across the selected period.'}
               </p>
             )}
           </section>

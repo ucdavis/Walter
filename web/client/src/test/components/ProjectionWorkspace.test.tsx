@@ -50,7 +50,7 @@ const read = () => workspace.read();
 const salaryInput = () =>
   screen.getByRole('textbox', { name: 'Full-time annual salary' });
 const editButton = () =>
-  screen.getByRole('button', { name: 'Edit details for Alex Example' });
+  screen.getByRole('button', { name: 'Edit appointment for Alex Example' });
 
 describe('projection plan header', () => {
   it('reports applied salary edits and clears a reversion across plan sections and history', async () => {

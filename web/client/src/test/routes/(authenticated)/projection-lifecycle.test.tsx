@@ -786,7 +786,7 @@ describe('projection creation and copies', () => {
       await user.click(await screen.findByRole('button', { name: 'Staffing' }));
       await user.click(
         screen.getByRole('button', {
-          name: 'Edit details for Alex Example',
+          name: 'Edit appointment for Alex Example',
         })
       );
       expect(

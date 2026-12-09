@@ -233,6 +233,31 @@
   color: var(--color-dark-font);
 }
 
+.walter-table.projection-expenses-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.walter-table.projection-expenses-table > :is(thead, tbody) > tr > :is(th, td) {
+  border-top: 0;
+  border-bottom: 1px solid var(--color-main-border);
+}
+
+.walter-table.projection-expenses-table > thead > tr > th:first-child,
+.walter-table.projection-expenses-table
+  > tbody
+  > tr
+  > th[scope='row']:first-child {
+  padding-inline-start: 16px;
+}
+
+.walter-table.projection-expenses-table
+  > tbody:last-child
+  > tr:last-child
+  > :is(th, td) {
+  border-bottom: 0;
+}
+
 .walter-table.staffing-list-table {
   min-width: 1040px;
 }

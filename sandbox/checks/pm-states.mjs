@@ -135,7 +135,7 @@ export async function scanPmStates(page, journey, scan) {
         const dialogs = {
           Funding: [['Add funding source', 'Add funding sources'], ['Add planned source', 'Add planned funding']],
           Staffing: [[/Edit allocations/, 'Taylor Sample funding']],
-          Expenses: [['Change history window', 'Change spending history'], [/Edit projected amount for/, /^Edit projected amount:/]],
+          Expenses: [['Change history window', 'Change spending history'], [/Edit expense /, /^Edit expense:/]],
         };
         for (const [trigger, title] of dialogs[name] || []) {
           await button(trigger).first().click();
@@ -145,7 +145,28 @@ export async function scanPmStates(page, journey, scan) {
             await dialog.getByRole('checkbox', { name: /Include all sources for Rainbow Soil/ }).waitFor();
             await dialog.getByLabel(/^1 person tied to Rainbow Soil/).waitFor();
           }
+          if (name === 'Expenses' && trigger instanceof RegExp) {
+            await dialog.getByLabel('Monthly amount', { exact: true }).waitFor();
+            await dialog.getByLabel('Category', { exact: true }).waitFor();
+          }
           await scan('Projection editor: ' + await dialog.getByRole('heading').first().innerText());
+          if (name === 'Expenses' && trigger instanceof RegExp) {
+            await dialog.getByRole('button', { name: 'Turn off estimate', exact: true }).click();
+            await dialog.getByText('This estimate will stay off when the history window changes.', { exact: true }).waitFor();
+            await scan('Projected expense editor: estimate turned off');
+            await dialog.getByRole('button', { name: 'Use historical average', exact: true }).click();
+            await dialog.getByText(/^Applying will restore the selected historical average/).waitFor();
+            await scan('Projected expense editor: historical average selected');
+          }
+          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        }
+        if (name === 'Staffing') {
+          const editDistribution = button('Edit distribution for Taylor Sample');
+          await editDistribution.click();
+          const dialog = role('dialog', 'Taylor Sample funding');
+          await dialog.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
+          await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
+          await scan('Projection distribution editor: entire appointment');
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
       }
