@@ -19,10 +19,11 @@ public interface IGraphService
         string query,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Finds up to two enabled member accounts with this exact campus IAM ID; two means the identity is ambiguous.</summary>
+    /// <summary>Validates the linked account or finds up to two eligible accounts with this exact campus IAM ID; two means the identity is ambiguous.</summary>
     Task<IReadOnlyList<GraphUserProfile>> FindEligibleUsersByIamIdAsync(
         ClaimsPrincipal principal,
         string iamId,
+        Guid? linkedObjectId = null,
         CancellationToken cancellationToken = default);
 
     Task<GraphUserProfile?> FindUserByEmailAsync(
@@ -197,25 +198,59 @@ public sealed class GraphService : IGraphService
         }
     }
 
-    /// <summary>Resolves a selected Person to enabled Entra member accounts without relying on email aliases.</summary>
+    private static readonly string[] GrantAccountFields =
+        ["id", "displayName", "mail", "userPrincipalName", "accountEnabled", "userType", "onPremisesExtensionAttributes"];
+
+    /// <summary>Legacy campus accounts may have no user type. Every grant still requires an enabled account with the exact IAM ID.</summary>
+    private static GraphUserProfile? EligibleGrantProfile(User? user, string iamId)
+    {
+        if (user?.AccountEnabled != true || !Guid.TryParse(user.Id, out var id) || id == Guid.Empty ||
+            (!string.IsNullOrWhiteSpace(user.UserType) && !string.Equals(user.UserType, "Member", StringComparison.OrdinalIgnoreCase)) ||
+            !string.Equals(user.OnPremisesExtensionAttributes?.ExtensionAttribute7?.Trim(), iamId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return new GraphUserProfile(user.Id!, user.DisplayName, user.Mail ?? user.UserPrincipalName, iamId);
+    }
+
+    /// <summary>Resolves a selected Person to eligible Entra accounts without relying on email aliases.</summary>
     public Task<IReadOnlyList<GraphUserProfile>> FindEligibleUsersByIamIdAsync(
         ClaimsPrincipal principal,
         string iamId,
+        Guid? linkedObjectId = null,
         CancellationToken cancellationToken = default)
     {
-        return FindEligibleUsersByIamIdAsync(CreateGraphClient(principal), iamId, cancellationToken);
+        return FindEligibleUsersByIamIdAsync(CreateGraphClient(principal), iamId, linkedObjectId, cancellationToken);
     }
 
-    /// <summary>Checks all result pages until uniqueness is established or a second eligible account makes the match ambiguous.</summary>
+    /// <inheritdoc cref="IGraphService.FindEligibleUsersByIamIdAsync" />
     internal static async Task<IReadOnlyList<GraphUserProfile>> FindEligibleUsersByIamIdAsync(
         GraphServiceClient graphClient,
         string iamId,
+        Guid? linkedObjectId = null,
         CancellationToken cancellationToken = default)
     {
         var normalizedIamId = iamId.Trim();
         if (normalizedIamId.Length == 0)
         {
             return Array.Empty<GraphUserProfile>();
+        }
+
+        // An existing grant link pins the lookup to one object, even when other accounts share its IAM ID.
+        if (linkedObjectId is Guid linkedId)
+        {
+            try
+            {
+                var user = await graphClient.Users[linkedId.ToString()].GetAsync(
+                    config => config.QueryParameters.Select = GrantAccountFields, cancellationToken);
+                var profile = EligibleGrantProfile(user, normalizedIamId);
+                return profile is not null && Guid.Parse(profile.Id) == linkedId ? [profile] : [];
+            }
+            catch (ApiException ex) when (ex.ResponseStatusCode == 404)
+            {
+                return [];
+            }
         }
 
         var escaped = normalizedIamId.Replace("'", "''");
@@ -225,11 +260,7 @@ public sealed class GraphService : IGraphService
             config.QueryParameters.Count = true;
             config.QueryParameters.Top = 25;
             config.QueryParameters.Filter = $"onPremisesExtensionAttributes/extensionAttribute7 eq '{escaped}'";
-            config.QueryParameters.Select = new[]
-            {
-                "id", "displayName", "mail", "userPrincipalName", "accountEnabled", "userType",
-                "onPremisesExtensionAttributes",
-            };
+            config.QueryParameters.Select = GrantAccountFields;
         }, cancellationToken);
 
         var matches = new Dictionary<string, GraphUserProfile>(StringComparer.OrdinalIgnoreCase);
@@ -237,16 +268,10 @@ public sealed class GraphService : IGraphService
         {
             foreach (var user in page.Value ?? [])
             {
-                // IAM identity and account eligibility determine access, not the mail domain.
-                if (!Guid.TryParse(user.Id, out _) || user.AccountEnabled != true ||
-                    !string.Equals(user.UserType, "Member", StringComparison.OrdinalIgnoreCase) ||
-                    !string.Equals(user.OnPremisesExtensionAttributes?.ExtensionAttribute7?.Trim(), normalizedIamId, StringComparison.Ordinal))
-                {
-                    continue;
-                }
+                var profile = EligibleGrantProfile(user, normalizedIamId);
+                if (profile is null) continue;
 
-                matches.TryAdd(user.Id!, new GraphUserProfile(
-                    user.Id!, user.DisplayName, user.Mail ?? user.UserPrincipalName, normalizedIamId));
+                matches.TryAdd(profile.Id, profile);
                 if (matches.Count == 2)
                 {
                     return matches.Values.ToArray();

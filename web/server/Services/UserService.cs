@@ -238,7 +238,8 @@ public class UserService : IUserService
 
     public Task<User?> GetByIamIdAsync(string iamId, CancellationToken cancellationToken = default)
     {
-        return _dbContext.Users.SingleOrDefaultAsync(u => u.IamId == iamId, cancellationToken);
+        // The grant flow rechecks the link after Graph returns and must see intervening changes.
+        return _dbContext.Users.AsNoTracking().SingleOrDefaultAsync(u => u.IamId == iamId, cancellationToken);
     }
 
     public Task<User?> GetByEmployeeIdAsync(string employeeId, CancellationToken cancellationToken = default)

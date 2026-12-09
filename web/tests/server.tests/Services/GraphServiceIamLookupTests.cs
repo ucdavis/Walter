@@ -21,7 +21,7 @@ public sealed class GraphServiceIamLookupTests
             Account(Guid.NewGuid().ToString(), type: "Guest"),
             Account(Guid.NewGuid().ToString(), iamId: "different"),
             Account(Guid.NewGuid().ToString(), enabled: null),
-            Account(eligibleId)));
+            Account(eligibleId, type: null)));
         using var httpClient = new HttpClient(handler);
         var client = new GraphServiceClient(httpClient, new AnonymousAuthenticationProvider());
 
@@ -78,7 +78,7 @@ public sealed class GraphServiceIamLookupTests
         results.Should().BeEmpty();
     }
 
-    private static object Account(string id, bool? enabled = true, string type = "Member", string iamId = IamId) => new
+    private static object Account(string id, bool? enabled = true, string? type = "Member", string iamId = IamId) => new
     {
         id,
         displayName = "Campus Person",

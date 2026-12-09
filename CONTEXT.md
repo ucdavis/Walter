@@ -116,11 +116,12 @@ _Avoid_: Allocation when referring to a scheduled expense
 - People search includes **Searchable People**
 - Admin user search also reads **Searchable People** from the imported People table, including its email address; it does not fall back to Entra directory search
 - Admin permission operations require a current People record with an **Employee ID**
-- Granting an admin-managed role resolves the selected **IAM ID** against Entra extensionAttribute7 and requires exactly one enabled member account; email domains do not determine eligibility
+- Granting an admin-managed role requires an enabled Entra account. Its user type must be `Member` or blank, and `extensionAttribute7` must match the selected **IAM ID**
+- If Walter already links the **Person** to an Entra account, it checks only the linked object. A missing or ineligible object blocks the grant. A first-time link requires exactly one eligible match across all result pages
 - Walter users and permissions remain keyed by Entra object ID, allowing grants before first login; reading and removing roles resolve the existing Walter user by **IAM ID** without Graph
 - Admin grants save the selected People record's name, **Employee ID**, and nullable email to Walter; campus IAM supplies the Kerberos username. Missing email is not inferred from a login ID
 - The [normal login profile refresh](web/server/Services/UserProfileOrchestrator.cs) can later replace these saved fields, including the email read by the **Accrual Viewer Report** recipient provider
-- Missing or ambiguous Entra matches and conflicting existing account links block grants; imported identities can lag campus changes until the next successful People refresh
+- After Graph returns an eligible account, Walter rejects the grant with HTTP 409 if the selected **Person** is linked to another account or the returned account is linked to another **Person**. Imported identities can lag campus changes until the next successful People refresh
 - An **Accrual Snapshot** classifies each employee as active, **Approaching Cap**, or **At Cap**
 - An **Accrual Snapshot** identifies the employee recipient email for each employee row
 - Employees who are **Approaching Cap** or **At Cap** are eligible for accrual notifications
