@@ -261,7 +261,7 @@ public sealed class AdminUsersControllerTests
         public string? LastIamId { get; private set; }
         public Exception? Error { get; set; }
         public Task<IReadOnlyList<GraphUserProfile>> FindEligibleUsersByIamIdAsync(
-            ClaimsPrincipal principal, string iamId, CancellationToken cancellationToken = default)
+            ClaimsPrincipal principal, string iamId, Guid? linkedObjectId = null, CancellationToken cancellationToken = default)
         {
             LookupCalls++;
             LastIamId = iamId;

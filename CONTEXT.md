@@ -116,7 +116,7 @@ _Avoid_: Allocation when referring to a scheduled expense
 - People search includes **Searchable People**
 - Admin user search also reads **Searchable People** from the imported People table, including its email address; it does not fall back to Entra directory search
 - Admin permission operations require a current People record with an **Employee ID**
-- Granting an admin-managed role resolves the selected **IAM ID** against Entra extensionAttribute7 and requires exactly one enabled member account; email domains do not determine eligibility
+- Granting an admin-managed role resolves the selected **IAM ID** against Entra extensionAttribute7 and rechecks the linked Entra object when one exists. First-time links require exactly one eligible match. Eligible accounts are enabled and have a Member or blank user type
 - Walter users and permissions remain keyed by Entra object ID, allowing grants before first login; reading and removing roles resolve the existing Walter user by **IAM ID** without Graph
 - Admin grants save the selected People record's name, **Employee ID**, and nullable email to Walter; campus IAM supplies the Kerberos username. Missing email is not inferred from a login ID
 - The [normal login profile refresh](web/server/Services/UserProfileOrchestrator.cs) can later replace these saved fields, including the email read by the **Accrual Viewer Report** recipient provider

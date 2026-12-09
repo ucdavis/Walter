@@ -90,10 +90,11 @@ public sealed class AdminUsersController : ApiControllerBase
             return NotFound("A People record with an Employee ID is required.");
         }
 
+        var existingUser = await _userService.GetByIamIdAsync(person.IamId, cancellationToken);
         IReadOnlyList<GraphUserProfile> profiles;
         try
         {
-            profiles = await _graphService.FindEligibleUsersByIamIdAsync(User, person.IamId, cancellationToken);
+            profiles = await _graphService.FindEligibleUsersByIamIdAsync(User, person.IamId, existingUser?.Id, cancellationToken);
         }
         catch (MicrosoftIdentityWebChallengeUserException ex)
         {
@@ -113,11 +114,15 @@ public sealed class AdminUsersController : ApiControllerBase
 
         if (profiles.Count == 0)
         {
-            return NotFound("No enabled Entra member account matches this person's IAM ID. Newly updated accounts may take time to appear.");
+            if (existingUser is not null)
+            {
+                return Conflict("The linked Entra account is missing or no longer eligible for this person.");
+            }
+            return NotFound("No eligible Entra account matches this person's IAM ID. Newly updated accounts may take time to appear.");
         }
         if (profiles.Count != 1)
         {
-            return Conflict("Multiple enabled Entra member accounts match this person's IAM ID. Resolve the duplicate accounts before granting access.");
+            return Conflict("Multiple eligible Entra accounts match this person's IAM ID. Resolve the duplicate accounts before granting access.");
         }
 
         var profile = profiles[0];
@@ -128,7 +133,6 @@ public sealed class AdminUsersController : ApiControllerBase
         }
 
         // Never move existing permissions to another account or overwrite a different campus identity.
-        var existingUser = await _userService.GetByIamIdAsync(person.IamId, cancellationToken);
         var linkedUser = await _userService.GetByIdAsync(entraUserId, cancellationToken);
         if ((existingUser is not null && existingUser.Id != entraUserId) ||
             (linkedUser is not null && linkedUser.IamId != person.IamId))
