@@ -1,5 +1,8 @@
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import {
+  BanknotesIcon,
+  CalculatorIcon,
+  CalendarDaysIcon,
   Cog6ToothIcon,
   ListBulletIcon,
   PlusIcon,
@@ -14,10 +17,6 @@ import {
   ExpenseEditor,
   type ExpenseEditorHandle,
 } from '@/components/projections/ExpenseEditor.tsx';
-import {
-  HistoricalExpenseEditor,
-  type HistoricalExpenseEditorHandle,
-} from '@/components/projections/HistoricalExpenseEditor.tsx';
 import {
   HistoryWindowEditor,
   type HistoryWindowEditorHandle,
@@ -75,7 +74,7 @@ export function ExpensesEditor<T extends ProjectionDraft>({
   const [editing, setEditing] = useState<EditorTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
   const manualRef = useRef<ExpenseEditorHandle>(null);
-  const historicalRef = useRef<HistoricalExpenseEditorHandle>(null);
+  const historicalRef = useRef<ExpenseEditorHandle>(null);
   const historyRef = useRef<HistoryWindowEditorHandle>(null);
   const lookup = useQuery(projectionLookupsQueryOptions());
   const selectedSource = draft.content.fundingSources.find(
@@ -269,16 +268,15 @@ export function ExpensesEditor<T extends ProjectionDraft>({
               costs within this plan period.
             </p>
           )}
-          <div className="overflow-hidden rounded-lg border border-main-border">
-            <dl className="grid border-b border-main-border sm:grid-cols-3">
-              <div className="bg-base-200 p-5">
-                <dt className="text-sm text-base-content/85">
-                  Projected monthly expenses
-                </dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums">
+          <div className="fancy-data">
+            <dl className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              <div className="flex min-w-0 flex-col">
+                <CalendarDaysIcon aria-hidden="true" className="size-4" />
+                <dt className="stat-label-lg">Projected monthly expenses</dt>
+                <dd className="stat-value-lg break-words tabular-nums">
                   {formatCurrency(historicalTotal + addedMonthlyTotal)}
                 </dd>
-                <dd className="mt-1 text-sm font-medium tabular-nums">
+                <dd className="mt-1 text-sm font-medium text-base-content/85 tabular-nums">
                   {formatCurrency(monthlyRate)} per month
                 </dd>
                 <dd className="mt-1 text-sm text-base-content/85">
@@ -287,11 +285,10 @@ export function ExpensesEditor<T extends ProjectionDraft>({
                     : `${formatCurrency(historicalTotal)} from spending average + ${formatCurrency(addedMonthlyTotal)} added`}
                 </dd>
               </div>
-              <div className="border-t border-main-border bg-base-200 p-5 sm:border-t-0 sm:border-l">
-                <dt className="text-sm text-base-content/85">
-                  One-time expenses
-                </dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums">
+              <div className="flex min-w-0 flex-col">
+                <BanknotesIcon aria-hidden="true" className="size-4" />
+                <dt className="stat-label-lg">One-time expenses</dt>
+                <dd className="stat-value-lg break-words tabular-nums">
                   {formatCurrency(oneTimeTotal)}
                 </dd>
                 <dd className="mt-1 text-sm text-base-content/85">
@@ -300,11 +297,10 @@ export function ExpensesEditor<T extends ProjectionDraft>({
                     : `${oneTimeCount} planned ${oneTimeCount === 1 ? 'purchase' : 'purchases'}`}
                 </dd>
               </div>
-              <div className="border-t border-main-border p-5 sm:border-t-0 sm:border-l">
-                <dt className="text-sm font-semibold">
-                  Total planned spending
-                </dt>
-                <dd className="mt-1 text-3xl font-semibold tabular-nums">
+              <div className="flex min-w-0 flex-col">
+                <CalculatorIcon aria-hidden="true" className="size-4" />
+                <dt className="stat-label-lg">Total planned spending</dt>
+                <dd className="stat-value-lg break-words tabular-nums">
                   {formatCurrency(
                     historicalTotal + addedMonthlyTotal + oneTimeTotal
                   )}
@@ -315,29 +311,27 @@ export function ExpensesEditor<T extends ProjectionDraft>({
                 </dd>
               </div>
             </dl>
-            <ProjectionExpensesTable
-              forecastWindow={forecastWindow}
-              historyMonths={draft.content.historyMonths}
-              onEdit={(sourceId, id) =>
-                setEditing({ id, kind: 'expense', sourceId })
-              }
-              onEditHistorical={(sourceId, category) =>
-                setEditing({ category, kind: 'historical', sourceId })
-              }
-              onRemove={(sourceId, id) =>
-                apply((current) =>
-                  removeProjectionExpense(current, sourceId, id)
-                )
-              }
-              onRestore={(sourceId, category) =>
-                apply((current) =>
-                  restoreHistoricalExpense(current, sourceId, category)
-                )
-              }
-              onSelectSource={selectSource}
-              sources={visibleSources}
-            />
           </div>
+          <ProjectionExpensesTable
+            forecastWindow={forecastWindow}
+            historyMonths={draft.content.historyMonths}
+            onEdit={(sourceId, id) =>
+              setEditing({ id, kind: 'expense', sourceId })
+            }
+            onEditHistorical={(sourceId, category) =>
+              setEditing({ category, kind: 'historical', sourceId })
+            }
+            onRemove={(sourceId, id) =>
+              apply((current) => removeProjectionExpense(current, sourceId, id))
+            }
+            onRestore={(sourceId, category) =>
+              apply((current) =>
+                restoreHistoricalExpense(current, sourceId, category)
+              )
+            }
+            onSelectSource={selectSource}
+            sources={visibleSources}
+          />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm leading-relaxed text-base-content/85">
               Projected expenses repeat the {draft.content.historyMonths}-month
@@ -376,9 +370,10 @@ export function ExpensesEditor<T extends ProjectionDraft>({
         />
       )}
       {editing?.kind === 'historical' && editingSource && editingHistorical && (
-        <HistoricalExpenseEditor
+        <ExpenseEditor
           baselineAmount={editingHistorical.baselineAmount}
           category={editing.category}
+          forecastWindow={forecastWindow}
           hasCapturedAmount={editingSource.runRates.some(
             (rate) =>
               rate.expenditureCategory === editing.category &&
@@ -386,16 +381,23 @@ export function ExpensesEditor<T extends ProjectionDraft>({
           )}
           historyMonths={draft.content.historyMonths}
           key={`${editingSource.id}:${editing.category}`}
+          mode="historical"
           monthlyAmount={editingHistorical.effectiveAmount}
-          onApply={(amount, forceZero) =>
+          onApply={(amount, action) =>
             apply((current) =>
-              setHistoricalExpenseOverride(
-                current,
-                editingSource.id,
-                editing.category,
-                amount,
-                { force: forceZero }
-              )
+              action === 'restore'
+                ? restoreHistoricalExpense(
+                    current,
+                    editingSource.id,
+                    editing.category
+                  )
+                : setHistoricalExpenseOverride(
+                    current,
+                    editingSource.id,
+                    editing.category,
+                    amount,
+                    { force: action === 'off' }
+                  )
             )
           }
           onClose={() => setEditing(null)}

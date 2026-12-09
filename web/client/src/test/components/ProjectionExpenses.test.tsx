@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import {
   createBrowserHistory,
   createMemoryHistory,
@@ -52,7 +53,8 @@ function expensePlan() {
 function openWorkspace(
   plan = expensePlan(),
   browser = false,
-  search = '?section=expenses&source=1'
+  search = '?section=expenses&source=1',
+  strict = false
 ) {
   if (browser) {
     window.history.replaceState(null, '', `/projections/TEST-PI/1${search}`);
@@ -65,7 +67,8 @@ function openWorkspace(
   histories.push(history);
   workspace = createProjectionWorkspaceHarness({ history, plan });
   const { router } = workspace;
-  render(<RouterProvider router={router} />);
+  const app = <RouterProvider router={router} />;
+  render(strict ? <StrictMode>{app}</StrictMode> : app);
   return { history, router, user: userEvent.setup() };
 }
 async function enter(
@@ -116,6 +119,105 @@ function month(label: string, value: string) {
 }
 
 describe('other expenses planning controls', () => {
+  it('opens projected expenses in the shared dialog with fixed context, a live forecast, and cancellable edits under StrictMode', async () => {
+    const plan = expensePlan();
+    const source = plan.content.fundingSources[0];
+    source.capturedAt = '2026-01-16T00:00:00Z';
+    source.endDate = '2026-01-31';
+    const { user } = openWorkspace(
+      plan,
+      false,
+      '?section=expenses&source=1',
+      true
+    );
+    await user.click(
+      await screen.findByRole('button', { name: `Edit expense ${supplies}` })
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: `Edit expense: ${supplies}`,
+    });
+    expect(dialog).toHaveTextContent('Charge to: Project A');
+    expect(dialog).toHaveTextContent(
+      'Captured 3-month average: $310 per month.'
+    );
+    expect(screen.queryByLabelText('Charge to')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Expense name')).not.toBeInTheDocument();
+    for (const [label, value] of [
+      ['Category', supplies],
+      ['Frequency', 'Monthly'],
+      ['Start month', '2026-01'],
+      ['End condition', 'Through source end'],
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveValue(value);
+      expect(screen.getByLabelText(label)).toHaveAttribute('readonly');
+    }
+    expect(screen.getByLabelText('Monthly amount')).toHaveFocus();
+    expect(screen.getByLabelText('Monthly amount')).toHaveValue('310.12');
+    expect(dialog).toHaveTextContent('Forecast total: $150');
+    await enter(user, 'Monthly amount', '620');
+    expect(dialog).toHaveTextContent('Forecast total: $300');
+    expect(read().draft.content.fundingSources).toEqual(
+      plan.content.fundingSources
+    );
+    expect(read().pendingEditor).toMatchObject({
+      expenditureCategory: supplies,
+      fundingSourceId: source.id,
+      hasChanges: true,
+      kind: 'historicalExpense',
+    });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(read()).toMatchObject({ dirty: false, revision: 0 });
+    expect(
+      screen.getByRole('button', { name: `Edit expense ${supplies}` })
+    ).toHaveFocus();
+  });
+
+  it('stages restoring the historical average until Apply changes and saves the automatic estimate without rounding it', async () => {
+    const plan = expensePlan();
+    plan.content.fundingSources[0].historicalExpenseOverrides = [
+      { amount: 310.12, expenditureCategory: supplies },
+    ];
+    const { user } = openWorkspace(plan);
+    await user.click(
+      await screen.findByRole('button', { name: `Edit expense ${supplies}` })
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Use historical average' })
+    );
+    expect(screen.getByLabelText('Monthly amount')).toHaveValue('310.12');
+    expect(read().pendingEditor).toMatchObject({ hasChanges: true });
+    expect(
+      read().draft.content.fundingSources[0].historicalExpenseOverrides
+    ).toEqual([{ amount: 310.12, expenditureCategory: supplies }]);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(read()).toMatchObject({ dirty: false, revision: 0 });
+    await user.click(
+      screen.getByRole('button', { name: `Edit expense ${supplies}` })
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Use historical average' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
+    expect(
+      read().draft.content.fundingSources[0].historicalExpenseOverrides
+    ).toEqual([]);
+    expect(read().draft.content.fundingSources[0].runRates).toEqual(
+      plan.content.fundingSources[0].runRates
+    );
+    expect(read().draft.content.fundingSources[0].expenses).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Save plan' }));
+    await screen.findByRole('button', { name: '✓ Saved' });
+    expect(
+      workspace.server.read().stored!.content.fundingSources[0]
+        .historicalExpenseOverrides
+    ).toEqual([]);
+    await changeWindow(user, '6');
+    expect(screen.getByText('6-month average: $600')).toBeInTheDocument();
+    expect(
+      read().draft.content.fundingSources[0].historicalExpenseOverrides
+    ).toEqual([]);
+  });
+
   it('opens history settings from the gear and updates its spending-history tooltip after Apply', async () => {
     const { user } = openWorkspace();
     const settings = await screen.findByRole('button', {
@@ -155,14 +257,12 @@ describe('other expenses planning controls', () => {
     const { user } = openWorkspace(plan);
     await screen.findByText('No costs captured in this window');
     const historicalAmount = screen.getByRole('button', {
-      name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
+      name: `Edit expense ${supplies}`,
     });
-    expect(historicalAmount).toHaveAccessibleName(
-      expect.stringContaining(historicalAmount.textContent!.trim())
-    );
+    expect(historicalAmount).toHaveTextContent('Edit expense');
     await user.click(historicalAmount);
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('310.12');
-    await user.click(screen.getByRole('button', { name: 'Apply amount' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(read().revision).toBe(0);
     expect(
       read().draft.content.fundingSources[0].historicalExpenseOverrides
@@ -194,7 +294,7 @@ describe('other expenses planning controls', () => {
     const { user } = openWorkspace();
     await user.click(
       await screen.findByRole('button', {
-        name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
+        name: `Edit expense ${supplies}`,
       })
     );
     await enter(user, 'Monthly amount', '-20');
@@ -205,7 +305,7 @@ describe('other expenses planning controls', () => {
       hasChanges: true,
       kind: 'historicalExpense',
     });
-    await user.click(screen.getByRole('button', { name: 'Apply amount' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expectSummary('Projected monthly expenses', '-$119');
     expectSummary('Total planned spending', '-$119');
     await changeWindow(user, '6');
@@ -214,7 +314,7 @@ describe('other expenses planning controls', () => {
     ).toEqual([{ amount: -20, expenditureCategory: supplies }]);
     await user.click(
       screen.getByRole('button', {
-        name: `Use projected amount for ${supplies}`,
+        name: `Use historical average for ${supplies}`,
       })
     );
     expect(
@@ -231,7 +331,7 @@ describe('other expenses planning controls', () => {
     const { user } = openWorkspace();
     await user.click(
       await screen.findByRole('button', {
-        name: (name) => name.endsWith(`Edit projected amount for ${travel}`),
+        name: `Edit expense ${travel}`,
       })
     );
     expect(
@@ -244,11 +344,11 @@ describe('other expenses planning controls', () => {
     ).toEqual([]);
     await user.click(
       screen.getByRole('button', {
-        name: (name) => name.endsWith(`Edit projected amount for ${travel}`),
+        name: `Edit expense ${travel}`,
       })
     );
     await user.click(screen.getByRole('button', { name: 'Turn off estimate' }));
-    await user.click(screen.getByRole('button', { name: 'Apply amount' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     await changeWindow(user, '6');
     expect(
       read().draft.content.fundingSources[0].historicalExpenseOverrides
@@ -256,7 +356,7 @@ describe('other expenses planning controls', () => {
     expect(screen.getByText('Custom · Off')).toBeInTheDocument();
     await user.click(
       screen.getByRole('button', {
-        name: `Use projected amount for ${travel}`,
+        name: `Use historical average for ${travel}`,
       })
     );
     expect(
@@ -272,22 +372,22 @@ describe('other expenses planning controls', () => {
     const { user } = openWorkspace(plan);
     await user.click(
       await screen.findByRole('button', {
-        name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
+        name: `Edit expense ${supplies}`,
       })
     );
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('0.00');
-    await user.click(screen.getByRole('button', { name: 'Apply amount' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(
       read().draft.content.fundingSources[0].historicalExpenseOverrides[0]
         .amount
     ).toBe(0.004);
     await user.click(
       screen.getByRole('button', {
-        name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
+        name: `Edit expense ${supplies}`,
       })
     );
     await user.click(screen.getByRole('button', { name: 'Turn off estimate' }));
-    await user.click(screen.getByRole('button', { name: 'Apply amount' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(
       read().draft.content.fundingSources[0].historicalExpenseOverrides[0]
         .amount
@@ -937,7 +1037,7 @@ describe('combined expense tables', () => {
     expect(read().draft.content.fundingSources[0]).toEqual(originalFirst);
     await user.click(
       within(sourceRow('Projected expenses')).getByRole('button', {
-        name: (name) => name.endsWith(`Edit projected amount for ${supplies}`),
+        name: `Edit expense ${supplies}`,
       })
     );
     expect(screen.getByRole('dialog')).toHaveTextContent(
@@ -945,14 +1045,14 @@ describe('combined expense tables', () => {
     );
     expect(screen.getByRole('dialog')).toHaveTextContent('Project SYNTHETIC-2');
     await enter(user, 'Monthly amount', '0');
-    await user.click(screen.getByRole('button', { name: 'Apply amount' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(
       read().draft.content.fundingSources[1].historicalExpenseOverrides
     ).toEqual([{ amount: 0, expenditureCategory: supplies }]);
     expect(read().draft.content.fundingSources[0]).toEqual(originalFirst);
     await user.click(
       within(sourceRow('Projected expenses')).getByRole('button', {
-        name: `Use projected amount for ${supplies}`,
+        name: `Use historical average for ${supplies}`,
       })
     );
     expect(
