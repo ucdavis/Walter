@@ -1,10 +1,14 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Graph;
 using Microsoft.Identity.Web;
 using Microsoft.Kiota.Abstractions;
+using Microsoft.Kiota.Abstractions.Authentication;
 using Server.Controllers;
 using Server.Services;
 using Server.Tests;
@@ -86,17 +90,58 @@ public sealed class AdminUsersControllerTests
         h.Context.Permissions.Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData(0, 404)]
-    [InlineData(2, 409)]
-    public async Task AssignRole_rejects_missing_or_ambiguous_account_without_writes(int matchCount, int status)
+    [Fact]
+    public async Task AssignRole_rejects_a_missing_first_time_account_without_writes()
     {
         using var h = new Harness();
-        h.Graph.Profiles = Enumerable.Range(0, matchCount).Select(_ =>
-            new GraphUserProfile(Guid.NewGuid().ToString(), "Account", "alias@ad3.ucdavis.edu", IamId)).ToArray();
-        var result = await h.Assign();
-        result.Result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(status);
-        h.Context.Users.Should().ContainSingle(u => u.Id == h.ManagerId);
+        h.Graph.Profiles = [];
+        (await h.Assign()).Result.Should().BeOfType<NotFoundObjectResult>();
+        h.Context.Users.Select(u => u.Id).Should().Equal(h.ManagerId);
+        h.Context.Permissions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AssignRole_requires_a_link_to_grant_when_two_accounts_share_an_iam_id()
+    {
+        using var directory = new GrantDirectory();
+        directory.AddAccount(Guid.NewGuid());
+        directory.AddAccount(EntraId, userType: null);
+        using var http = new HttpClient(directory);
+        using var h = new Harness();
+        h.Graph.Client = new GraphServiceClient(http, new AnonymousAuthenticationProvider());
+
+        (await h.Assign()).Result.Should().BeOfType<ConflictObjectResult>();
+        directory.Paths.Should().Equal("/v1.0/users");
+        h.Context.Users.Select(u => u.Id).Should().Equal(h.ManagerId);
+        h.Context.Permissions.Should().BeEmpty();
+
+        h.SeedLinkedUser();
+        (await h.Assign()).Result.Should().BeOfType<OkObjectResult>();
+        directory.Paths.Should().Equal("/v1.0/users", $"/v1.0/users/{EntraId}");
+        h.Context.Permissions.Select(p => p.UserId).Should().Equal(EntraId);
+    }
+
+    [Theory]
+    [InlineData(false, true, "Member", IamId)]
+    [InlineData(true, false, "Member", IamId)]
+    [InlineData(true, true, "Guest", IamId)]
+    [InlineData(true, true, "Unknown", IamId)]
+    [InlineData(true, true, "Member", "1000000999")]
+    public async Task AssignRole_rejects_a_missing_or_ineligible_pin_without_fallback_or_writes(
+        bool exists, bool enabled, string userType, string iamId)
+    {
+        using var directory = new GrantDirectory();
+        directory.AddAccount(Guid.NewGuid());
+        if (exists) directory.AddAccount(EntraId, enabled, userType, iamId);
+        using var http = new HttpClient(directory);
+        using var h = new Harness();
+        h.Graph.Client = new GraphServiceClient(http, new AnonymousAuthenticationProvider());
+        h.SeedLinkedUser();
+
+        (await h.Assign()).Result.Should().BeOfType<NotFoundObjectResult>();
+        directory.Paths.Should().Equal($"/v1.0/users/{EntraId}");
+        h.Context.Users.Select(u => u.Id).Should().BeEquivalentTo(new[] { h.ManagerId, EntraId });
+        h.Context.Users.Single(u => u.Id == EntraId).Kerberos.Should().Be("existing");
         h.Context.Permissions.Should().BeEmpty();
     }
 
@@ -250,11 +295,46 @@ public sealed class AdminUsersControllerTests
 
         public Task<ActionResult<AdminUsersController.AssignRoleResponse>> Assign()
             => Controller.AssignRole(IamId, new(Role.Names.AccrualViewer), default);
+
+        public void SeedLinkedUser()
+        {
+            Context.Users.Add(new User { Id = EntraId, IamId = IamId, EmployeeId = Person.EmployeeId, Kerberos = "existing" });
+            Context.SaveChanges();
+        }
+
         public void Dispose() => Context.Dispose();
+    }
+
+    private sealed class GrantDirectory : HttpMessageHandler
+    {
+        private readonly Dictionary<string, object> _accounts = [];
+        public List<string> Paths { get; } = [];
+
+        public void AddAccount(Guid id, bool enabled = true, string? userType = "Member", string iamId = IamId)
+        {
+            _accounts.Add($"/v1.0/users/{id}", new
+            {
+                id, accountEnabled = enabled, userType,
+                onPremisesExtensionAttributes = new { extensionAttribute7 = iamId },
+            });
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            request.Method.Should().Be(HttpMethod.Get);
+            var path = request.RequestUri!.AbsolutePath;
+            Paths.Add(path);
+            object? body = path == "/v1.0/users" ? new { value = _accounts.Values } : _accounts.GetValueOrDefault(path);
+            return Task.FromResult(new HttpResponseMessage(body is null ? HttpStatusCode.NotFound : HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(body ?? new { error = new { code = "Request_ResourceNotFound", message = "User not found." } }),
+            });
+        }
     }
 
     private sealed class FakeGraphService : IGraphService
     {
+        public GraphServiceClient? Client { get; set; }
         public IReadOnlyList<GraphUserProfile> Profiles { get; set; } =
             [new(EntraId.ToString(), "Graph Person", "pusername@ad3.ucdavis.edu", IamId)];
         public int LookupCalls { get; private set; }
@@ -266,6 +346,7 @@ public sealed class AdminUsersControllerTests
             LookupCalls++;
             LastIamId = iamId;
             if (Error is not null) throw Error;
+            if (Client is not null) return GraphService.FindEligibleUsersByIamIdAsync(Client, iamId, linkedObjectId, cancellationToken);
             return Task.FromResult(Profiles);
         }
         public Task<GraphUserPhoto?> GetMePhotoAsync(ClaimsPrincipal principal, CancellationToken cancellationToken = default) => throw new NotImplementedException();

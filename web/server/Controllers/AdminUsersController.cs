@@ -114,11 +114,7 @@ public sealed class AdminUsersController : ApiControllerBase
 
         if (profiles.Count == 0)
         {
-            if (existingUser is not null)
-            {
-                return Conflict("The linked Entra account is missing or no longer eligible for this person.");
-            }
-            return NotFound("No eligible Entra account matches this person's IAM ID. Newly updated accounts may take time to appear.");
+            return NotFound("No eligible Entra account was found for this grant.");
         }
         if (profiles.Count != 1)
         {
