@@ -87,7 +87,7 @@ async function applySalary(
       name: 'Edit appointment for Alex Example',
     })
   );
-  const input = screen.getByRole('textbox', {
+  const input = await screen.findByRole('textbox', {
     name: 'Full-time annual salary',
   });
   await user.clear(input);
