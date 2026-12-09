@@ -224,7 +224,7 @@ public sealed class GraphService : IGraphService
         return FindEligibleUsersByIamIdAsync(CreateGraphClient(principal), iamId, linkedObjectId, cancellationToken);
     }
 
-    /// <summary>Checks all result pages until uniqueness is established or a second eligible account makes the match ambiguous.</summary>
+    /// <inheritdoc cref="IGraphService.FindEligibleUsersByIamIdAsync" />
     internal static async Task<IReadOnlyList<GraphUserProfile>> FindEligibleUsersByIamIdAsync(
         GraphServiceClient graphClient,
         string iamId,
