@@ -817,7 +817,7 @@ const openFunding = async (
 };
 
 describe('staffing list funding comparison', () => {
-  it('opens from a tab and keeps it in the URL', async () => {
+  it('opens from a tab without changing the URL', async () => {
     const { cleanup, router } = await openFunding([]);
 
     try {
@@ -826,9 +826,23 @@ describe('staffing list funding comparison', () => {
         'aria-selected',
         'false'
       );
+      expect(router.state.location.search).toEqual({ depts: 'ADNO001' });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('stays on the tab and follows the departments when they change', async () => {
+    const { bodies, cleanup, router } = await openFunding([glRow('13U00', 'Core', 250_000)]);
+
+    try {
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      await router.navigate({ href: '/reports/staffing-list?depts=ADNO001,ADNO002' });
+
       await waitFor(() => {
-        expect(router.state.location.search).toMatchObject({ depts: 'ADNO001', tab: 'funding' });
+        expect(bodies.at(-1)).toMatchObject({ financialDepartments: ['ADNO001', 'ADNO002'] });
       });
+      expect(fundingTab()).toHaveAttribute('aria-selected', 'true');
     } finally {
       cleanup();
     }
@@ -921,7 +935,7 @@ describe('staffing list funding comparison', () => {
       );
 
       await waitFor(() => {
-        expect(router.state.location.search).toMatchObject({ outside: true, tab: 'funding' });
+        expect(router.state.location.search).toEqual({ depts: 'ADNO001', outside: true });
       });
       expect(fundingTab()).toHaveAttribute('aria-selected', 'true');
       expect(fundingRow('13U02')).toBeNull();
@@ -933,7 +947,7 @@ describe('staffing list funding comparison', () => {
   it('hides the tabs when picking by employee', async () => {
     mockStaffingApi();
     const { cleanup } = renderRoute({
-      initialPath: '/reports/staffing-list?employees=10000001&tab=funding',
+      initialPath: '/reports/staffing-list?employees=10000001',
     });
 
     try {

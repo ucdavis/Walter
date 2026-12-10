@@ -42,7 +42,6 @@ interface StaffingSearch {
   depts?: string;
   employees?: string;
   outside?: boolean;
-  tab?: 'funding';
 }
 
 export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
@@ -60,7 +59,6 @@ export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
       employees: joinCodeList(parseCodeList(search.employees)),
       outside:
         search.outside === true || search.outside === 'true' ? true : undefined,
-      tab: search.tab === 'funding' ? 'funding' : undefined,
     }),
   }
 );
@@ -71,6 +69,7 @@ function RouteComponent() {
   const [filterText, setFilterText] = useState('');
   const [editedOnly, setEditedOnly] = useState(false);
   const [offHundredOnly, setOffHundredOnly] = useState(false);
+  const [showFunding, setShowFunding] = useState(false);
 
   const departments = useMemo(
     () => parseCodeList(search.depts),
@@ -87,7 +86,7 @@ function RouteComponent() {
     return employees.length > 0 ? { ids: employees, kind: 'employees' } : null;
   }, [departments, employees]);
   const mode = selection?.kind ?? 'departments';
-  const fundingTab = mode === 'departments' && search.tab === 'funding';
+  const fundingTab = mode === 'departments' && showFunding;
   const includeOutside = mode === 'employees' || search.outside === true;
 
   const { data, isError, isFetching } = useStaffingListQuery(selection);
@@ -196,11 +195,7 @@ function RouteComponent() {
           employeeNames={employeeNames}
           employees={employees}
           onDepartmentsChange={(codes) =>
-            setSearch({
-              depts: joinCodeList(codes),
-              outside: search.outside,
-              tab: search.tab,
-            })
+            setSearch({ depts: joinCodeList(codes), outside: search.outside })
           }
           onEmployeesChange={(ids) =>
             setSearch({ employees: joinCodeList(ids) })
@@ -216,7 +211,6 @@ function RouteComponent() {
                   setSearch({
                     depts: search.depts,
                     outside: e.target.checked ? true : undefined,
-                    tab: search.tab,
                   })
                 }
                 type="checkbox"
@@ -278,23 +272,24 @@ function RouteComponent() {
               className="tabs tabs-border"
               role="tablist"
             >
-              {(
-                [
-                  [undefined, 'Personnel commitments'],
-                  ['funding', 'Funding comparison'],
-                ] as const
-              ).map(([tab, label]) => (
-                <button
-                  aria-selected={fundingTab === (tab === 'funding')}
-                  className={`tab ${fundingTab === (tab === 'funding') ? 'tab-active' : ''}`}
-                  key={label}
-                  onClick={() => setSearch({ ...search, tab })}
-                  role="tab"
-                  type="button"
-                >
-                  {label}
-                </button>
-              ))}
+              <button
+                aria-selected={!fundingTab}
+                className={`tab ${fundingTab ? '' : 'tab-active'}`}
+                onClick={() => setShowFunding(false)}
+                role="tab"
+                type="button"
+              >
+                Personnel commitments
+              </button>
+              <button
+                aria-selected={fundingTab}
+                className={`tab ${fundingTab ? 'tab-active' : ''}`}
+                onClick={() => setShowFunding(true)}
+                role="tab"
+                type="button"
+              >
+                Funding comparison
+              </button>
             </div>
           ) : null}
           {fundingTab ? (
