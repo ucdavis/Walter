@@ -1,14 +1,18 @@
 import { displayTaskNumber } from '@/lib/projectionSources.ts';
 import {
   ArrowRightIcon,
+  BanknotesIcon,
+  CalculatorIcon,
   ExclamationTriangleIcon,
   ArrowsPointingInIcon,
+  ScaleIcon,
 } from '@heroicons/react/24/outline';
 import type { Ref } from 'react';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
+import { FRINGE_CATEGORY, SALARY_CATEGORY } from '@/lib/piProjection.ts';
 import type {
   ProjectionOutlook,
   SourceOutlook,
@@ -227,32 +231,81 @@ export function FundingOutlookTotals({
   selected: SourceOutlook | undefined;
 }) {
   const scope = selected ?? outlook;
+  const sources = selected ? [selected] : outlook.sources;
+  const salary = sources.reduce(
+    (sum, { categories }) =>
+      sum +
+      (categories.find(
+        ({ expenditureCategory }) => expenditureCategory === SALARY_CATEGORY
+      )?.forecast ?? 0),
+    0
+  );
+  const fringe = sources.reduce(
+    (sum, { categories }) =>
+      sum +
+      (categories.find(
+        ({ expenditureCategory }) => expenditureCategory === FRINGE_CATEGORY
+      )?.forecast ?? 0),
+    0
+  );
+  const staffFees = sources.reduce((sum, source) => sum + source.staffFees, 0);
+  const spending = [
+    { amount: salary, label: 'Salary' },
+    { amount: fringe, label: 'Fringe' },
+    ...(staffFees !== 0 ? [{ amount: staffFees, label: 'Staff fees' }] : []),
+    { amount: scope.forecast - salary - fringe - staffFees, label: 'Other' },
+  ];
   return (
     <dl
       aria-label="Outlook totals"
-      className="grid gap-4 border-y border-main-border bg-base-200 px-5 py-4 sm:grid-cols-3 sm:gap-6 xl:px-6"
+      className="fancy-data my-0 grid gap-4 bg-base-200 sm:grid-cols-3 sm:gap-6"
     >
-      <div>
-        <dt className="text-sm text-base-content/85">
+      <div className="flex min-w-0 flex-col">
+        <dt className="stat-label-lg">
+          <BanknotesIcon
+            aria-hidden="true"
+            className="size-4 text-base-content"
+          />
           Opening planning balance
         </dt>
-        <dd className="mt-1 text-2xl font-semibold tabular-nums">
+        <dd className="stat-value-lg break-words tabular-nums">
           {formatCurrency(scope.planningBalance)}
         </dd>
       </div>
-      <div>
-        <dt className="text-sm text-base-content/85">Planned spending</dt>
-        <dd className="mt-1 text-2xl font-semibold tabular-nums">
+      <div className="flex min-w-0 flex-col">
+        <dt className="stat-label-lg">
+          <CalculatorIcon
+            aria-hidden="true"
+            className="size-4 text-base-content"
+          />
+          Planned spending
+        </dt>
+        <dd className="stat-value-lg break-words tabular-nums">
           {formatCurrency(scope.forecast)}
         </dd>
+        <dd
+          aria-label="Planned spending breakdown"
+          className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-base-content/85"
+        >
+          {spending.map(({ amount, label }, index) => (
+            <span className="inline-flex gap-2" key={label}>
+              {index > 0 && <span aria-hidden="true">·</span>}
+              <span className="whitespace-nowrap">
+                {label}{' '}
+                <span className="tabular-nums">{formatCurrency(amount)}</span>
+              </span>
+            </span>
+          ))}
+        </dd>
       </div>
-      <div>
-        <dt className="text-sm text-base-content/85">
+      <div className="flex min-w-0 flex-col">
+        <dt className="stat-label-lg">
+          <ScaleIcon aria-hidden="true" className="size-4 text-base-content" />
           {selected ? 'Ending balance' : 'Combined ending balance'} ·{' '}
           {fundingMonthLabel(endMonth)}
         </dt>
         <dd
-          className={`mt-1 text-2xl font-semibold tabular-nums ${scope.endBalance !== null && scope.endBalance < 0 ? 'text-error' : ''}`}
+          className={`stat-value-lg break-words tabular-nums ${scope.endBalance !== null && scope.endBalance < 0 ? 'text-error' : ''}`}
         >
           {scope.endBalance === null
             ? 'No contribution in this period'

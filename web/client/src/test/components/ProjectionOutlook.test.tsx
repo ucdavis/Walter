@@ -181,13 +181,13 @@ async function show(draft = plan(), selectedSourceId: number | null = null) {
 const chartLines = () => document.querySelectorAll('.recharts-line-curve');
 
 describe('funding outlook', () => {
-  it('defaults to the sole funding source and shows its forecast details', async () => {
+  it('shows the sole funding source forecast without a source dropdown', async () => {
     const draft = plan();
     draft.content.fundingSources = [source(2, 1000)];
     await show(draft);
     expect(
-      screen.getByRole('combobox', { name: 'Explore a funding source' })
-    ).toHaveValue('2');
+      screen.queryByRole('combobox', { name: 'Explore a funding source' })
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Source 2 · Task 2' })
     ).toBeInTheDocument();
@@ -207,7 +207,7 @@ describe('funding outlook', () => {
       screen.getByRole('combobox', { name: 'Explore a funding source' })
     ).toHaveValue('');
     expect(
-      screen.getByRole('heading', { name: 'Project outlook' })
+      screen.getByRole('heading', { level: 2, name: 'Overview' })
     ).toBeInTheDocument();
   });
 
@@ -433,8 +433,9 @@ describe('funding outlook', () => {
     expect(
       screen.getByRole('heading', { name: 'Source 1 · Task 1' })
     ).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'Back to all funding sources' })
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Explore a funding source' }),
+      ''
     );
     expect(onNavigate).toHaveBeenLastCalledWith({ section: 'overview' });
     rerender(
