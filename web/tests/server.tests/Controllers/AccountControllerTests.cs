@@ -35,10 +35,16 @@ public sealed class AccountControllerTests
 
         var content = result.Should().BeOfType<ContentResult>().Which;
         content.ContentType.Should().Be("text/html");
-        content.Content.Should().Contain("Login as PI (esspang@ucdavis.edu)");
-        content.Content.Should().Contain("Login as PM (kkolson@ucdavis.edu)");
-        content.Content.Should().Contain("Login as Accrual Viewer (local dev)");
-        content.Content.Should().Contain("Login as self (Entra)");
+        var links = Regex.Matches(content.Content!, @"<a\b.*?</a>", RegexOptions.Singleline)
+            .Select(match => XElement.Parse(match.Value))
+            .Select(link => ((string?)link.Attribute("href"), Regex.Replace(link.Value, @"\s+", " ").Trim()));
+        links.Should().BeEquivalentTo(new[]
+        {
+            ("/login?as=pi&returnUrl=%2Fx", "Principal investigator esspang@ucdavis.edu"),
+            ("/login?as=pm&returnUrl=%2Fx", "Project manager kkolson@ucdavis.edu"),
+            ("/login?as=accrual&returnUrl=%2Fx", "Accrual viewer Local development account"),
+            ("/login?as=self&returnUrl=%2Fx", "Sign in as yourself")
+        });
         AssertDemoChoices(content.Content!);
     }
 
@@ -189,7 +195,7 @@ public sealed class AccountControllerTests
 
     private static void AssertDemoChoices(string html)
     {
-        html.Should().Contain("<h2>Demo</h2>");
+        html.Should().Contain("<h2 id=\"demo-heading\">Demo accounts</h2>");
         var form = XElement.Parse(Regex.Matches(html, @"<form\b.*?</form>", RegexOptions.Singleline).Single().Value);
         ((string?)form.Attribute("method")).Should().Be("post");
         ((string?)form.Attribute("action")).Should().Be("/login");
@@ -197,12 +203,12 @@ public sealed class AccountControllerTests
         var choices = form.Descendants("button")
             .Where(button => (string?)button.Attribute("type") == "submit" && (string?)button.Attribute("name") == "as"
                 && button.Attribute("disabled") is null)
-            .Select(button => ((string?)button.Attribute("value"), button.Value));
+            .Select(button => ((string?)button.Attribute("value"), Regex.Replace(button.Value, @"\s+", " ").Trim()));
         choices.Should().BeEquivalentTo(new[]
         {
-            ("demo-pi", "Professor Ada Example (Principal investigator)"),
-            ("demo-pm", "Pat Demo (Project manager)"),
-            ("demo-viewer", "Taylor Sample (Report viewer)")
+            ("demo-pi", "Professor Ada Example Principal investigator"),
+            ("demo-pm", "Pat Demo Project manager"),
+            ("demo-viewer", "Taylor Sample Report viewer")
         });
     }
 
