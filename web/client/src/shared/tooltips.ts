@@ -52,7 +52,7 @@ export const tooltipDefinitions = {
   staffingAnnualCbr:
     'Annual benefit cost, calculated for each position as annual salary multiplied by its composite benefit rate (CBR).',
   staffingAppropriationsOngoing:
-    'Ongoing appropriations to the selected departments, fiscal year to date as of the period shown. Includes accounts 775B00 and 775B05.',
+    'Ongoing appropriations to the selected departments. Includes accounts 775B00 and 775B05.',
   staffingMonthlyRate:
     'Monthly salary rate before applying the position’s FTE. Annual salary is this rate multiplied by FTE and 12.',
   staffingPayPercent:
