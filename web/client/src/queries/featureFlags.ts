@@ -8,6 +8,7 @@ export type FeatureFlags = {
   nicknamesEnabled: boolean;
   projectCostsEnabled: boolean;
   projectionsEnabled: boolean;
+  staffingListEnabled: boolean;
 };
 
 export const featureFlagsQueryOptions = (userId: string) => ({

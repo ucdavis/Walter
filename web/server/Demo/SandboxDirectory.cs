@@ -12,7 +12,7 @@ internal sealed class SandboxDirectory : IGraphService, IIdentityService, IEntra
     public Task<IReadOnlyList<GraphUserSearchResult>> SearchUsersAsync(ClaimsPrincipal principal, string query, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<GraphUserSearchResult>>([]);
 
-    public Task<IReadOnlyList<GraphUserProfile>> FindEligibleUsersByIamIdAsync(ClaimsPrincipal principal, string iamId, CancellationToken ct = default) =>
+    public Task<IReadOnlyList<GraphUserProfile>> FindEligibleUsersByIamIdAsync(ClaimsPrincipal principal, string iamId, Guid? linkedObjectId = null, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<GraphUserProfile>>([]);
 
     public Task<GraphUserProfile?> FindUserByEmailAsync(ClaimsPrincipal principal, string email, CancellationToken ct = default) =>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { FundingSourceTooltip } from '@/components/projections/FundingSourceTooltip.tsx';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/solid';
+import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import { budgetShortfallLabel } from '@/components/projections/AppointmentBudgetWarnings.tsx';
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
 import {
@@ -118,7 +119,7 @@ export function FundingTimeline({
               label={
                 <button
                   aria-haspopup="dialog"
-                  className="group/month min-w-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="group/month min-w-0 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   id={`funding-${appointment.id}-${month}`}
                   onClick={() => onEdit(month)}
                   onFocus={() => setHoveredShare(null)}
@@ -132,7 +133,7 @@ export function FundingTimeline({
                     {fundingMonthLabel(month)}
                   </span>
                   <span
-                    className={`flex h-28 flex-col overflow-hidden rounded-sm border transition-colors group-hover/month:border-primary ${funding ? 'bg-base-200' : 'bg-base-300/40'} ${funding?.hasOverlap ? 'border-error' : 'border-main-border'}`}
+                    className={`flex h-28 flex-col overflow-hidden rounded-sm border transition-colors group-hover/month:border-primary group-focus-visible/month:border-primary ${funding ? 'bg-base-200' : 'bg-base-300/40'} ${funding?.hasOverlap ? 'border-error' : 'border-main-border'}`}
                     style={{
                       backgroundImage: funding
                         ? undefined
@@ -210,7 +211,14 @@ export function FundingTimeline({
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 block h-4 text-center text-[11px] text-error">
+                  <span className="mt-2 flex items-center justify-center gap-1 text-xs font-medium text-base-content/85 group-hover/month:text-primary group-focus-visible/month:text-primary">
+                    <PencilSquareIcon
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    <span className="underline underline-offset-2">Edit</span>
+                  </span>
+                  <span className="mt-1 block min-h-4 text-center text-[11px] text-error">
                     {funding?.hasGap && funding.hasOverlap
                       ? 'Gap + overlap'
                       : funding?.hasOverlap

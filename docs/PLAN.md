@@ -1400,10 +1400,18 @@ Historical rows allow amount edits only. A custom amount survives window changes
 including an explicit zero that turns the estimate off. It remains custom even
 when another window's average equals that amount. Opening and applying an
 unchanged automatic estimate does not create a custom amount. Each adjusted row
-offers Use historical amount for the currently selected window; there is no bulk
+offers Use historical average for the currently selected window; there is no bulk
 reset or historical-row Delete action.
 An explicit Turn off estimate choice also pins zero when the current historical
 baseline is already zero, without changing the unchanged-Apply rule.
+
+Projected expense rows open the same expense dialog used to create and edit added
+expenses. Their funding source, category, monthly frequency, and source-based
+schedule are read-only. The dialog shows the captured historical average and an
+editable monthly amount, with Turn off estimate and Use historical average
+actions. These actions stay local to the dialog until Apply changes; Cancel
+preserves the existing estimate. Restoring the historical average removes the
+custom override so future history-window changes update the estimate again.
 
 Show categories found in any captured window, plus categories with custom amounts.
 A category with no costs captured in the selected window has a zero historical

@@ -1,4 +1,8 @@
-import { ArrowUturnLeftIcon, TrashIcon } from '@heroicons/react/24/outline';
+import {
+  ArrowUturnLeftIcon,
+  PencilSquareIcon,
+  TrashIcon,
+} from '@heroicons/react/24/outline';
 import { ExpenseSourceLink } from '@/components/projections/ExpenseSourceLink.tsx';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as money } from '@/components/projections/projectionFormatting.ts';
@@ -45,7 +49,15 @@ export function ProjectionExpensesTable({
       role="region"
       tabIndex={0}
     >
-      <table className="table walter-table text-sm [&_th[scope=row]]:border-y-0!">
+      <table className="table walter-table projection-expenses-table text-sm [&_td]:align-top [&_th[scope=row]]:align-top">
+        <colgroup>
+          <col className="w-[32%]" />
+          <col className="w-[20%]" />
+          <col className="w-[14%]" />
+          <col className="w-[10%]" />
+          <col className="w-[10%]" />
+          <col className="w-[14%]" />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">Expense</th>
@@ -57,14 +69,12 @@ export function ProjectionExpensesTable({
             <th className="text-right" scope="col">
               Plan total
             </th>
+            <th className="text-right" scope="col">
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody aria-label="Projected expenses">
-          <tr className="bg-base-200">
-            <th colSpan={5} scope="rowgroup">
-              Projected expenses
-            </th>
-          </tr>
           {historical.map(({ row, source }) => {
             const forecast = computeExpenseForecast(
               source,
@@ -82,13 +92,16 @@ export function ProjectionExpensesTable({
               <tr
                 className="hover:bg-base-200/50"
                 key={`${source.id}:${row.expenditureCategory}`}
-                style={{
-                  borderLeft: `3px solid ${projectExpenditureCategoryColor(row.expenditureCategory)}`,
-                }}
               >
-                <th className="min-w-56 font-normal" scope="row">
+                <th
+                  className="font-normal"
+                  scope="row"
+                  style={{
+                    boxShadow: `inset 3px 0 0 ${projectExpenditureCategoryColor(row.expenditureCategory)}`,
+                  }}
+                >
                   <p className="font-semibold">{row.expenditureCategory}</p>
-                  <p className="mt-0.5 text-sm text-base-content/85">
+                  <p className="mt-1 text-sm text-base-content/85">
                     {source.runRates.some(
                       (rate) =>
                         rate.expenditureCategory === row.expenditureCategory &&
@@ -97,22 +110,6 @@ export function ProjectionExpensesTable({
                       ? `${historyMonths}-month average: ${money(row.baselineAmount)}`
                       : 'No costs captured in this window'}
                   </p>
-                  {row.overrideAmount !== null && (
-                    <button
-                      aria-label={`Use projected amount for ${row.expenditureCategory}`}
-                      className="btn btn-ghost btn-sm mt-1 px-0"
-                      onClick={() =>
-                        onRestore(source.id, row.expenditureCategory)
-                      }
-                      type="button"
-                    >
-                      <ArrowUturnLeftIcon
-                        aria-hidden="true"
-                        className="size-4"
-                      />
-                      Use projected amount
-                    </button>
-                  )}
                 </th>
                 <td>
                   {row.overrideAmount !== null && (
@@ -144,33 +141,59 @@ export function ProjectionExpensesTable({
                   )}
                 </td>
                 <td className="text-right whitespace-nowrap tabular-nums">
-                  <button
-                    aria-haspopup="dialog"
-                    aria-label={`${money(row.effectiveAmount)}/mo: Edit projected amount for ${row.expenditureCategory}`}
-                    className="input input-sm w-36 justify-end gap-1 text-right tabular-nums"
-                    onClick={() =>
-                      onEditHistorical(source.id, row.expenditureCategory)
-                    }
-                    type="button"
-                  >
+                  <span className="whitespace-nowrap">
                     {money(row.effectiveAmount)}
-                    <span className="text-xs text-base-content/70">/mo</span>
-                  </button>
+                  </span>
+                  <span className="ml-1 text-xs text-base-content/70">/mo</span>
                 </td>
                 <td className="text-right font-semibold whitespace-nowrap tabular-nums">
-                  {money(forecast.total)}
+                  <span className="whitespace-nowrap">
+                    {money(forecast.total)}
+                  </span>
                   {row.effectiveAmount !== 0 && !forecast.hasEligibleDates && (
                     <span className="mt-1 block text-xs font-normal text-base-content/70">
                       No eligible dates in the forecast period.
                     </span>
                   )}
                 </td>
+                <td>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <button
+                      aria-haspopup="dialog"
+                      aria-label={`Edit expense ${row.expenditureCategory}`}
+                      className="btn btn-sm shrink-0"
+                      onClick={() =>
+                        onEditHistorical(source.id, row.expenditureCategory)
+                      }
+                      type="button"
+                    >
+                      <PencilSquareIcon aria-hidden="true" className="size-4" />
+                      Edit expense
+                    </button>
+                    {row.overrideAmount !== null && (
+                      <button
+                        aria-label={`Use historical average for ${row.expenditureCategory}`}
+                        className="btn btn-ghost btn-sm h-auto min-h-8 max-w-full justify-end gap-1.5 px-2 py-1 text-right whitespace-normal"
+                        onClick={() =>
+                          onRestore(source.id, row.expenditureCategory)
+                        }
+                        type="button"
+                      >
+                        <ArrowUturnLeftIcon
+                          aria-hidden="true"
+                          className="size-4 shrink-0"
+                        />
+                        <span>Use historical average</span>
+                      </button>
+                    )}
+                  </div>
+                </td>
               </tr>
             );
           })}
           {!historical.length && (
             <tr>
-              <td colSpan={5}>
+              <td colSpan={6}>
                 No projected expense categories were captured for the selected
                 funding sources.
               </td>
@@ -191,7 +214,7 @@ export function ProjectionExpensesTable({
           ))}
           {!added.length && (
             <tr>
-              <td className="p-6 text-center" colSpan={5}>
+              <td className="p-6 text-center" colSpan={6}>
                 <h3 className="font-semibold">No added expenses</h3>
               </td>
             </tr>
@@ -226,7 +249,7 @@ function ExpenseRows({
   return (
     <>
       <tr className="bg-base-200">
-        <th colSpan={5} scope="rowgroup">
+        <th colSpan={6} scope="rowgroup">
           {kind === 'Monthly' ? 'Added monthly expenses' : 'One-time expenses'}
         </th>
       </tr>
@@ -235,40 +258,18 @@ function ExpenseRows({
         const firstMonth = forecast.months[0]?.month;
         const lastMonth = forecast.months.at(-1)?.month;
         return (
-          <tr
-            className="hover:bg-base-200/50"
-            key={`${source.id}:${item.id}`}
-            style={{
-              borderLeft: `3px solid ${projectExpenditureCategoryColor(item.expenditureCategory)}`,
-            }}
-          >
-            <th className="min-w-56 font-normal" scope="row">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold">{item.description}</p>
-                  <p className="mt-0.5 text-sm text-base-content/85">
-                    {item.expenditureCategory}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <button
-                    aria-label={`Edit expense ${item.description}`}
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => onEdit(source.id, item.id)}
-                    type="button"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    aria-label={`Remove expense ${item.description}`}
-                    className="btn btn-ghost btn-sm btn-square"
-                    onClick={() => onRemove(source.id, item.id)}
-                    type="button"
-                  >
-                    <TrashIcon aria-hidden="true" className="size-4" />
-                  </button>
-                </div>
-              </div>
+          <tr className="hover:bg-base-200/50" key={`${source.id}:${item.id}`}>
+            <th
+              className="font-normal"
+              scope="row"
+              style={{
+                boxShadow: `inset 3px 0 0 ${projectExpenditureCategoryColor(item.expenditureCategory)}`,
+              }}
+            >
+              <p className="font-semibold">{item.description}</p>
+              <p className="mt-1 text-sm text-base-content/85">
+                {item.expenditureCategory}
+              </p>
             </th>
             <td>
               <span className="badge badge-soft badge-primary badge-sm">
@@ -289,18 +290,39 @@ function ExpenseRows({
               </p>
             </td>
             <td className="text-right whitespace-nowrap tabular-nums">
-              {money(item.amount)}
+              <span className="whitespace-nowrap">{money(item.amount)}</span>
               {kind === 'Monthly' && (
                 <span className="ml-1 text-xs text-base-content/70">/mo</span>
               )}
             </td>
             <td className="text-right font-semibold whitespace-nowrap tabular-nums">
-              {money(forecast.total)}
+              <span className="whitespace-nowrap">{money(forecast.total)}</span>
               {item.amount !== 0 && !forecast.hasEligibleDates && (
                 <span className="mt-1 block text-xs font-normal text-base-content/70">
                   No eligible dates in the forecast period.
                 </span>
               )}
+            </td>
+            <td>
+              <div className="flex flex-col items-end gap-1.5">
+                <button
+                  aria-label={`Edit expense ${item.description}`}
+                  className="btn btn-sm"
+                  onClick={() => onEdit(source.id, item.id)}
+                  type="button"
+                >
+                  <PencilSquareIcon aria-hidden="true" className="size-4" />
+                  Edit expense
+                </button>
+                <button
+                  aria-label={`Remove expense ${item.description}`}
+                  className="btn btn-ghost btn-sm btn-square"
+                  onClick={() => onRemove(source.id, item.id)}
+                  type="button"
+                >
+                  <TrashIcon aria-hidden="true" className="size-4" />
+                </button>
+              </div>
             </td>
           </tr>
         );

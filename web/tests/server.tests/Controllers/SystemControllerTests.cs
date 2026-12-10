@@ -145,16 +145,17 @@ public class SystemControllerTests
     }
 
     [Theory]
-    [InlineData(true, true, true, false, true)]
-    [InlineData(true, false, false, true, false)]
-    [InlineData(false, true, false, false, true)]
-    [InlineData(false, false, true, true, false)]
+    [InlineData(true, true, true, false, true, false)]
+    [InlineData(true, false, false, true, false, true)]
+    [InlineData(false, true, false, false, true, true)]
+    [InlineData(false, false, true, true, false, false)]
     public async Task GetFeatures_reflects_the_configured_flags(
         bool burndownEnabled,
         bool expenditureProgressEnabled,
         bool projectCostsEnabled,
         bool projectionsEnabled,
-        bool nicknamesEnabled)
+        bool nicknamesEnabled,
+        bool staffingListEnabled)
     {
         using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
 
@@ -167,6 +168,7 @@ public class SystemControllerTests
                 ProjectCostsEnabled = projectCostsEnabled,
                 ProjectionsEnabled = projectionsEnabled,
                 NicknamesEnabled = nicknamesEnabled,
+                StaffingListEnabled = staffingListEnabled,
             });
 
         var result = await controller.GetFeatures();
@@ -177,7 +179,8 @@ public class SystemControllerTests
                 expenditureProgressEnabled,
                 projectCostsEnabled,
                 projectionsEnabled,
-                nicknamesEnabled));
+                nicknamesEnabled,
+                staffingListEnabled));
     }
 
     [Fact]
@@ -400,6 +403,7 @@ public class SystemControllerTests
             ["FeatureFlags:ProjectCostsEnabled"] = configuredFlags.ProjectCostsEnabled.ToString(),
             ["FeatureFlags:ProjectionsEnabled"] = configuredFlags.ProjectionsEnabled.ToString(),
             ["FeatureFlags:NicknamesEnabled"] = configuredFlags.NicknamesEnabled.ToString(),
+            ["FeatureFlags:StaffingListEnabled"] = configuredFlags.StaffingListEnabled.ToString(),
         });
         var userService = new UserService(NullLogger<UserService>.Instance, ctx);
         services.AddSingleton<IUserService>(userService);
@@ -450,7 +454,7 @@ public class SystemControllerTests
             => throw new NotImplementedException();
 
         public Task<IReadOnlyList<GraphUserProfile>> FindEligibleUsersByIamIdAsync(
-            ClaimsPrincipal principal, string iamId, CancellationToken cancellationToken = default)
+            ClaimsPrincipal principal, string iamId, Guid? linkedObjectId = null, CancellationToken cancellationToken = default)
             => throw new NotImplementedException();
 
         public Task<GraphUserProfile?> FindUserByEmailAsync(

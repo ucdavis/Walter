@@ -1,5 +1,6 @@
 using System;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Server.Services;
 using server.core.Data;
@@ -11,6 +12,28 @@ namespace server.tests.Services;
 
 public class UserServiceTests
 {
+    [Fact]
+    public async Task Object_lookup_observes_a_link_changed_after_the_initial_iam_lookup()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        using var grant = new AppDbContext(options);
+        using var login = new AppDbContext(options);
+        var user = new User { Id = Guid.NewGuid(), IamId = "original", Kerberos = "person", EmployeeId = "12345" };
+        login.Users.Add(user);
+        await login.SaveChangesAsync();
+
+        var service = new UserService(NullLogger<UserService>.Instance, grant);
+        var snapshot = await service.GetByIamIdAsync("original");
+        snapshot.Should().NotBeNull();
+
+        user.IamId = "updated";
+        await login.SaveChangesAsync();
+
+        var current = await service.GetByIdAsync(snapshot!.Id);
+        current!.IamId.Should().Be("updated");
+    }
+
     [Fact]
     public async Task GetRolesForUser_returns_assigned_role()
     {

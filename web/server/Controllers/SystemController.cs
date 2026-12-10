@@ -66,7 +66,8 @@ public class SystemController : ApiControllerBase
             await IsFeatureEnabledAsync(UiFeatureNames.ExpenditureProgress),
             await IsFeatureEnabledAsync(UiFeatureNames.ProjectCosts),
             await IsFeatureEnabledAsync(UiFeatureNames.Projections),
-            await IsFeatureEnabledAsync(UiFeatureNames.Nicknames)));
+            await IsFeatureEnabledAsync(UiFeatureNames.Nicknames),
+            await IsFeatureEnabledAsync(UiFeatureNames.StaffingList)));
     }
 
     /// <summary>Missing definitions are off and visible in operational logs, including after a live deletion.</summary>
@@ -255,4 +256,5 @@ public sealed record ClientFeatures(
     bool ExpenditureProgressEnabled,
     bool ProjectCostsEnabled,
     bool ProjectionsEnabled,
-    bool NicknamesEnabled);
+    bool NicknamesEnabled,
+    bool StaffingListEnabled);

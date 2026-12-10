@@ -8,5 +8,7 @@ export default defineConfig({
     },
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // Projection workspace flows take ~5s on the Azure build agent.
+    testTimeout: 15_000,
   },
 });
