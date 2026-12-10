@@ -461,6 +461,9 @@ export function ProjectionWorkspace({
             <ExpensesEditor
               key={`${reloadVersion}:${location.fundingSourceId ?? 'all'}`}
               onOperation={applyExpenseOperation}
+              onViewSource={(id) =>
+                onNavigate({ section: 'overview', source: id })
+              }
               ref={expenseEditorRef}
               session={session}
               sourceTarget={{

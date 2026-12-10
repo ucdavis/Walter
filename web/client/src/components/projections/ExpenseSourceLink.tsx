@@ -8,10 +8,10 @@ import {
 import type { ProjectionFundingSource } from '@/queries/projections.ts';
 
 export function ExpenseSourceLink({
-  onSelect,
+  onView,
   source,
 }: {
-  onSelect: (id: number) => void;
+  onView: (id: number) => void;
   source: ProjectionFundingSource;
 }) {
   const identity =
@@ -47,9 +47,9 @@ export function ExpenseSourceLink({
       asChild
       label={
         <button
-          aria-label={`View expenses for ${label} ${detail}${sponsored && taskIdentity ? ` · ${taskIdentity}` : ''}`}
+          aria-label={`View funding source ${label} ${detail}${sponsored && taskIdentity ? ` · ${taskIdentity}` : ''}`}
           className="block max-w-56 text-left text-sm"
-          onClick={() => onSelect(source.id)}
+          onClick={() => onView(source.id)}
           type="button"
         >
           <span className="link link-hover line-clamp-2 font-medium text-primary">

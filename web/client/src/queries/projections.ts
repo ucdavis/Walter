@@ -180,6 +180,12 @@ export interface ProjectionSummary {
   updatedBy: string | null;
 }
 
+export interface RecentProjectionSummary extends ProjectionSummary {
+  createdAt: string;
+  piIamId: string;
+  piName: string;
+}
+
 export interface JobCode {
   cbr: number | null;
   jobCode: string;
@@ -208,6 +214,12 @@ export const projectionListQueryOptions = (iamId: string) => ({
       `/api/projections/by-iam/${encodeURIComponent(iamId)}`
     ),
   queryKey: ['projections', 'by-iam', iamId] as const,
+});
+
+export const recentProjectionsQueryOptions = () => ({
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    fetchJson<RecentProjectionSummary[]>('/api/projections/recent', {}, signal),
+  queryKey: ['projections', 'recent'] as const,
 });
 
 export const projectionQueryOptions = (id: number) => ({
@@ -307,6 +319,7 @@ async function cacheCreatedProjection(
     queryKey: listKey,
     refetchType: 'none',
   });
+  await queryClient.invalidateQueries(recentProjectionsQueryOptions());
 }
 
 export const useCreateProjectionDraft = (iamId: string) => {
@@ -370,6 +383,7 @@ export const useSaveProjection = (id: number) => {
         queryKey: ['projections', 'by-iam'],
         refetchType: 'none',
       });
+      await queryClient.invalidateQueries(recentProjectionsQueryOptions());
     },
     retry: false,
   });
@@ -402,6 +416,7 @@ export const useDeleteProjection = (iamId: string, id: number) => {
         queryKey,
         refetchType: 'none',
       });
+      await queryClient.invalidateQueries(recentProjectionsQueryOptions());
     },
     retry: false,
   });

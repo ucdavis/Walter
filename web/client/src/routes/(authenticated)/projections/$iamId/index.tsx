@@ -174,6 +174,7 @@ function ProjectionList({
                   <ProjectionPlanCard
                     iamId={iamId}
                     key={projection.id}
+                    piName={ownerDisplayName}
                     summary={projection}
                   />
                 ))}

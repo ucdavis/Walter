@@ -59,11 +59,13 @@ type EditorTarget =
 
 export function ExpensesEditor<T extends ProjectionDraft>({
   onOperation,
+  onViewSource,
   ref,
   session,
   sourceTarget,
 }: {
   onOperation: (operation: ExpenseOperation) => ExpenseOperationResult<T>;
+  onViewSource: (id: number) => void;
   ref?: Ref<ExpensesEditorHandle>;
   session: ProjectionSession<T>;
   sourceTarget?: { id: number | null; onChange: (id: number | null) => void };
@@ -329,7 +331,7 @@ export function ExpensesEditor<T extends ProjectionDraft>({
                 restoreHistoricalExpense(current, sourceId, category)
               )
             }
-            onSelectSource={selectSource}
+            onViewSource={onViewSource}
             sources={visibleSources}
           />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-4">

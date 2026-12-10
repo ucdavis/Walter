@@ -25,9 +25,11 @@ function savedPreview(plan: Projection) {
 
 export function ProjectionPlanCard({
   iamId,
+  piName,
   summary,
 }: {
   iamId: string;
+  piName?: string;
   summary: ProjectionSummary;
 }) {
   const queryClient = useQueryClient();
@@ -66,6 +68,12 @@ export function ProjectionPlanCard({
           {plan.name}
         </Link>
       </h3>
+      {piName && (
+        <dl className="mt-2 flex flex-wrap gap-x-2 text-sm">
+          <dt className="text-base-content/85">PI</dt>
+          <dd className="min-w-0 font-semibold break-words">{piName}</dd>
+        </dl>
+      )}
       {data ? (
         <>
           <div className="mt-1">

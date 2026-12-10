@@ -21,7 +21,7 @@ export function ProjectionExpensesTable({
   onEditHistorical,
   onRemove,
   onRestore,
-  onSelectSource,
+  onViewSource,
   sources,
 }: {
   forecastWindow: ProjectionForecastWindow;
@@ -30,7 +30,7 @@ export function ProjectionExpensesTable({
   onEditHistorical: (sourceId: number, category: string) => void;
   onRemove: (sourceId: number, id: number) => void;
   onRestore: (sourceId: number, category: string) => void;
-  onSelectSource: (id: number) => void;
+  onViewSource: (id: number) => void;
   sources: ProjectionFundingSource[];
 }) {
   const historical = sources.flatMap((source) =>
@@ -119,10 +119,7 @@ export function ProjectionExpensesTable({
                     </span>
                   )}
                   <div className="mt-1">
-                    <ExpenseSourceLink
-                      onSelect={onSelectSource}
-                      source={source}
-                    />
+                    <ExpenseSourceLink onView={onViewSource} source={source} />
                   </div>
                 </td>
                 <td className="text-sm whitespace-nowrap">
@@ -208,7 +205,7 @@ export function ProjectionExpensesTable({
               kind={kind}
               onEdit={onEdit}
               onRemove={onRemove}
-              onSelectSource={onSelectSource}
+              onViewSource={onViewSource}
               rows={added.filter(({ item }) => item.kind === kind)}
             />
           ))}
@@ -230,14 +227,14 @@ function ExpenseRows({
   kind,
   onEdit,
   onRemove,
-  onSelectSource,
+  onViewSource,
   rows,
 }: {
   forecastWindow: ProjectionForecastWindow;
   kind: 'Monthly' | 'OneTime';
   onEdit: (sourceId: number, id: number) => void;
   onRemove: (sourceId: number, id: number) => void;
-  onSelectSource: (id: number) => void;
+  onViewSource: (id: number) => void;
   rows: {
     item: ProjectionFundingSource['expenses'][number];
     source: ProjectionFundingSource;
@@ -276,7 +273,7 @@ function ExpenseRows({
                 Planned
               </span>
               <div className="mt-1">
-                <ExpenseSourceLink onSelect={onSelectSource} source={source} />
+                <ExpenseSourceLink onView={onViewSource} source={source} />
               </div>
             </td>
             <td className="text-sm whitespace-nowrap">

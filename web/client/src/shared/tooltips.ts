@@ -96,5 +96,5 @@ export function projectionExpenseSourceTooltip(
   label: string,
   identity: string
 ) {
-  return `${label} · ${identity}`;
+  return `Open funding source overview: ${label} · ${identity}`;
 }

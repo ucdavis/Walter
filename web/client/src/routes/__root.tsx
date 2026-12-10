@@ -16,8 +16,8 @@ import { ErrorPageActions } from '@/components/states/ErrorPageActions.tsx';
 
 const RootLayout = () => (
   <>
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-1" role="main">
+    <div className="min-h-screen flex flex-col bg-base-100">
+      <div className="flex-1 bg-base-100" role="main">
         <AnalyticsListener />
         <Outlet />
       </div>
@@ -33,8 +33,8 @@ const RootErrorBoundary = ({ error, reset }: ErrorComponentProps) => {
   const presentation = getErrorPresentation(error);
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-1" role="main">
+    <div className="min-h-screen flex flex-col bg-base-100">
+      <div className="flex-1 bg-base-100" role="main">
         <div className="container py-8">
           <PageError
             actions={<ErrorPageActions onRetry={() => reset()} />}

@@ -30,6 +30,8 @@ public sealed class ProjectionsController(
     private static readonly int[] Windows = [3, 6, 12];
 
     public sealed record ProjectionSummary(int Id, string Name, DateTime SeededAt, string? UpdatedBy, DateTime UpdatedAt);
+    public sealed record RecentProjectionSummary(int Id, string Name, DateTime SeededAt, string? UpdatedBy,
+        DateTime UpdatedAt, DateTime CreatedAt, string PiIamId, string PiName);
     public sealed record CreateProjectionRequest(ProjectionDraft? Draft, Guid CreationKey);
     public sealed record DuplicateProjectionRequest(string Name, Guid CreationKey);
     public sealed record SaveProjectionRequest(string Name, [property: JsonRequired] ProjectionContent Content,
@@ -56,6 +58,47 @@ public sealed class ProjectionsController(
             .OrderByDescending(p => p.UpdatedAt)
             .Select(p => new ProjectionSummary(p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt))
             .ToListAsync(ct));
+    }
+
+    /// <summary>Returns the three newest saved plans whose PI portfolios the caller can open.</summary>
+    [HttpGet("recent")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Recent(CancellationToken ct)
+    {
+        var financialViewer = await IsFinancialViewerAsync();
+        var employeeId = financialViewer ? null : await GetCurrentEmployeeIdAsync(ct);
+        var accessByPi = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var recent = new List<RecentProjectionSummary>();
+        const int batchSize = 30;
+        for (var offset = 0; recent.Count < 3; offset += batchSize)
+        {
+            var candidates = await db.Projections.AsNoTracking()
+                .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+                .Skip(offset).Take(batchSize)
+                .Select(p => new { p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt, p.CreatedAt, p.PiEmployeeId })
+                .ToListAsync(ct);
+            if (candidates.Count == 0) break;
+
+            // Apply the same portfolio rule as a plan read before resolving or returning PI identities.
+            foreach (var pi in candidates.Select(p => p.PiEmployeeId).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (!accessByPi.ContainsKey(pi))
+                    accessByPi[pi] = financialViewer || await portfolio.IsOnAnyProjectForPiAsync(employeeId, pi, ct);
+            }
+            var people = (await datamart.GetSearchablePeopleByEmployeeIdsAsync(
+                    candidates.Where(p => accessByPi[p.PiEmployeeId]).Select(p => p.PiEmployeeId).Distinct(), ct))
+                .ToDictionary(p => p.EmployeeId, StringComparer.OrdinalIgnoreCase);
+            foreach (var plan in candidates)
+            {
+                if (!accessByPi[plan.PiEmployeeId] || !people.TryGetValue(plan.PiEmployeeId, out var pi)
+                    || string.IsNullOrWhiteSpace(pi.IamId)) continue;
+                recent.Add(new(plan.Id, plan.Name, plan.SeededAt, plan.UpdatedBy, plan.UpdatedAt,
+                    plan.CreatedAt, pi.IamId, pi.Name));
+                if (recent.Count == 3) break;
+            }
+            if (candidates.Count < batchSize) break;
+        }
+        return Ok(recent);
     }
 
     /// <summary>Captures a fresh authorized draft without creating a saved plan or changing existing plans.</summary>

@@ -17,7 +17,8 @@ type PortfolioDestination = '/projects/$iamId/' | '/projections/$iamId';
 
 const createColumns = (
   to: PortfolioDestination,
-  projectionsEnabled: boolean
+  projectionsEnabled: boolean,
+  showActions: boolean
 ) => [
   columnHelper.accessor('name', {
     cell: (info) => {
@@ -35,52 +36,54 @@ const createColumns = (
       }
 
       return (
-        <div className="flex min-h-20 items-center gap-3 rounded border border-main-border p-3">
+        <div className="relative flex min-h-20 items-center gap-3 rounded border border-main-border p-3">
           <Link
-            className="link link-hover line-clamp-2 min-w-0 flex-1 font-semibold"
+            className={`link link-hover line-clamp-2 min-w-0 flex-1 font-semibold ${showActions ? '' : 'after:absolute after:inset-0 after:rounded focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary'}`}
             params={{ iamId }}
             to={to}
           >
             {info.getValue()}
           </Link>
-          <div className="flex shrink-0 items-center gap-1">
-            <TooltipLabel
-              asChild
-              label={
-                <Link
-                  aria-label={`View projects for ${info.getValue()}`}
-                  className="btn btn-ghost btn-sm btn-square"
-                  params={{ iamId }}
-                  to="/projects/$iamId/"
-                >
-                  <ClipboardDocumentListIcon
-                    aria-hidden="true"
-                    className="size-5"
-                  />
-                </Link>
-              }
-              tooltip={tooltipDefinitions.viewPiProjects}
-            />
-            {projectionsEnabled && (
+          {showActions && (
+            <div className="flex shrink-0 items-center gap-1">
               <TooltipLabel
                 asChild
                 label={
                   <Link
-                    aria-label={`View projections for ${info.getValue()}`}
+                    aria-label={`View projects for ${info.getValue()}`}
                     className="btn btn-ghost btn-sm btn-square"
                     params={{ iamId }}
-                    to="/projections/$iamId"
+                    to="/projects/$iamId/"
                   >
-                    <ArrowTrendingUpIcon
+                    <ClipboardDocumentListIcon
                       aria-hidden="true"
                       className="size-5"
                     />
                   </Link>
                 }
-                tooltip={tooltipDefinitions.viewPiProjections}
+                tooltip={tooltipDefinitions.viewPiProjects}
               />
-            )}
-          </div>
+              {projectionsEnabled && (
+                <TooltipLabel
+                  asChild
+                  label={
+                    <Link
+                      aria-label={`View projections for ${info.getValue()}`}
+                      className="btn btn-ghost btn-sm btn-square"
+                      params={{ iamId }}
+                      to="/projections/$iamId"
+                    >
+                      <ArrowTrendingUpIcon
+                        aria-hidden="true"
+                        className="size-5"
+                      />
+                    </Link>
+                  }
+                  tooltip={tooltipDefinitions.viewPiProjections}
+                />
+              )}
+            </div>
+          )}
         </div>
       );
     },
@@ -91,18 +94,20 @@ const createColumns = (
 
 interface PrincipalInvestigatorsTableProps {
   pis: ManagedPiRecord[];
+  showActions?: boolean;
   to?: PortfolioDestination;
 }
 
 export function PrincipalInvestigatorsTable({
   pis,
+  showActions = true,
   to = '/projects/$iamId/',
 }: PrincipalInvestigatorsTableProps) {
   const { data: featureFlags } = useFeatureFlagsQuery();
   const projectionsEnabled = Boolean(featureFlags?.projectionsEnabled);
   const columns = useMemo(
-    () => createColumns(to, projectionsEnabled),
-    [to, projectionsEnabled]
+    () => createColumns(to, projectionsEnabled, showActions),
+    [to, projectionsEnabled, showActions]
   );
   if (pis.length === 0) {
     return (
