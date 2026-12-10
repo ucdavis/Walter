@@ -148,7 +148,7 @@ export function FundingOutlook({
             <label className="grid w-full min-w-0 gap-1.5 text-sm font-medium sm:w-80 lg:w-96">
               Explore a funding source
               <select
-                className="select w-full min-w-0 truncate pr-10"
+                className="select block w-full min-w-0 appearance-none truncate pr-10"
                 onChange={(event) =>
                   onNavigate(
                     event.target.value
@@ -158,6 +158,9 @@ export function FundingOutlook({
                         }
                       : { section: 'overview' }
                   )
+                }
+                title={
+                  selected?.label ?? 'All funding sources · separate balances'
                 }
                 value={activeSourceId ?? ''}
               >
@@ -237,11 +240,9 @@ export function FundingOutlook({
           worksheetRef={worksheetRef}
         />
       )}
-      <details className="mt-4 text-sm text-base-content/85">
-        <summary className="cursor-pointer font-semibold">
-          About this forecast
-        </summary>
-        <div className="mt-3 max-w-4xl space-y-2 leading-relaxed">
+      <section aria-label="About this forecast" className="mt-6 space-y-3">
+        <h3 className="font-semibold">About this forecast</h3>
+        <div className="space-y-2 text-sm text-base-content">
           <p>
             Net forecast costs are additional expected costs, including planned
             credits. Booked spending is already reflected in captured balances.
@@ -251,7 +252,7 @@ export function FundingOutlook({
             displayed amounts, while shortfalls remain visible for each source.
           </p>
         </div>
-      </details>
+      </section>
     </section>
   );
 }

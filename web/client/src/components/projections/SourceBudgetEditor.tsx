@@ -64,7 +64,7 @@ export function SourceBudgetEditor({
         />
       </label>
       <div className="overflow-x-auto">
-        <table className="table table-sm w-full">
+        <table className="table w-full">
           <thead>
             <tr>
               <th>Category</th>
