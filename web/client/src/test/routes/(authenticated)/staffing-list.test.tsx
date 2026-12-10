@@ -765,3 +765,24 @@ describe('staffing list route', () => {
     }
   });
 });
+
+describe('reports index staffing list card', () => {
+  it.each([true, false])('follows staffingListEnabled=%s', async (enabled) => {
+    server.use(
+      http.get('/api/user/me', () => HttpResponse.json(user(['DepartmentViewer']))),
+      http.get('/api/system/features', () =>
+        HttpResponse.json({ staffingListEnabled: enabled })
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath: '/reports' });
+
+    try {
+      await screen.findByRole('link', { name: /GL Balance Review/ });
+      await waitFor(() => {
+        expect(screen.queryByRole('link', { name: /Staffing List/ }) !== null).toBe(enabled);
+      });
+    } finally {
+      cleanup();
+    }
+  });
+});

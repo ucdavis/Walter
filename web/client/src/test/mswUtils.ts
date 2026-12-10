@@ -20,6 +20,7 @@ const defaultHandlers = [
       nicknamesEnabled: false,
       projectCostsEnabled: true,
       projectionsEnabled: true,
+      staffingListEnabled: true,
     })
   ),
 ];
