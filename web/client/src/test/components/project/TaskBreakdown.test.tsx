@@ -354,13 +354,12 @@ describe('TaskBreakdown', () => {
       expect(screen.queryByText('Rainy Task')).not.toBeInTheDocument();
     });
 
-    it('exports official task names only', () => {
+    it('exports the task nickname beside the official name', () => {
       renderWithNicknames();
       fireEvent.click(screen.getByRole('button', { name: 'Export' }));
       const csv = vi.mocked(downloadExcelCsv).mock.calls[0]?.[0];
-      expect(csv).toContain('Sunny Task');
-      expect(csv).not.toContain('Nickname');
-      expect(csv).not.toContain('Equipment');
+      expect(csv).toContain('Task Name,Task Nickname');
+      expect(csv).toContain('Sunny Task,Equipment');
     });
   });
 });

@@ -939,6 +939,7 @@ describe('project costs page', () => {
           expenditureItemDate: '2026-09-12T00:00:00',
           rawCost: 1000,
           taskName: 'Field Work',
+          taskNickname: 'Sampling',
           transactionNumber: 4242,
         }),
       ]
@@ -959,17 +960,17 @@ describe('project costs page', () => {
         .split('\r\n');
 
       expect(filename).toBe('project-costs.csv');
-      expect(headerLine.split(',')).toHaveLength(47);
+      expect(headerLine.split(',')).toHaveLength(49);
       expect(headerLine).toContain('Expenditure Item Date');
       expect(headerLine).toContain('Accounting Date');
       expect(headerLine).toContain('Raw Cost');
-      expect(headerLine).toContain('Task Name');
+      expect(headerLine).toContain('Task Name,Task Nickname');
       expect(dataLine).toContain('4242');
       expect(dataLine).toContain('09/12/2026');
       expect(dataLine).toContain('09/30/2026');
       expect(dataLine).toContain('AP-BATCH-77');
       expect(dataLine).toContain('Field sampling kits');
-      expect(dataLine).toContain('Field Work');
+      expect(dataLine).toContain('Field Work,Sampling');
       expect(dataLine).toContain('"1,000.00","1,250.50"');
     } finally {
       cleanup();

@@ -127,6 +127,7 @@ function sortByEndDate(projects: AggregatedProject[]): AggregatedProject[] {
 const csvColumns = [
   { header: 'Project Number', key: 'projectNumber' as const },
   { header: 'Project Name', key: 'displayName' as const },
+  { header: 'Project Nickname', key: 'projectNickname' as const },
   { header: 'Type', key: 'projectType' as const },
   { header: 'Status', key: 'projectStatusCode' as const },
   { header: 'Owning Org', key: 'projectOwningOrg' as const },
