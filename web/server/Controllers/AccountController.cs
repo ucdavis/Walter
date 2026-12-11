@@ -231,9 +231,7 @@ public sealed class AccountController : Controller
               .choices { margin: .75rem 0 0; padding: .25rem .75rem; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: .375rem; }
               .choices li + li { border-top: 1px solid var(--border); }
               .choice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 4.5rem; margin: .25rem 0; padding: .75rem; border: 0; border-radius: .25rem; background: transparent; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
-              .choice:hover { background: #e9e9e9; }
               .choice:hover .choice-title { text-decoration: underline; text-underline-offset: .2em; }
-              .choice:hover .choice-detail { color: var(--content); }
               .choice-title, .choice-detail { display: block; overflow-wrap: anywhere; }
               .choice-title { font-weight: 600; }
               .choice-detail { margin-top: .125rem; color: var(--muted); font-size: .875rem; }
