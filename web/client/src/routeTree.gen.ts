@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as LocalLoginRouteImport } from './routes/local-login'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as authenticatedRouteRouteImport } from './routes/(authenticated)/route'
 import { Route as authenticatedIndexRouteImport } from './routes/(authenticated)/index'
@@ -45,6 +46,11 @@ import { Route as authenticatedProjectsIamIdProjectNumberIndexRouteImport } from
 import { Route as authenticatedReportsReconciliationProjectNumberDetailRouteImport } from './routes/(authenticated)/reports/reconciliation/$projectNumber/detail'
 import { Route as authenticatedProjectsIamIdProjectNumberExpenditureCategoriesRouteImport } from './routes/(authenticated)/projects/$iamId/$projectNumber/expenditure-categories'
 
+const LocalLoginRoute = LocalLoginRouteImport.update({
+  id: '/local-login',
+  path: '/local-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
@@ -248,6 +254,7 @@ const authenticatedProjectsIamIdProjectNumberExpenditureCategoriesRoute =
 
 export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
+  '/local-login': typeof LocalLoginRoute
   '/admin': typeof authenticatedAdminRouteRouteWithChildren
   '/projects': typeof authenticatedProjectsRouteRouteWithChildren
   '/help': typeof authenticatedHelpRoute
@@ -284,6 +291,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/about': typeof AboutRoute
+  '/local-login': typeof LocalLoginRoute
   '/projects': typeof authenticatedProjectsRouteRouteWithChildren
   '/help': typeof authenticatedHelpRoute
   '/me': typeof authenticatedMeRoute
@@ -319,6 +327,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/(authenticated)': typeof authenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
+  '/local-login': typeof LocalLoginRoute
   '/(authenticated)/admin': typeof authenticatedAdminRouteRouteWithChildren
   '/(authenticated)/projects': typeof authenticatedProjectsRouteRouteWithChildren
   '/(authenticated)/help': typeof authenticatedHelpRoute
@@ -357,6 +366,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/about'
+    | '/local-login'
     | '/admin'
     | '/projects'
     | '/help'
@@ -393,6 +403,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/about'
+    | '/local-login'
     | '/projects'
     | '/help'
     | '/me'
@@ -427,6 +438,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/(authenticated)'
     | '/about'
+    | '/local-login'
     | '/(authenticated)/admin'
     | '/(authenticated)/projects'
     | '/(authenticated)/help'
@@ -465,10 +477,18 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   authenticatedRouteRoute: typeof authenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
+  LocalLoginRoute: typeof LocalLoginRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/local-login': {
+      id: '/local-login'
+      path: '/local-login'
+      fullPath: '/local-login'
+      preLoaderRoute: typeof LocalLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/about': {
       id: '/about'
       path: '/about'
@@ -855,6 +875,7 @@ const authenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   authenticatedRouteRoute: authenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
+  LocalLoginRoute: LocalLoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

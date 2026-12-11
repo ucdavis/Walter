@@ -1,7 +1,5 @@
 using System.Net;
 using System.Security.Claims;
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -25,27 +23,24 @@ namespace server.tests.Controllers;
 public sealed class AccountControllerTests
 {
     [Fact]
-    public async Task Login_renders_chooser_in_dev_loopback()
+    public async Task Login_redirects_to_react_chooser_in_dev_loopback()
     {
-        using AppDbContext ctx = TestDbContextFactory.CreateInMemory();
-
+        using var ctx = TestDbContextFactory.CreateInMemory();
         var controller = CreateController(ctx, remoteIp: IPAddress.Loopback);
 
         var result = await controller.Login(returnUrl: "/x", asOption: null);
 
-        var content = result.Should().BeOfType<ContentResult>().Which;
-        content.ContentType.Should().Be("text/html");
-        var links = Regex.Matches(content.Content!, @"<a\b.*?</a>", RegexOptions.Singleline)
-            .Select(match => XElement.Parse(match.Value, LoadOptions.PreserveWhitespace))
-            .Select(link => ((string?)link.Attribute("href"), Regex.Replace(link.Value, @"\s+", " ").Trim()));
-        links.Should().BeEquivalentTo(new[]
+        result.Should().BeOfType<RedirectResult>().Which.Url.Should().Be("/local-login?returnUrl=%2Fx");
+        var options = ChooserOptions(controller.LoginOptions("/x"));
+        options.ReturnUrl.Should().Be("/x");
+        options.SignedInAs.Should().BeNull();
+        options.DevelopmentAccounts.Should().BeEquivalentTo(new[]
         {
-            ("/login?as=pi&returnUrl=%2Fx", "Principal investigator esspang@ucdavis.edu"),
-            ("/login?as=pm&returnUrl=%2Fx", "Project manager kkolson@ucdavis.edu"),
-            ("/login?as=accrual&returnUrl=%2Fx", "Accrual viewer Local development account"),
-            ("/login?as=self&returnUrl=%2Fx", "Sign in as yourself")
+            new AccountController.LoginChoice("pi", "Principal investigator", "esspang@ucdavis.edu"),
+            new AccountController.LoginChoice("pm", "Project manager", "kkolson@ucdavis.edu"),
+            new AccountController.LoginChoice("accrual", "Accrual viewer", "Local development account"),
         });
-        AssertDemoChoices(content.Content!);
+        AssertDemoChoices(options);
     }
 
     [Fact]
@@ -132,16 +127,83 @@ public sealed class AccountControllerTests
     }
 
     [Fact]
-    public async Task Sandbox_chooser_offers_only_demo_forms_to_bridge_clients()
+    public async Task Sandbox_chooser_offers_only_demo_accounts_to_bridge_clients()
     {
         using var ctx = TestDbContextFactory.CreateInMemory();
         var controller = CreateController(ctx, IPAddress.Parse("172.18.0.8"), "Sandbox");
+
         var result = await controller.Login("/projects", null);
-        var html = result.Should().BeOfType<ContentResult>().Which.Content!;
-        AssertDemoChoices(html);
-        html.Should().NotContain("as=self").And.NotContain("as=pi").And.NotContain("as=pm").And.NotContain("as=accrual");
-        (await controller.Login("/", "self")).Should().BeOfType<ContentResult>();
-        (await controller.Login("/", "demo-pi")).Should().BeOfType<ContentResult>();
+
+        result.Should().BeOfType<RedirectResult>().Which.Url.Should().Be("/local-login?returnUrl=%2Fprojects");
+        var options = ChooserOptions(controller.LoginOptions("/projects"));
+        options.DevelopmentAccounts.Should().BeEmpty();
+        AssertDemoChoices(options);
+        foreach (var option in new[] { "self", "demo-pi" })
+            (await controller.Login("/", option)).Should().BeOfType<RedirectResult>().Which.Url.Should()
+                .Be("/local-login?returnUrl=%2F&error=Select%20a%20demo%20login.");
+    }
+
+    [Theory]
+    [InlineData("Production", "127.0.0.1")]
+    [InlineData("Test", "127.0.0.1")]
+    [InlineData("Development", "172.18.0.8")]
+    public void Login_options_are_unavailable_outside_sandbox_or_loopback_development(string environment, string remote)
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var controller = CreateController(ctx, IPAddress.Parse(remote), environment);
+        controller.LoginOptions("/").Should().BeOfType<NotFoundResult>();
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", "8.8.8.8")]
+    [InlineData("8.8.8.8", "127.0.0.1")]
+    public void Login_options_reject_remote_clients_and_spoofed_forwarded_headers(string remote, string forwarded)
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var controller = CreateController(ctx, IPAddress.Parse(remote));
+        controller.Request.Headers["X-Forwarded-For"] = forwarded;
+        controller.LoginOptions("/").Should().BeOfType<NotFoundResult>();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("https://example.com")]
+    [InlineData("//example.com")]
+    [InlineData("/\\example.com")]
+    [InlineData("/projects\n/details")]
+    public async Task Chooser_redirects_and_options_normalize_unsafe_return_urls(string? returnUrl)
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var controller = CreateController(ctx, IPAddress.Loopback);
+        (await controller.Login(returnUrl, null)).Should().BeOfType<RedirectResult>()
+            .Which.Url.Should().Be("/local-login?returnUrl=%2F");
+        ChooserOptions(controller.LoginOptions(returnUrl)).ReturnUrl.Should().Be("/");
+    }
+
+    [Fact]
+    public void Login_options_include_the_current_identity_for_continue()
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var controller = CreateController(ctx, IPAddress.Loopback);
+        controller.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.Name, "Pat Demo")], "Test"));
+        ChooserOptions(controller.LoginOptions("/projects?name=soil&sort=asc")).Should().BeEquivalentTo(new
+        {
+            SignedInAs = "Pat Demo", ReturnUrl = "/projects?name=soil&sort=asc",
+        });
+    }
+
+    [Fact]
+    public async Task Missing_local_accounts_redirect_to_the_chooser_with_an_error()
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var controller = CreateController(ctx, IPAddress.Loopback);
+        var result = await controller.Login("/projects", "pi");
+        var url = result.Should().BeOfType<RedirectResult>().Which.Url!;
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri("http://localhost" + url).Query);
+        query["returnUrl"].ToString().Should().Be("/projects");
+        query["error"].ToString().Should().Be("User 'esspang@ucdavis.edu' not found in the local database.");
     }
 
     [Theory]
@@ -154,8 +216,11 @@ public sealed class AccountControllerTests
         using var db = TestDbContextFactory.CreateInMemory();
         var controller = CreateController(db, IPAddress.Loopback, demoDataEnabled: demo, useGraphQl: graph,
             datamartConnection: datamartConnection);
-        var page = (ContentResult)await controller.Login("/", null);
-        page.Content.Should().Contain("as=self").And.Contain("as=accrual").And.NotContain("<form");
+        var options = ChooserOptions(controller.LoginOptions("/"));
+        options.DevelopmentAccounts.Select(choice => choice.Option).Should().Equal("pi", "pm", "accrual");
+        options.DemoAccounts.Should().BeEmpty();
+        options.AntiforgeryFieldName.Should().BeNull();
+        options.AntiforgeryToken.Should().BeNull();
         foreach (var option in new[] { "demo-pi", "demo-pm", "demo-viewer" })
             (await controller.DemoSignIn("/", option)).Should().BeOfType<NotFoundResult>();
     }
@@ -193,23 +258,19 @@ public sealed class AccountControllerTests
         (await controller.DemoSignIn("/", "demo-pi")).Should().BeOfType<NotFoundResult>();
     }
 
-    private static void AssertDemoChoices(string html)
+    private static AccountController.LoginChooserOptions ChooserOptions(IActionResult result) =>
+        result.Should().BeOfType<OkObjectResult>().Which.Value.Should()
+            .BeOfType<AccountController.LoginChooserOptions>().Subject;
+
+    private static void AssertDemoChoices(AccountController.LoginChooserOptions options)
     {
-        html.Should().Contain("<h2 id=\"demo-heading\">Demo accounts</h2>");
-        var form = XElement.Parse(Regex.Matches(html, @"<form\b.*?</form>", RegexOptions.Singleline).Single().Value,
-            LoadOptions.PreserveWhitespace);
-        ((string?)form.Attribute("method")).Should().Be("post");
-        ((string?)form.Attribute("action")).Should().Be("/login");
-        form.Descendants("input").Should().Contain(input => (string?)input.Attribute("name") == "__RequestVerificationToken");
-        var choices = form.Descendants("button")
-            .Where(button => (string?)button.Attribute("type") == "submit" && (string?)button.Attribute("name") == "as"
-                && button.Attribute("disabled") is null)
-            .Select(button => ((string?)button.Attribute("value"), Regex.Replace(button.Value, @"\s+", " ").Trim()));
-        choices.Should().BeEquivalentTo(new[]
+        options.AntiforgeryFieldName.Should().Be("__RequestVerificationToken");
+        options.AntiforgeryToken.Should().NotBeNullOrWhiteSpace();
+        options.DemoAccounts.Should().BeEquivalentTo(new[]
         {
-            ("demo-pi", "Professor Ada Example Principal investigator"),
-            ("demo-pm", "Pat Demo Project manager"),
-            ("demo-viewer", "Taylor Sample Report viewer")
+            new AccountController.LoginChoice("demo-pi", "Professor Ada Example", "Principal investigator"),
+            new AccountController.LoginChoice("demo-pm", "Pat Demo", "Project manager"),
+            new AccountController.LoginChoice("demo-viewer", "Taylor Sample", "Report viewer"),
         });
     }
 

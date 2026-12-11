@@ -201,6 +201,14 @@ export async function scanPmStates(page, journey, scan) {
   await visit('Own personnel (empty)', '/personnel', page.getByText(/don't have any personnel/));
   await visit('Report index (no report roles)', '/reports', page.getByText(/don't have access to any reports/));
   await visit('Profile', '/me', page.getByText('Hello Pat Demo!'));
+  await visit('Local login chooser', '/login', button(/Pat Demo/), async () => {
+    await link('Continue').waitFor();
+    await scan('Local login chooser with current identity');
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 800 });
+    await scan('Local login chooser at 320 CSS pixels');
+    if (viewport) await page.setViewportSize(viewport);
+  });
   await journey('Narrow screen navigation', async () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(sky);
