@@ -8,6 +8,7 @@ import { RouterContext } from '../../main.tsx';
 import { meQueryOptions } from '../../queries/user.ts';
 import { UserProvider, useUser } from '@/shared/auth/UserContext.tsx';
 import Header from '@/components/project/Header.tsx';
+import { WalterAssistant } from '@/components/assistant/WalterAssistant.tsx';
 import { CommandPaletteProvider } from '@/components/search/CommandPaletteProvider.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
@@ -20,6 +21,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
       <CommandPaletteProvider>
         <Header />
         {children}
+        <WalterAssistant />
       </CommandPaletteProvider>
     </UserProvider>
   );

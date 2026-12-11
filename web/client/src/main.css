@@ -513,3 +513,36 @@
 .personnel-job-details-col-description {
   width: 25.6%;
 }
+
+/* Scoped CAES AI assistant theme; the package reads these from the wrapper, not :root. */
+.walter-assistant {
+  --caes-ai-assistant-accent: var(--color-primary-color);
+  --caes-ai-assistant-accent-strong: var(--color-primary-color);
+  --caes-ai-assistant-surface: #ffffff;
+  --caes-ai-assistant-border: var(--color-main-border);
+  --caes-ai-assistant-width: 28rem;
+}
+
+.walter-assistant__launcher-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.walter-assistant__launcher-label img {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.walter-assistant [data-caes-ai-slot='title'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.walter-assistant [data-caes-ai-slot='title']::before {
+  content: '';
+  width: 1.75rem;
+  height: 1.75rem;
+  background: url('/walter.svg') center / contain no-repeat;
+}
