@@ -94,14 +94,13 @@ describe('InternalProjectsTable with nicknames', () => {
     expect(screen.queryByText('T002')).not.toBeInTheDocument();
   });
 
-  it('exports official names only', () => {
+  it('exports nicknames beside the official names', () => {
     renderTable();
     const csv = exportedCsv();
-    expect(csv).toContain('Official Sunny Project');
-    expect(csv).toContain('Official Task One');
-    expect(csv).not.toContain('Nickname');
-    expect(csv).not.toContain('Smith startup');
-    expect(csv).not.toContain('Equipment');
+    expect(csv).toContain('Project,Project Nickname');
+    expect(csv).toContain('Task Name,Task Nickname');
+    expect(csv).toContain('Official Sunny Project,Smith startup');
+    expect(csv).toContain('Official Task One,Equipment');
   });
 });
 
@@ -136,11 +135,10 @@ describe('SponsoredProjectsTable with nicknames', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('exports official names only', () => {
+  it('exports the project nickname beside the official name', () => {
     renderTable();
     const csv = exportedCsv();
-    expect(csv).toContain('Official Sunny Project');
-    expect(csv).not.toContain('Nickname');
-    expect(csv).not.toContain('Smith startup');
+    expect(csv).toContain('Project Name,Project Nickname');
+    expect(csv).toContain('Official Sunny Project,Smith startup');
   });
 });

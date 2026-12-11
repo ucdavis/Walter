@@ -225,6 +225,7 @@ const ppmTaskCsvColumns = [
   { header: 'Project', key: 'projectNumber' as const },
   { header: 'Task', key: 'taskNum' as const },
   { header: 'Task Name', key: 'taskName' as const },
+  { header: 'Task Nickname', key: 'taskNickname' as const },
   { header: 'Fund', key: 'fundCode' as const },
   { header: 'Fund Description', key: 'fundDesc' as const },
   { header: 'Program', key: 'programCode' as const },

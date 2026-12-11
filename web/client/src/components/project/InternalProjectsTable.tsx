@@ -77,8 +77,10 @@ function aggregateProjects(records: ProjectRecord[]): AggregatedProject[] {
 const csvColumns = [
   { header: 'Project Number', key: 'projectNumber' as const },
   { header: 'Project', key: 'displayName' as const },
+  { header: 'Project Nickname', key: 'projectNickname' as const },
   { header: 'Task', key: 'taskNum' as const },
   { header: 'Task Name', key: 'taskName' as const },
+  { header: 'Task Nickname', key: 'taskNickname' as const },
   { header: 'Status', key: 'projectStatusCode' as const },
   { header: 'Owning Org', key: 'projectOwningOrg' as const },
   { header: 'PI', key: 'pi' as const },
