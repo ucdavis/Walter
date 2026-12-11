@@ -13,7 +13,7 @@ import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
 type Summary = ReturnType<typeof summarizePositions>;
 
-function Cell({
+export function SummaryCell({
   Icon,
   label,
   tooltip,
@@ -43,24 +43,28 @@ export function SummaryStrip({ summary }: { summary: Summary }) {
       className="rounded-md border border-main-border bg-base-200 px-6 py-4"
     >
       <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
-        <Cell Icon={UsersIcon} label="Positions" value={summary.positions} />
-        <Cell
+        <SummaryCell
+          Icon={UsersIcon}
+          label="Positions"
+          value={summary.positions}
+        />
+        <SummaryCell
           Icon={ClockIcon}
           label="Total FTE"
           value={summary.fte.toFixed(2)}
         />
-        <Cell
+        <SummaryCell
           Icon={BanknotesIcon}
           label="Annual salary"
           value={formatWholeDollars(summary.annualSalary)}
         />
-        <Cell
+        <SummaryCell
           Icon={HeartIcon}
           label="CBR"
           tooltip={tooltipDefinitions.staffingAnnualCbr}
           value={formatWholeDollars(summary.annualBenefits)}
         />
-        <Cell
+        <SummaryCell
           Icon={CalculatorIcon}
           label="Total cost"
           value={formatWholeDollars(summary.totalCost)}
