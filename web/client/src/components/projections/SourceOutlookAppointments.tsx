@@ -3,6 +3,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   InformationCircleIcon,
+  UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '@/shared/DataTable.tsx';
@@ -329,13 +330,18 @@ export function SourceOutlookAppointments({
   return (
     <section aria-label="Staff costs by month" className="space-y-3">
       <h3 className="font-semibold">Staff costs by month</h3>
-      <p className="text-sm text-base-content/70">
+      <p className="text-sm text-base-content">
         Estimated salary, fringe and fee remission for this funding source.
         Expand a name for the cost breakdown. Fringe includes CBR and leave
         accrual.
       </p>
       {funded.length === 0 && (
-        <p className="text-sm">No appointments allocated to this source.</p>
+        <div className="flex items-center gap-3 rounded-md border border-main-border bg-base-200 p-4">
+          <UserGroupIcon aria-hidden="true" className="size-5 shrink-0" />
+          <p className="text-sm font-semibold">
+            No appointments allocated to this source.
+          </p>
+        </div>
       )}
       {rows.length > 0 ? (
         <>
@@ -343,7 +349,7 @@ export function SourceOutlookAppointments({
             caption={`${sourceIdentity} staff costs by month`}
             columns={columns}
             data={rows}
-            footerRowClassName="font-semibold"
+            footerRowClassName="totaltr"
             getRowProps={({ original }) =>
               original.component
                 ? { className: 'bg-base-200/40' }
@@ -355,7 +361,7 @@ export function SourceOutlookAppointments({
             onOverlayActiveChange={setFullscreen}
             pagination="off"
             rowHeaderColumnId="appointment"
-            tableClassName="table-sm [&_th]:align-top [&_thead_th]:text-right [&_th:first-child]:text-left [&_tr>:first-child]:w-32! [&_tr>:first-child]:min-w-32 [&_tr>:first-child]:max-w-32 sm:[&_tr>:first-child]:w-60! sm:[&_tr>:first-child]:max-w-60 [&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-base-100 [&_tfoot_td]:bg-base-200"
+            tableClassName="[&_th]:align-top [&_thead_th]:text-right [&_th:first-child]:text-left [&_tr>:first-child]:w-32! [&_tr>:first-child]:min-w-32 [&_tr>:first-child]:max-w-32 sm:[&_tr>:first-child]:w-60! sm:[&_tr>:first-child]:max-w-60 [&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-base-100"
             tableLeadingActions={
               <div className="min-w-0 w-full space-y-2">
                 {fullscreen ? (

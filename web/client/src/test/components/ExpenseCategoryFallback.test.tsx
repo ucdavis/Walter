@@ -42,7 +42,11 @@ it('uses saved scenario categories when the cold financial lookup fails, while s
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <ExpensesEditor onOperation={onOperation} session={session} />
+      <ExpensesEditor
+        onOperation={onOperation}
+        onViewSource={vi.fn()}
+        session={session}
+      />
     </QueryClientProvider>
   );
   await waitFor(() =>

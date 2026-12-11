@@ -367,7 +367,7 @@ describe('projection saving through the workspace', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Project outlook' })
+      await screen.findByRole('heading', { name: 'Overview' })
     ).toBeVisible();
     expect(read().location).toMatchObject({
       fundingSourceId: null,

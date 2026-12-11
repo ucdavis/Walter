@@ -30,6 +30,8 @@ public sealed class ProjectionsController(
     private static readonly int[] Windows = [3, 6, 12];
 
     public sealed record ProjectionSummary(int Id, string Name, DateTime SeededAt, string? UpdatedBy, DateTime UpdatedAt);
+    public sealed record RecentProjectionSummary(int Id, string Name, DateTime SeededAt, string? UpdatedBy,
+        DateTime UpdatedAt, DateTime CreatedAt, string PiIamId, string PiName);
     public sealed record CreateProjectionRequest(ProjectionDraft? Draft, Guid CreationKey);
     public sealed record DuplicateProjectionRequest(string Name, Guid CreationKey);
     public sealed record SaveProjectionRequest(string Name, [property: JsonRequired] ProjectionContent Content,
@@ -56,6 +58,64 @@ public sealed class ProjectionsController(
             .OrderByDescending(p => p.UpdatedAt)
             .Select(p => new ProjectionSummary(p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt))
             .ToListAsync(ct));
+    }
+
+    /// <summary>Returns the three newest saved plans whose PI portfolios the caller can open.</summary>
+    [HttpGet("recent")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Recent(CancellationToken ct)
+    {
+        var financialViewer = await IsFinancialViewerAsync();
+        var employeeId = financialViewer ? null : await GetCurrentEmployeeIdAsync(ct);
+        var plans = db.Projections.AsNoTracking();
+        if (!financialViewer)
+        {
+            var authorizedPiIds = new List<string>();
+            if (!string.IsNullOrWhiteSpace(employeeId))
+            {
+                // Use the plan-read portfolio rule before fetching any saved-plan summaries.
+                foreach (var pi in await plans.Select(p => p.PiEmployeeId).Distinct().ToListAsync(ct))
+                {
+                    if (await portfolio.IsOnAnyProjectForPiAsync(employeeId, pi, ct))
+                        authorizedPiIds.Add(pi);
+                }
+            }
+            plans = plans.Where(p => authorizedPiIds.Contains(p.PiEmployeeId));
+        }
+        var recent = new List<RecentProjectionSummary>();
+        var includedPlanIds = new HashSet<int>();
+        (DateTime CreatedAt, int Id)? cursor = null;
+        const int batchSize = 30;
+        while (recent.Count < 3)
+        {
+            var batch = plans;
+            if (cursor is { } after)
+                batch = batch.Where(p => p.CreatedAt < after.CreatedAt
+                    || (p.CreatedAt == after.CreatedAt && p.Id < after.Id));
+            var candidates = await batch
+                .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+                .Take(batchSize)
+                .Select(p => new { p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt, p.CreatedAt, p.PiEmployeeId })
+                .ToListAsync(ct);
+            if (candidates.Count == 0) break;
+            // Advance past the whole batch, including plans with unresolved PI identities.
+            cursor = (candidates[^1].CreatedAt, candidates[^1].Id);
+
+            var people = (await datamart.GetSearchablePeopleByEmployeeIdsAsync(
+                    candidates.Select(p => p.PiEmployeeId).Distinct(), ct))
+                .ToDictionary(p => p.EmployeeId, StringComparer.OrdinalIgnoreCase);
+            foreach (var plan in candidates)
+            {
+                if (includedPlanIds.Contains(plan.Id) || !people.TryGetValue(plan.PiEmployeeId, out var pi)
+                    || string.IsNullOrWhiteSpace(pi.IamId)) continue;
+                includedPlanIds.Add(plan.Id);
+                recent.Add(new(plan.Id, plan.Name, plan.SeededAt, plan.UpdatedBy, plan.UpdatedAt,
+                    plan.CreatedAt, pi.IamId, pi.Name));
+                if (recent.Count == 3) break;
+            }
+            if (candidates.Count < batchSize) break;
+        }
+        return Ok(recent);
     }
 
     /// <summary>Captures a fresh authorized draft without creating a saved plan or changing existing plans.</summary>

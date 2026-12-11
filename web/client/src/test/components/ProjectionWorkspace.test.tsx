@@ -533,8 +533,9 @@ describe('projection source focus', () => {
         name: 'Project A category worksheet: Month-end balances',
       })
     ).toBeVisible();
-    await user.click(
-      screen.getByRole('button', { name: 'Back to all funding sources' })
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Explore a funding source' }),
+      ''
     );
     const sources = await screen.findByRole('table', {
       name: 'Funding sources',

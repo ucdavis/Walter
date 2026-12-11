@@ -36,10 +36,7 @@ function Assumptions({
       role="region"
       tabIndex={0}
     >
-      <table
-        aria-label={label}
-        className="table table-sm w-full min-w-md tabular-nums"
-      >
+      <table aria-label={label} className="table w-full min-w-md tabular-nums">
         <thead className="bg-base-200 text-base-content/85">
           <tr>
             <th className="w-1/2" scope="col">
@@ -164,7 +161,7 @@ function StaffingEntry({
               >
                 <table
                   aria-label={periodLabel(period)}
-                  className="table table-sm w-full min-w-md tabular-nums"
+                  className="table w-full min-w-md tabular-nums"
                 >
                   <thead className="bg-base-200 text-base-content/85">
                     <tr>
@@ -311,7 +308,7 @@ function FundingEntry({
       >
         <table
           aria-label={budgetSummary(change)}
-          className="table table-sm w-full min-w-xl tabular-nums"
+          className="table w-full min-w-xl tabular-nums"
         >
           <thead className="bg-base-200 text-base-content/85">
             <tr>

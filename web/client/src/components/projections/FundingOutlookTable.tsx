@@ -121,12 +121,12 @@ export function FundingOutlookTable({
   return (
     <div
       aria-label="Funding source outlook"
-      className="overflow-x-auto border-t border-main-border"
+      className="min-w-0 overflow-x-auto"
       role="region"
       tabIndex={0}
     >
       <table className="table w-full text-sm">
-        <caption className="px-5 pt-5 pb-3 text-left text-lg font-semibold text-base-content xl:px-6">
+        <caption className="pb-3 text-left text-base font-semibold text-base-content">
           Funding sources
         </caption>
         <thead className="text-base-content/85">

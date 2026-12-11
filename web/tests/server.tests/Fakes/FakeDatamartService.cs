@@ -9,6 +9,8 @@ public sealed class FakeDatamartService : IDatamartService
     private readonly IReadOnlyList<SearchablePersonRecord> _searchPeople;
     public string? LastPeopleQuery { get; private set; }
     public int? LastPeopleLimit { get; private set; }
+    public List<IReadOnlyList<string>> PeopleLookupBatches { get; } = [];
+    public Action? BeforePeopleLookup { get; init; }
     private readonly ProjectProjectionResult? _projection;
     private readonly IReadOnlyList<FacultyPortfolioRecord>? _portfolio;
     private readonly IReadOnlyList<DepartmentBalanceRow> _summaryRows;
@@ -82,8 +84,11 @@ public sealed class FakeDatamartService : IDatamartService
         IEnumerable<string> employeeIds,
         CancellationToken ct = default)
     {
+        var ids = employeeIds.ToArray();
+        PeopleLookupBatches.Add(ids);
+        BeforePeopleLookup?.Invoke();
         return Task.FromResult<IReadOnlyList<SearchablePersonRecord>>(
-            _person is not null && employeeIds.Contains(_person.EmployeeId, StringComparer.OrdinalIgnoreCase)
+            _person is not null && ids.Contains(_person.EmployeeId, StringComparer.OrdinalIgnoreCase)
                 ? new[] { _person }
                 : Array.Empty<SearchablePersonRecord>());
     }

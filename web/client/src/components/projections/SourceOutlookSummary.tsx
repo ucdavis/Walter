@@ -1,8 +1,6 @@
 import type { Ref } from 'react';
 import { SourceCategoryShortfallWarning } from '@/components/projections/SourceCategoryShortfallWarning.tsx';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
-import { formatProjectionCurrency as money } from '@/components/projections/projectionFormatting.ts';
-import { FRINGE_CATEGORY, SALARY_CATEGORY } from '@/lib/piProjection.ts';
 import type { SourceOutlook } from '@/lib/projectionOutlook.ts';
 import type { ProjectionNavigation } from '@/lib/projectionWorkspace.ts';
 
@@ -36,13 +34,13 @@ export function SourceOutlookHeader({
   ].filter(Boolean);
   return (
     <div className="space-y-2">
-      <h2
-        className="scroll-mt-24 text-xl font-semibold break-words"
+      <h3
+        className="scroll-mt-24 text-lg font-semibold break-words"
         ref={headingRef}
         tabIndex={-1}
       >
         {outlook.label}
-      </h2>
+      </h3>
       {dates.length > 0 && (
         <p className="text-sm text-base-content/85">{dates.join(' · ')}</p>
       )}
@@ -83,40 +81,5 @@ export function SourceOutlookHeader({
         </button>
       </div>
     </div>
-  );
-}
-
-export function SourceForecastCosts({ outlook }: { outlook: SourceOutlook }) {
-  const salary =
-    outlook.categories.find(
-      ({ expenditureCategory }) => expenditureCategory === SALARY_CATEGORY
-    )?.forecast ?? 0;
-  const fringe =
-    outlook.categories.find(
-      ({ expenditureCategory }) => expenditureCategory === FRINGE_CATEGORY
-    )?.forecast ?? 0;
-  const amounts = [
-    { amount: salary, label: 'Salary' },
-    { amount: fringe, label: 'Fringe' },
-    ...(outlook.staffFees !== 0
-      ? [{ amount: outlook.staffFees, label: 'Staff fees' }]
-      : []),
-    {
-      amount: outlook.forecast - salary - fringe - outlook.staffFees,
-      label: 'Other expenses',
-    },
-  ];
-  return (
-    <dl
-      aria-label="Forecast spending breakdown"
-      className="flex flex-wrap gap-x-8 gap-y-2 px-5 py-3 text-sm xl:px-6"
-    >
-      {amounts.map(({ amount, label }) => (
-        <div className="flex items-baseline gap-2" key={label}>
-          <dt className="text-base-content/70">{label}</dt>
-          <dd className="font-semibold tabular-nums">{money(amount)}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

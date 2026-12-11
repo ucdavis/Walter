@@ -200,13 +200,13 @@ export function SourceCategoryWorksheet({
         Category and month worksheet
       </h3>
       {outlook.outside || outlook.months.length === 0 ? (
-        <p className="text-sm text-base-content/70">
+        <p className="text-sm text-base-content">
           No category costs or monthly balances in this forecast period. This
           source’s saved funding remains available in the funding editor.
         </p>
       ) : (
         <>
-          <div className="flex items-center gap-1.5 text-sm text-base-content/70">
+          <div className="flex items-center gap-1.5 text-sm text-base-content">
             <p>
               {categorical
                 ? 'Each category has its own budget.'
@@ -238,12 +238,12 @@ export function SourceCategoryWorksheet({
             caption={`${outlook.label} category worksheet: ${balances ? 'Month-end balances' : 'Net forecast costs'}`}
             columns={columns}
             data={balance.categories}
-            footerRowClassName="font-semibold"
+            footerRowClassName="totaltr"
             globalFilter="none"
             onOverlayActiveChange={setExpanded}
             pagination="off"
             rowHeaderColumnId="category"
-            tableClassName="table-sm [&_th]:align-top [&_thead_th]:text-right [&_th:first-child]:text-left [&_tr>:first-child]:w-32! [&_tr>:first-child]:min-w-32 [&_tr>:first-child]:max-w-32 sm:[&_tr>:first-child]:w-60! sm:[&_tr>:first-child]:max-w-60 [&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-base-100 [&_tfoot_td]:bg-base-200"
+            tableClassName="[&_th]:align-top [&_thead_th]:text-right [&_th:first-child]:text-left [&_tr>:first-child]:w-32! [&_tr>:first-child]:min-w-32 [&_tr>:first-child]:max-w-32 sm:[&_tr>:first-child]:w-60! sm:[&_tr>:first-child]:max-w-60 [&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-base-100"
             tableLeadingActions={
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 {expanded && (

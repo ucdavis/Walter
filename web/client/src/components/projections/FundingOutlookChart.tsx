@@ -157,7 +157,7 @@ export function FundingOutlookChart({
   );
   const dense = data.length >= 24;
   return (
-    <div className="p-5 xl:p-6">
+    <div className="min-w-0">
       {visible.length > 0 ? (
         <div
           aria-label={

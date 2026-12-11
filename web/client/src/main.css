@@ -51,6 +51,11 @@
 }
 @import './animations.css';
 
+html,
+body {
+  background-color: var(--color-base-200);
+}
+
 .h1 {
   @apply text-3xl font-sans font-bold;
 }

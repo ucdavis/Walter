@@ -1,8 +1,9 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
+import { createSalaryExample } from '@/test/fixtures/projections.ts';
 
 function setup(roles: string[], enabled = true, hasManagedPis = true) {
   const managed = vi.fn(() =>
@@ -45,6 +46,7 @@ function setup(roles: string[], enabled = true, hasManagedPis = true) {
     ),
     http.get('/api/project/managed/by-iam/:iamId', managed),
     http.get('/api/projections/by-iam/:iamId', projections),
+    http.get('/api/projections/recent', () => HttpResponse.json([])),
     http.get('/api/projections/by-iam/:iamId/sources', () =>
       HttpResponse.json([])
     ),
@@ -54,6 +56,76 @@ function setup(roles: string[], enabled = true, hasManagedPis = true) {
 }
 
 describe('projection navigation', () => {
+  it('shows recent plans with PI names above the managed investigator list', async () => {
+    setup(['ProjectManager']);
+    const plans = [1, 2, 3].map((id) => ({
+      ...createSalaryExample(),
+      id,
+      name: `Recent plan ${id}`,
+      piIamId: `PI-${id + 1}`,
+      piName: `Principal Investigator ${id}`,
+    }));
+    server.use(
+      http.get('/api/projections/recent', () => HttpResponse.json(plans)),
+      http.get('/api/projections/:id', ({ params }) =>
+        HttpResponse.json(plans.find((plan) => plan.id === Number(params.id)))
+      )
+    );
+    const route = renderRoute({ initialPath: '/projections' });
+    try {
+      const recent = await screen.findByRole('region', {
+        name: 'Latest projections',
+      });
+      await within(recent).findByRole('article', { name: plans[0].name });
+      expect(within(recent).getAllByRole('article')).toHaveLength(3);
+      for (const plan of plans) {
+        const card = within(recent).getByRole('article', { name: plan.name });
+        expect(
+          within(card).getByText('PI', { exact: true })
+        ).toBeInTheDocument();
+        expect(within(card).getByText(plan.piName)).toBeInTheDocument();
+        expect(
+          within(card).getByRole('link', { name: `Open plan ${plan.name}` })
+        ).toHaveAttribute('href', `/projections/${plan.piIamId}/${plan.id}`);
+      }
+      const investigators = screen.getByRole('region', {
+        name: 'My Principal Investigators',
+      });
+      expect(
+        within(investigators).getByRole('link', { name: 'Example PI' })
+      ).toHaveAttribute('href', '/projections/PI-2');
+      expect(
+        recent.compareDocumentPosition(investigators) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    } finally {
+      route.cleanup();
+    }
+  });
+
+  it('keeps investigator navigation usable when recent plans fail to load', async () => {
+    setup(['ProjectManager']);
+    server.use(
+      http.get(
+        '/api/projections/recent',
+        () => new HttpResponse(null, { status: 500 })
+      )
+    );
+    const route = renderRoute({ initialPath: '/projections' });
+    try {
+      await screen.findByText('Unable to load latest projections');
+      expect(screen.getByRole('link', { name: 'Example PI' })).toHaveAttribute(
+        'href',
+        '/projections/PI-2'
+      );
+      expect(
+        screen.getByRole('button', { name: 'Try again' })
+      ).toBeInTheDocument();
+    } finally {
+      route.cleanup();
+    }
+  });
+
   it.each(['FinancialViewer', 'ProjectManager'])(
     'offers the PI chooser for %s with production destinations',
     async (role) => {
@@ -64,11 +136,13 @@ describe('projection navigation', () => {
           await screen.findByRole('link', { name: 'Example PI' })
         ).toHaveAttribute('href', '/projections/PI-2');
         expect(
-          screen.getByRole('link', { name: 'View projections for Example PI' })
-        ).toHaveAttribute('href', '/projections/PI-2');
+          screen.queryByRole('link', {
+            name: 'View projections for Example PI',
+          })
+        ).not.toBeInTheDocument();
         expect(
-          screen.getByRole('link', { name: 'View projects for Example PI' })
-        ).toHaveAttribute('href', '/projects/PI-2');
+          screen.queryByRole('link', { name: 'View projects for Example PI' })
+        ).not.toBeInTheDocument();
         expect(
           screen.queryByRole('link', { name: /Missing Identity/ })
         ).not.toBeInTheDocument();
@@ -78,7 +152,7 @@ describe('projection navigation', () => {
         const globalLinks = screen.queryAllByRole('link', {
           name: 'Projections',
         });
-        expect(globalLinks).toHaveLength(0);
+        expect(globalLinks).toHaveLength(1);
       } finally {
         route.cleanup();
       }
@@ -110,12 +184,13 @@ describe('projection navigation', () => {
         await screen.findByRole('link', { name: 'Example PI' })
       ).toHaveAttribute('href', '/projections/PI-2');
       expect(route.router.state.location.pathname).toBe('/projections');
+      expect(screen.getByRole('link', { name: 'Projections' })).toHaveAttribute(
+        'href',
+        '/projections'
+      );
       expect(
-        screen.queryByRole('link', { name: 'Projections' })
+        screen.queryByRole('link', { name: 'View projections for Example PI' })
       ).not.toBeInTheDocument();
-      expect(
-        screen.getByRole('link', { name: 'View projections for Example PI' })
-      ).toHaveAttribute('href', '/projections/PI-2');
       expect(projections).not.toHaveBeenCalled();
     } finally {
       route.cleanup();
@@ -139,7 +214,11 @@ describe('projection navigation', () => {
     }
   });
 
-  it.each([{ roles: [] }, { roles: ['FinancialViewer'] }])(
+  it.each([
+    { roles: [] },
+    { roles: ['FinancialViewer'] },
+    { roles: ['ProjectManager'] },
+  ])(
     'blocks entry before portfolio requests when disabled for roles %j',
     async ({ roles }) => {
       const { managed, projections } = setup(roles, false);

@@ -97,12 +97,27 @@ export async function scanPmStates(page, journey, scan) {
     await visit(project + ' costs', '/projectcosts/' + path, link(/Open in Aggie Enterprise/).first());
     if (sponsored) await visit(project + ' burndown', '/projectburndown/' + path, heading('All Expenses'));
   }
-  await visit('Projection investigator chooser', '/projections', piList);
+  await visit('PM projections', '/projections', piList, async () => {
+    await heading('Latest projections').waitFor();
+    await heading('My Principal Investigators').waitFor();
+    const latest = role('region', 'Latest projections');
+    await latest.getByText('No saved plans yet.', { exact: true })
+      .or(latest.getByRole('article').first()).waitFor();
+    await scan('PM projections loaded');
+    await piList.click();
+    await button('New plan').waitFor();
+    await scan('PI projections from PM investigator card');
+  });
   await visit('Robin projection list', '/projections/DEMO000003', button('New plan'));
   await visit('Ada projection list', '/projections/DEMO000001', button('New plan'));
   await journey('Create and inspect a projection for Ada', () => checkProjection(page, {
     checkpoint: scan,
     inspectSaved: async saved => {
+      await page.goto('/projections');
+      const recentCard = role('article', saved.name);
+      await recentCard.getByText('Professor Ada Example', { exact: true }).waitFor();
+      await recentCard.getByRole('img', { name: 'Combined projected balance over the forecast period', exact: true }).waitFor();
+      await scan('PM projections with latest saved plan');
       await page.goto('/projections/DEMO000001');
       const card = role('article', saved.name);
       await card.getByRole('img', { name: 'Combined projected balance over the forecast period', exact: true }).waitFor();
@@ -169,6 +184,13 @@ export async function scanPmStates(page, journey, scan) {
           await scan('Projection distribution editor: entire appointment');
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
+        if (name === 'Expenses') {
+          await page.getByRole('rowgroup', { name: 'Projected expenses', exact: true })
+            .getByRole('button', { name: /^View funding source / }).first().click();
+          await role('region', 'Category and month worksheet').waitFor();
+          await role('img', /^Monthly remaining balance for Sky Garden/).waitFor();
+          await scan('Funding source overview from expense source link');
+        }
       }
     },
   }));
@@ -179,6 +201,14 @@ export async function scanPmStates(page, journey, scan) {
   await visit('Own personnel (empty)', '/personnel', page.getByText(/don't have any personnel/));
   await visit('Report index (no report roles)', '/reports', page.getByText(/don't have access to any reports/));
   await visit('Profile', '/me', page.getByText('Hello Pat Demo!'));
+  await visit('Local login chooser', '/login', button(/Pat Demo/), async () => {
+    await link('Continue').waitFor();
+    await scan('Local login chooser with current identity');
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 800 });
+    await scan('Local login chooser at 320 CSS pixels');
+    if (viewport) await page.setViewportSize(viewport);
+  });
   await journey('Narrow screen navigation', async () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(sky);

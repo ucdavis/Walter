@@ -178,12 +178,13 @@ describe('source outlook details', () => {
     expect(screen.getByRole('heading', { name: 'Project A' })).toBeVisible();
     // Navigation owns focus; rendering details alone must not move it.
     expect(document.activeElement).toBe(previouslyFocused);
-    const breakdown = screen.getByLabelText('Forecast spending breakdown');
-    expect(breakdown).toHaveTextContent('Salary$2,900');
-    expect(breakdown).toHaveTextContent('Fringe$580');
-    expect(breakdown).toHaveTextContent('Staff fees$600');
-    expect(breakdown).toHaveTextContent('Other expenses-$50');
-
+    const breakdown = within(
+      screen.getByLabelText('Outlook totals')
+    ).getByLabelText('Planned spending breakdown');
+    expect(breakdown).toHaveTextContent('Salary $2,900');
+    expect(breakdown).toHaveTextContent('Fringe $580');
+    expect(breakdown).toHaveTextContent('Staff fees $600');
+    expect(breakdown).toHaveTextContent('Other -$50');
     expect(
       screen.queryByText('Forecast costs by category')
     ).not.toBeInTheDocument();
@@ -199,6 +200,16 @@ describe('source outlook details', () => {
     const categories = screen.getByRole('table', {
       name: 'Project A category worksheet: Net forecast costs',
     });
+    expect(
+      within(categories).getByRole('row', {
+        name: new RegExp(SALARY_CATEGORY),
+      })
+    ).toHaveTextContent('$2,900');
+    expect(
+      within(categories).getByRole('row', {
+        name: new RegExp(FRINGE_CATEGORY),
+      })
+    ).toHaveTextContent('$580');
     expect(
       within(categories).getByRole('row', {
         name: new RegExp(FEE_REMISSION_CATEGORY),

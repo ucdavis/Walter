@@ -1,7 +1,5 @@
 using System.Net;
 using System.Security.Claims;
-using System.Text;
-using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -20,8 +18,6 @@ namespace Server.Controllers;
 [AllowAnonymous]
 public sealed class AccountController : Controller
 {
-    private static readonly HtmlEncoder HtmlEncoder = HtmlEncoder.Default;
-
     private readonly IWebHostEnvironment _env;
     private readonly AppDbContext _dbContext;
     private readonly bool _demoEnabled;
@@ -35,6 +31,7 @@ public sealed class AccountController : Controller
     }
 
     [HttpGet("login")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ApiExplorerSettings(IgnoreApi = true)]
     public async Task<IActionResult> Login([FromQuery] string? returnUrl, [FromQuery(Name = "as")] string? asOption)
     {
@@ -57,13 +54,13 @@ public sealed class AccountController : Controller
         var normalizedAs = asOption?.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(normalizedAs))
         {
-            return RenderChooserHtml(safeReturnUrl, error: null);
+            return RedirectToChooser(safeReturnUrl, error: null);
         }
 
         // Sandbox has no Entra provider and may sign in only as the seeded fictional users.
         if (sandbox)
         {
-            return RenderChooserHtml(safeReturnUrl, error: "Select a demo login.");
+            return RedirectToChooser(safeReturnUrl, error: "Select a demo login.");
         }
 
         if (normalizedAs == "self")
@@ -98,9 +95,41 @@ public sealed class AccountController : Controller
                 safeReturnUrl: safeReturnUrl);
         }
 
-        return RenderChooserHtml(
+        return RedirectToChooser(
             safeReturnUrl,
             error: $"Unknown login option '{asOption}'.");
+    }
+
+    public sealed record LoginChoice(string Option, string Title, string Detail);
+    public sealed record LoginChooserOptions(string ReturnUrl, string? SignedInAs,
+        IReadOnlyList<LoginChoice> DevelopmentAccounts, IReadOnlyList<LoginChoice> DemoAccounts,
+        string? AntiforgeryFieldName, string? AntiforgeryToken);
+
+    /// <summary>Supplies the public React chooser only where local or sandbox sign-in is permitted.</summary>
+    [HttpGet("api/account/login-options")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult LoginOptions([FromQuery] string? returnUrl)
+    {
+        var sandbox = _env.IsEnvironment("Sandbox");
+        // UI visibility never grants access to local accounts outside these environments.
+        if (!sandbox && !IsDevLoopback(HttpContext)) return NotFound();
+
+        var tokens = _demoEnabled
+            ? HttpContext.RequestServices.GetRequiredService<IAntiforgery>().GetAndStoreTokens(HttpContext)
+            : null;
+        return Ok(new LoginChooserOptions(
+            NormalizeReturnUrl(returnUrl),
+            User.Identity?.IsAuthenticated == true ? User.Identity.Name ?? "(unknown)" : null,
+            sandbox ? [] :
+            [
+                new("pi", "Principal investigator", "esspang@ucdavis.edu"),
+                new("pm", "Project manager", "kkolson@ucdavis.edu"),
+                new("accrual", "Accrual viewer", "Local development account"),
+            ],
+            _demoEnabled
+                ? DemoLogin.All.Select(login => new LoginChoice(login.Option, login.Name, login.Label)).ToArray()
+                : [],
+            tokens?.FormFieldName, tokens?.RequestToken));
     }
 
     [HttpPost("login")]
@@ -173,90 +202,11 @@ public sealed class AccountController : Controller
         return trimmed;
     }
 
-    private ContentResult RenderChooserHtml(string safeReturnUrl, string? error)
+    private RedirectResult RedirectToChooser(string safeReturnUrl, string? error)
     {
-        // could do as react but keeping it simple for now
-        var encodedReturnUrlParam = Uri.EscapeDataString(safeReturnUrl);
-        var piHref = $"/login?as=pi&returnUrl={encodedReturnUrlParam}";
-        var pmHref = $"/login?as=pm&returnUrl={encodedReturnUrlParam}";
-        var accrualHref = $"/login?as=accrual&returnUrl={encodedReturnUrlParam}";
-        var selfHref = $"/login?as=self&returnUrl={encodedReturnUrlParam}";
-
-        var isAuthenticated = User.Identity?.IsAuthenticated == true;
-
-        var sb = new StringBuilder();
-        sb.AppendLine("<!doctype html>");
-        sb.AppendLine("<html lang=\"en\">");
-        sb.AppendLine("<head>");
-        sb.AppendLine("<meta charset=\"utf-8\" />");
-        sb.AppendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />");
-        sb.AppendLine("<title>Local Login</title>");
-        sb.AppendLine("""
-            <style>
-              body { font: 1rem/1.5 system-ui, sans-serif; margin: 2rem; max-width: 42rem; }
-              a { display: inline-block; margin: .25rem 0; }
-              li { margin-block: .5rem; }
-              button { font: inherit; min-height: 2.75rem; padding: .375rem .75rem; cursor: pointer; }
-              code { background: #f5f5f5; padding: .1rem .25rem; border-radius: .25rem; }
-            </style>
-            </head>
-            <body>
-            <main>
-            <h1>Local login</h1>
-            """);
-
-        if (!string.IsNullOrWhiteSpace(error))
-        {
-            sb.Append("<p style=\"color:#b91c1c;\">");
-            sb.Append(HtmlEncoder.Encode(error));
-            sb.AppendLine("</p>");
-        }
-
-        if (isAuthenticated)
-        {
-            sb.Append("<p>Currently signed in as <code>");
-            sb.Append(HtmlEncoder.Encode(User.Identity?.Name ?? "(unknown)"));
-            sb.AppendLine("</code>.</p>");
-            sb.Append("<p><a href=\"");
-            sb.Append(HtmlEncoder.Encode(safeReturnUrl));
-            sb.AppendLine("\">Continue</a></p>");
-        }
-
-        if (!_env.IsEnvironment("Sandbox"))
-        {
-            sb.AppendLine("<h2>Development</h2>");
-            sb.AppendLine("<ul>");
-            sb.Append("<li><a href=\"");
-            sb.Append(HtmlEncoder.Encode(piHref));
-            sb.AppendLine("\">Login as PI (esspang@ucdavis.edu)</a></li>");
-            sb.Append("<li><a href=\"");
-            sb.Append(HtmlEncoder.Encode(pmHref));
-            sb.AppendLine("\">Login as PM (kkolson@ucdavis.edu)</a></li>");
-            sb.Append("<li><a href=\"");
-            sb.Append(HtmlEncoder.Encode(accrualHref));
-            sb.AppendLine("\">Login as Accrual Viewer (local dev)</a></li>");
-            sb.Append("<li><a href=\"");
-            sb.Append(HtmlEncoder.Encode(selfHref));
-            sb.AppendLine("\">Login as self (Entra)</a></li>");
-            sb.AppendLine("</ul>");
-        }
-
-        if (_demoEnabled)
-        {
-            var tokens = HttpContext.RequestServices.GetRequiredService<IAntiforgery>().GetAndStoreTokens(HttpContext);
-            sb.AppendLine("<h2>Demo</h2><form method=\"post\" action=\"/login\">");
-            sb.AppendLine($"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{HtmlEncoder.Encode(tokens.RequestToken!)}\" />");
-            sb.AppendLine($"<input type=\"hidden\" name=\"returnUrl\" value=\"{HtmlEncoder.Encode(safeReturnUrl)}\" /><ul>");
-            foreach (var login in DemoLogin.All)
-            {
-                sb.AppendLine($"<li><button type=\"submit\" name=\"as\" value=\"{login.Option}\">{HtmlEncoder.Encode(login.Name)} ({login.Label})</button></li>");
-            }
-            sb.AppendLine("</ul></form>");
-        }
-        sb.AppendLine("</main></body>");
-        sb.AppendLine("</html>");
-
-        return Content(sb.ToString(), "text/html");
+        var location = $"/local-login?returnUrl={Uri.EscapeDataString(safeReturnUrl)}";
+        if (error is not null) location += $"&error={Uri.EscapeDataString(error)}";
+        return Redirect(location);
     }
 
     private async Task<IActionResult> SignInAsUserAsync(
@@ -278,7 +228,7 @@ public sealed class AccountController : Controller
 
         if (user is null)
         {
-            return RenderChooserHtml(safeReturnUrl, error: $"User '{email}' not found in the local database.");
+            return RedirectToChooser(safeReturnUrl, error: $"User '{email}' not found in the local database.");
         }
 
         var roles = user.Permissions

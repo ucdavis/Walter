@@ -814,12 +814,12 @@ describe('combined expense tables', () => {
     });
     const expiredRow = within(historical)
       .getByRole('button', {
-        name: 'View expenses for Project A Project SYNTHETIC-1',
+        name: 'View funding source Project A Project SYNTHETIC-1',
       })
       .closest('tr')!;
     const futureRow = within(historical)
       .getByRole('button', {
-        name: 'View expenses for Project B Project SYNTHETIC-2',
+        name: 'View funding source Project B Project SYNTHETIC-2',
       })
       .closest('tr')!;
     expect(expiredRow).toHaveTextContent('No active months in this plan');
@@ -849,11 +849,7 @@ describe('combined expense tables', () => {
     expectSummary('Total planned spending', '$348');
     const added = screen.getByRole('rowgroup', { name: 'Added expenses' });
     expect(within(added).getAllByText('Shared order')).toHaveLength(2);
-    await user.click(
-      within(added).getByRole('button', {
-        name: 'View expenses for Project B Project SYNTHETIC-2',
-      })
-    );
+    await user.selectOptions(screen.getByLabelText('View expenses for'), '2');
     expect(screen.getByLabelText('View expenses for')).toHaveValue('2');
     expectSummary('Projected monthly expenses', '$168');
     expectSummary('One-time expenses', '$0');
@@ -863,6 +859,47 @@ describe('combined expense tables', () => {
     expect(read().location.fundingSourceId).toBeNull();
     expect(read().dirty).toBe(false);
   });
+
+  it.each(
+    ['Projected expenses', 'Added expenses'].flatMap((group) => [
+      { group, onlySource: false, search: '?section=expenses' },
+      { group, onlySource: false, search: '?section=expenses&source=2' },
+      { group, onlySource: true, search: '?section=expenses' },
+    ])
+  )(
+    'opens the source overview from $group with $search and sole source $onlySource',
+    async ({ group, onlySource, search }) => {
+      const plan = combinedPlan();
+      if (onlySource) {
+        plan.content.fundingSources = [plan.content.fundingSources[1]];
+        plan.content.appointments = [];
+      }
+      const { router, user } = openWorkspace(plan, false, search);
+      const rows = await screen.findByRole('rowgroup', { name: group });
+      await user.click(
+        within(rows).getByRole('button', {
+          name: 'View funding source Project B Project SYNTHETIC-2',
+        })
+      );
+      const heading = await screen.findByRole('heading', {
+        name: 'Project B',
+      });
+      expect(heading).toHaveFocus();
+      expect(
+        screen.getByRole('region', { name: 'Category and month worksheet' })
+      ).toBeVisible();
+      expect(read().location).toMatchObject({
+        fundingSourceId: 2,
+        section: 'overview',
+      });
+      expect(router.state.location.search).toMatchObject({
+        section: 'overview',
+        source: 2,
+      });
+      expect(read().draft).toEqual(plan);
+      expect(read().dirty).toBe(false);
+    }
+  );
 
   it('opens all expenses when entering from a focused funding outlook', async () => {
     const { user } = openWorkspace(
@@ -935,8 +972,8 @@ describe('combined expense tables', () => {
       const task = within(added).getByRole('button', {
         name:
           projectType === 'Sponsored'
-            ? `View expenses for ${name} Project FPAFST4784 · Task COFCME`
-            : 'View expenses for Task COFCME Project FPAFST4784',
+            ? `View funding source ${name} Project FPAFST4784 · Task COFCME`
+            : 'View funding source Task COFCME Project FPAFST4784',
       });
       expect(task).toHaveTextContent('Project FPAFST4784');
       if (projectType === 'Sponsored') {
@@ -949,13 +986,19 @@ describe('combined expense tables', () => {
         within(added).getByRole('button', {
           name:
             projectType === 'Sponsored'
-              ? `View expenses for ${name} Project FPAFST4784 · Task COFAES`
-              : 'View expenses for Task COFAES Project FPAFST4784',
+              ? `View funding source ${name} Project FPAFST4784 · Task COFAES`
+              : 'View funding source Task COFAES Project FPAFST4784',
         })
       ).toBeInTheDocument();
       await user.click(task);
-      expect(screen.getByLabelText('View expenses for')).toHaveValue('2');
-      expectSummary('Total planned spending', '$168');
+      await screen.findByRole('region', {
+        name: 'Category and month worksheet',
+      });
+      expect(read().location).toMatchObject({
+        fundingSourceId: 2,
+        section: 'overview',
+      });
+      expect(read().dirty).toBe(false);
     }
   );
 
@@ -1016,7 +1059,7 @@ describe('combined expense tables', () => {
     const sourceRow = (region: string) =>
       within(screen.getByRole('rowgroup', { name: region }))
         .getByRole('button', {
-          name: 'View expenses for Project B Project SYNTHETIC-2',
+          name: 'View funding source Project B Project SYNTHETIC-2',
         })
         .closest('tr')!;
     await user.click(
