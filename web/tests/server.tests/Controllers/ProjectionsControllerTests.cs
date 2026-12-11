@@ -39,7 +39,7 @@ public sealed partial class ProjectionsControllerTests
 
     private static ProjectionsController CreateController(AppDbContext ctx, string? employeeId = null,
         bool financialViewer = false, TimeProvider? timeProvider = null, FakeProjectionDataSource? dataSource = null,
-        string piEmployeeId = "100", bool piIdentityAvailable = true)
+        string piEmployeeId = "100", bool piIdentityAvailable = true, FakeDatamartService? datamart = null)
     {
         var claims = new List<Claim> { new("kerberos", "tester") };
         if (financialViewer) claims.Add(new Claim(ClaimTypes.Role, Role.Names.FinancialViewer));
@@ -70,7 +70,7 @@ public sealed partial class ProjectionsControllerTests
 
         return new ProjectionsController(
             ctx,
-            new FakeDatamartService(piIdentityAvailable
+            datamart ?? new FakeDatamartService(piIdentityAvailable
                 ? new SearchablePersonRecord { IamId = $"IAM-{piEmployeeId}", EmployeeId = piEmployeeId, Name = "PI" }
                 : null),
             services.BuildServiceProvider().GetRequiredService<IAuthorizationService>(),

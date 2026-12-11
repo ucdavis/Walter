@@ -67,31 +67,42 @@ public sealed class ProjectionsController(
     {
         var financialViewer = await IsFinancialViewerAsync();
         var employeeId = financialViewer ? null : await GetCurrentEmployeeIdAsync(ct);
-        var accessByPi = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var plans = db.Projections.AsNoTracking();
+        if (!financialViewer)
+        {
+            var authorizedPiIds = new List<string>();
+            if (!string.IsNullOrWhiteSpace(employeeId))
+            {
+                // Use the plan-read portfolio rule before fetching any saved-plan summaries.
+                foreach (var pi in await plans.Select(p => p.PiEmployeeId).Distinct().ToListAsync(ct))
+                {
+                    if (await portfolio.IsOnAnyProjectForPiAsync(employeeId, pi, ct))
+                        authorizedPiIds.Add(pi);
+                }
+            }
+            plans = plans.Where(p => authorizedPiIds.Contains(p.PiEmployeeId));
+        }
         var recent = new List<RecentProjectionSummary>();
+        var includedPlanIds = new HashSet<int>();
         const int batchSize = 30;
         for (var offset = 0; recent.Count < 3; offset += batchSize)
         {
-            var candidates = await db.Projections.AsNoTracking()
+            var candidates = await plans
                 .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
                 .Skip(offset).Take(batchSize)
                 .Select(p => new { p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt, p.CreatedAt, p.PiEmployeeId })
                 .ToListAsync(ct);
             if (candidates.Count == 0) break;
 
-            // Apply the same portfolio rule as a plan read before resolving or returning PI identities.
-            foreach (var pi in candidates.Select(p => p.PiEmployeeId).Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                if (!accessByPi.ContainsKey(pi))
-                    accessByPi[pi] = financialViewer || await portfolio.IsOnAnyProjectForPiAsync(employeeId, pi, ct);
-            }
             var people = (await datamart.GetSearchablePeopleByEmployeeIdsAsync(
-                    candidates.Where(p => accessByPi[p.PiEmployeeId]).Select(p => p.PiEmployeeId).Distinct(), ct))
+                    candidates.Select(p => p.PiEmployeeId).Distinct(), ct))
                 .ToDictionary(p => p.EmployeeId, StringComparer.OrdinalIgnoreCase);
             foreach (var plan in candidates)
             {
-                if (!accessByPi[plan.PiEmployeeId] || !people.TryGetValue(plan.PiEmployeeId, out var pi)
+                if (includedPlanIds.Contains(plan.Id) || !people.TryGetValue(plan.PiEmployeeId, out var pi)
                     || string.IsNullOrWhiteSpace(pi.IamId)) continue;
+                // Concurrent inserts can shift offsets and repeat a plan from an earlier batch.
+                includedPlanIds.Add(plan.Id);
                 recent.Add(new(plan.Id, plan.Name, plan.SeededAt, plan.UpdatedBy, plan.UpdatedAt,
                     plan.CreatedAt, pi.IamId, pi.Name));
                 if (recent.Count == 3) break;
