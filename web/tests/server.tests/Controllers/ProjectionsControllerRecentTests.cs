@@ -71,9 +71,10 @@ public sealed partial class ProjectionsControllerTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Recent_continues_past_unresolved_identities_and_ignores_plans_repeated_by_offset_shifts(bool insertDuringRead)
+    [InlineData("none")]
+    [InlineData("insert")]
+    [InlineData("delete")]
+    public async Task Recent_continues_past_unresolved_identities_when_plans_change_between_batches(string change)
     {
         using var ctx = TestDbContextFactory.CreateInMemory();
         var createdAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -81,14 +82,14 @@ public sealed partial class ProjectionsControllerTests
         {
             Id = id,
             CreationKey = Guid.NewGuid(),
-            PiEmployeeId = id is 1 or 2 or 6 ? "100" : "300",
+            PiEmployeeId = id is 1 or 5 or 6 ? "100" : "300",
             Name = $"Plan {id}",
             CreatedAt = createdAt.AddMinutes(id),
             UpdatedAt = createdAt.AddMinutes(id),
             SeededAt = createdAt,
         }));
         await ctx.SaveChangesAsync();
-        var inserted = false;
+        var changed = false;
         var datamart = new FakeDatamartService(new SearchablePersonRecord
         {
             IamId = PiIam, EmployeeId = "100", Name = "PI",
@@ -96,19 +97,24 @@ public sealed partial class ProjectionsControllerTests
         {
             BeforePeopleLookup = () =>
             {
-                if (!insertDuringRead || inserted) return;
-                inserted = true;
-                // Shift the second batch so it includes plan 6 again.
-                ctx.Projections.Add(new Projection
+                if (change == "none" || changed) return;
+                changed = true;
+                // Change rows ahead of the cursor between batch reads.
+                if (change == "delete")
+                    ctx.Projections.Remove(ctx.Projections.Local.Single(p => p.Id == 35));
+                else
                 {
-                    Id = 36,
-                    CreationKey = Guid.NewGuid(),
-                    PiEmployeeId = "300",
-                    Name = "Concurrent plan",
-                    CreatedAt = createdAt.AddMinutes(36),
-                    UpdatedAt = createdAt.AddMinutes(36),
-                    SeededAt = createdAt,
-                });
+                    ctx.Projections.Add(new Projection
+                    {
+                        Id = 36,
+                        CreationKey = Guid.NewGuid(),
+                        PiEmployeeId = "300",
+                        Name = "Concurrent plan",
+                        CreatedAt = createdAt.AddMinutes(36),
+                        UpdatedAt = createdAt.AddMinutes(36),
+                        SeededAt = createdAt,
+                    });
+                }
                 ctx.SaveChanges();
             },
         };
@@ -117,8 +123,39 @@ public sealed partial class ProjectionsControllerTests
 
         var recent = result.Should().BeOfType<OkObjectResult>().Which.Value
             .Should().BeOfType<List<ProjectionsController.RecentProjectionSummary>>().Subject;
-        recent.Select(p => p.Id).Should().Equal(6, 2, 1);
+        recent.Select(p => p.Id).Should().Equal(6, 5, 1);
         datamart.PeopleLookupBatches.Should().HaveCount(2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Recent_advances_past_entire_unresolved_batches_including_created_at_ties(bool tiedCreatedAt)
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var createdAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        ctx.Projections.AddRange(Enumerable.Range(1, 65).Select(id => new Projection
+        {
+            Id = id,
+            CreationKey = Guid.NewGuid(),
+            PiEmployeeId = id <= 3 ? "100" : "300",
+            Name = $"Plan {id}",
+            CreatedAt = tiedCreatedAt ? createdAt : createdAt.AddMinutes(id),
+            UpdatedAt = createdAt,
+            SeededAt = createdAt,
+        }));
+        await ctx.SaveChangesAsync();
+        var datamart = new FakeDatamartService(new SearchablePersonRecord
+        {
+            IamId = PiIam, EmployeeId = "100", Name = "PI",
+        });
+
+        var result = await CreateController(ctx, financialViewer: true, datamart: datamart).Recent(default);
+
+        var recent = result.Should().BeOfType<OkObjectResult>().Which.Value
+            .Should().BeOfType<List<ProjectionsController.RecentProjectionSummary>>().Subject;
+        recent.Select(p => p.Id).Should().Equal(3, 2, 1);
+        datamart.PeopleLookupBatches.Should().HaveCount(3);
     }
 
     [Fact]

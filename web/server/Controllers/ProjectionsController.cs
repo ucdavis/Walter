@@ -84,15 +84,22 @@ public sealed class ProjectionsController(
         }
         var recent = new List<RecentProjectionSummary>();
         var includedPlanIds = new HashSet<int>();
+        (DateTime CreatedAt, int Id)? cursor = null;
         const int batchSize = 30;
-        for (var offset = 0; recent.Count < 3; offset += batchSize)
+        while (recent.Count < 3)
         {
-            var candidates = await plans
+            var batch = plans;
+            if (cursor is { } after)
+                batch = batch.Where(p => p.CreatedAt < after.CreatedAt
+                    || (p.CreatedAt == after.CreatedAt && p.Id < after.Id));
+            var candidates = await batch
                 .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
-                .Skip(offset).Take(batchSize)
+                .Take(batchSize)
                 .Select(p => new { p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt, p.CreatedAt, p.PiEmployeeId })
                 .ToListAsync(ct);
             if (candidates.Count == 0) break;
+            // Advance past the whole batch, including plans with unresolved PI identities.
+            cursor = (candidates[^1].CreatedAt, candidates[^1].Id);
 
             var people = (await datamart.GetSearchablePeopleByEmployeeIdsAsync(
                     candidates.Select(p => p.PiEmployeeId).Distinct(), ct))
@@ -101,7 +108,6 @@ public sealed class ProjectionsController(
             {
                 if (includedPlanIds.Contains(plan.Id) || !people.TryGetValue(plan.PiEmployeeId, out var pi)
                     || string.IsNullOrWhiteSpace(pi.IamId)) continue;
-                // Concurrent inserts can shift offsets and repeat a plan from an earlier batch.
                 includedPlanIds.Add(plan.Id);
                 recent.Add(new(plan.Id, plan.Name, plan.SeededAt, plan.UpdatedBy, plan.UpdatedAt,
                     plan.CreatedAt, pi.IamId, pi.Name));

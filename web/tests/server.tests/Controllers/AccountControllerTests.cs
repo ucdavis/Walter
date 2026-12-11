@@ -36,7 +36,7 @@ public sealed class AccountControllerTests
         var content = result.Should().BeOfType<ContentResult>().Which;
         content.ContentType.Should().Be("text/html");
         var links = Regex.Matches(content.Content!, @"<a\b.*?</a>", RegexOptions.Singleline)
-            .Select(match => XElement.Parse(match.Value))
+            .Select(match => XElement.Parse(match.Value, LoadOptions.PreserveWhitespace))
             .Select(link => ((string?)link.Attribute("href"), Regex.Replace(link.Value, @"\s+", " ").Trim()));
         links.Should().BeEquivalentTo(new[]
         {
@@ -196,7 +196,8 @@ public sealed class AccountControllerTests
     private static void AssertDemoChoices(string html)
     {
         html.Should().Contain("<h2 id=\"demo-heading\">Demo accounts</h2>");
-        var form = XElement.Parse(Regex.Matches(html, @"<form\b.*?</form>", RegexOptions.Singleline).Single().Value);
+        var form = XElement.Parse(Regex.Matches(html, @"<form\b.*?</form>", RegexOptions.Singleline).Single().Value,
+            LoadOptions.PreserveWhitespace);
         ((string?)form.Attribute("method")).Should().Be("post");
         ((string?)form.Attribute("action")).Should().Be("/login");
         form.Descendants("input").Should().Contain(input => (string?)input.Attribute("name") == "__RequestVerificationToken");
