@@ -180,6 +180,7 @@ public sealed partial class ProjectionsControllerTests
     [Theory]
     [InlineData("999", true)]
     [InlineData(null, true)]
+    [InlineData("", true)]
     [InlineData("200", false)]
     public async Task Recent_omits_inaccessible_or_unnavigable_plans(string? employeeId, bool piIdentityAvailable)
     {

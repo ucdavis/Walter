@@ -41,14 +41,18 @@ public sealed partial class ProjectionsControllerTests
         bool financialViewer = false, TimeProvider? timeProvider = null, FakeProjectionDataSource? dataSource = null,
         string piEmployeeId = "100", bool piIdentityAvailable = true, FakeDatamartService? datamart = null)
     {
-        var claims = new List<Claim> { new("kerberos", "tester") };
+        var userId = Guid.NewGuid();
+        var claims = new List<Claim>
+        {
+            new("kerberos", "tester"),
+            new(Microsoft.Identity.Web.ClaimConstants.ObjectId, userId.ToString()),
+        };
         if (financialViewer) claims.Add(new Claim(ClaimTypes.Role, Role.Names.FinancialViewer));
         if (employeeId is not null)
         {
-            var user = new User { Id = Guid.NewGuid(), Kerberos = "tester", IamId = $"IAM-{employeeId}", EmployeeId = employeeId };
+            var user = new User { Id = userId, Kerberos = "tester", IamId = $"IAM-{employeeId}", EmployeeId = employeeId };
             ctx.Users.Add(user);
             ctx.SaveChanges();
-            claims.Add(new Claim(Microsoft.Identity.Web.ClaimConstants.ObjectId, user.Id.ToString()));
         }
 
         var data = dataSource ?? new FakeProjectionDataSource
