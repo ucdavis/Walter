@@ -22,7 +22,7 @@ export async function pickMonth(page, label, value, beforeSelect = async () => {
   await year.fill(value.slice(0, 4));
   await year.press('Tab');
   const month = new Date(value + '-01T00:00:00Z').toLocaleDateString('en-US', {
-    month: 'long', timeZone: 'UTC', year: 'numeric',
+    month: 'short', timeZone: 'UTC', year: 'numeric',
   });
   const choice = picker.getByRole('button', { name: month, exact: true });
   await choice.waitFor();

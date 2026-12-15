@@ -19,19 +19,6 @@ export type AllocationShare = Pick<
 export const allocationPercentText = (value: number) =>
   String(Number((value * 100).toPrecision(12)));
 
-export const allocationSchedulesEqual = (
-  left: ProjectionFundingAllocation[],
-  right: ProjectionFundingAllocation[]
-) =>
-  left.length === right.length &&
-  left.every(
-    (allocation, index) =>
-      allocation.fundingSourceId === right[index].fundingSourceId &&
-      allocation.percent === right[index].percent &&
-      allocation.startDate === right[index].startDate &&
-      allocation.endDate === right[index].endDate
-  );
-
 const DAY_MS = 86_400_000;
 const day = (value: string) => Date.parse(`${value}T00:00:00Z`) / DAY_MS;
 const date = (value: number) =>
@@ -102,55 +89,6 @@ export function validateFundingReplacement(
     return 'Choose a valid replacement period with the end on or after the start.';
   }
   return validateShares(plan, shares);
-}
-
-/** Apply a reviewed schedule together so cancelling an inline edit never changes the plan. */
-export function replaceAppointmentAllocations<T extends ProjectionDraft>(
-  session: ProjectionSession<T>,
-  appointmentId: number,
-  allocations: ProjectionFundingAllocation[]
-): AppointmentOperationResult<T> {
-  const appointment = session.draft.content.appointments.find(
-    ({ id }) => id === appointmentId
-  );
-  if (!appointment) {
-    return { error: 'This appointment is no longer in the plan.', ok: false };
-  }
-  for (const allocation of allocations) {
-    const error = validateFundingReplacement(
-      session.draft,
-      appointmentId,
-      allocation,
-      [allocation]
-    );
-    if (error) {
-      return { error, ok: false };
-    }
-  }
-  if (
-    allocationSchedulesEqual(appointment.allocations, allocations) &&
-    !appointment.hasUnmatchedFunding
-  ) {
-    return { ok: true, session };
-  }
-  return {
-    ok: true,
-    session: {
-      ...session,
-      draft: {
-        ...session.draft,
-        content: {
-          ...session.draft.content,
-          appointments: session.draft.content.appointments.map((candidate) =>
-            candidate.id === appointmentId
-              ? { ...candidate, allocations, hasUnmatchedFunding: false }
-              : candidate
-          ),
-        },
-      },
-      revision: session.revision + 1,
-    },
-  };
 }
 
 function sharesOnDay(
@@ -378,26 +316,6 @@ export function getAllocationEditorSeed(
   };
 }
 
-/** Keep both sides of an inclusive edit period without changing their original shares or open limits. */
-export function retainAllocationOutsideRange(
-  allocation: ProjectionFundingAllocation,
-  range: AllocationRange
-) {
-  const selected = bounds(range);
-  const existing = bounds(allocation);
-  if (existing.end < selected.start || existing.start > selected.end) {
-    return [allocation];
-  }
-  const retained: ProjectionFundingAllocation[] = [];
-  if (existing.start < selected.start) {
-    retained.push({ ...allocation, endDate: date(selected.start - 1) });
-  }
-  if (existing.end > selected.end) {
-    retained.push({ ...allocation, startDate: date(selected.end + 1) });
-  }
-  return retained;
-}
-
 /** Replace only the selected inclusive period; preserve all original funding before and after it. */
 export function replaceAppointmentFunding<T extends ProjectionDraft>(
   session: ProjectionSession<T>,
@@ -421,12 +339,24 @@ export function replaceAppointmentFunding<T extends ProjectionDraft>(
   if (unchanged && !appointment.hasUnmatchedFunding) {
     return { ok: true, session };
   }
+  const selected = bounds(range);
   const allocations = unchanged
     ? appointment.allocations
     : [
-        ...appointment.allocations.flatMap((allocation) =>
-          retainAllocationOutsideRange(allocation, range)
-        ),
+        ...appointment.allocations.flatMap((allocation) => {
+          const existing = bounds(allocation);
+          if (existing.end < selected.start || existing.start > selected.end) {
+            return [allocation];
+          }
+          const retained: ProjectionFundingAllocation[] = [];
+          if (existing.start < selected.start) {
+            retained.push({ ...allocation, endDate: date(selected.start - 1) });
+          }
+          if (existing.end > selected.end) {
+            retained.push({ ...allocation, startDate: date(selected.end + 1) });
+          }
+          return retained;
+        }),
         ...shares.map(({ fundingSourceId, percent }) => ({
           ...range,
           fundingSourceId,

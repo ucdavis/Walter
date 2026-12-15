@@ -172,9 +172,7 @@ export function FundingOutlookNotice({
                 }
                 type="button"
               >
-                {categoryFirst
-                  ? 'View shortfalls'
-                  : 'Explore funding source'}
+                {categoryFirst ? 'View shortfalls' : 'Explore funding source'}
                 <ArrowRightIcon aria-hidden="true" className="size-4" />
               </button>
             </div>
@@ -283,10 +281,7 @@ export function FundingOutlookTotals({
         <dd className="stat-value-lg break-words tabular-nums">
           {formatCurrency(scope.forecast)}
         </dd>
-        <dd
-          aria-label="Planned spending breakdown"
-          className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-base-content/85"
-        >
+        <dd className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-base-content/85">
           {spending.map(({ amount, label }, index) => (
             <span className="inline-flex gap-2" key={label}>
               {index > 0 && <span aria-hidden="true">·</span>}

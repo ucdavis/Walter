@@ -5,13 +5,13 @@ import {
   AppointmentEditor,
   type AppointmentEditorHandle,
 } from '@/components/projections/AppointmentEditor.tsx';
-import { AppointmentBudgetWarnings } from '@/components/projections/AppointmentBudgetWarnings.tsx';
 import {
-  DistributionEditor,
-  type DistributionEditorHandle,
-} from '@/components/projections/DistributionEditor.tsx';
+  AllocationEditor,
+  type AllocationEditorHandle,
+} from '@/components/projections/AllocationEditor.tsx';
+import { AppointmentBudgetWarnings } from '@/components/projections/AppointmentBudgetWarnings.tsx';
 import { FundingTimeline } from '@/components/projections/FundingTimeline.tsx';
-import { replaceAppointmentAllocations } from '@/lib/projectionAllocations.ts';
+import { replaceAppointmentFunding } from '@/lib/projectionAllocations.ts';
 import {
   AppointmentFundingBadges,
   AppointmentFundingStatus,
@@ -84,7 +84,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
   const [removing, setRemoving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const editorRef = useRef<AppointmentEditorHandle>(null);
-  const allocationRef = useRef<DistributionEditorHandle>(null);
+  const allocationRef = useRef<AllocationEditorHandle>(null);
   const { draft } = session;
   const sourceBalances = buildSourceFundingBalances(
     draft.content.fundingSources,
@@ -296,19 +296,22 @@ export function StaffingEditor<T extends ProjectionDraft>({
         />
       )}
       {fundingAppointment && fundingTarget && (
-        <DistributionEditor
+        <AllocationEditor
           anchorDate={
             'anchorDate' in fundingTarget ? fundingTarget.anchorDate : undefined
           }
           appointment={fundingAppointment}
+          defaultRange={funding?.entire ? 'entire' : 'dates'}
+          forecastWindow={forecastWindow}
           key={`${fundingAppointment.id}:${fundingTarget.month}:${'anchorDate' in fundingTarget ? fundingTarget.anchorDate : ''}`}
-          month={funding?.entire ? undefined : fundingTarget.month}
-          onApply={(allocations) =>
+          month={fundingTarget.month}
+          onApply={(range, shares) =>
             apply((current) =>
-              replaceAppointmentAllocations(
+              replaceAppointmentFunding(
                 current,
                 fundingAppointment.id,
-                allocations
+                range,
+                shares
               )
             )
           }

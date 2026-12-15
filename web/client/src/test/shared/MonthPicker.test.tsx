@@ -46,14 +46,14 @@ describe('MonthPicker', () => {
       picker.getByRole('button', { name: 'Previous year' })
     ).toBeDisabled();
     expect(picker.getByRole('button', { name: 'May 2026' })).toBeDisabled();
-    expect(picker.getByRole('button', { name: 'June 2026' })).toBeEnabled();
+    expect(picker.getByRole('button', { name: 'Jun 2026' })).toBeEnabled();
     await user.click(picker.getByRole('button', { name: 'May 2026' }));
     expect(onChange).not.toHaveBeenCalled();
     await user.click(picker.getByRole('button', { name: 'Next year' }));
     await user.click(picker.getByRole('button', { name: 'Next year' }));
     expect(picker.getByRole('button', { name: 'Next year' })).toBeDisabled();
     expect(picker.getByRole('button', { name: 'May 2028' })).toBeDisabled();
-    await user.click(picker.getByRole('button', { name: 'April 2028' }));
+    await user.click(picker.getByRole('button', { name: 'Apr 2028' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('2028-04');
   });
 
@@ -63,12 +63,10 @@ describe('MonthPicker', () => {
     render(<MonthPicker label="Month" onChange={onChange} value="2026-12" />);
     await user.click(screen.getByLabelText('Month'));
     await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'December 2026' })
-      ).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Dec 2026' })).toHaveFocus()
     );
     await user.keyboard('{ArrowRight}');
-    expect(screen.getByRole('button', { name: 'January 2027' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Jan 2027' })).toHaveFocus();
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onChange).toHaveBeenCalledExactlyOnceWith('2027-04');
     expect(screen.getByLabelText('Month')).toHaveFocus();
@@ -90,12 +88,12 @@ describe('MonthPicker', () => {
     );
     await user.click(screen.getByLabelText('Month'));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'June 2026' })).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Jun 2026' })).toHaveFocus()
     );
     await user.keyboard('{ArrowLeft}');
-    expect(screen.getByRole('button', { name: 'June 2026' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Jun 2026' })).toHaveFocus();
     await user.keyboard('{PageDown}');
-    expect(screen.getByRole('button', { name: 'July 2026' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Jul 2026' })).toHaveFocus();
   });
 
   it('keeps the popup inside a parent dialog and closes it without closing the editor', async () => {
@@ -115,7 +113,7 @@ describe('MonthPicker', () => {
       within(editor).getByRole('dialog', { name: 'Choose start month' })
     ).toBeInTheDocument();
     const january = within(editor).getByRole('button', {
-      name: 'January 2026',
+      name: 'Jan 2026',
     });
     await waitFor(() => expect(january).toHaveFocus());
     expect(

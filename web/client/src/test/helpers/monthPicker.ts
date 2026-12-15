@@ -24,6 +24,6 @@ export async function chooseMonth(
   const date = new Date(2000, Number(value.slice(5)) - 1, 1);
   date.setFullYear(Number(value.slice(0, 4)));
   await user.click(
-    picker.getByRole('button', { name: format(date, 'MMMM yyyy') })
+    picker.getByRole('button', { name: format(date, 'MMM yyyy') })
   );
 }

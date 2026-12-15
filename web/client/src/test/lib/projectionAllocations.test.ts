@@ -3,7 +3,6 @@ import { createSalaryExample } from '@/test/fixtures/projections.ts';
 import {
   allocationRangeMatches,
   getAllocationEditorSeed,
-  replaceAppointmentAllocations,
   replaceAppointmentFunding,
   validateFundingReplacement,
   validateProjectionAllocations,
@@ -60,57 +59,6 @@ const summer: AllocationRange = {
   startDate: '2026-07-01',
 };
 const shareB: AllocationShare[] = [{ fundingSourceId: 2, percent: 1 }];
-
-describe('saving an appointment allocation schedule', () => {
-  it('keeps an unchanged schedule intact without incrementing the revision', () => {
-    const session = initial();
-    const allocations = session.draft.content.appointments[0].allocations;
-    expect(
-      applied(
-        replaceAppointmentAllocations(
-          session,
-          101,
-          allocations.map(
-            (row) =>
-              Object.fromEntries(
-                Object.entries(row).reverse()
-              ) as unknown as ProjectionFundingAllocation
-          )
-        )
-      )
-    ).toBe(session);
-  });
-
-  it('rejects an invalid row without applying the other changes', () => {
-    const session = initial();
-    const before = structuredClone(session);
-    const result = replaceAppointmentAllocations(session, 101, [
-      allocation(2, 0.5, '2026-01-01', '2026-06-30'),
-      allocation(1, 0.5, '2026-07-01', '2026-06-30'),
-    ]);
-    expect(result.ok).toBe(false);
-    expect(session).toEqual(before);
-  });
-
-  it('preserves independent dates, outside shares and exact percentages in one revision', () => {
-    const session = initial();
-    const allocations = [
-      allocation(2, 0.123_456_789_012_345, null, '2026-06-30'),
-      allocation(null, 0.75, '2026-07-15', null),
-    ];
-    const next = applied(
-      replaceAppointmentAllocations(session, 101, allocations)
-    );
-    expect(next.draft.content.appointments[0].allocations).toEqual(allocations);
-    expect(next.revision).toBe(session.revision + 1);
-    expect(next.draft.content.fundingSources).toBe(
-      session.draft.content.fundingSources
-    );
-    expect(session.draft.content.appointments[0].allocations).not.toEqual(
-      allocations
-    );
-  });
-});
 
 describe('replacing an appointment funding period', () => {
   it('switches a middle period while preserving both sides and every other plan input', () => {

@@ -230,7 +230,7 @@ export function MonthPicker({
                           role="gridcell"
                         >
                           <button
-                            aria-label={format(month, 'MMMM yyyy')}
+                            aria-label={format(month, 'MMM yyyy')}
                             className={`min-h-11 w-full rounded-field text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:text-base-content/70 disabled:line-through ${isSelected ? 'bg-primary font-semibold text-primary-content' : 'hover:bg-base-200 disabled:hover:bg-base-100'}`}
                             disabled={month < minDate || month > maxDate}
                             onClick={() => {

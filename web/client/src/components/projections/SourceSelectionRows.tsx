@@ -194,6 +194,7 @@ export function SourceSelectionRows({
                   <span
                     aria-label={`${personnelCount} ${personnelCount === 1 ? 'person' : 'people'} tied to ${name}`}
                     className="inline-flex shrink-0 items-center gap-1.5 text-sm text-base-content/80 tabular-nums"
+                    role="img"
                   >
                     <UsersIcon aria-hidden="true" className="size-4" />
                     {personnelCount}

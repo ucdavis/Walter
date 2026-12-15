@@ -42,6 +42,10 @@ try {
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
     const result = await page.evaluate(async tags => {
       await document.fonts.ready;
+      // Contrast must be measured after dialogs and other finite transitions settle.
+      const animations = document.getAnimations().filter(animation =>
+        animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
+      await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
       const result = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
       const findings = rules => rules.map(({ id, impact, help, helpUrl, tags, nodes, error }) => ({
         id, impact, help, helpUrl, tags, error,
@@ -64,6 +68,12 @@ try {
     for (const path of links) linkedPaths.add(normalizePath(path));
     report.states.push({ state, url: page.url(), viewport: page.viewportSize(), ...result });
     console.error(state + ': ' + result.violations.length + ' violated rules, ' + result.needsReview.length + ' need review');
+    for (const rule of result.violations) {
+      console.error('  ' + rule.id + ': ' + rule.help);
+      for (const node of rule.nodes) {
+        console.error('    ' + node.target.join(' > ') + '\n' + node.failureSummary);
+      }
+    }
   }
 
   async function journey(label, run) {

@@ -178,12 +178,6 @@ export async function scanPmStates(page, journey, scan) {
           }
           await scan('Projection editor: ' + await dialog.getByRole('heading').first().innerText());
           if (title === 'Add planned funding' || name === 'Staffing') {
-            if (name === 'Staffing') {
-              await dialog.getByRole('table', { name: 'Appointment allocations', exact: true }).waitFor();
-              await dialog.getByRole('button', { name: 'Specific dates', exact: true, pressed: true }).waitFor();
-              await dialog.getByText(/^Editing /).waitFor();
-              await scan('Projection distribution editor: selected monthly card');
-            }
             await inspectDatePicker(page, 'Start date', scan, 'Projection editor: ' + name + ' start date picker');
             await inspectDatePicker(page, 'End date', scan, 'Projection editor: ' + name + ' end date picker');
           }
@@ -198,8 +192,12 @@ export async function scanPmStates(page, journey, scan) {
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
         if (name === 'Funding') {
-          await button('Edit details for Sky Garden').click();
-          const dialog = role('dialog', 'Edit Sky Garden');
+          const skySource = page.getByRole('region', { name: /Sky Garden.* funding sources$/ });
+          await skySource.getByText('SP0DEMO101', { exact: true }).waitFor();
+          const editSource = skySource.getByRole('button', { name: /^Edit details for / });
+          const sourceLabel = (await editSource.getAttribute('aria-label')).replace(/^Edit details for /, '');
+          await editSource.click();
+          const dialog = role('dialog', 'Edit ' + sourceLabel);
           const budgets = dialog.getByRole('table', { name: 'Category budgets', exact: true });
           await budgets.waitFor();
           await scan('Projection category budget editor');
@@ -217,28 +215,9 @@ export async function scanPmStates(page, journey, scan) {
           const editDistribution = button('Edit distribution for Taylor Sample');
           await editDistribution.click();
           const dialog = role('dialog', 'Taylor Sample funding');
-          await dialog.getByRole('table', { name: 'Appointment allocations', exact: true }).waitFor();
-          await dialog.getByRole('button', { name: 'Save changes', exact: true }).waitFor();
-          await scan('Projection distribution editor: allocations');
-          await dialog.getByRole('button', { name: /^Edit allocation 1 / }).click();
-          const allocationForm = dialog.getByRole('form', { name: 'Edit allocation', exact: true });
-          await allocationForm.getByLabel('Funding source', { exact: true }).waitFor();
-          await allocationForm.getByLabel('Share %', { exact: true }).waitFor();
-          await scan('Projection distribution editor: edit allocation');
-          await allocationForm.getByRole('button', { name: 'Specific dates', exact: true }).click();
-          await inspectDatePicker(page, 'Start date', scan, 'Projection distribution editor: start date picker');
-          await inspectDatePicker(page, 'End date', scan, 'Projection distribution editor: end date picker');
-          await allocationForm.getByRole('button', { name: 'Entire appointment', exact: true }).click();
-          await allocationForm.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
+          await dialog.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
+          await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
           await scan('Projection distribution editor: entire appointment');
-          await allocationForm.getByRole('button', { name: 'Through appointment end', exact: true }).click();
-          await allocationForm.getByRole('button', { name: 'Through appointment end', exact: true, pressed: true }).waitFor();
-          await scan('Projection distribution editor: through appointment end');
-          await allocationForm.getByRole('button', { name: 'Cancel allocation', exact: true }).click();
-          await dialog.getByRole('button', { name: 'Add allocation', exact: true }).click();
-          await dialog.getByRole('form', { name: 'Add allocation', exact: true }).getByLabel('Funding source', { exact: true }).waitFor();
-          await scan('Projection distribution editor: add allocation');
-          await dialog.getByRole('button', { name: 'Cancel allocation', exact: true }).click();
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
         if (name === 'Other direct costs') {

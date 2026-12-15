@@ -134,23 +134,13 @@ describe('projection plan header', () => {
       values: string[]
     ) => {
       for (const [index, value] of values.entries()) {
-        if (index > 0) {
-          await user.click(
-            editor.getByRole('button', {
-              name: new RegExp(`^Edit allocation ${index + 1} for`),
-            })
-          );
-        }
         const input = editor.getByRole('textbox', {
-          name: 'Share %',
+          name: `Appointment share ${index + 1} (%)`,
         });
         await user.clear(input);
         await user.type(input, value);
-        await user.click(
-          editor.getByRole('button', { name: 'Save allocation' })
-        );
       }
-      await user.click(editor.getByRole('button', { name: 'Save changes' }));
+      await user.click(editor.getByRole('button', { name: /^Replace / }));
     };
     const openReport = async () => {
       await user.click(screen.getByRole('button', { name: 'Plan changes' }));
@@ -158,8 +148,11 @@ describe('projection plan header', () => {
     };
 
     const editor = await openAllocations();
-    const originals = shares.map(({ percent }) =>
-      String(Number((percent * 100).toPrecision(12)))
+    const originals = [1, 2].map(
+      (row) =>
+        editor.getByRole<HTMLInputElement>('textbox', {
+          name: `Appointment share ${row} (%)`,
+        }).value
     );
     await applyShares(editor, ['15', '16']);
     const changed = await openReport();
