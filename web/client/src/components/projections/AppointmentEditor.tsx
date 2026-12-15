@@ -323,6 +323,7 @@ function AppointmentForm({
                 className="input input-bordered w-full"
                 onBlur={field.handleBlur}
                 onChange={(event) => field.handleChange(event.target.value)}
+                placeholder="Job Title or Employee Name"
                 ref={inputRef}
                 value={field.state.value}
               />

@@ -1,7 +1,13 @@
 import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { createRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
@@ -366,4 +372,46 @@ it('lists every financial category for an existing source, including ones with n
   for (const category of unbudgeted) {
     expect(screen.getByLabelText(`Budget for ${category}`)).toHaveValue('0.00');
   }
+});
+
+it('shows budget changes from the original amounts and clears them on reset', async () => {
+  const { user } = open();
+  const salary = screen.getByLabelText(`Budget for ${SALARY_CATEGORY}`);
+  const supplies = screen.getByLabelText(`Budget for ${SUPPLIES_CATEGORY}`);
+  const total = screen
+    .getByRole('rowheader', { name: 'Categories total' })
+    .closest('tr')!;
+  expect(salary).toHaveAccessibleDescription(
+    'Increase from original budget: +$500'
+  );
+  expect(supplies).not.toHaveAttribute('aria-describedby');
+
+  await setBudget(user, `Budget for ${SUPPLIES_CATEGORY}`, -1000.25);
+  expect(supplies).toHaveAccessibleDescription(
+    'Decrease from original budget: ($1,000.25)'
+  );
+  expect(within(total).getByText('($500.25)')).toBeInTheDocument();
+
+  await setBudget(user, `Budget for ${SALARY_CATEGORY}`, 1000.25);
+  expect(salary).toHaveAccessibleDescription(
+    'Increase from original budget: +$1,500.25'
+  );
+  expect(within(total).getByText('+$500')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+
+  await user.clear(supplies);
+  await user.type(supplies, '1.125');
+  expect(supplies).not.toHaveAttribute('aria-describedby');
+  expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+
+  await user.click(
+    screen.getByRole('button', { name: 'Reset budget changes' })
+  );
+  expect(
+    screen.getByLabelText(`Budget for ${SALARY_CATEGORY}`)
+  ).not.toHaveAttribute('aria-describedby');
+  expect(
+    screen.getByLabelText(`Budget for ${SUPPLIES_CATEGORY}`)
+  ).not.toHaveAttribute('aria-describedby');
+  expect(screen.queryByText(/from original budget:/)).not.toBeInTheDocument();
 });

@@ -200,14 +200,19 @@ export function DistributionEditor({
           id === 'new'
             ? [...current, { allocation, id: crypto.randomUUID() }]
             : current.flatMap((row) => {
-                if (row.id !== id) {return [row];}
-                if (!selection) {return [{ ...row, allocation }];}
+                if (row.id !== id) {
+                  return [row];
+                }
+                if (!selection) {
+                  return [{ ...row, allocation }];
+                }
                 const original = intersectAllocation(
                   row.allocation,
                   selection.range
                 )!;
-                if (allocationSchedulesEqual([original], [allocation]))
-                  {return [row];}
+                if (allocationSchedulesEqual([original], [allocation])) {
+                  return [row];
+                }
                 // An inline month edit replaces this row only; retain its funding on both sides.
                 const replacedRange = {
                   endDate:
@@ -575,7 +580,7 @@ function AllocationRowEditor({
       : validateFundingReplacement(plan, appointment.id, edited, [edited]);
   useEffect(() => {
     sourceRef.current?.focus();
-  }, []);
+  }, [sourceRef]);
   useEffect(() => {
     onStateChange({ hasChanges: dirty, validationMessage });
   }, [dirty, onStateChange, validationMessage]);
@@ -716,6 +721,12 @@ function AllocationRowEditor({
           {displayDate(source.endDate, 'without an end limit')}. This share
           stays unfunded outside those dates. Allocation changes do not extend
           funding source dates.
+        </p>
+      )}
+      {start && end && start > end && (
+        <p className="alert alert-warning alert-soft text-sm" role="status">
+          This period has no active appointment dates. Funding stays inactive
+          outside the appointment dates. Use Edit appointment to extend them.
         </p>
       )}
       {validationMessage && (

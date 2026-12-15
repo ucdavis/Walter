@@ -285,6 +285,11 @@ body {
   min-width: 0;
 }
 
+.walter-table.source-budget-table {
+  table-layout: auto;
+  min-width: 720px;
+}
+
 .walter-table.distribution-table {
   table-layout: auto;
   min-width: 0;

@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
-import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
+
+const formatCurrency = new Intl.NumberFormat('en-US', {
+  currency: 'USD',
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 0,
+  style: 'currency',
+}).format;
 
 export interface BudgetEditorRow {
   category: string;
@@ -17,6 +23,22 @@ function parseAmount(text: string) {
   return Number.isFinite(value) && cents(value) === value ? value : null;
 }
 
+function BudgetDifference({ amount, id }: { amount: number; id?: string }) {
+  if (amount === 0) {
+    return null;
+  }
+  return (
+    <span className="text-sm whitespace-nowrap text-base-content/70" id={id}>
+      <span className="sr-only">
+        {amount < 0 ? 'Decrease' : 'Increase'} from original budget:
+      </span>{' '}
+      {amount < 0
+        ? `(${formatCurrency(Math.abs(amount))})`
+        : `+${formatCurrency(amount)}`}
+    </span>
+  );
+}
+
 export function SourceBudgetEditor({
   initialPlanned,
   onErrorChange,
@@ -30,6 +52,8 @@ export function SourceBudgetEditor({
   onSet: (category: string, amount: number) => void;
   rows: BudgetEditorRow[];
 }) {
+  const id = useId();
+  const initialSum = cents(rows.reduce((total, row) => total + row.initial, 0));
   const sum = cents(rows.reduce((total, row) => total + row.revised, 0));
   const [total, setTotal] = useState(sum.toFixed(2));
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -52,7 +76,7 @@ export function SourceBudgetEditor({
       <p className="text-sm text-base-content/70">
         Enter the project total and the budget for each category. Move money
         between categories by changing their amounts; they must add up to the
-        total.
+        total. Changes are compared with the original budget.
       </p>
       <label className="flex flex-col gap-2 text-sm sm:max-w-xs">
         Project total
@@ -63,66 +87,111 @@ export function SourceBudgetEditor({
           value={total}
         />
       </label>
-      <div className="overflow-x-auto">
-        <table className="table w-full">
-          <thead>
+      <div
+        aria-label="Category budget amounts"
+        className="overflow-x-auto"
+        role="region"
+        tabIndex={0}
+      >
+        <table
+          aria-label="Category budgets"
+          className="walter-table source-budget-table tabular-nums"
+        >
+          <thead className="bg-base-200">
             <tr>
-              <th>Category</th>
-              <th className="text-right">
+              <th className="text-left" scope="col">
+                Category
+              </th>
+              <th className="text-right" scope="col">
                 {initialPlanned ? 'Initial planned funding' : 'Budget'}
               </th>
-              <th className="text-right">New budget</th>
-              <th className="text-right">Forecast remaining</th>
+              <th className="text-right" scope="col">
+                New budget
+              </th>
+              <th className="text-right" scope="col">
+                Forecast remaining
+              </th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.category}>
-                <th scope="row">{row.category}</th>
-                <td className="text-right whitespace-nowrap">
-                  {row.initialRecorded === false
-                    ? '—'
-                    : formatCurrency(row.initial)}
-                </td>
-                <td className="text-right">
-                  <input
-                    aria-label={`Budget for ${row.category}`}
-                    className="input input-sm w-32 text-right"
-                    inputMode="decimal"
-                    onChange={(event) => {
-                      const text = event.target.value;
-                      setDrafts((current) => ({
-                        ...current,
-                        [row.category]: text,
-                      }));
-                      const amount = parseAmount(text);
-                      if (amount !== null) {
-                        onSet(row.category, amount);
+            {rows.map((row, index) => {
+              const change = cents(row.revised - row.initial);
+              const valid =
+                drafts[row.category] === undefined ||
+                parseAmount(drafts[row.category]) !== null;
+              const differenceId =
+                valid && change !== 0 ? `${id}-difference-${index}` : undefined;
+              return (
+                <tr key={row.category}>
+                  <th className="text-left" scope="row">
+                    <span className="font-medium">{row.category}</span>
+                  </th>
+                  <td className="text-right whitespace-nowrap">
+                    {row.initialRecorded === false
+                      ? '—'
+                      : formatCurrency(row.initial)}
+                  </td>
+                  <td className="text-right">
+                    <div className="flex items-center justify-end gap-3">
+                      {valid && (
+                        <BudgetDifference amount={change} id={differenceId} />
+                      )}
+                      <input
+                        aria-describedby={differenceId}
+                        aria-label={`Budget for ${row.category}`}
+                        className="input w-36 shrink-0 text-right"
+                        inputMode="decimal"
+                        onChange={(event) => {
+                          const text = event.target.value;
+                          setDrafts((current) => ({
+                            ...current,
+                            [row.category]: text,
+                          }));
+                          const amount = parseAmount(text);
+                          if (amount !== null) {
+                            onSet(row.category, amount);
+                          }
+                        }}
+                        value={drafts[row.category] ?? row.revised.toFixed(2)}
+                      />
+                    </div>
+                  </td>
+                  <td className="text-right whitespace-nowrap">
+                    <span
+                      className={
+                        row.remaining !== null && row.remaining < 0
+                          ? 'font-semibold text-error'
+                          : undefined
                       }
-                    }}
-                    value={drafts[row.category] ?? row.revised.toFixed(2)}
-                  />
-                </td>
-                <td
-                  className={`text-right whitespace-nowrap ${row.remaining !== null && row.remaining < 0 ? 'text-error font-semibold' : ''}`}
-                >
-                  {row.remaining === null ? '—' : formatCurrency(row.remaining)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">Categories total</th>
-              <td />
-              <td
-                className={`text-right whitespace-nowrap font-semibold ${difference !== 0 ? 'text-error' : ''}`}
-              >
-                {formatCurrency(sum)}
+                    >
+                      {row.remaining === null
+                        ? '—'
+                        : formatCurrency(row.remaining)}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+            <tr className="totaltr">
+              <th className="text-left" scope="row">
+                Categories total
+              </th>
+              <td className="text-right whitespace-nowrap">
+                {formatCurrency(initialSum)}
+              </td>
+              <td className="text-right font-semibold whitespace-nowrap">
+                <div className="flex items-center justify-end gap-3">
+                  <BudgetDifference amount={cents(sum - initialSum)} />
+                  <span
+                    className={`w-36 shrink-0 px-3 ${difference !== 0 ? 'text-error' : ''}`}
+                  >
+                    {formatCurrency(sum)}
+                  </span>
+                </div>
               </td>
               <td />
             </tr>
-          </tfoot>
+          </tbody>
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-2">

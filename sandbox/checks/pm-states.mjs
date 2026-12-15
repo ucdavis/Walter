@@ -178,6 +178,12 @@ export async function scanPmStates(page, journey, scan) {
           }
           await scan('Projection editor: ' + await dialog.getByRole('heading').first().innerText());
           if (title === 'Add planned funding' || name === 'Staffing') {
+            if (name === 'Staffing') {
+              await dialog.getByRole('table', { name: 'Appointment allocations', exact: true }).waitFor();
+              await dialog.getByRole('button', { name: 'Specific dates', exact: true, pressed: true }).waitFor();
+              await dialog.getByText(/^Editing /).waitFor();
+              await scan('Projection distribution editor: selected monthly card');
+            }
             await inspectDatePicker(page, 'Start date', scan, 'Projection editor: ' + name + ' start date picker');
             await inspectDatePicker(page, 'End date', scan, 'Projection editor: ' + name + ' end date picker');
           }
@@ -189,6 +195,22 @@ export async function scanPmStates(page, journey, scan) {
             await dialog.getByText(/^Applying will restore the selected historical average/).waitFor();
             await scan('Projected expense editor: historical average selected');
           }
+          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        }
+        if (name === 'Funding') {
+          await button('Edit details for Sky Garden').click();
+          const dialog = role('dialog', 'Edit Sky Garden');
+          const budgets = dialog.getByRole('table', { name: 'Category budgets', exact: true });
+          await budgets.waitFor();
+          await scan('Projection category budget editor');
+          const amount = budgets.getByRole('textbox').first();
+          const initial = Number(await amount.inputValue());
+          await amount.fill((initial - 1000).toFixed(2));
+          await budgets.getByText('Decrease from original budget: ($1,000)', { exact: true }).first().waitFor();
+          await scan('Projection category budget: decreased amount and net change');
+          await dialog.getByRole('button', { name: 'Reset budget changes', exact: true }).click();
+          await budgets.getByText('Decrease from original budget: ($1,000)', { exact: true }).first().waitFor({ state: 'hidden' });
+          await scan('Projection category budget: reset');
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
         if (name === 'Staffing') {
