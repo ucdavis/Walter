@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
+import { format, isValid, parseISO } from 'date-fns';
 import { ProjectionBalanceSparkline } from '@/components/projections/ProjectionBalanceSparkline.tsx';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
@@ -53,6 +54,8 @@ export function ProjectionPlanCard({
   }, [previewVersion, queryClient, summary.id, summary.updatedAt]);
   const data = preview.isError ? undefined : preview.data;
   const plan = data?.plan ?? summary;
+  const createdAt = summary.createdAt ?? data?.plan.createdAt;
+  const createdDate = createdAt ? parseISO(createdAt) : null;
   return (
     <article
       aria-label={plan.name}
@@ -68,20 +71,34 @@ export function ProjectionPlanCard({
           {plan.name}
         </Link>
       </h3>
-      {piName && (
-        <dl className="mt-2 flex flex-wrap gap-x-2 text-sm">
-          <dt className="text-base-content/85">PI</dt>
-          <dd className="min-w-0 font-semibold break-words">{piName}</dd>
-        </dl>
-      )}
+      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm">
+        <dt className="text-base-content/85">PI</dt>
+        <dd className="min-w-0 font-semibold break-words">
+          {summary.piName || piName || 'Unavailable'}
+        </dd>
+        <dt className="text-base-content/85">Created by</dt>
+        <dd className="min-w-0 break-words">
+          {summary.createdByName ||
+            summary.createdBy ||
+            data?.plan.createdBy ||
+            'Unknown'}
+        </dd>
+        <dt className="text-base-content/85">Created</dt>
+        <dd>
+          {createdDate && isValid(createdDate) ? (
+            <time dateTime={createdAt}>{format(createdDate, 'MM/dd/yy')}</time>
+          ) : (
+            'Unavailable'
+          )}
+        </dd>
+      </dl>
       {data ? (
         <>
-          <div className="mt-1">
-            <p className="line-clamp-2 text-sm text-base-content/85 break-words">
-              {data.plan.content.notes ||
-                'Based on saved funding and staffing assumptions.'}
+          {data.plan.content.notes && (
+            <p className="mt-1 line-clamp-2 text-sm text-base-content/85 break-words">
+              {data.plan.content.notes}
             </p>
-          </div>
+          )}
           <div className="my-3">
             <ProjectionBalanceSparkline
               months={data.outlook.months}

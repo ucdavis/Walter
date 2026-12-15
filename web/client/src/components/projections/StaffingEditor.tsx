@@ -10,8 +10,12 @@ import {
   type AllocationEditorHandle,
 } from '@/components/projections/AllocationEditor.tsx';
 import { AppointmentBudgetWarnings } from '@/components/projections/AppointmentBudgetWarnings.tsx';
+import { DistributionEditor } from '@/components/projections/DistributionEditor.tsx';
 import { FundingTimeline } from '@/components/projections/FundingTimeline.tsx';
-import { replaceAppointmentFunding } from '@/lib/projectionAllocations.ts';
+import {
+  replaceAppointmentAllocations,
+  replaceAppointmentFunding,
+} from '@/lib/projectionAllocations.ts';
 import {
   AppointmentFundingBadges,
   AppointmentFundingStatus,
@@ -295,7 +299,25 @@ export function StaffingEditor<T extends ProjectionDraft>({
           snapshotMonth={draft.seededAt.slice(0, 7)}
         />
       )}
-      {fundingAppointment && fundingTarget && (
+      {fundingAppointment && funding?.entire && (
+        <DistributionEditor
+          appointment={fundingAppointment}
+          key={fundingAppointment.id}
+          onApply={(allocations) =>
+            apply((current) =>
+              replaceAppointmentAllocations(
+                current,
+                fundingAppointment.id,
+                allocations
+              )
+            )
+          }
+          onClose={() => setFunding(null)}
+          plan={draft}
+          ref={allocationRef}
+        />
+      )}
+      {fundingAppointment && fundingTarget && !funding?.entire && (
         <AllocationEditor
           anchorDate={
             'anchorDate' in fundingTarget ? fundingTarget.anchorDate : undefined

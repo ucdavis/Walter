@@ -14,6 +14,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import { chooseMonth } from '@/test/helpers/monthPicker.ts';
 import { createSalaryExample } from '@/test/fixtures/projections.ts';
 import { createProjectionWorkspaceHarness } from '@/test/helpers/projectionWorkspace.tsx';
 
@@ -65,10 +66,36 @@ async function enter(
 }
 
 describe('projection plan details', () => {
+  it('selects an end month within 36 months of the original snapshot and preserves it when saved', async () => {
+    const user = openWorkspace();
+    await openDetails(user);
+    const picker = screen.getByLabelText('Forecast through');
+    const apply = screen.getByRole('button', { name: 'Apply plan details' });
+    expect(picker).toHaveAttribute('type', 'button');
+    expect(picker).toHaveAttribute('data-min-month', '2026-01');
+    expect(picker).toHaveAttribute('data-max-month', '2028-12');
+    expect(picker).toHaveValue('2026-12');
+    for (const value of ['2026-01', '2027-01', '2028-12']) {
+      await chooseMonth(user, 'Forecast through', value);
+      expect(apply).toBeEnabled();
+    }
+    expect(
+      screen.getByText('Forecast from Jan 2026 through Dec 2028.')
+    ).toBeInTheDocument();
+    await user.click(apply);
+    expect(read().draft.content.forecastMonths).toBe(36);
+    expect(read().results.forecastWindow.endMonth).toBe('2028-12');
+    await user.click(screen.getByRole('button', { name: 'Save plan' }));
+    await screen.findByRole('button', { name: '✓ Saved' });
+    expect(workspace.server.read().stored!.content.forecastMonths).toBe(36);
+    await openDetails(user);
+    expect(screen.getByLabelText('Forecast through')).toHaveValue('2028-12');
+  });
+
   it('keeps an open unapplied details buffer when a prior save is acknowledged', async () => {
     const user = openWorkspace();
     await openDetails(user);
-    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
+    await chooseMonth(user, 'Forecast through', '2027-06');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
     );
@@ -97,13 +124,13 @@ describe('projection plan details', () => {
     const plan = createSalaryExample();
     const user = openWorkspace(plan);
     await openDetails(user);
-    expect(screen.getByLabelText('How far ahead to look')).toHaveValue('12');
+    expect(screen.getByLabelText('Forecast through')).toHaveValue('2026-12');
     expect(screen.getByLabelText('Plan notes (optional)')).toHaveAttribute(
       'maxLength',
       '2000'
     );
     await enter(user, 'Plan name', 'Longer plan');
-    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
+    await chooseMonth(user, 'Forecast through', '2027-06');
     await enter(
       user,
       'Plan notes (optional)',
@@ -122,7 +149,7 @@ describe('projection plan details', () => {
     await openDetails(user);
     expect(screen.getByLabelText('Plan name')).toHaveValue(plan.name);
     await enter(user, 'Plan name', 'Longer plan');
-    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
+    await chooseMonth(user, 'Forecast through', '2027-06');
     const notes = '<b>Planning assumption</b>\n  Second line';
     await enter(user, 'Plan notes (optional)', notes);
     await user.click(
@@ -214,12 +241,12 @@ describe('projection plan details', () => {
       },
     ];
     const user = openWorkspace(plan, false, '?section=expenses&source=1');
-    await screen.findByRole('heading', { name: 'Expenses' });
+    await screen.findByRole('heading', { name: 'Other direct costs' });
     const row = (name: string) => screen.getByText(name).closest('tr')!;
     expect(within(row('Open monthly')).getByText('$3,710')).toBeInTheDocument();
     expect(within(row('Fixed monthly')).getByText('$920')).toBeInTheDocument();
     await openDetails(user);
-    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
+    await chooseMonth(user, 'Forecast through', '2027-06');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
     );
@@ -262,7 +289,7 @@ describe('projection plan details', () => {
       false
     );
     await openDetails(user);
-    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
+    await chooseMonth(user, 'Forecast through', '2027-06');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
     );
@@ -278,7 +305,7 @@ describe('projection plan details', () => {
   it('retains newer metadata after a delayed save and submits it with the next explicit Save', async () => {
     const user = openWorkspace();
     await openDetails(user);
-    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
+    await chooseMonth(user, 'Forecast through', '2027-06');
     await enter(user, 'Plan notes (optional)', 'First submitted note');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
@@ -290,7 +317,7 @@ describe('projection plan details', () => {
     await openDetails(user);
     await enter(user, 'Plan name', 'Newer draft');
     await enter(user, 'Plan notes (optional)', 'Newer note');
-    await user.selectOptions(screen.getByLabelText('How far ahead to look'), '12');
+    await chooseMonth(user, 'Forecast through', '2026-12');
     await user.click(
       screen.getByRole('button', { name: 'Apply plan details' })
     );

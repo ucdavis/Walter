@@ -66,9 +66,10 @@ See the [saved document contract](docs/PLAN.md#agreed-document-names-and-ownersh
 _Avoid_: Project, live financial report
 
 **Forecast Period**:
-The 12- or 18-month window selected for a **Projection Plan**, counting its original
-snapshot month as the first month. All sources use the same end month. Changing
-the period preserves entered source, appointment, allocation, and expense dates.
+The window selected by end month for a **Projection Plan**, from 1 through 36 months,
+counting its original snapshot month as the first month. All sources use the same
+end month. Changing the period preserves entered source, appointment, allocation,
+and expense dates.
 _Avoid_: History window, source lifetime
 
 **Nickname**:

@@ -1,4 +1,4 @@
-import { checkProjection } from './journeys.mjs';
+import { checkProjection, inspectDatePicker, pickMonth } from './journeys.mjs';
 
 // Each journey starts at a known route. Wait for the state-specific content before scanning.
 export async function scanPmStates(page, journey, scan) {
@@ -130,7 +130,19 @@ export async function scanPmStates(page, journey, scan) {
       await button('Edit plan details').click();
       const editor = role('dialog', 'Edit plan details');
       await editor.waitFor();
-      await scan('Plan details dialog');
+      const forecastThrough = editor.getByRole('button', { name: /^Forecast through\b/ });
+      const firstMonth = await forecastThrough.getAttribute('data-min-month');
+      const lastMonth = await forecastThrough.getAttribute('data-max-month');
+      const monthLabel = month => new Date(month + '-01T00:00:00Z').toLocaleDateString('en-US', {
+        month: 'short', timeZone: 'UTC', year: 'numeric',
+      });
+      await pickMonth(page, 'Forecast through', firstMonth,
+        () => scan('Plan details: forecast month picker'));
+      await editor.getByText('Forecast from ' + monthLabel(firstMonth) + ' through ' + monthLabel(firstMonth) + '.', { exact: true }).waitFor();
+      await scan('Plan details: snapshot month forecast');
+      await pickMonth(page, 'Forecast through', lastMonth);
+      await editor.getByText('Forecast from ' + monthLabel(firstMonth) + ' through ' + monthLabel(lastMonth) + '.', { exact: true }).waitFor();
+      await scan('Plan details: 36-month forecast');
       await editor.getByRole('button', { name: 'Delete plan' }).click();
       const confirmation = role('dialog', /^Delete /);
       await confirmation.waitFor();
@@ -141,7 +153,7 @@ export async function scanPmStates(page, journey, scan) {
       for (const [name, ready] of [
         ['Funding', button('Add funding source')],
         ['Staffing', button(/Edit allocations/).first()],
-        ['Expenses', button('Change history window')],
+        ['Other direct costs', button('Change history window')],
         ['Plan changes', heading('No changes from captured inputs')],
       ]) {
         await nav.getByRole('button', { name, exact: true }).click();
@@ -150,7 +162,7 @@ export async function scanPmStates(page, journey, scan) {
         const dialogs = {
           Funding: [['Add funding source', 'Add funding sources'], ['Add planned source', 'Add planned funding']],
           Staffing: [[/Edit allocations/, 'Taylor Sample funding']],
-          Expenses: [['Change history window', 'Change spending history'], [/Edit expense /, /^Edit expense:/]],
+          'Other direct costs': [['Change history window', 'Change spending history'], [/Edit expense /, /^Edit expense:/]],
         };
         for (const [trigger, title] of dialogs[name] || []) {
           await button(trigger).first().click();
@@ -160,12 +172,16 @@ export async function scanPmStates(page, journey, scan) {
             await dialog.getByRole('checkbox', { name: /Include all sources for Rainbow Soil/ }).waitFor();
             await dialog.getByLabel(/^1 person tied to Rainbow Soil/).waitFor();
           }
-          if (name === 'Expenses' && trigger instanceof RegExp) {
+          if (name === 'Other direct costs' && trigger instanceof RegExp) {
             await dialog.getByLabel('Monthly amount', { exact: true }).waitFor();
             await dialog.getByLabel('Category', { exact: true }).waitFor();
           }
           await scan('Projection editor: ' + await dialog.getByRole('heading').first().innerText());
-          if (name === 'Expenses' && trigger instanceof RegExp) {
+          if (title === 'Add planned funding' || name === 'Staffing') {
+            await inspectDatePicker(page, 'Start date', scan, 'Projection editor: ' + name + ' start date picker');
+            await inspectDatePicker(page, 'End date', scan, 'Projection editor: ' + name + ' end date picker');
+          }
+          if (name === 'Other direct costs' && trigger instanceof RegExp) {
             await dialog.getByRole('button', { name: 'Turn off estimate', exact: true }).click();
             await dialog.getByText('This estimate will stay off when the history window changes.', { exact: true }).waitFor();
             await scan('Projected expense editor: estimate turned off');
@@ -179,12 +195,43 @@ export async function scanPmStates(page, journey, scan) {
           const editDistribution = button('Edit distribution for Taylor Sample');
           await editDistribution.click();
           const dialog = role('dialog', 'Taylor Sample funding');
-          await dialog.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
-          await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
+          await dialog.getByRole('table', { name: 'Appointment allocations', exact: true }).waitFor();
+          await dialog.getByRole('button', { name: 'Save changes', exact: true }).waitFor();
+          await scan('Projection distribution editor: allocations');
+          await dialog.getByRole('button', { name: /^Edit allocation 1 / }).click();
+          const allocationForm = dialog.getByRole('form', { name: 'Edit allocation', exact: true });
+          await allocationForm.getByLabel('Funding source', { exact: true }).waitFor();
+          await allocationForm.getByLabel('Share %', { exact: true }).waitFor();
+          await scan('Projection distribution editor: edit allocation');
+          await allocationForm.getByRole('button', { name: 'Specific dates', exact: true }).click();
+          await inspectDatePicker(page, 'Start date', scan, 'Projection distribution editor: start date picker');
+          await inspectDatePicker(page, 'End date', scan, 'Projection distribution editor: end date picker');
+          await allocationForm.getByRole('button', { name: 'Entire appointment', exact: true }).click();
+          await allocationForm.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
           await scan('Projection distribution editor: entire appointment');
+          await allocationForm.getByRole('button', { name: 'Through appointment end', exact: true }).click();
+          await allocationForm.getByRole('button', { name: 'Through appointment end', exact: true, pressed: true }).waitFor();
+          await scan('Projection distribution editor: through appointment end');
+          await allocationForm.getByRole('button', { name: 'Cancel allocation', exact: true }).click();
+          await dialog.getByRole('button', { name: 'Add allocation', exact: true }).click();
+          await dialog.getByRole('form', { name: 'Add allocation', exact: true }).getByLabel('Funding source', { exact: true }).waitFor();
+          await scan('Projection distribution editor: add allocation');
+          await dialog.getByRole('button', { name: 'Cancel allocation', exact: true }).click();
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
-        if (name === 'Expenses') {
+        if (name === 'Other direct costs') {
+          await button('Add new expense').first().click();
+          const expense = role('dialog', 'Add expense');
+          const startMonth = expense.getByRole('button', { name: /^Start month\b/ });
+          await startMonth.waitFor();
+          await pickMonth(page, 'Start month', await startMonth.getAttribute('value'),
+            () => scan('Added expense: start month picker'));
+          await expense.getByLabel('End condition', { exact: true }).selectOption('fixed');
+          const endMonth = expense.getByRole('button', { name: /^End month\b/ });
+          await endMonth.waitFor();
+          await pickMonth(page, 'End month', await endMonth.getAttribute('value'),
+            () => scan('Added expense: end month picker'));
+          await expense.getByRole('button', { name: 'Cancel', exact: true }).click();
           await page.getByRole('rowgroup', { name: 'Projected expenses', exact: true })
             .getByRole('button', { name: /^View funding source / }).first().click();
           await role('region', 'Category and month worksheet').waitFor();

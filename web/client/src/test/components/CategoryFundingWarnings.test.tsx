@@ -67,7 +67,7 @@ it('opens category-specific details by keyboard despite positive overall balance
   expect(within(dialog).getByText('Shortfall $1,200')).toBeInTheDocument();
   expect(within(dialog).getByText('Fringe · Feb 2026')).toBeInTheDocument();
   const link = within(dialog).getByRole('button', {
-    name: 'View category balances',
+    name: 'View shortfalls',
   });
   link.focus();
   await user.keyboard('{Enter}');

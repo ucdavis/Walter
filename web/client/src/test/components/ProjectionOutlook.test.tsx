@@ -299,7 +299,7 @@ describe('funding outlook', () => {
     expect(screen.getByLabelText('Outlook totals')).toHaveTextContent('$1,500');
     await user.click(
       within(summary).getByRole('button', {
-        name: 'View category balances for Source 1',
+        name: 'View shortfalls for Source 1',
       })
     );
     expect(onViewCategoryBalances).toHaveBeenLastCalledWith(1);

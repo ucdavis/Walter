@@ -13,9 +13,9 @@ project or task identity.
 
 ## Plan period and notes
 
-The plan forecasts 12 or 18 months, with 12 as the default. Its original snapshot
-month is the first month. A January 2026 snapshot therefore forecasts January
-through December 2026 at 12 months, or through June 2027 at 18 months. Reopening
+The plan forecasts 1 through 36 months, selected by end month, with 12 as the
+default. Its original snapshot month is the first month. A January 2026 snapshot therefore forecasts January
+through December 2026 at 12 months, or through December 2028 at 36 months. Reopening
 the plan does not move that period to today's date.
 
 All funding sources share this period. Adding a source does not extend it.

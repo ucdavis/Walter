@@ -19,6 +19,7 @@ import type {
   ProjectionFundingSource,
 } from '@/queries/projections.ts';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
+import { MonthPicker } from '@/shared/MonthPicker.tsx';
 
 export interface ExpenseEditorHandle {
   read: () => PendingExpenseEditor;
@@ -443,20 +444,18 @@ export function ExpenseEditor(props: ExpenseEditorProps) {
         )}
         <form.Field name="start">
           {(field) => (
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              {values.kind === 'Monthly' ? 'Start month' : 'Expense month'}
-              <input
-                className="input input-bordered w-full"
-                onBlur={field.handleBlur}
-                onChange={(event) => {
-                  explicitStart.current = true;
-                  field.handleChange(event.target.value);
-                }}
-                readOnly={Boolean(historical)}
-                type="month"
-                value={field.state.value}
-              />
-            </label>
+            <MonthPicker
+              label={
+                values.kind === 'Monthly' ? 'Start month' : 'Expense month'
+              }
+              onBlur={field.handleBlur}
+              onChange={(month) => {
+                explicitStart.current = true;
+                field.handleChange(month);
+              }}
+              readOnly={Boolean(historical)}
+              value={field.state.value}
+            />
           )}
         </form.Field>
         {values.kind === 'Monthly' && (
@@ -499,19 +498,15 @@ export function ExpenseEditor(props: ExpenseEditorProps) {
             {values.endMode === 'fixed' ? (
               <form.Field name="end">
                 {(field) => (
-                  <label className="flex flex-col gap-1.5 text-sm font-medium">
-                    End month
-                    <input
-                      className="input input-bordered w-full"
-                      onBlur={field.handleBlur}
-                      onChange={(event) => {
-                        explicitEnd.current = true;
-                        field.handleChange(event.target.value);
-                      }}
-                      type="month"
-                      value={field.state.value}
-                    />
-                  </label>
+                  <MonthPicker
+                    label="End month"
+                    onBlur={field.handleBlur}
+                    onChange={(month) => {
+                      explicitEnd.current = true;
+                      field.handleChange(month);
+                    }}
+                    value={field.state.value}
+                  />
                 )}
               </form.Field>
             ) : (

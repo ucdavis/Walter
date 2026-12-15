@@ -4,7 +4,7 @@ import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@/shared/forms/formContext.tsx';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 import {
-  PlanDurationField,
+  PlanEndMonthField,
   PlanNotesField,
 } from '@/components/projections/PlanDetailsFields.tsx';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
@@ -114,7 +114,7 @@ export function PlanDetailsEditor({
           </form.Field>
           <form.Field name="forecastMonths">
             {(field) => (
-              <PlanDurationField
+              <PlanEndMonthField
                 onChange={field.handleChange}
                 startMonth={plan.seededAt.slice(0, 7)}
                 value={field.state.value}

@@ -1,3 +1,4 @@
+import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { createRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -114,8 +115,7 @@ async function setBudget(
 it('buffers a balanced move, preserves dates when resetting budgets, and applies atomically', async () => {
   const { onApply, ref, source, user } = open();
   expect(screen.queryByLabelText('Planning balance')).not.toBeInTheDocument();
-  await user.clear(screen.getByLabelText('End date'));
-  await user.type(screen.getByLabelText('End date'), '2026-05-31');
+  await chooseDate(user, 'End date', '2026-05-31');
   await setBudget(user, `Budget for ${SUPPLIES_CATEGORY}`, -3000);
   expect(ref.current?.read().hasChanges).toBe(true);
   expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
@@ -155,7 +155,7 @@ it('defines missing category zero and discards every buffered change on outer Ca
 it('creates planned category initial funding as the reset baseline', async () => {
   const { onApply, user } = open(true);
   await user.type(screen.getByLabelText('Source name'), 'Planned award');
-  await user.type(screen.getByLabelText('Start date'), '2026-01-01');
+  await chooseDate(user, 'Start date', '2026-01-01');
   await user.selectOptions(screen.getByLabelText('Source type'), 'Categories');
   await setBudget(user, `Budget for ${SALARY_CATEGORY}`, 9000);
   await setBudget(user, 'Project total', 9000);
@@ -186,7 +186,7 @@ it.each([0, 12.34])(
     const category = '03 - Additional supplies';
     const { onApply, user } = open(true, false, [category]);
     await user.type(screen.getByLabelText('Source name'), 'Planned award');
-    await user.type(screen.getByLabelText('Start date'), '2026-01-01');
+    await chooseDate(user, 'Start date', '2026-01-01');
     await user.selectOptions(
       screen.getByLabelText('Source type'),
       'Categories'
@@ -218,7 +218,7 @@ it.each([false, true])(
   async (reversed) => {
     const { onApply, user } = open(true);
     await user.type(screen.getByLabelText('Source name'), 'Small award');
-    await user.type(screen.getByLabelText('Start date'), '2026-01-01');
+    await chooseDate(user, 'Start date', '2026-01-01');
     await user.selectOptions(
       screen.getByLabelText('Source type'),
       'Categories'
@@ -247,8 +247,7 @@ it('restores the original planned pool without resetting edited dates', async ()
   expect(
     screen.getByText(/Initial planned funding: \$750/)
   ).toBeInTheDocument();
-  await user.clear(screen.getByLabelText('End date'));
-  await user.type(screen.getByLabelText('End date'), '2026-05-31');
+  await chooseDate(user, 'End date', '2026-05-31');
   await user.click(
     screen.getByRole('button', { name: 'Reset budget changes' })
   );
@@ -265,7 +264,7 @@ it('restores the original planned pool without resetting edited dates', async ()
 it('can switch a new category draft to a general pool without submitting hidden category amounts', async () => {
   const { onApply, user } = open(true);
   await user.type(screen.getByLabelText('Source name'), 'Planned pool');
-  await user.type(screen.getByLabelText('Start date'), '2026-01-01');
+  await chooseDate(user, 'Start date', '2026-01-01');
   await user.selectOptions(screen.getByLabelText('Source type'), 'Categories');
   await setBudget(user, `Budget for ${SALARY_CATEGORY}`, 9000);
   await user.selectOptions(screen.getByLabelText('Source type'), 'GeneralPool');
@@ -281,12 +280,12 @@ it('can switch a new category draft to a general pool without submitting hidden 
   });
 });
 
-it('retains an in-progress native date edit across budget edits and reset', async () => {
+it('retains selected dates across budget edits and reset', async () => {
   const { onApply, user } = open();
   await setBudget(user, `Budget for ${SUPPLIES_CATEGORY}`, -1000);
   await setBudget(user, `Budget for ${SALARY_CATEGORY}`, 1000);
   const start = screen.getByLabelText('Start date');
-  fireEvent.input(start, { target: { value: '2025-12-02' } });
+  await chooseDate(user, 'Start date', '2025-12-02');
   expect(start).toHaveValue('2025-12-02');
   await user.click(
     screen.getByRole('button', { name: 'Reset budget changes' })
@@ -294,9 +293,7 @@ it('retains an in-progress native date edit across budget edits and reset', asyn
   expect(start).toHaveValue('2025-12-02');
   await user.clear(screen.getByLabelText('Source name'));
   await user.type(screen.getByLabelText('Source name'), 'Edited source');
-  fireEvent.input(screen.getByLabelText('End date'), {
-    target: { value: '2026-05-31' },
-  });
+  await chooseDate(user, 'End date', '2026-05-31');
   expect(start).toHaveValue('2025-12-02');
   await user.click(screen.getByRole('button', { name: 'Apply' }));
   expect(onApply.mock.calls[0][0]).toMatchObject({
@@ -345,10 +342,12 @@ it.each([false, true])(
     const input = screen.getByLabelText(
       generalPool ? 'Planning balance' : 'End date'
     );
-    await user.click(input);
-    fireEvent.change(input, {
-      target: { value: generalPool ? '1234' : '2026-05-31' },
-    });
+    if (generalPool) {
+      await user.click(input);
+      fireEvent.change(input, { target: { value: '1234' } });
+    } else {
+      await chooseDate(user, 'End date', '2026-05-31');
+    }
     expect(input).toHaveFocus();
     acknowledgeSave();
     expect(input).toHaveFocus();

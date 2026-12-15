@@ -152,7 +152,7 @@ export function FundingWarningDetails({
                   type="button"
                 >
                   {sourceWarnings[0]?.basis === 'categories'
-                    ? 'View category balances'
+                    ? 'View shortfalls'
                     : 'View funding outlook'}
                 </button>
               )}

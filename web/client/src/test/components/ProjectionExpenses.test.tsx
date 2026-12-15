@@ -15,6 +15,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import { chooseMonth } from '@/test/helpers/monthPicker.ts';
 import { createSalaryExample } from '@/test/fixtures/projections.ts';
 import { createProjectionWorkspaceHarness } from '@/test/helpers/projectionWorkspace.tsx';
 
@@ -114,9 +115,6 @@ function expectSummary(label: string, amount: string) {
     screen.getByText(label, { selector: 'dt' }).nextElementSibling
   ).toHaveTextContent(amount);
 }
-function month(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-}
 
 describe('other expenses planning controls', () => {
   it('opens projected expenses in the shared dialog with fixed context, a live forecast, and cancellable edits under StrictMode', async () => {
@@ -145,12 +143,13 @@ describe('other expenses planning controls', () => {
     for (const [label, value] of [
       ['Category', supplies],
       ['Frequency', 'Monthly'],
-      ['Start month', '2026-01'],
       ['End condition', 'Through source end'],
     ]) {
       expect(screen.getByLabelText(label)).toHaveValue(value);
       expect(screen.getByLabelText(label)).toHaveAttribute('readonly');
     }
+    expect(screen.getByLabelText('Start month')).toHaveValue('2026-01');
+    expect(screen.getByLabelText('Start month')).toBeDisabled();
     expect(screen.getByLabelText('Monthly amount')).toHaveFocus();
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('310.12');
     expect(dialog).toHaveTextContent('Forecast total: $150');
@@ -527,7 +526,7 @@ describe('other expenses planning controls', () => {
   it('allows dates outside the forecast with an explanation and never calls a zero amount a date problem', async () => {
     const { user } = openWorkspace();
     await addManual(user, 'Later purchase', '25');
-    month('Start month', '2028-01');
+    await chooseMonth(user, 'Start month', '2028-01');
     expect(screen.getByText(/These dates fall outside/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply expense' })).toBeEnabled();
     await enter(user, 'Monthly amount', '0');
@@ -907,7 +906,9 @@ describe('combined expense tables', () => {
       false,
       '?section=overview&source=2'
     );
-    await user.click(await screen.findByRole('button', { name: 'Expenses' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Other direct costs' })
+    );
     expect(await screen.findByLabelText('View expenses for')).toHaveValue('');
     expectSummary('Total planned spending', '$348');
   });
@@ -933,9 +934,9 @@ describe('combined expense tables', () => {
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('280');
     expect(screen.getByLabelText('Start month')).toHaveValue('2026-02');
     expect(screen.getByText('Forecast total: $140')).toBeInTheDocument();
-    month('Start month', '2026-03');
+    await chooseMonth(user, 'Start month', '2026-03');
     await user.selectOptions(screen.getByLabelText('End condition'), 'fixed');
-    month('End month', '2026-04');
+    await chooseMonth(user, 'End month', '2026-04');
     await user.selectOptions(screen.getByLabelText('Charge to'), '1');
     expect(screen.getByLabelText('Start month')).toHaveValue('2026-03');
     expect(screen.getByLabelText('End month')).toHaveValue('2026-04');

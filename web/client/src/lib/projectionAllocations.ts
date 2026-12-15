@@ -91,6 +91,53 @@ export function validateFundingReplacement(
   return validateShares(plan, shares);
 }
 
+/** Apply a reviewed schedule together so cancelling an inline edit never changes the plan. */
+export function replaceAppointmentAllocations<T extends ProjectionDraft>(
+  session: ProjectionSession<T>,
+  appointmentId: number,
+  allocations: ProjectionFundingAllocation[]
+): AppointmentOperationResult<T> {
+  const appointment = session.draft.content.appointments.find(
+    ({ id }) => id === appointmentId
+  );
+  if (!appointment) {
+    return { error: 'This appointment is no longer in the plan.', ok: false };
+  }
+  for (const allocation of allocations) {
+    const error = validateFundingReplacement(
+      session.draft,
+      appointmentId,
+      allocation,
+      [allocation]
+    );
+    if (error) return { error, ok: false };
+  }
+  if (
+    JSON.stringify(appointment.allocations) === JSON.stringify(allocations) &&
+    !appointment.hasUnmatchedFunding
+  ) {
+    return { ok: true, session };
+  }
+  return {
+    ok: true,
+    session: {
+      ...session,
+      draft: {
+        ...session.draft,
+        content: {
+          ...session.draft.content,
+          appointments: session.draft.content.appointments.map((candidate) =>
+            candidate.id === appointmentId
+              ? { ...candidate, allocations, hasUnmatchedFunding: false }
+              : candidate
+          ),
+        },
+      },
+      revision: session.revision + 1,
+    },
+  };
+}
+
 function sharesOnDay(
   appointment: Pick<ProjectionAppointment, 'allocations'>,
   currentDay: number

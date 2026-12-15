@@ -1,4 +1,5 @@
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
+import { DatePicker } from '@/shared/DatePicker.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { useQuery } from '@tanstack/react-query';
 import { SourceBudgetEditor } from '@/components/projections/SourceBudgetEditor.tsx';
@@ -345,30 +346,26 @@ export function SourceEditor<T extends ProjectionDraft>({
         <div className="grid gap-4 sm:grid-cols-2">
           <form.Field name="startDate">
             {(field) => (
-              <label className="flex flex-col gap-2 text-sm">
-                Start date
-                <input
-                  className="input input-bordered w-full"
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  type="date"
-                  value={field.state.value}
-                />
-              </label>
+              <DatePicker
+                className="w-full"
+                label="Start date"
+                onBlur={field.handleBlur}
+                onChange={field.handleChange}
+                placeholder="Choose a date"
+                value={field.state.value}
+              />
             )}
           </form.Field>
           <form.Field name="endDate">
             {(field) => (
-              <label className="flex flex-col gap-2 text-sm">
-                End date
-                <input
-                  className="input input-bordered w-full"
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  type="date"
-                  value={field.state.value}
-                />
-              </label>
+              <DatePicker
+                className="w-full"
+                label="End date"
+                onBlur={field.handleBlur}
+                onChange={field.handleChange}
+                placeholder="Choose a date"
+                value={field.state.value}
+              />
             )}
           </form.Field>
         </div>

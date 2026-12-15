@@ -71,7 +71,7 @@ export function FundingOutlookNotice({
           aria-controls={summaryId}
           aria-expanded="true"
           aria-label="Minimize funding summary"
-          className="btn btn-ghost btn-sm col-start-3 row-start-1 shrink-0"
+          className="btn btn-ghost col-start-3 row-start-1 shrink-0"
           onClick={onMinimize}
           ref={minimizeRef}
           type="button"
@@ -158,10 +158,10 @@ export function FundingOutlookNotice({
               <button
                 aria-label={
                   categoryFirst
-                    ? `View category balances for ${first.label}`
+                    ? `View shortfalls for ${first.label}`
                     : `Explore funding source ${first.label}`
                 }
-                className="btn btn-sm"
+                className="btn"
                 onClick={() =>
                   categoryFirst && onViewCategoryBalances
                     ? onViewCategoryBalances(first.source.id)
@@ -173,7 +173,7 @@ export function FundingOutlookNotice({
                 type="button"
               >
                 {categoryFirst
-                  ? 'View category balances'
+                  ? 'View shortfalls'
                   : 'Explore funding source'}
                 <ArrowRightIcon aria-hidden="true" className="size-4" />
               </button>
@@ -206,7 +206,7 @@ export function FundingOutlookNotice({
             )}
             <div className="pt-1">
               <button
-                className="btn btn-sm"
+                className="btn"
                 onClick={() => onNavigate({ section: 'staffing' })}
                 type="button"
               >

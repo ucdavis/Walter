@@ -60,6 +60,9 @@ describe('projection navigation', () => {
     setup(['ProjectManager']);
     const plans = [1, 2, 3].map((id) => ({
       ...createSalaryExample(),
+      createdAt: '2026-12-15T20:45:00Z',
+      createdBy: 'original-creator',
+      createdByName: 'Original Creator',
       id,
       name: `Recent plan ${id}`,
       piIamId: `PI-${id + 1}`,
@@ -84,6 +87,8 @@ describe('projection navigation', () => {
           within(card).getByText('PI', { exact: true })
         ).toBeInTheDocument();
         expect(within(card).getByText(plan.piName)).toBeInTheDocument();
+        expect(within(card).getByText('Original Creator')).toBeInTheDocument();
+        expect(within(card).getByText('12/15/26')).toBeInTheDocument();
         expect(
           within(card).getByRole('link', { name: `Open plan ${plan.name}` })
         ).toHaveAttribute('href', `/projections/${plan.piIamId}/${plan.id}`);
