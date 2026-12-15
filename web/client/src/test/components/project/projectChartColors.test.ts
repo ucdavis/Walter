@@ -4,10 +4,27 @@ import {
   PROJECT_EXPENDITURE_CATEGORY_COLORS,
   PROJECT_SERIES_COLORS,
   projectExpenditureCategoryColor,
+  projectExpenditureCategoryTextColor,
   projectSeriesColor,
 } from '@/components/project/projectChartColors.ts';
 
 describe('project chart colors', () => {
+  it('keeps category number text above 4.5:1 on every light theme surface', () => {
+    for (const category of [
+      ...Object.keys(PROJECT_EXPENDITURE_CATEGORY_COLORS),
+      '99 - Unknown category',
+    ]) {
+      const color = projectExpenditureCategoryTextColor(category);
+      for (const background of ['#ffffff', '#fafafa', '#e9e9e9']) {
+        const contrast =
+          (relativeLuminance(background) + 0.05) /
+          (relativeLuminance(color) + 0.05);
+        expect(contrast, `${category} on ${background}`).toBeGreaterThanOrEqual(
+          4.5
+        );
+      }
+    }
+  });
   it('keeps spending colors above 3:1 on every light theme surface', () => {
     const css = readFileSync('src/main.css', 'utf8');
     const primary = css.match(/--color-primary-color:\s*(#[\da-f]{6})/i)?.[1];

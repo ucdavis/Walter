@@ -16,25 +16,6 @@ vi.mock('@/lib/csv.ts', async (importOriginal) => {
   };
 });
 
-vi.mock(
-  '@/components/project/projectChartColors.ts',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('@/components/project/projectChartColors.ts')
-      >();
-    return {
-      ...actual,
-      projectExpenditureCategoryColor: (category: string) => {
-        // jsdom drops hex colors in border shorthands; normalize the same color to RGB.
-        const style = document.createElement('span').style;
-        style.color = actual.projectExpenditureCategoryColor(category);
-        return style.color;
-      },
-    };
-  }
-);
-
 beforeEach(() => {
   vi.mocked(downloadExcelCsv).mockClear();
 });
@@ -374,9 +355,12 @@ describe('project costs page', () => {
       expect(screen.getAllByText('09.15.2026')[0]).toBeInTheDocument();
       const payrollEntries = screen.getAllByText('Payroll Distribution');
       expect(payrollEntries).toHaveLength(3);
-      expect(payrollEntries[0].closest('tr')).toHaveAttribute(
-        'style',
-        expect.stringContaining('border-left: 3px solid')
+      const payrollRow = payrollEntries[0].closest('tr')!;
+      expect(payrollRow.style.borderLeft).toBe('');
+      const categoryNumber = within(payrollRow).getByText('01');
+      expect(categoryNumber).toHaveStyle({ color: '#88480f' });
+      expect(categoryNumber.parentElement).toHaveTextContent(
+        '01 - Salaries and Wages'
       );
       expect(screen.getByText('Total costs')).toBeInTheDocument();
       expect(

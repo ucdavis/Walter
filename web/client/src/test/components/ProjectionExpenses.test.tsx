@@ -1,3 +1,4 @@
+import { selectFilterOption } from '@/test/selectFilterOption.ts';
 import {
   act,
   cleanup,
@@ -107,7 +108,7 @@ async function addManual(
     charge.value ? screen.getByLabelText('Expense name') : charge
   ).toHaveFocus();
   await user.type(screen.getByLabelText('Expense name'), name);
-  await user.selectOptions(screen.getByLabelText('Category'), supplies);
+  await selectFilterOption(user, 'Category', supplies);
   await user.type(screen.getByLabelText('Monthly amount'), amount);
 }
 function expectSummary(label: string, amount: string) {
@@ -403,7 +404,9 @@ describe('other expenses planning controls', () => {
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Expense name')).toHaveValue('');
-    expect(screen.getByLabelText('Category')).toHaveValue('');
+    expect(screen.getByLabelText('Category')).toHaveTextContent(
+      'Choose a category'
+    );
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('');
     expect(screen.getByLabelText('Start month')).toHaveValue('2026-01');
     expect(screen.getByLabelText('Frequency')).toHaveValue('Monthly');
@@ -411,7 +414,10 @@ describe('other expenses planning controls', () => {
     expect(
       screen.getByRole('button', { name: 'Apply expense' })
     ).toBeDisabled();
-    const choices = within(screen.getByLabelText('Category'))
+    await user.click(screen.getByRole('combobox', { name: 'Category' }));
+    const choices = within(
+      screen.getByRole('dialog', { name: 'Category options' })
+    )
       .getAllByRole('option')
       .map((option) => option.textContent);
     expect(choices).not.toContain(SALARY_CATEGORY);
@@ -419,7 +425,7 @@ describe('other expenses planning controls', () => {
     expect(choices).toContain(EQUIPMENT_CATEGORY);
     expect(choices).toContain(FEE_REMISSION_CATEGORY);
     await user.type(screen.getByLabelText('Expense name'), 'Supplies order');
-    await user.selectOptions(screen.getByLabelText('Category'), supplies);
+    await selectFilterOption(user, 'Category', supplies);
     await user.type(screen.getByLabelText('Monthly amount'), '310');
     expect(screen.getByText('Forecast total: $150')).toBeInTheDocument();
     expect(read().pendingEditor).toMatchObject({
@@ -465,7 +471,7 @@ describe('other expenses planning controls', () => {
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Expense name'), 'Travel credit');
-    await user.selectOptions(screen.getByLabelText('Category'), supplies);
+    await selectFilterOption(user, 'Category', supplies);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByLabelText('Monthly amount'));
     await user.tab();
@@ -930,7 +936,7 @@ describe('combined expense tables', () => {
     expect(screen.getByText('Forecast total: $135')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Charge to'), '2');
     expect(screen.getByLabelText('Expense name')).toHaveValue('New purchase');
-    expect(screen.getByLabelText('Category')).toHaveValue(supplies);
+    expect(screen.getByLabelText('Category')).toHaveTextContent(supplies);
     expect(screen.getByLabelText('Monthly amount')).toHaveValue('280');
     expect(screen.getByLabelText('Start month')).toHaveValue('2026-02');
     expect(screen.getByText('Forecast total: $140')).toBeInTheDocument();

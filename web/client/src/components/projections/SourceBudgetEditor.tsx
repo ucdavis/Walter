@@ -1,3 +1,4 @@
+import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import { useEffect, useId, useState } from 'react';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
 
@@ -124,7 +125,9 @@ export function SourceBudgetEditor({
               return (
                 <tr key={row.category}>
                   <th className="text-left" scope="row">
-                    <span className="font-medium">{row.category}</span>
+                    <span className="font-medium">
+                      <ExpenditureCategoryLabel category={row.category} />
+                    </span>
                   </th>
                   <td className="text-right whitespace-nowrap">
                     {row.initialRecorded === false

@@ -1,3 +1,4 @@
+import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -84,11 +85,15 @@ export function SourceCategoryWorksheet({
       cell: ({ row: { original: row } }) => (
         <div className="min-w-28 max-w-32 whitespace-normal break-words sm:min-w-44 sm:max-w-60">
           <span className="font-medium">
-            {row.isBalanceAdjustment
-              ? outlook.source.plannedBudgetMode === 'GeneralPool'
-                ? 'Initial planned funding and adjustments'
-                : 'Planning balance adjustment'
-              : row.expenditureCategory}
+            {row.isBalanceAdjustment ? (
+              outlook.source.plannedBudgetMode === 'GeneralPool' ? (
+                'Initial planned funding and adjustments'
+              ) : (
+                'Planning balance adjustment'
+              )
+            ) : (
+              <ExpenditureCategoryLabel category={row.expenditureCategory} />
+            )}
           </span>
           {categorical && !row.hasBudget && !row.isBalanceAdjustment && (
             <span className="mt-1 block text-xs text-base-content/70">

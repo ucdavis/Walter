@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createColumnHelper } from '@tanstack/react-table';
 import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { AggieEnterpriseLink } from '@/components/project/AggieEnterpriseLink.tsx';
-import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
+import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import { buildAeCostUrl } from '@/lib/aggieEnterprise.ts';
 import { formatCurrency } from '@/lib/currency.ts';
 import type { CsvColumn } from '@/lib/csv.ts';
@@ -126,7 +126,13 @@ export function ProjectCostsTable({
     () => [
       columnHelper.accessor('expenditureCategory', {
         cell: (info) => (
-          <TruncatedText maxWidthClassName="max-w-40" value={info.getValue()} />
+          <TooltipLabel
+            className="block min-w-0 max-w-40 text-sm"
+            focusable={false}
+            label={<ExpenditureCategoryLabel category={info.getValue()} />}
+            labelClassName="block truncate"
+            tooltip={info.getValue()}
+          />
         ),
         footer: () => <span className="font-proxima-bold">Total costs</span>,
         header: 'Expenditure Category',
@@ -371,14 +377,7 @@ export function ProjectCostsTable({
                   onClick={() => toggleCategory(category)}
                   type="button"
                 >
-                  <span
-                    className="mr-2 inline-block h-3 w-3 rounded-sm"
-                    style={{
-                      backgroundColor:
-                        projectExpenditureCategoryColor(category),
-                    }}
-                  />
-                  {category}
+                  <ExpenditureCategoryLabel category={category} />
                 </button>
               );
             })}
@@ -423,13 +422,8 @@ export function ProjectCostsTable({
           </div>
         )}
         footerRowClassName="totaltr"
-        getRowProps={(row) => ({
+        getRowProps={() => ({
           className: 'hover:bg-base-200/50',
-          style: {
-            borderLeft: `3px solid ${projectExpenditureCategoryColor(
-              row.original.expenditureCategory
-            )}`,
-          },
         })}
         globalFilter="left"
         initialState={{ pagination: { pageSize: 100 } }}

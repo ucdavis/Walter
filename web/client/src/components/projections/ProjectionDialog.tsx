@@ -15,6 +15,7 @@ export function ProjectionDialog({
   onClose,
   returnFocusTo,
   title,
+  titleContent,
   wide = false,
 }: {
   children: ReactNode;
@@ -24,6 +25,7 @@ export function ProjectionDialog({
   onClose: () => void;
   returnFocusTo?: () => HTMLElement | null;
   title: string;
+  titleContent?: ReactNode;
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -66,7 +68,7 @@ export function ProjectionDialog({
             ) : (
               <div className="flex items-start justify-between gap-4">
                 <h2 className="text-2xl font-semibold" id={titleId}>
-                  {title}
+                  {titleContent ?? title}
                 </h2>
                 <button
                   aria-label={`Close ${title.toLowerCase()}`}

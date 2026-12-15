@@ -1,3 +1,4 @@
+import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import {
   BanknotesIcon,
   DocumentTextIcon,
@@ -344,7 +345,7 @@ function FundingEntry({
                   className={`wrap-anywhere ${row === total ? 'font-semibold' : 'font-normal'}`}
                   scope="row"
                 >
-                  {row.category}
+                  <ExpenditureCategoryLabel category={row.category} />
                 </th>
                 {!plannedSource && (
                   <td className="text-right whitespace-nowrap">

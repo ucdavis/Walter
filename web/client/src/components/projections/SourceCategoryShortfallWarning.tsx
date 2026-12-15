@@ -1,3 +1,4 @@
+import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import type { SourceOutlook } from '@/lib/projectionOutlook.ts';
@@ -43,7 +44,11 @@ export function SourceCategoryShortfallWarning({
         <ul className="space-y-2">
           {outlook.categoryShortfalls.map((shortfall) => (
             <li key={shortfall.expenditureCategory}>
-              <p className="font-semibold">{shortfall.expenditureCategory}</p>
+              <p className="font-semibold">
+                <ExpenditureCategoryLabel
+                  category={shortfall.expenditureCategory}
+                />
+              </p>
               <p>
                 {projectionCategoryShortfallTooltip({
                   firstMonth: fundingMonthLabel(shortfall.firstMonth),

@@ -9,12 +9,13 @@ import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
 
 const listUrl = '/api/projections/by-iam/IAM-PREVIEW';
+const createdAt = '2026-12-15T20:45:00Z';
 
 function example(id: number, name: string): Projection {
   const plan = createSalaryExample();
   plan.id = id;
   plan.name = name;
-  plan.createdAt = '2026-12-15T20:45:00Z';
+  plan.createdAt = createdAt;
   plan.createdBy = 'original-creator';
   plan.seededAt = '2026-01-16T00:00:00.1234567Z';
   plan.content.appointments = [];
@@ -241,13 +242,18 @@ describe('projection dashboard', () => {
           screen.getByRole('article', { name: 'Unavailable plan' })
         ).findByText('Preview unavailable.')
       ).toBeInTheDocument();
+      const createdDate = new Intl.DateTimeFormat('en-US', {
+        day: '2-digit',
+        month: '2-digit',
+        year: '2-digit',
+      }).format(new Date(createdAt));
       for (const name of ['Ready plan', 'Slow plan', 'Unavailable plan']) {
         const card = within(screen.getByRole('article', { name }));
         expect(card.getByText('Preview User')).toBeInTheDocument();
         expect(card.getByText('Original Creator')).toBeInTheDocument();
-        expect(card.getByText('12/15/26')).toHaveAttribute(
+        expect(card.getByText(createdDate)).toHaveAttribute(
           'datetime',
-          '2026-12-15T20:45:00Z'
+          createdAt
         );
       }
       expect(screen.getByRole('button', { name: 'New plan' })).toBeEnabled();

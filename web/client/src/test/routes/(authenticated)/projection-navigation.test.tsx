@@ -88,7 +88,15 @@ describe('projection navigation', () => {
         ).toBeInTheDocument();
         expect(within(card).getByText(plan.piName)).toBeInTheDocument();
         expect(within(card).getByText('Original Creator')).toBeInTheDocument();
-        expect(within(card).getByText('12/15/26')).toBeInTheDocument();
+        const createdDate = new Intl.DateTimeFormat('en-US', {
+          day: '2-digit',
+          month: '2-digit',
+          year: '2-digit',
+        }).format(new Date(plan.createdAt));
+        expect(within(card).getByText(createdDate)).toHaveAttribute(
+          'datetime',
+          plan.createdAt
+        );
         expect(
           within(card).getByRole('link', { name: `Open plan ${plan.name}` })
         ).toHaveAttribute('href', `/projections/${plan.piIamId}/${plan.id}`);

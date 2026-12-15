@@ -648,12 +648,20 @@ describe('appointment allocation period editor', () => {
     expect(screen.getByText('Uses appointment end')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Funding source 1'), '2');
     await user.click(screen.getByRole('button', { name: /^Replace / }));
-    expect(read().draft.content.appointments[0].allocations).toContainEqual({
-      endDate: null,
-      fundingSourceId: 2,
-      percent: 1,
-      startDate: '2026-07-01',
-    });
+    expect(read().draft.content.appointments[0].allocations).toEqual([
+      {
+        endDate: '2026-06-30',
+        fundingSourceId: 1,
+        percent: 1,
+        startDate: '2026-01-01',
+      },
+      {
+        endDate: null,
+        fundingSourceId: 2,
+        percent: 1,
+        startDate: '2026-07-01',
+      },
+    ]);
     await openJuly(user);
     await user.click(
       screen.getByRole('button', { name: 'Entire appointment' })

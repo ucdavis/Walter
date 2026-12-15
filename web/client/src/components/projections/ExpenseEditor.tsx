@@ -20,6 +20,8 @@ import type {
 } from '@/queries/projections.ts';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { MonthPicker } from '@/shared/MonthPicker.tsx';
+import { MultiSelectFilter } from '@/shared/MultiSelectFilter.tsx';
+import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 
 export interface ExpenseEditorHandle {
   read: () => PendingExpenseEditor;
@@ -209,6 +211,14 @@ export function ExpenseEditor(props: ExpenseEditorProps) {
             ? `Edit expense: ${expense.description}`
             : 'Add expense'
       }
+      titleContent={
+        historical ? (
+          <>
+            Edit expense:{' '}
+            <ExpenditureCategoryLabel category={historical.category} />
+          </>
+        ) : undefined
+      }
     >
       {(expense || historical) && source && (
         <p className="mt-2 text-sm text-base-content/85">
@@ -306,30 +316,48 @@ export function ExpenseEditor(props: ExpenseEditorProps) {
         )}
         <form.Field name="category">
           {(field) => (
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Category
+            <div className="flex flex-col gap-1.5 text-sm font-medium">
               {historical ? (
-                <input
-                  className="input input-bordered w-full"
-                  readOnly
-                  value={historical.category}
-                />
+                <label className="flex flex-col gap-1.5">
+                  Category
+                  <span className="relative">
+                    <input
+                      aria-label="Category"
+                      className="input input-bordered w-full text-transparent"
+                      readOnly
+                      value={historical.category}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 flex items-center px-3"
+                    >
+                      <ExpenditureCategoryLabel
+                        category={historical.category}
+                      />
+                    </span>
+                  </span>
+                </label>
               ) : (
-                <select
-                  className="select select-bordered w-full"
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  value={field.state.value}
-                >
-                  <option value="">Choose a category</option>
-                  {categories.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
+                <>
+                  <span>Category</span>
+                  <MultiSelectFilter
+                    label="Category"
+                    multiple={false}
+                    onBlur={field.handleBlur}
+                    onChange={(values) => field.handleChange(values[0] ?? '')}
+                    options={categories.map((category) => ({
+                      label: category,
+                      value: category,
+                    }))}
+                    placeholder="Choose a category"
+                    renderLabel={(category) => (
+                      <ExpenditureCategoryLabel category={category} />
+                    )}
+                    selected={field.state.value ? [field.state.value] : []}
+                  />
+                </>
               )}
-            </label>
+            </div>
           )}
         </form.Field>
         {historical && (

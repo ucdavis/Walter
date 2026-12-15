@@ -1,3 +1,4 @@
+import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import { type ReactNode, useMemo, useState } from 'react';
 import { createColumnHelper } from '@tanstack/react-table';
 import {
@@ -328,7 +329,9 @@ export function ExpenditureCategoryBreakdown({
   const columns = useMemo(
     () => [
       columnHelper.accessor('expenditureCategoryName', {
-        cell: (info) => <span>{info.getValue() || '-'}</span>,
+        cell: (info) => (
+          <ExpenditureCategoryLabel category={info.getValue() || '-'} />
+        ),
         footer: () => 'Totals',
         header: () => (
           <TooltipLabel

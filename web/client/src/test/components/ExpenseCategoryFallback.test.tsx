@@ -1,3 +1,4 @@
+import { selectFilterOption } from '@/test/selectFilterOption.ts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -62,6 +63,7 @@ it('uses saved scenario categories when the cold financial lookup fails, while s
   );
   expect(screen.getByLabelText('Charge to')).toHaveValue('');
   await user.selectOptions(screen.getByLabelText('Charge to'), '1');
+  await user.click(screen.getByRole('combobox', { name: 'Category' }));
   expect(
     screen.getByRole('option', { name: EQUIPMENT_CATEGORY })
   ).toBeInTheDocument();
@@ -72,10 +74,7 @@ it('uses saved scenario categories when the cold financial lookup fails, while s
     screen.queryByRole('option', { name: FRINGE_CATEGORY })
   ).not.toBeInTheDocument();
   await user.type(screen.getByLabelText('Expense name'), 'Equipment test');
-  await user.selectOptions(
-    screen.getByLabelText('Category'),
-    EQUIPMENT_CATEGORY
-  );
+  await selectFilterOption(user, 'Category', EQUIPMENT_CATEGORY);
   await user.type(screen.getByLabelText('Monthly amount'), '100');
   await user.click(screen.getByRole('button', { name: 'Apply expense' }));
   const result = onOperation.mock.results[0].value;
