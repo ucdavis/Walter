@@ -151,7 +151,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
   const removed = draft.content.appointments.find(({ id }) => id === removing);
   useImperativeHandle(ref, () => ({
     read: () =>
-      allocationRef.current?.read() ?? editorRef.current?.read() ?? null,
+      editorRef.current?.read() ?? allocationRef.current?.read() ?? null,
   }));
   function apply(operation: AppointmentOperation) {
     const result = onOperation(operation);
@@ -160,52 +160,54 @@ export function StaffingEditor<T extends ProjectionDraft>({
   }
   return (
     <div className="@container">
-      <div
-        className={
-          (view ? 'mb-3' : 'mb-5') +
-          ' flex flex-wrap items-start justify-between gap-4'
-        }
-      >
-        {view ? (
-          <ViewIntro view={view} />
-        ) : (
-          <div>
-            <h2 className="flex items-center gap-2 text-xl font-semibold">
-              <UserGroupIcon aria-hidden="true" className="size-5 shrink-0" />
-              People & project funding
-            </h2>
-            <p className="mt-1 text-sm leading-relaxed text-base-content/85">
-              Split a person&apos;s time across funding sources, or change
-              funding over time.
-            </p>
+      {view !== 'option1' && (
+        <div
+          className={
+            (view ? 'mb-3' : 'mb-5') +
+            ' flex flex-wrap items-start justify-between gap-4'
+          }
+        >
+          {view ? (
+            <ViewIntro view={view} />
+          ) : (
+            <div>
+              <h2 className="flex items-center gap-2 text-xl font-semibold">
+                <UserGroupIcon aria-hidden="true" className="size-5 shrink-0" />
+                People & project funding
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-base-content/85">
+                Split a person&apos;s time across funding sources, or change
+                funding over time.
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {assistant && (
+              <button
+                className="btn btn-sm btn-ghost text-primary"
+                onClick={manualMode?.toggle}
+                type="button"
+              >
+                {!manual && (
+                  <PencilSquareIcon aria-hidden="true" className="size-4" />
+                )}
+                {manual ? 'Back to assistant' : 'Edit manually'}
+              </button>
+            )}
+            {(!assistant || manual) && (
+              <button
+                className="btn"
+                id="add-hypothetical-hire"
+                onClick={() => setEditing('new')}
+                type="button"
+              >
+                <PlusIcon aria-hidden="true" className="size-5" />
+                Add appointment
+              </button>
+            )}
           </div>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {assistant && (
-            <button
-              className="btn btn-sm btn-ghost text-primary"
-              onClick={manualMode?.toggle}
-              type="button"
-            >
-              {!manual && (
-                <PencilSquareIcon aria-hidden="true" className="size-4" />
-              )}
-              {manual ? 'Back to assistant' : 'Edit manually'}
-            </button>
-          )}
-          {(!assistant || manual) && (
-            <button
-              className="btn"
-              id="add-hypothetical-hire"
-              onClick={() => setEditing('new')}
-              type="button"
-            >
-              <PlusIcon aria-hidden="true" className="size-5" />
-              Add appointment
-            </button>
-          )}
         </div>
-      </div>
+      )}
       {!view && (
         <p className="mb-5 rounded-md bg-base-200 px-4 py-3 text-sm leading-relaxed text-base-content/85">
           <span className="font-semibold text-base-content">
@@ -216,7 +218,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
           charge these funding sources.
         </p>
       )}
-      {draft.content.appointments.length === 0 && (
+      {view !== 'option1' && draft.content.appointments.length === 0 && (
         <p className="mt-4">No appointments in this plan.</p>
       )}
       {view ? (
@@ -224,8 +226,10 @@ export function StaffingEditor<T extends ProjectionDraft>({
           editorRef={allocationRef}
           forecastWindow={forecastWindow}
           months={appointmentFunding}
+          onAdd={() => setEditing('new')}
           onApply={apply}
           onEdit={(id) => (target ? target.onChange(id) : setEditing(id))}
+          onEditFunding={editFunding}
           onViewSource={onViewSource}
           plan={draft}
           sourceBalances={sourceBalances}

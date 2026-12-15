@@ -31,15 +31,19 @@ export function FundingTimeline({
   forecastWindow,
   months,
   onEdit,
+  selectedMonth,
   sourceBalances,
   sources,
+  unframed = false,
 }: {
   appointment: ProjectionAppointment;
   forecastWindow: { endMonth: string; startMonth: string };
   months: AppointmentFundingMonth[];
   onEdit: (month: string) => void;
+  selectedMonth?: string;
   sourceBalances: SourceFundingBalances;
   sources: ProjectionFundingSource[];
+  unframed?: boolean;
 }) {
   const [openMonth, setOpenMonth] = useState<string | null>(null);
   const [hoveredShare, setHoveredShare] = useState<{
@@ -49,7 +53,10 @@ export function FundingTimeline({
   return (
     <div
       aria-label={`${appointment.name} monthly funding`}
-      className="overflow-x-auto border-t border-main-border p-3.5 pb-4 focus-visible:outline-2 focus-visible:outline-primary"
+      className={
+        'overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary ' +
+        (unframed ? 'p-1' : 'border-t border-main-border p-3.5 pb-4')
+      }
       role="region"
       tabIndex={0}
     >
@@ -119,7 +126,15 @@ export function FundingTimeline({
               label={
                 <button
                   aria-haspopup="dialog"
-                  className="group/month min-w-0 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  aria-pressed={
+                    selectedMonth ? selectedMonth === month : undefined
+                  }
+                  className={
+                    'group/month flex min-w-0 cursor-pointer flex-col justify-start text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ' +
+                    (selectedMonth === month
+                      ? 'rounded-sm ring-2 ring-primary ring-offset-2'
+                      : '')
+                  }
                   id={`funding-${appointment.id}-${month}`}
                   onClick={() => onEdit(month)}
                   onFocus={() => setHoveredShare(null)}
@@ -133,7 +148,7 @@ export function FundingTimeline({
                     {fundingMonthLabel(month)}
                   </span>
                   <span
-                    className={`flex h-28 flex-col overflow-hidden rounded-sm border transition-colors group-hover/month:border-primary group-focus-visible/month:border-primary ${funding ? 'bg-base-200' : 'bg-base-300/40'} ${funding?.hasOverlap ? 'border-error' : 'border-main-border'}`}
+                    className={`flex h-28 shrink-0 flex-col overflow-hidden rounded-sm border transition-colors group-hover/month:border-primary group-focus-visible/month:border-primary ${funding ? 'bg-base-200' : 'bg-base-300/40'} ${funding?.hasOverlap ? 'border-error' : 'border-main-border'}`}
                     style={{
                       backgroundImage: funding
                         ? undefined

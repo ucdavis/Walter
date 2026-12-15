@@ -35,6 +35,7 @@ export function isAssistantView(view?: unknown): view is AssistantView {
 
 export type StaffingView =
   | AssistantView
+  | 'option1'
   | 'guided'
   | 'calendar'
   | 'worksheet'

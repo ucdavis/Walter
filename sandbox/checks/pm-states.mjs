@@ -184,16 +184,93 @@ export async function scanPmStates(page, journey, scan) {
           await scan('Projection distribution editor: entire appointment');
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 
+          await button('Option 1').click();
+          const appointments = role('group', 'Choose appointment');
+          await appointments.getByRole('button', { name: /Taylor Sample/ }).click();
+          await role('region', 'Taylor Sample monthly funding').waitFor();
+          await role('region', 'Taylor Sample funding source balances').waitFor();
+          await role('region', 'Funding source graphs').getByRole('img').first().waitFor();
+          await scan('Staffing Option 1: selected appointment, alerts and source graphs');
+          const selectedAppointmentAlerts = role('region', 'Taylor Sample alerts');
+          if (await selectedAppointmentAlerts.count()) {
+            const localMore = selectedAppointmentAlerts.getByRole('button', { name: /^More about / }).first();
+            const moreLabel = await localMore.getAttribute('aria-label');
+            const detailsId = await localMore.getAttribute('aria-controls');
+            await localMore.click();
+            await page.locator('[id="' + detailsId + '"]').waitFor();
+            await scan('Staffing Option 1: expanded appointment alert');
+            await selectedAppointmentAlerts.getByRole('button', { name: moreLabel.replace('More about ', 'Close '), exact: true }).click();
+            await selectedAppointmentAlerts.getByRole('button', { name: moreLabel, exact: true }).waitFor();
+            await scan('Staffing Option 1: collapsed appointment alert');
+          }
+          const optionFundingMore = button('More about plan-wide funding alert');
+          const optionStaffingMore = button('More about plan-wide staffing alert');
+          if (await optionFundingMore.count()) {
+            await optionFundingMore.click();
+            await button('Close plan-wide funding alert').waitFor();
+            await scan('Plan-wide funding alert: expanded details');
+          }
+          if (await optionStaffingMore.count()) {
+            await optionStaffingMore.click();
+            await role('region', 'Plan-wide staffing alert').getByRole('button', { name: 'Review staffing', exact: true }).waitFor();
+            await scan('Plan-wide staffing alert: independently expanded details');
+          }
+          const optionFundingClose = button('Close plan-wide funding alert');
+          if (await optionFundingClose.count()) {
+            await optionFundingClose.click();
+            await optionFundingMore.waitFor();
+            await scan('Plan-wide funding alert: closed independently');
+          }
+          const optionStaffingClose = button('Close plan-wide staffing alert');
+          if (await optionStaffingClose.count()) {
+            await optionStaffingClose.click();
+            await optionStaffingMore.waitFor();
+            await scan('Plan-wide staffing alert: closed');
+          }
+          await page.getByLabel('Search appointments', { exact: true }).fill('Morgan');
+          await appointments.getByRole('button', { name: /Morgan Makebelieve/ }).waitFor();
+          await scan('Staffing Option 1: searched appointments');
+          await button('Clear appointment search').click();
+          await button('Collapse appointment list').click();
+          await button('Expand appointment list').waitFor();
+          await scan('Staffing Option 1: collapsed appointment sidebar');
+          await button('Expand appointment list').click();
+          await page.getByLabel('Search appointments', { exact: true }).waitFor();
+          await role('complementary', 'Appointments').getByRole('button', { name: 'Add appointment', exact: true }).click();
+          const addFromSidebar = role('dialog', 'Add appointment');
+          await addFromSidebar.getByLabel('Appointment name', { exact: true }).waitFor();
+          await scan('Staffing Option 1: add appointment from sidebar');
+          await addFromSidebar.getByRole('button', { name: 'Cancel', exact: true }).click();
+          await role('region', 'Taylor Sample monthly funding').getByRole('button').first().click();
+          const optionDistribution = role('dialog', 'Taylor Sample funding');
+          await optionDistribution.getByLabel('Funding source 1').waitFor();
+          await optionDistribution.getByRole('button', { name: 'Specific dates', exact: true, pressed: true }).waitFor();
+          await scan('Staffing Option 1: monthly distribution dialog');
+          await optionDistribution.getByLabel('Appointment share 1 (%)', { exact: true }).fill('125');
+          await optionDistribution.getByRole('alert').waitFor();
+          await scan('Staffing Option 1: invalid distribution');
+          await optionDistribution.getByRole('button', { name: 'Cancel', exact: true }).click();
+          await optionDistribution.waitFor({ state: 'hidden' });
+          await appointments.getByRole('button', { name: /Morgan Makebelieve/ }).click();
+          await role('region', 'Morgan Makebelieve monthly funding').waitFor();
+          await scan('Staffing Option 1: another appointment');
+          await role('region', 'Morgan Makebelieve monthly funding').getByRole('button').first().click();
+          const morganDistribution = role('dialog', 'Morgan Makebelieve funding');
+          await morganDistribution.getByRole('button', { name: 'Entire appointment', exact: true }).click();
+          await morganDistribution.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
+          await scan('Staffing Option 1: entire appointment distribution dialog');
+          await morganDistribution.getByRole('button', { name: 'Cancel', exact: true }).click();
+
           await button('A · Guided').click();
           const change = button(/^Change funding for Taylor Sample/).first();
           await change.waitFor();
           await scan('Staffing A: guided periods');
-          const warnings = page.locator('summary').filter({ hasText: 'View plan-wide funding warnings' });
-          if (await warnings.count()) {
-            await warnings.click();
-            await role('region', 'Funding summary').waitFor();
-            await scan('Staffing A: plan warnings');
-            await warnings.click();
+          const guidedPlanAlertMore = button('More about plan-wide funding alert');
+          if (await guidedPlanAlertMore.count()) {
+            await guidedPlanAlertMore.click();
+            await button('Close plan-wide funding alert').waitFor();
+            await scan('Staffing A: expanded plan funding alert');
+            await button('Close plan-wide funding alert').click();
           }
           const explanation = page.locator('summary').filter({ hasText: 'What does this mean?' }).first();
           if (await explanation.count()) {
@@ -441,8 +518,9 @@ export async function scanPmStates(page, journey, scan) {
           await button('Undo').waitFor();
           await scan('Staffing L: correction in draft');
           await button('Undo').click();
-          await warnings.click();
-          await button('Review staffing').click();
+          const cardsPlanAlert = role('region', 'Plan-wide staffing alert');
+          await cardsPlanAlert.getByRole('button', { name: 'More about plan-wide staffing alert', exact: true }).click();
+          await cardsPlanAlert.getByRole('button', { name: 'Review staffing', exact: true }).click();
           const walkthrough = role('region', 'Warning walkthrough');
           await walkthrough.waitFor();
           await scan('Staffing L: walkthrough from funding warnings');

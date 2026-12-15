@@ -258,83 +258,103 @@ describe('projection plan header', () => {
     ).toBeVisible();
   });
 
-  it('minimizes warnings beside the title across sections and restores them without changing the plan', async () => {
-    const plan = createSalaryExample();
-    plan.content.fundingSources[0].balanceAdjustment = -50_000;
-    plan.content.notes = 'Read this only in Plan details.';
-    const { user } = openWorkspace('?section=overview', plan);
-    const minimize = await screen.findByRole('button', {
-      name: 'Minimize funding summary',
-    });
-    expect(minimize).toHaveAttribute('aria-expanded', 'true');
-    expect(minimize).toHaveTextContent('Minimize');
-    expect(
-      screen.queryByRole('region', { name: 'Plan notes' })
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText(plan.content.notes)).not.toBeInTheDocument();
-    await user.click(minimize);
-    const restore = screen.getByRole('button', {
-      name: 'Show funding summary',
-    });
-    expect(restore).toHaveAttribute('aria-expanded', 'false');
-    expect(restore).toHaveClass('text-error');
-    expect(restore).toHaveFocus();
-    expect(
-      screen.getByRole('heading', { name: plan.name }).parentElement
-    ).toContainElement(restore);
-    expect(
-      document.getElementById(restore.getAttribute('aria-controls')!)
-    ).not.toBeVisible();
-    expect(
-      screen.queryByRole('region', { name: 'Funding summary' })
-    ).not.toBeInTheDocument();
-    const navigation = screen.getByRole('navigation', {
-      name: 'Plan sections',
-    });
-    await user.click(
-      within(navigation).getByRole('button', { name: 'Staffing' })
-    );
-    await user.click(
-      within(navigation).getByRole('button', { name: 'Expenses' })
-    );
-    expect(
-      screen.getByRole('button', { name: 'Show funding summary' })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('region', { name: 'Funding summary' })
-    ).not.toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'Show funding summary' })
-    );
-    expect(
-      screen.getByRole('region', { name: 'Funding summary' })
-    ).toHaveTextContent('First funding shortfall: Jan 2026');
-    expect(
-      screen.getByRole('button', { name: 'Minimize funding summary' })
-    ).toHaveFocus();
-    expect(
-      screen.queryByRole('button', { name: 'Show funding summary' })
-    ).not.toBeInTheDocument();
-    expect(read()).toMatchObject({ dirty: false, revision: 0 });
-    expect(read().draft).toEqual(plan);
-    expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Edit plan details' }));
-    expect(screen.getByLabelText('Plan notes (optional)')).toHaveValue(
-      plan.content.notes
-    );
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await user.click(
-      screen.getByRole('button', { name: 'Minimize funding summary' })
-    );
-    cleanup();
-    openWorkspace('?section=overview', plan);
-    expect(
-      await screen.findByRole('region', { name: 'Funding summary' })
-    ).toBeVisible();
-  });
+  it.each(['overview', 'option1'])(
+    'opens and closes plan-wide alerts independently across tabs from %s without changing the plan',
+    async (view) => {
+      const plan = createSalaryExample();
+      plan.content.fundingSources[0].balanceAdjustment = -50_000;
+      for (const allocation of plan.content.appointments[0].allocations) {
+        allocation.percent = 0.25;
+      }
+      const { user } = openWorkspace(
+        view === 'option1'
+          ? '?section=staffing&staffingView=option1'
+          : '?section=overview',
+        plan
+      );
+      const funding = within(
+        await screen.findByRole('region', { name: 'Plan-wide funding alert' })
+      );
+      const staffing = within(
+        screen.getByRole('region', { name: 'Plan-wide staffing alert' })
+      );
+      const moreFunding = funding.getByRole('button', {
+        name: 'More about plan-wide funding alert',
+      });
+      const moreStaffing = staffing.getByRole('button', {
+        name: 'More about plan-wide staffing alert',
+      });
+      expect(moreFunding).toHaveAttribute('aria-expanded', 'false');
+      expect(moreStaffing).toHaveAttribute('aria-expanded', 'false');
+      expect(
+        document.getElementById(moreFunding.getAttribute('aria-controls')!)
+      ).not.toBeVisible();
+      expect(
+        document.getElementById(moreStaffing.getAttribute('aria-controls')!)
+      ).not.toBeVisible();
+      expect(
+        funding.queryByRole('button', {
+          name: 'Explore funding source Project A',
+        })
+      ).not.toBeInTheDocument();
+      expect(
+        staffing.queryByRole('button', { name: 'Review staffing' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Minimize funding summary' })
+      ).not.toBeInTheDocument();
+      moreFunding.focus();
+      await user.keyboard('{Enter}');
+      expect(
+        funding.getByRole('button', {
+          name: 'Explore funding source Project A',
+        })
+      ).toBeVisible();
+      expect(moreStaffing).toHaveAttribute('aria-expanded', 'false');
+      await user.click(moreStaffing);
+      expect(
+        staffing.getByRole('button', { name: 'Review staffing' })
+      ).toBeVisible();
+      await user.click(
+        funding.getByRole('button', { name: 'Close plan-wide funding alert' })
+      );
+      expect(
+        funding.getByRole('button', {
+          name: 'More about plan-wide funding alert',
+        })
+      ).toHaveFocus();
+      expect(
+        staffing.getByRole('button', { name: 'Close plan-wide staffing alert' })
+      ).toHaveAttribute('aria-expanded', 'true');
+      await user.click(
+        within(
+          screen.getByRole('navigation', { name: 'Plan sections' })
+        ).getByRole('button', { name: 'Plan changes' })
+      );
+      expect(
+        funding.getByRole('button', {
+          name: 'More about plan-wide funding alert',
+        })
+      ).toHaveAttribute('aria-expanded', 'false');
+      expect(
+        staffing.getByRole('button', { name: 'Review staffing' })
+      ).toBeVisible();
+      await user.click(
+        staffing.getByRole('button', { name: 'Close plan-wide staffing alert' })
+      );
+      expect(
+        staffing.getByRole('button', {
+          name: 'More about plan-wide staffing alert',
+        })
+      ).toHaveAttribute('aria-expanded', 'false');
+      expect(read()).toMatchObject({ dirty: false, revision: 0 });
+      expect(read().draft).toEqual(plan);
+      expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
+    }
+  );
 
   it.each([0.25, 0.75])(
-    'uses a red minimized warning for allocation shares of %s without a funding shortfall',
+    'shows a separate collapsed staffing alert for allocation shares of %s without a funding shortfall',
     async (percent) => {
       const plan = createSalaryExample();
       for (const source of plan.content.fundingSources) {
@@ -344,35 +364,33 @@ describe('projection plan header', () => {
         allocation.percent = percent;
       }
       const { user } = openWorkspace('?section=overview', plan);
-      await user.click(
-        await screen.findByRole('button', { name: 'Minimize funding summary' })
-      );
+      const alert = await screen.findByRole('region', {
+        name: 'Plan-wide staffing alert',
+      });
+      expect(alert).toHaveClass('alert-error');
       expect(
-        screen.getByRole('button', { name: 'Show funding summary' })
-      ).toHaveClass('text-error');
+        screen.queryByRole('region', { name: 'Plan-wide funding alert' })
+      ).not.toBeInTheDocument();
       await user.click(
-        screen.getByRole('button', { name: 'Show funding summary' })
+        within(alert).getByRole('button', {
+          name: 'More about plan-wide staffing alert',
+        })
       );
       await user.click(
-        within(
-          screen.getByRole('region', { name: 'Funding summary' })
-        ).getByRole('button', { name: 'Review staffing' })
+        within(alert).getByRole('button', { name: 'Review staffing' })
       );
       expect(read().location.section).toBe('staffing');
     }
   );
 
-  it('shows no funding toggle when the plan has no warnings', async () => {
+  it('shows no plan-wide alerts when the plan has no warnings', async () => {
     openWorkspace('?section=overview');
     await screen.findByRole('heading', { name: 'Salary planning example' });
     expect(
       screen.queryByRole('region', { name: 'Funding summary' })
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Minimize funding summary' })
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Show funding summary' })
+      screen.queryByRole('button', { name: /More about plan-wide/ })
     ).not.toBeInTheDocument();
   });
 
@@ -384,6 +402,11 @@ describe('projection plan header', () => {
     const summary = screen.getByRole('region', { name: 'Funding summary' });
     expect(summary).toHaveTextContent('First funding shortfall: Jan 2026');
     expect(summary).toHaveTextContent('Project A');
+    await user.click(
+      within(summary).getByRole('button', {
+        name: 'More about plan-wide funding alert',
+      })
+    );
     expect(
       summary.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
@@ -512,13 +535,10 @@ describe('projection source focus', () => {
     expect(summary.querySelectorAll('.alert')).toHaveLength(1);
     const before = JSON.stringify(read().draft);
     await user.click(
-      screen.getByRole('button', { name: 'Minimize funding summary' })
+      within(summary).getByRole('button', {
+        name: 'More about plan-wide funding alert',
+      })
     );
-    const restore = await screen.findByRole('button', {
-      name: 'Show funding summary',
-    });
-    expect(restore).toHaveClass('text-error');
-    await user.click(restore);
     await user.click(
       within(summary).getByRole('button', {
         name: 'View category balances for Project A',

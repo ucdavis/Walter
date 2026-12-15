@@ -12,13 +12,17 @@ ASP.NET serves the built frontend and API on the same origin. A single SQL Serve
 
 ## Compare staffing views
 
-On localhost, open a saved projection and select **Staffing**. The original editor and all twelve trial views share one draft in the same browser tab. **Save plan** writes it to the sandbox. For independent comparisons, open the views in separate tabs and leave edits unsaved.
+On localhost, open a saved projection and select **Staffing**. The original editor and all trial views share one draft in the same browser tab. **Save plan** writes it to the sandbox. For independent comparisons, open the views in separate tabs and leave edits unsaved.
+
+**Option 1** contains the appointments sidebar and selected appointment in one card, like Compare. The sidebar keeps search, collapse, and an **Add appointment** button below the list. Sidebar statuses appear when attention is needed. Select a position to see its monthly cards, then select a card to open the standard funding distribution dialog for that month. **Entire appointment** and **Through appointment end** remain available inside the dialog. The selected month has an outline. Appointment alerts show their titles by default, with independent **More** and **Close** controls for their details and action buttons. Compact balance graphs for the assigned funding sources extend to the card edges below. Balances include all costs in the plan that use each source.
+
+Plan-wide funding and staffing alerts start as separate, single-line summaries. Each alert has its own **More** and **Close** controls, and keeps its open state as you switch plan tabs.
 
 ### Try staffing conversations
 
 Open **Lab planning · shared grants** as Ada. The assistant runs locally with suggested replies and a limited set of typed requests. No external model is connected. Walter’s projection calculator supplies the preview, including the effect on other people who use the same source.
 
-- **L · Cards** keeps the conversation under the selected person. Select Taylor’s striped time. Choose **How long can a fund cover it?**, then **Lab start-up**, then **Use Sky Garden for the rest**. Each card compares the current and proposed shares for those dates. Use **Back** to revise the proposal. **Apply to draft** applies the cards together. The staffing warning count opens a walkthrough of related dates and people. You can also open it from **View plan-wide funding warnings** and **Review staffing**. **Next warning** leaves the current issue open.
+- **L · Cards** keeps the conversation under the selected person. Select Taylor’s striped time. Choose **How long can a fund cover it?**, then **Lab start-up**, then **Use Sky Garden for the rest**. Each card compares the current and proposed shares for those dates. Use **Back** to revise the proposal. **Apply to draft** applies the cards together. The staffing warning count opens a walkthrough of related dates and people. You can also open the plan-wide staffing alert with **More**, then choose **Review staffing**. **Next warning** leaves the current issue open.
 - **I · Timeline** shows everyone over time. Select a block to ask about it, or try “How long can startup cover Taylor?” Follow with “Could Sky Garden pick up the rest?” to try two consecutive funding periods.
 - **J · Worksheet** shows a single day and the dates each split lasts. Use the arrows to jump between funding changes or choose **Show all dates**. Try “Split Sam 60/40 between Lab start-up and Sky Garden starting July” in the side conversation.
 - **K · Walkthrough** groups issues that have the same cause. Select the expiring grant to see affected people, then choose **Cover these gaps together**. Compare payers or select one person.

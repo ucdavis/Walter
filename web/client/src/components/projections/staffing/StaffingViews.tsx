@@ -5,6 +5,7 @@ import { FundingBoard } from '@/components/projections/staffing/FundingBoard.tsx
 import { TeamScenario } from '@/components/projections/staffing/TeamScenario.tsx';
 import { TimelinePaint } from '@/components/projections/staffing/TimelinePaint.tsx';
 import { CompareChoices } from '@/components/projections/staffing/CompareChoices.tsx';
+import { AppointmentWorkspace } from '@/components/projections/staffing/AppointmentWorkspace.tsx';
 import { useState } from 'react';
 import {
   ArrowRightIcon,
@@ -61,6 +62,12 @@ import {
 import type { ChangeProps } from '@/components/projections/staffing/ChangeDialog.tsx';
 
 const views = [
+  {
+    help: 'Select an appointment to review its monthly cards, edit distributions, and see alerts and balances for its funding sources.',
+    icon: UserGroupIcon,
+    label: 'Option 1',
+    value: 'option1',
+  },
   {
     help: 'Choose a period to change who pays, then review the split before applying it.',
     icon: UserGroupIcon,
@@ -224,6 +231,7 @@ export function ViewIntro({ view }: { view: StaffingView }) {
             calendar: 'Funding by month',
             choices: 'Compare funding options',
             guided: 'Who pays for each appointment?',
+            option1: 'Appointment funding',
             paint: 'Paint the funding timeline',
             scenario: 'What if we change funding?',
             worksheet: 'Funding worksheet',
@@ -241,8 +249,10 @@ export function StaffingViews({
   editorRef,
   forecastWindow,
   months,
+  onAdd,
   onApply,
   onEdit,
+  onEditFunding,
   onViewSource,
   plan,
   sourceBalances,
@@ -251,7 +261,9 @@ export function StaffingViews({
 }: Pick<ChangeProps, 'plan' | 'onApply' | 'editorRef'> & {
   forecastWindow: ProjectionForecastWindow;
   months: AppointmentFundingMonth[];
+  onAdd: () => void;
   onEdit: (id: number) => void;
+  onEditFunding: (id: number, month: string) => void;
   onViewSource?: (id: number) => void;
   sourceBalances: SourceFundingBalances;
   view: StaffingView;
@@ -274,6 +286,15 @@ export function StaffingViews({
     sourceBalances,
     window,
   };
+  if (view === 'option1') {
+    return (
+      <AppointmentWorkspace
+        {...liveProps}
+        onAdd={onAdd}
+        onEditFunding={onEditFunding}
+      />
+    );
+  }
   if (view === 'cards' && warningReview) {
     return <CardTimeline {...liveProps} review={warningReview} />;
   }

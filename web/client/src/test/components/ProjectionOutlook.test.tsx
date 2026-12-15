@@ -264,8 +264,13 @@ describe('funding outlook', () => {
         startMonth: '2026-02-01',
       },
     ];
-    await show(draft);
+    const { user } = await show(draft);
     const summary = screen.getByRole('region', { name: 'Funding summary' });
+    await user.click(
+      within(summary).getByRole('button', {
+        name: 'More about plan-wide funding alert',
+      })
+    );
     expect(summary).toHaveTextContent('First funding shortfall: Jan 2026');
     expect(summary).toHaveTextContent(
       '1 source has category budget shortfalls'
@@ -285,6 +290,11 @@ describe('funding outlook', () => {
     draft.content.fundingSources[0].budgets[0].budget = 500;
     const { onViewCategoryBalances, user } = await show(draft);
     const summary = screen.getByRole('region', { name: 'Funding summary' });
+    await user.click(
+      within(summary).getByRole('button', {
+        name: 'More about plan-wide funding alert',
+      })
+    );
     expect(summary).toHaveTextContent('First budget shortfall: Jan 2026');
     expect(
       within(summary).getByRole('list', { name: 'Categories with a shortfall' })
@@ -402,6 +412,11 @@ describe('funding outlook', () => {
     const summary = screen.getByRole('region', { name: 'Funding summary' });
     expect(summary).toHaveTextContent(
       "1 position isn't fully funded; 1 position is funded over 100%"
+    );
+    await user.click(
+      within(summary).getByRole('button', {
+        name: 'More about plan-wide staffing alert',
+      })
     );
     await user.click(
       within(summary).getByRole('button', { name: 'Review staffing' })

@@ -29,8 +29,6 @@ export const tooltipDefinitions = {
   fundingEntryStart: 'Funding Entry From UC Path Start',
   grantAdministrator:
     'Research admin contact for award setup and ongoing award administration.',
-  minimizeFundingSummary:
-    'Minimize funding warnings beside the plan name. You can reopen the summary there.',
   monthlyCbr:
     'Monthly composite benefit rate cost, including fringe/benefit burden.',
   openDepartmentDetails: 'Open department details',
@@ -51,8 +49,6 @@ export const tooltipDefinitions = {
   selectFinancialDepartmentFirst: 'Select a financial department first',
   selectSingleDepartmentToLabel:
     'Display Financial Department or select a single financial department to add labels',
-  showFundingSummary:
-    'Show funding shortfalls and positions that are not funded at exactly 100%.',
   staffingAnnualCbr:
     'Annual benefit cost, calculated for each position as annual salary multiplied by its composite benefit rate (CBR).',
   staffingAppropriationsOngoing:
