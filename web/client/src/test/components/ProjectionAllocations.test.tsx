@@ -400,7 +400,7 @@ describe('appointment allocation period editor', () => {
     const plan = fullYearPlan();
     const { user } = openWorkspace(plan);
     await openJuly(user);
-    await chooseDate(user, 'Start date', '10000-07-15');
+    await chooseDate(user, 'Start date', '2026-08-01');
     expect(
       screen.getByRole('button', { name: 'Replace selected dates' })
     ).toBeDisabled();

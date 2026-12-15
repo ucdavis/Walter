@@ -18,11 +18,15 @@ import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@/shared/forms/formContext.tsx';
 import { DatePicker } from '@/shared/DatePicker.tsx';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
-import type { AllocationEditorHandle } from '@/components/projections/AllocationEditor.tsx';
+import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency } from '@/components/projections/projectionFormatting.ts';
 import {
   allocationPercentText as percentText,
+  allocationSchedulesEqual,
+  getAllocationEditorSeed,
+  retainAllocationOutsideRange,
   validateFundingReplacement,
+  type AllocationRange,
 } from '@/lib/projectionAllocations.ts';
 import { sourceLabel } from '@/lib/projectionSources.ts';
 import type { PendingAllocationEditor } from '@/lib/projectionWorkspace.ts';
@@ -34,6 +38,28 @@ import type {
 
 type AllocationRow = { allocation: ProjectionFundingAllocation; id: string };
 type InlineState = { hasChanges: boolean; validationMessage: string | null };
+export interface DistributionEditorHandle {
+  read: () => PendingAllocationEditor;
+}
+
+function intersectAllocation(
+  allocation: ProjectionFundingAllocation,
+  range: AllocationRange
+) {
+  const startDate =
+    [allocation.startDate, range.startDate]
+      .filter((value): value is string => value !== null)
+      .sort()
+      .at(-1) ?? null;
+  const endDate =
+    [allocation.endDate, range.endDate]
+      .filter((value): value is string => value !== null)
+      .sort()
+      .at(0) ?? null;
+  return startDate && endDate && startDate > endDate
+    ? null
+    : { ...allocation, endDate, startDate };
+}
 const displayDate = (value: string | null, fallback: string) =>
   value
     ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(2, 4)}`
@@ -79,33 +105,49 @@ function assignedRange(
 }
 
 export function DistributionEditor({
+  anchorDate,
   appointment,
+  month,
   onApply,
   onClose,
   plan,
   ref,
 }: {
+  anchorDate?: string | null;
   appointment: ProjectionAppointment;
+  month?: string;
   onApply: (
     allocations: ProjectionFundingAllocation[]
   ) => { error: string; ok: false } | { ok: true };
   onClose: () => void;
   plan: ProjectionDraft;
-  ref?: Ref<AllocationEditorHandle>;
+  ref?: Ref<DistributionEditorHandle>;
 }) {
+  const [selection] = useState(() =>
+    month ? getAllocationEditorSeed(appointment, month, anchorDate) : null
+  );
   const [rows, setRows] = useState<AllocationRow[]>(() =>
     appointment.allocations.map((allocation) => ({
       allocation,
       id: crypto.randomUUID(),
     }))
   );
-  const [editing, setEditing] = useState<string | 'new' | null>(null);
+  const visibleRows = selection
+    ? rows.flatMap((row) => {
+        const allocation = intersectAllocation(row.allocation, selection.range);
+        return allocation ? [{ ...row, allocation }] : [];
+      })
+    : rows;
+  const [editing, setEditing] = useState<string | null>(() =>
+    selection ? (visibleRows[0]?.id ?? 'new') : null
+  );
   const [inlineState, setInlineState] = useState<InlineState>({
     hasChanges: false,
     validationMessage: null,
   });
   const [error, setError] = useState<string | null>(null);
   const addRef = useRef<HTMLButtonElement>(null);
+  const sourceRef = useRef<HTMLSelectElement>(null);
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
   const inlineOpener = useRef<string | null>(null);
   useEffect(() => {
@@ -115,14 +157,19 @@ export function DistributionEditor({
     }
   }, [editing]);
   const allocations = rows.map(({ allocation }) => allocation);
-  const dirty =
-    JSON.stringify(allocations) !== JSON.stringify(appointment.allocations);
-  const assigned = assignedRange(appointment, allocations);
+  const dirty = !allocationSchedulesEqual(allocations, appointment.allocations);
+  const assigned = assignedRange(
+    selection ? { ...appointment, ...selection.range } : appointment,
+    allocations
+  );
   const overAssigned = assigned.max > 1 + 1e-9;
   const underAssigned = assigned.min < 1 - 1e-9;
   const returnFocusTo = useCallback(
-    () => document.getElementById(`edit-funding-${appointment.id}`),
-    [appointment.id]
+    () =>
+      (month
+        ? document.getElementById(`funding-${appointment.id}-${month}`)
+        : null) ?? document.getElementById(`edit-funding-${appointment.id}`),
+    [appointment.id, month]
   );
   const pending: PendingAllocationEditor = {
     appointmentId: appointment.id,
@@ -138,23 +185,58 @@ export function DistributionEditor({
   }
   const editor = (id: string) => (
     <AllocationRowEditor
-      allocation={rows.find((row) => row.id === id)?.allocation}
+      allocation={visibleRows.find((row) => row.id === id)?.allocation}
       appointment={appointment}
+      defaultPercent={
+        selection && assigned.max < 1
+          ? Math.max(0, 1 - assigned.max)
+          : undefined
+      }
+      defaultRange={selection?.range}
       key={id}
       onCancel={() => closeInline(id)}
       onSave={(allocation) => {
         setRows((current) =>
           id === 'new'
             ? [...current, { allocation, id: crypto.randomUUID() }]
-            : current.map((row) =>
-                row.id === id ? { ...row, allocation } : row
-              )
+            : current.flatMap((row) => {
+                if (row.id !== id) {return [row];}
+                if (!selection) {return [{ ...row, allocation }];}
+                const original = intersectAllocation(
+                  row.allocation,
+                  selection.range
+                )!;
+                if (allocationSchedulesEqual([original], [allocation]))
+                  {return [row];}
+                // An inline month edit replaces this row only; retain its funding on both sides.
+                const replacedRange = {
+                  endDate:
+                    allocation.endDate === null || original.endDate === null
+                      ? null
+                      : [allocation.endDate, original.endDate].sort().at(-1)!,
+                  startDate:
+                    allocation.startDate === null || original.startDate === null
+                      ? null
+                      : [allocation.startDate, original.startDate].sort()[0],
+                };
+                return [
+                  ...retainAllocationOutsideRange(
+                    row.allocation,
+                    replacedRange
+                  ).map((retained) => ({
+                    allocation: retained,
+                    id: crypto.randomUUID(),
+                  })),
+                  { ...row, allocation },
+                ];
+              })
         );
         setError(null);
         closeInline(id);
       }}
       onStateChange={setInlineState}
       plan={plan}
+      sourceRef={sourceRef}
     />
   );
   return (
@@ -171,6 +253,19 @@ export function DistributionEditor({
                 Each allocation funds a share of this appointment over its own
                 date range.
               </p>
+              {month && selection && (
+                <p className="mt-2 text-sm font-semibold">
+                  Editing {fundingMonthLabel(month)} ·{' '}
+                  {displayDate(selection.range.startDate, 'Appointment start')}–
+                  {displayDate(selection.range.endDate, 'Appointment end')}
+                </p>
+              )}
+              {selection?.mixed && (
+                <p className="mt-1 text-sm text-base-content/85">
+                  Funding changes within {fundingMonthLabel(month!)}. The
+                  selected dates cover one unchanged portion.
+                </p>
+              )}
             </div>
             <div className="flex shrink-0 flex-col-reverse items-end gap-2 sm:flex-row sm:items-center sm:gap-3">
               <span
@@ -193,7 +288,7 @@ export function DistributionEditor({
           </div>
         </header>
       )}
-      initialFocusRef={addRef}
+      initialFocusRef={selection ? sourceRef : addRef}
       onClose={onClose}
       returnFocusTo={returnFocusTo}
       title={`${appointment.name} funding`}
@@ -238,7 +333,7 @@ export function DistributionEditor({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ allocation, id }, index) => {
+              {visibleRows.map(({ allocation, id }, index) => {
                 const source = plan.content.fundingSources.find(
                   (item) => item.id === allocation.fundingSourceId
                 );
@@ -255,11 +350,11 @@ export function DistributionEditor({
                         <span className="font-medium">{name}</span>
                       </th>
                       <td>
-                        <span className="sr-only sm:hidden">Start date: </span>
+                        <span className="sm:hidden">Start date: </span>
                         {displayDate(allocation.startDate, 'Appointment start')}
                       </td>
                       <td>
-                        <span className="sr-only sm:hidden">End date: </span>
+                        <span className="sm:hidden">End date: </span>
                         {displayDate(allocation.endDate, 'Appointment end')}
                       </td>
                       <td>
@@ -294,7 +389,19 @@ export function DistributionEditor({
                             disabled={editing !== null}
                             onClick={() => {
                               setRows((current) =>
-                                current.filter((row) => row.id !== id)
+                                current.flatMap((row) =>
+                                  row.id !== id
+                                    ? [row]
+                                    : selection
+                                      ? retainAllocationOutsideRange(
+                                          row.allocation,
+                                          selection.range
+                                        ).map((retained) => ({
+                                          allocation: retained,
+                                          id: crypto.randomUUID(),
+                                        }))
+                                      : []
+                                )
                               );
                               addRef.current?.focus();
                             }}
@@ -313,7 +420,7 @@ export function DistributionEditor({
                   </Fragment>
                 );
               })}
-              {rows.length === 0 && (
+              {visibleRows.length === 0 && (
                 <tr>
                   <td colSpan={5}>
                     <p className="py-3 text-base-content/85">
@@ -397,33 +504,44 @@ export function DistributionEditor({
 function AllocationRowEditor({
   allocation,
   appointment,
+  defaultPercent,
+  defaultRange,
   onCancel,
   onSave,
   onStateChange,
   plan,
+  sourceRef,
 }: {
   allocation?: ProjectionFundingAllocation;
   appointment: ProjectionAppointment;
+  defaultPercent?: number;
+  defaultRange?: AllocationRange;
   onCancel: () => void;
   onSave: (allocation: ProjectionFundingAllocation) => void;
   onStateChange: (state: InlineState) => void;
   plan: ProjectionDraft;
+  sourceRef: { current: HTMLSelectElement | null };
 }) {
-  const sourceRef = useRef<HTMLSelectElement>(null);
   const errorId = useId();
   const form = useAppForm({
     defaultValues: {
       end: allocation
         ? (allocation.endDate ?? '')
-        : (appointment.endDate ?? ''),
+        : (defaultRange?.endDate ?? appointment.endDate ?? ''),
       mode: allocation
         ? allocation.startDate === null && allocation.endDate === null
           ? 'entire'
           : allocation.endDate === null
             ? 'throughEnd'
             : 'dates'
-        : 'entire',
-      percent: allocation ? percentText(allocation.percent) : '',
+        : defaultRange
+          ? 'dates'
+          : 'entire',
+      percent: allocation
+        ? percentText(allocation.percent)
+        : defaultPercent === undefined
+          ? ''
+          : percentText(defaultPercent),
       source: allocation
         ? allocation.fundingSourceId === null
           ? 'outside'
@@ -431,7 +549,7 @@ function AllocationRowEditor({
         : '',
       start: allocation
         ? (allocation.startDate ?? '')
-        : (appointment.startDate ?? ''),
+        : (defaultRange?.startDate ?? appointment.startDate ?? ''),
     },
     onSubmit: () => {
       if (!validationMessage) {
@@ -445,8 +563,9 @@ function AllocationRowEditor({
     endDate: values.mode === 'dates' ? values.end || null : null,
     fundingSourceId: values.source === 'outside' ? null : Number(values.source),
     percent:
-      allocation && values.percent === percentText(allocation.percent)
-        ? allocation.percent
+      (allocation?.percent ?? defaultPercent) !== undefined &&
+      values.percent === percentText((allocation?.percent ?? defaultPercent)!)
+        ? (allocation?.percent ?? defaultPercent)!
         : Number(values.percent) / 100,
     startDate: values.mode === 'entire' ? null : values.start || null,
   };

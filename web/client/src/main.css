@@ -290,6 +290,19 @@ body {
   min-width: 0;
 }
 
+.distribution-table th {
+  text-align: start;
+}
+
+.distribution-table > thead > tr > th:nth-child(2),
+.distribution-table > thead > tr > th:nth-child(3) {
+  width: 8rem;
+}
+
+.distribution-table > thead > tr > th:nth-child(4) {
+  width: 4rem;
+}
+
 .distribution-table > thead > tr > th:first-child,
 .distribution-table > tbody > .distribution-row > th {
   padding-inline-start: 16px;

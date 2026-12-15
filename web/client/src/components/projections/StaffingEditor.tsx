@@ -5,17 +5,13 @@ import {
   AppointmentEditor,
   type AppointmentEditorHandle,
 } from '@/components/projections/AppointmentEditor.tsx';
-import {
-  AllocationEditor,
-  type AllocationEditorHandle,
-} from '@/components/projections/AllocationEditor.tsx';
 import { AppointmentBudgetWarnings } from '@/components/projections/AppointmentBudgetWarnings.tsx';
-import { DistributionEditor } from '@/components/projections/DistributionEditor.tsx';
-import { FundingTimeline } from '@/components/projections/FundingTimeline.tsx';
 import {
-  replaceAppointmentAllocations,
-  replaceAppointmentFunding,
-} from '@/lib/projectionAllocations.ts';
+  DistributionEditor,
+  type DistributionEditorHandle,
+} from '@/components/projections/DistributionEditor.tsx';
+import { FundingTimeline } from '@/components/projections/FundingTimeline.tsx';
+import { replaceAppointmentAllocations } from '@/lib/projectionAllocations.ts';
 import {
   AppointmentFundingBadges,
   AppointmentFundingStatus,
@@ -88,7 +84,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
   const [removing, setRemoving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const editorRef = useRef<AppointmentEditorHandle>(null);
-  const allocationRef = useRef<AllocationEditorHandle>(null);
+  const allocationRef = useRef<DistributionEditorHandle>(null);
   const { draft } = session;
   const sourceBalances = buildSourceFundingBalances(
     draft.content.fundingSources,
@@ -299,41 +295,20 @@ export function StaffingEditor<T extends ProjectionDraft>({
           snapshotMonth={draft.seededAt.slice(0, 7)}
         />
       )}
-      {fundingAppointment && funding?.entire && (
+      {fundingAppointment && fundingTarget && (
         <DistributionEditor
+          anchorDate={
+            'anchorDate' in fundingTarget ? fundingTarget.anchorDate : undefined
+          }
           appointment={fundingAppointment}
-          key={fundingAppointment.id}
+          key={`${fundingAppointment.id}:${fundingTarget.month}:${'anchorDate' in fundingTarget ? fundingTarget.anchorDate : ''}`}
+          month={funding?.entire ? undefined : fundingTarget.month}
           onApply={(allocations) =>
             apply((current) =>
               replaceAppointmentAllocations(
                 current,
                 fundingAppointment.id,
                 allocations
-              )
-            )
-          }
-          onClose={() => setFunding(null)}
-          plan={draft}
-          ref={allocationRef}
-        />
-      )}
-      {fundingAppointment && fundingTarget && !funding?.entire && (
-        <AllocationEditor
-          anchorDate={
-            'anchorDate' in fundingTarget ? fundingTarget.anchorDate : undefined
-          }
-          appointment={fundingAppointment}
-          defaultRange={funding?.entire ? 'entire' : 'dates'}
-          forecastWindow={forecastWindow}
-          key={`${fundingAppointment.id}:${fundingTarget.month}:${'anchorDate' in fundingTarget ? fundingTarget.anchorDate : ''}`}
-          month={fundingTarget.month}
-          onApply={(range, shares) =>
-            apply((current) =>
-              replaceAppointmentFunding(
-                current,
-                fundingAppointment.id,
-                range,
-                shares
               )
             )
           }
