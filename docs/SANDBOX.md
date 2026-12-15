@@ -10,6 +10,38 @@ Start Walter with Docker Desktop or Docker Engine and Compose using the [sandbox
 
 ASP.NET serves the built frontend and API on the same origin. A single SQL Server 2022 instance hosts `AppDb` and `WalterDatamart`. On startup, an initializer publishes the repository's datamart DACPAC and adds fictional rows for search, projection pickers, accruals, and department reports. Walter applies its EF migrations and creates the local users. Project details use Walter's existing demo dataset. The sandbox uses local feature flags and runs without campus sign-in, Azure credentials, background jobs, or mail delivery. The first build downloads the container images and dependencies. The web theme loads brand fonts from the UC Davis CDN and uses fallback fonts when it is unavailable. On Apple Silicon, Docker needs Linux AMD64 emulation for SQL Server.
 
+## Compare staffing views
+
+On localhost, open a saved projection and select **Staffing**. The original editor and all twelve trial views share one draft in the same browser tab. **Save plan** writes it to the sandbox. For independent comparisons, open the views in separate tabs and leave edits unsaved.
+
+### Try staffing conversations
+
+Open **Lab planning · shared grants** as Ada. The assistant runs locally with suggested replies and a limited set of typed requests. No external model is connected. Walter’s projection calculator supplies the preview, including the effect on other people who use the same source.
+
+- **L · Cards** keeps the conversation under the selected person. Select Taylor’s striped time. Choose **How long can a fund cover it?**, then **Lab start-up**, then **Use Sky Garden for the rest**. Each card compares the current and proposed shares for those dates. Use **Back** to revise the proposal. **Apply to draft** applies the cards together. The staffing warning count opens a walkthrough of related dates and people. You can also open it from **View plan-wide funding warnings** and **Review staffing**. **Next warning** leaves the current issue open.
+- **I · Timeline** shows everyone over time. Select a block to ask about it, or try “How long can startup cover Taylor?” Follow with “Could Sky Garden pick up the rest?” to try two consecutive funding periods.
+- **J · Worksheet** shows a single day and the dates each split lasts. Use the arrows to jump between funding changes or choose **Show all dates**. Try “Split Sam 60/40 between Lab start-up and Sky Garden starting July” in the side conversation.
+- **K · Walkthrough** groups issues that have the same cause. Select the expiring grant to see affected people, then choose **Cover these gaps together**. Compare payers or select one person.
+
+In I, J and K, use **Compare with draft** to check the old shares. In L, use **Show draft on timeline**. **Apply to draft** changes the working plan. **Discard** leaves it alone. Switching views ends the conversation and clears unapplied previews. **Edit manually** opens Blocks for I and L, Worksheet for J and the original editor for K. Use **Back to assistant** to return.
+
+### Earlier views
+
+- In **F · Blocks**, select a stretch of someone’s funding. Move the divider with the mouse or arrow keys to rebalance two neighboring shares. Choose a new payer to cover open time, move a share or split one in half. **Edit dates** limits the change to part of the block. Watch for other people who would start getting budget warnings, then choose **Apply to draft**.
+- In **G · Board**, set the starting day for the whole team. Each card shows one share through the end of that person’s current split. Drag a card to another column to move it immediately, or select a card to move part of it or shorten its dates. **Open time** has no payer. **Outside this plan** is covered elsewhere.
+- In **H · What if**, pick the source and destination, then move the slider to change the fraction of each matching share. Uncheck people to leave their funding alone. Toggle **Current draft** and **What if** to see the impact. Apply the group in one step.
+- In **D · Paint**, choose a funding source and drag across months or select the first and last month with Shift. **Fill gaps** preserves active funding and covers only open time. Select the date range to fine-tune individual days, then choose **Apply to draft**.
+- In **E · Compare**, select a share to move or a gap to fill. Compare the resulting percentages and balances, then choose a source to apply it to the draft. For overlaps, choose which share to reduce.
+- **Undo** and **Redo** apply to funding edits in D through L until you switch views or editing modes. **Current**, **A · Guided**, **B · Calendar** and **C · Worksheet** remain available for comparison.
+
+To create fresh examples, run `node staffing-examples.mjs` from `sandbox/checks` after installing the browser check dependencies below. Set `SANDBOX_URL` to the local sandbox URL if using a different port. Each run creates three plans for Ada and prints links to them. Use `--team-only` to create just the seven-person plan.
+
+- In **Lab planning · shared grants**, select Taylor’s open time in Blocks and try Lab start-up. Look for warnings on other appointments. Use What if to see the effect of covering all four open shares.
+- In **Spring staffing decisions**, cover Taylor’s remaining share starting the day after Rainbow Soil ends. Compare Morgan’s outside funding with Riley’s missing salary and fringe budgets.
+- In **Midmonth changes and exceptions**, find both an overlap and a gap in the same month. Try moving a share from an expired source, then splitting one worksheet row into two periods.
+
+The trial editors work within active forecast dates. Use **Current** for changes spanning the entire appointment outside that window.
+
 ## Browser checks
 
 A browser on the host can use `http://localhost:5280`. For a browser in another container, share the app's network namespace (`network_mode: service:app` in Compose) and use `http://localhost:8080`. Both loopback URLs support the browser's UUID API for projection editing. Wait for `/health` before opening a page. It checks the app database and looks up a known fixture in the datamart.

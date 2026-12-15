@@ -41,8 +41,12 @@ export const tooltipDefinitions = {
   projectBurndown:
     "Choose a timeline to view the project's remaining budget, including the current month and three, six, or twelve months of actuals (History), which also set the spending average used for non-personnel projections. Use the toggles to view All Expenses, Personnel, or Non-Personnel.",
   projectionAppointmentDetails: 'View appointment details and editing options',
+  projectionCalendarSplit:
+    'Select these dates to move funding. Outside shares count toward the appointment without charging this plan.',
   projectionCategoryBudgets:
     'Salary and fringe have separate budgets. An overall source surplus does not cover a shortfall in either category. Starting available includes budget adjustments made in this plan. These changes do not update financial-system budgets.',
+  projectionFundingBlock:
+    'Select this block to change who pays. Use Edit dates to change only part of the block.',
   reconciliationDiscrepancy: 'GL/PPM reconciliation discrepancy',
   selectFinancialDepartmentFirst: 'Select a financial department first',
   selectSingleDepartmentToLabel:

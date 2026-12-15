@@ -1,5 +1,9 @@
 import { formatDate } from '@/lib/date.ts';
-import { PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import {
+  PencilSquareIcon,
+  PlusIcon,
+  UserGroupIcon,
+} from '@heroicons/react/24/outline';
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import {
   AppointmentEditor,
@@ -11,6 +15,16 @@ import {
 } from '@/components/projections/AllocationEditor.tsx';
 import { AppointmentBudgetWarnings } from '@/components/projections/AppointmentBudgetWarnings.tsx';
 import { FundingTimeline } from '@/components/projections/FundingTimeline.tsx';
+import {
+  StaffingViews,
+  ViewIntro,
+} from '@/components/projections/staffing/StaffingViews.tsx';
+import {
+  assistantViews,
+  isAssistantView,
+  type StaffingView,
+  type WarningReview,
+} from '@/components/projections/staffing/staffing.ts';
 import { replaceAppointmentFunding } from '@/lib/projectionAllocations.ts';
 import {
   AppointmentFundingBadges,
@@ -52,15 +66,19 @@ export interface StaffingEditorHandle {
 export function StaffingEditor<T extends ProjectionDraft>({
   appointmentFunding,
   forecastWindow,
+  manualMode,
   onOperation,
   onViewSource,
   ref,
   results,
   session,
   target,
+  view: trial,
+  warningReview,
 }: {
   appointmentFunding: AppointmentFundingMonth[];
   forecastWindow: { endMonth: string; startMonth: string };
+  manualMode?: { active: boolean; toggle: () => void };
   onOperation: (
     operation: AppointmentOperation
   ) => AppointmentOperationResult<T>;
@@ -74,7 +92,12 @@ export function StaffingEditor<T extends ProjectionDraft>({
     id: number | null;
     onChange: (id: number | null, month?: string) => void;
   };
+  view?: StaffingView;
+  warningReview?: WarningReview;
 }) {
+  const manual = manualMode?.active;
+  const assistant = isAssistantView(trial) ? assistantViews[trial] : undefined;
+  const view = manual && assistant ? assistant.manual : trial;
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [funding, setFunding] = useState<{
     entire?: boolean;
@@ -137,139 +160,181 @@ export function StaffingEditor<T extends ProjectionDraft>({
   }
   return (
     <div className="@container">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
-            <UserGroupIcon aria-hidden="true" className="size-5 shrink-0" />
-            People & project funding
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-base-content/85">
-            Split a person&apos;s time across funding sources, or change funding
-            over time.
-          </p>
+      <div
+        className={
+          (view ? 'mb-3' : 'mb-5') +
+          ' flex flex-wrap items-start justify-between gap-4'
+        }
+      >
+        {view ? (
+          <ViewIntro view={view} />
+        ) : (
+          <div>
+            <h2 className="flex items-center gap-2 text-xl font-semibold">
+              <UserGroupIcon aria-hidden="true" className="size-5 shrink-0" />
+              People & project funding
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-base-content/85">
+              Split a person&apos;s time across funding sources, or change
+              funding over time.
+            </p>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {assistant && (
+            <button
+              className="btn btn-sm btn-ghost text-primary"
+              onClick={manualMode?.toggle}
+              type="button"
+            >
+              {!manual && (
+                <PencilSquareIcon aria-hidden="true" className="size-4" />
+              )}
+              {manual ? 'Back to assistant' : 'Edit manually'}
+            </button>
+          )}
+          {(!assistant || manual) && (
+            <button
+              className="btn"
+              id="add-hypothetical-hire"
+              onClick={() => setEditing('new')}
+              type="button"
+            >
+              <PlusIcon aria-hidden="true" className="size-5" />
+              Add appointment
+            </button>
+          )}
         </div>
-        <button
-          className="btn"
-          id="add-hypothetical-hire"
-          onClick={() => setEditing('new')}
-          type="button"
-        >
-          <PlusIcon aria-hidden="true" className="size-5" />
-          Add appointment
-        </button>
       </div>
-      <p className="mb-5 rounded-md bg-base-200 px-4 py-3 text-sm leading-relaxed text-base-content/85">
-        <span className="font-semibold text-base-content">
-          Select a monthly card to edit its funding distribution.
-        </span>{' '}
-        Each share is a percentage of the appointment. Shares should add up to
-        100%. Outside plan shares count toward the appointment but do not charge
-        these funding sources.
-      </p>
+      {!view && (
+        <p className="mb-5 rounded-md bg-base-200 px-4 py-3 text-sm leading-relaxed text-base-content/85">
+          <span className="font-semibold text-base-content">
+            Select a monthly card to edit its funding distribution.
+          </span>{' '}
+          Each share is a percentage of the appointment. Shares should add up to
+          100%. Outside plan shares count toward the appointment but do not
+          charge these funding sources.
+        </p>
+      )}
       {draft.content.appointments.length === 0 && (
         <p className="mt-4">No appointments in this plan.</p>
       )}
-      <div className="grid gap-4">
-        {draft.content.appointments.map((item) => (
-          <article
-            className="scroll-mt-24 overflow-hidden rounded-lg border border-main-border"
-            key={item.id}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3 p-3.5">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-semibold">{item.name}</h3>
-                  <AppointmentFundingBadges
-                    appointmentId={item.id}
-                    months={appointmentFunding}
-                  />
-                  <AppointmentBudgetWarnings
-                    months={appointmentFunding.filter(
-                      ({ appointmentId }) => appointmentId === item.id
-                    )}
-                    onViewSource={onViewSource}
-                    sourceBalances={sourceBalances}
-                    sources={draft.content.fundingSources}
-                  />
-                </div>
-                {(item.title ||
-                  (item.positionNumber &&
-                    draft.content.appointments.some(
-                      (other) =>
-                        other.id !== item.id && other.name === item.name
-                    ))) && (
-                  <p className="mt-1 text-sm text-base-content/70">
-                    {[
-                      item.title,
-                      item.positionNumber &&
+      {view ? (
+        <StaffingViews
+          editorRef={allocationRef}
+          forecastWindow={forecastWindow}
+          months={appointmentFunding}
+          onApply={apply}
+          onEdit={(id) => (target ? target.onChange(id) : setEditing(id))}
+          onViewSource={onViewSource}
+          plan={draft}
+          sourceBalances={sourceBalances}
+          view={view}
+          warningReview={warningReview}
+        />
+      ) : (
+        <div className="grid gap-4">
+          {draft.content.appointments.map((item) => (
+            <article
+              className="scroll-mt-24 overflow-hidden rounded-lg border border-main-border"
+              key={item.id}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3 p-3.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-semibold">{item.name}</h3>
+                    <AppointmentFundingBadges
+                      appointmentId={item.id}
+                      months={appointmentFunding}
+                    />
+                    <AppointmentBudgetWarnings
+                      months={appointmentFunding.filter(
+                        ({ appointmentId }) => appointmentId === item.id
+                      )}
+                      onViewSource={onViewSource}
+                      sourceBalances={sourceBalances}
+                      sources={draft.content.fundingSources}
+                    />
+                  </div>
+                  {(item.title ||
+                    (item.positionNumber &&
                       draft.content.appointments.some(
                         (other) =>
                           other.id !== item.id && other.name === item.name
-                      )
-                        ? `Position ${item.positionNumber}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                      ))) && (
+                    <p className="mt-1 text-sm text-base-content/70">
+                      {[
+                        item.title,
+                        item.positionNumber &&
+                        draft.content.appointments.some(
+                          (other) =>
+                            other.id !== item.id && other.name === item.name
+                        )
+                          ? `Position ${item.positionNumber}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  <p className="mt-1 text-sm text-base-content/85">
+                    <span className="mr-6 inline-block">
+                      {item.monthlySalary === null
+                        ? 'Salary needs input'
+                        : `${formatCurrency(item.monthlySalary * 12)} annual salary`}
+                    </span>
+                    <span className="mr-6 inline-block">
+                      {shareFormat.format(item.cbrRate)} CBR
+                    </span>
+                    <span className="mr-6 inline-block">{item.fte} FTE</span>
+                    <span className="inline-block">
+                      Appointment end: {formatDate(item.endDate, 'Not set')}
+                    </span>
                   </p>
-                )}
-                <p className="mt-1 text-sm text-base-content/85">
-                  <span className="mr-6 inline-block">
-                    {item.monthlySalary === null
-                      ? 'Salary needs input'
-                      : `${formatCurrency(item.monthlySalary * 12)} annual salary`}
-                  </span>
-                  <span className="mr-6 inline-block">
-                    {shareFormat.format(item.cbrRate)} CBR
-                  </span>
-                  <span className="mr-6 inline-block">{item.fte} FTE</span>
-                  <span className="inline-block">
-                    Appointment end: {formatDate(item.endDate, 'Not set')}
-                  </span>
-                </p>
+                </div>
+                <div className="ms-auto flex flex-wrap gap-2">
+                  <button
+                    aria-haspopup="dialog"
+                    aria-label={`Edit appointment for ${item.name}`}
+                    className="btn btn-sm"
+                    id={`edit-appointment-${item.id}`}
+                    onClick={() =>
+                      target ? target.onChange(item.id) : setEditing(item.id)
+                    }
+                    type="button"
+                  >
+                    Edit appointment
+                  </button>
+                  <button
+                    aria-haspopup="dialog"
+                    aria-label={`Edit distribution for ${item.name}`}
+                    className="btn btn-sm"
+                    id={`edit-funding-${item.id}`}
+                    onClick={() => editDistribution(item)}
+                    type="button"
+                  >
+                    Edit distribution
+                  </button>
+                </div>
               </div>
-              <div className="ms-auto flex flex-wrap gap-2">
-                <button
-                  aria-haspopup="dialog"
-                  aria-label={`Edit appointment for ${item.name}`}
-                  className="btn btn-sm"
-                  id={`edit-appointment-${item.id}`}
-                  onClick={() =>
-                    target ? target.onChange(item.id) : setEditing(item.id)
-                  }
-                  type="button"
-                >
-                  Edit appointment
-                </button>
-                <button
-                  aria-haspopup="dialog"
-                  aria-label={`Edit distribution for ${item.name}`}
-                  className="btn btn-sm"
-                  id={`edit-funding-${item.id}`}
-                  onClick={() => editDistribution(item)}
-                  type="button"
-                >
-                  Edit distribution
-                </button>
+              <div className="px-3.5 empty:hidden [&:has(p)]:pb-3">
+                <AppointmentFundingStatus
+                  appointment={item}
+                  forecastWindow={forecastWindow}
+                />
               </div>
-            </div>
-            <div className="px-3.5 empty:hidden [&:has(p)]:pb-3">
-              <AppointmentFundingStatus
+              <FundingTimeline
                 appointment={item}
                 forecastWindow={forecastWindow}
+                months={appointmentFunding}
+                onEdit={(month) => editFunding(item.id, month)}
+                sourceBalances={sourceBalances}
+                sources={draft.content.fundingSources}
               />
-            </div>
-            <FundingTimeline
-              appointment={item}
-              forecastWindow={forecastWindow}
-              months={appointmentFunding}
-              onEdit={(month) => editFunding(item.id, month)}
-              sourceBalances={sourceBalances}
-              sources={draft.content.fundingSources}
-            />
-          </article>
-        ))}
-      </div>
+            </article>
+          ))}
+        </div>
+      )}
       {error && (
         <p className="mt-4 text-error" role="alert">
           {error}
