@@ -180,7 +180,6 @@ export function AppointmentAlerts({
   }
   return (
     <section aria-label={name + ' alerts'} className="space-y-2">
-      <h4 className="font-semibold">Alerts</h4>
       {alerts.map((alert) => (
         <ExpandableAlert
           key={appointment.id + ':' + alert.key}

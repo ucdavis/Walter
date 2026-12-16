@@ -178,114 +178,119 @@ export function AppointmentWorkspace({
           sources={sources}
           window={window}
         />
-        <div className="-mx-4 border-y border-main-border px-4 py-3 sm:-mx-5 sm:px-5">
-          <FundingTimeline
-            appointment={item}
-            forecastWindow={forecastWindow}
-            key={item.id}
-            months={months}
-            onEdit={(month) => {
-              selectMonth(month);
-              onEditFunding(item.id, month);
-            }}
-            selectedMonth={selectedMonth}
-            sourceBalances={sourceBalances}
-            sources={sources}
-            unframed
-          />
-        </div>
-        <section
-          aria-label={name + ' funding source balances'}
-          className="min-w-0 space-y-2"
-        >
-          {associatedSources.length ? (
-            <>
-              <div
-                aria-label="Funding source graphs"
-                className="-mx-4 overflow-x-auto border-y border-main-border sm:-mx-5"
-                role="region"
-                tabIndex={0}
-              >
+        <div>
+          <div className="-mx-4 border-b border-main-border px-4 py-3 sm:-mx-5 sm:px-5">
+            <FundingTimeline
+              appointment={item}
+              forecastWindow={forecastWindow}
+              key={item.id}
+              months={months}
+              onEdit={(month) => {
+                selectMonth(month);
+                onEditFunding(item.id, month);
+              }}
+              selectedMonth={selectedMonth}
+              sourceBalances={sourceBalances}
+              sources={sources}
+              unframed
+            />
+          </div>
+          <section
+            aria-label={name + ' funding source balances'}
+            className="mt-4 min-w-0 space-y-2"
+          >
+            {associatedSources.length ? (
+              <>
                 <div
-                  style={{
-                    minWidth: Math.max(480, 272 + chartMonths.length * 32),
-                  }}
+                  aria-label="Funding source graphs"
+                  className="-mx-4 overflow-x-auto border-b border-main-border sm:-mx-5"
+                  role="region"
+                  tabIndex={0}
                 >
                   <div
-                    className={
-                      columns +
-                      ' border-b border-main-border bg-base-200 py-2 text-sm font-semibold'
-                    }
+                    style={{
+                      minWidth: Math.max(480, 272 + chartMonths.length * 32),
+                    }}
                   >
-                    <span className="px-3">Funding source</span>
-                    <div className="flex text-xs">
-                      {chartMonths.map((month) => (
-                        <span className="flex-1 text-center" key={month}>
-                          <span className="block">
-                            {fundingMonthLabel(month).split(' ')[0]}
-                          </span>
-                          <span className="text-base-content/70">
-                            {month.slice(2, 4)}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                    <span className="px-3">Ending balance</span>
-                  </div>
-                  {associatedSources.map((source) => (
                     <div
                       className={
                         columns +
-                        ' border-b border-main-border py-2 text-sm last:border-0'
+                        ' border-b border-main-border py-2 text-sm font-semibold'
                       }
-                      key={source.id}
                     >
-                      <div className="min-w-0 px-3 font-semibold">
-                        {onViewSource ? (
-                          <button
-                            className="text-left hover:underline"
-                            onClick={() => onViewSource(source.id)}
-                            type="button"
-                          >
-                            <FundLabel fund={source.id} sources={sources} />
-                          </button>
-                        ) : (
-                          <FundLabel fund={source.id} sources={sources} />
-                        )}
-                        {source.endDate && source.endDate < window.endDate && (
-                          <span className="block text-xs font-normal">
-                            Ends {dayLabel(source.endDate)}
+                      <span className="px-3">Funding source</span>
+                      <div className="flex text-xs">
+                        {chartMonths.map((month) => (
+                          <span className="flex-1 text-center" key={month}>
+                            <span className="block">
+                              {fundingMonthLabel(month).split(' ')[0]}
+                            </span>
+                            <span className="text-base-content/70">
+                              {month.slice(2, 4)}
+                            </span>
                           </span>
-                        )}
+                        ))}
                       </div>
-                      <BalanceTrend
-                        after={sourceBalances}
-                        before={sourceBalances}
-                        id={source.id}
-                        label={source.name}
-                        months={chartMonths}
-                        stroke={color(sources, source.id)}
-                      />
-                      <div className="px-3">
-                        <BalanceLabel after={sourceBalances.get(source.id)} />
-                        <FundWarning balance={sourceBalances.get(source.id)} />
-                      </div>
+                      <span className="px-3">Ending balance</span>
                     </div>
-                  ))}
+                    {associatedSources.map((source) => (
+                      <div
+                        className={
+                          columns +
+                          ' border-b border-main-border py-2 text-sm last:border-0'
+                        }
+                        key={source.id}
+                      >
+                        <div className="min-w-0 px-3 font-semibold">
+                          {onViewSource ? (
+                            <button
+                              className="text-left hover:underline"
+                              onClick={() => onViewSource(source.id)}
+                              type="button"
+                            >
+                              <FundLabel fund={source.id} sources={sources} />
+                            </button>
+                          ) : (
+                            <FundLabel fund={source.id} sources={sources} />
+                          )}
+                          {source.endDate &&
+                            source.endDate < window.endDate && (
+                              <span className="block text-xs font-normal">
+                                Ends {dayLabel(source.endDate)}
+                              </span>
+                            )}
+                        </div>
+                        <BalanceTrend
+                          after={sourceBalances}
+                          before={sourceBalances}
+                          id={source.id}
+                          label={source.name}
+                          months={chartMonths}
+                          stroke={color(sources, source.id)}
+                        />
+                        <div className="px-3">
+                          <BalanceLabel after={sourceBalances.get(source.id)} />
+                          <FundWarning
+                            balance={sourceBalances.get(source.id)}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <p className="text-xs text-base-content/70">
-                Balances include all plan costs for each source. Each chart uses
-                its own scale.
+                <p className="text-xs text-base-content/70">
+                  Balances include all plan costs for each source. Each chart
+                  uses its own scale.
+                </p>
+              </>
+            ) : (
+              <p className="rounded-md bg-base-200 p-4 text-sm">
+                No in-plan funding sources are assigned to this appointment.
+                Outside funding adds no cost to this plan.
               </p>
-            </>
-          ) : (
-            <p className="rounded-md bg-base-200 p-4 text-sm">
-              No in-plan funding sources are assigned to this appointment.
-              Outside funding adds no cost to this plan.
-            </p>
-          )}
-        </section>
+            )}
+          </section>
+        </div>
       </section>
     </div>
   );

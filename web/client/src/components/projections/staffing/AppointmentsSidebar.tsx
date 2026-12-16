@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
-  ChevronRightIcon,
   MagnifyingGlassIcon,
   PlusIcon,
   XMarkIcon,
@@ -104,24 +103,29 @@ export function AppointmentsSidebar({
         </div>
         <div
           aria-label="Choose appointment"
-          className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2"
+          className="min-h-0 flex-1 overflow-y-auto border-t border-main-border bg-base-100"
           role="group"
         >
           {filtered.map((person) => (
             <button
               aria-pressed={selectedId === person.item.id}
               className={
-                'flex w-full items-center justify-between gap-2 rounded-md border px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ' +
+                'flex w-full items-center gap-2 border-b border-l-4 border-main-border px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ' +
                 (selectedId === person.item.id
-                  ? 'border-primary/40 bg-base-100 shadow-sm'
-                  : 'border-transparent hover:bg-primary/5')
+                  ? 'border-l-primary bg-primary/10'
+                  : 'border-l-transparent hover:bg-primary/5')
               }
               key={person.item.id}
               onClick={() => onSelect(person.item.id)}
               type="button"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">
+                <span
+                  className={
+                    'block truncate font-semibold ' +
+                    (selectedId === person.item.id ? 'text-primary' : '')
+                  }
+                >
                   {person.name}
                 </span>
                 {!collapsed && (
@@ -146,12 +150,6 @@ export function AppointmentsSidebar({
                   </>
                 )}
               </span>
-              {!collapsed && selectedId === person.item.id && (
-                <ChevronRightIcon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-primary"
-                />
-              )}
             </button>
           ))}
           {!filtered.length && (
