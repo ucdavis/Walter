@@ -1,6 +1,6 @@
-import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type CSSProperties } from 'react';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
+import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 
 const formatCurrency = new Intl.NumberFormat('en-US', {
   currency: 'USD',
@@ -96,7 +96,7 @@ export function SourceBudgetEditor({
       >
         <table
           aria-label="Category budgets"
-          className="walter-table source-budget-table tabular-nums"
+          className="walter-table source-budget-table expenditure-category-table tabular-nums"
         >
           <thead className="bg-base-200">
             <tr>
@@ -123,11 +123,17 @@ export function SourceBudgetEditor({
               const differenceId =
                 valid && change !== 0 ? `${id}-difference-${index}` : undefined;
               return (
-                <tr key={row.category}>
+                <tr
+                  key={row.category}
+                  style={
+                    {
+                      '--category-border-color':
+                        projectExpenditureCategoryColor(row.category),
+                    } as CSSProperties
+                  }
+                >
                   <th className="text-left" scope="row">
-                    <span className="font-medium">
-                      <ExpenditureCategoryLabel category={row.category} />
-                    </span>
+                    <span className="font-medium">{row.category}</span>
                   </th>
                   <td className="text-right whitespace-nowrap">
                     {row.initialRecorded === false

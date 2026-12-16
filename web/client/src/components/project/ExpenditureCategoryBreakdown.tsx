@@ -1,5 +1,4 @@
-import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { createColumnHelper } from '@tanstack/react-table';
 import {
   ArrowsPointingInIcon,
@@ -8,6 +7,7 @@ import {
   TableCellsIcon,
 } from '@heroicons/react/24/outline';
 import { ExportDataButton } from '@/components/ExportDataButton.tsx';
+import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import {
   ProjectExpenditureProgressCategories,
   ProjectExpenditureProgressSummary,
@@ -329,9 +329,7 @@ export function ExpenditureCategoryBreakdown({
   const columns = useMemo(
     () => [
       columnHelper.accessor('expenditureCategoryName', {
-        cell: (info) => (
-          <ExpenditureCategoryLabel category={info.getValue() || '-'} />
-        ),
+        cell: (info) => <span>{info.getValue() || '-'}</span>,
         footer: () => 'Totals',
         header: () => (
           <TooltipLabel
@@ -510,10 +508,18 @@ export function ExpenditureCategoryBreakdown({
       columns={columns}
       data={rows}
       footerRowClassName="totaltr"
+      getRowProps={({ original: row }) => ({
+        style: {
+          '--category-border-color': projectExpenditureCategoryColor(
+            row.expenditureCategoryName
+          ),
+        } as CSSProperties,
+      })}
       globalFilter="none"
       initiallyExpanded={isExpanded}
       onOverlayActiveChange={setIsExpanded}
       tableActions={exportButton}
+      tableClassName="expenditure-category-table"
       tableLeadingActions={graphViewButton}
     />
   );

@@ -223,14 +223,6 @@ export async function scanPmStates(page, journey, scan) {
         if (name === 'Other direct costs') {
           await button('Add new expense').first().click();
           const expense = role('dialog', 'Add expense');
-          const category = expense.getByRole('combobox', { name: 'Category', exact: true });
-          await category.click();
-          const categories = expense.getByRole('dialog', { name: 'Category options', exact: true });
-          await categories.getByRole('option').first().waitFor();
-          await scan('Added expense: category picker');
-          await page.keyboard.press('Escape');
-          await categories.waitFor({ state: 'hidden' });
-          await expense.waitFor();
           const startMonth = expense.getByRole('button', { name: /^Start month\b/ });
           await startMonth.waitFor();
           await pickMonth(page, 'Start month', await startMonth.getAttribute('value'),

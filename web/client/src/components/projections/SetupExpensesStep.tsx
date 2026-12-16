@@ -1,4 +1,3 @@
-import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import { useQuery } from '@tanstack/react-query';
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
@@ -90,9 +89,7 @@ export function SetupExpensesStep<T extends ProjectionDraft>({
                 <p className="mt-1 text-sm text-base-content/85">
                   {formatCurrency(item.amount)} in{' '}
                   {fundingMonthLabel(item.startMonth.slice(0, 7))} ·{' '}
-                  <ExpenditureCategoryLabel
-                    category={item.expenditureCategory}
-                  />
+                  {item.expenditureCategory}
                 </p>
                 <p className="text-sm text-base-content/70">
                   Charged to {sourceLabel(source)}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Command } from 'cmdk';
 import {
   autoUpdate,
@@ -36,13 +36,11 @@ interface MultiSelectFilterProps {
   loading?: boolean;
   /** Single-select when false: picking a value replaces the selection and closes. */
   multiple?: boolean;
-  onBlur?: () => void;
   onChange: (values: string[]) => void;
   /** Called with the typed search text, for options fetched from the server. */
   onSearchChange?: (search: string) => void;
   options: FilterOption[];
   placeholder?: string;
-  renderLabel?: (label: string) => ReactNode;
   searchPlaceholder?: string;
   selected: string[];
   /** False when the options are already filtered by the server. */
@@ -61,12 +59,10 @@ export function MultiSelectFilter({
   label,
   loading = false,
   multiple = true,
-  onBlur,
   onChange,
   onSearchChange,
   options,
   placeholder = 'Select…',
-  renderLabel = (label) => label,
   searchPlaceholder = 'Search…',
   selected,
   shouldFilter = true,
@@ -114,21 +110,6 @@ export function MultiSelectFilter({
     dismiss,
     role,
   ]);
-  const dialog = context.elements.domReference?.closest('dialog') ?? null;
-  useEffect(() => {
-    if (!open || !dialog) {
-      return;
-    }
-    // Escape dismisses the dropdown before the enclosing native dialog.
-    const preventDialogCancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-      }
-    };
-    dialog.addEventListener('keydown', preventDialogCancel, true);
-    return () =>
-      dialog.removeEventListener('keydown', preventDialogCancel, true);
-  }, [dialog, open]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
@@ -171,7 +152,7 @@ export function MultiSelectFilter({
         ref={setReference}
         role="combobox"
         tabIndex={disabled ? -1 : 0}
-        {...getReferenceProps({ onBlur })}
+        {...getReferenceProps()}
       >
         {selected.length === 0 ? (
           <span className="text-base-content/70">
@@ -188,7 +169,7 @@ export function MultiSelectFilter({
                 >
                   <span className="badge badge-primary badge-soft min-w-0 flex-1 justify-start">
                     <span className="truncate" title={label}>
-                      {renderLabel(label)}
+                      {label}
                     </span>
                   </span>
                   {!disabled ? (
@@ -213,7 +194,7 @@ export function MultiSelectFilter({
       </div>
 
       {open ? (
-        <FloatingPortal root={dialog ?? undefined}>
+        <FloatingPortal>
           <FloatingFocusManager
             context={context}
             initialFocus={inputRef}
@@ -273,9 +254,7 @@ export function MultiSelectFilter({
                                 isSelected ? 'opacity-100' : 'opacity-0'
                               }`}
                             />
-                            <span className="truncate">
-                              {renderLabel(opt.label)}
-                            </span>
+                            <span className="truncate">{opt.label}</span>
                             {opt.hint ? (
                               <span className="ml-auto shrink-0 text-xs text-base-content/70">
                                 {opt.hint}

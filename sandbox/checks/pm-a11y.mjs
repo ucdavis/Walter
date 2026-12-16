@@ -42,10 +42,6 @@ try {
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
     const result = await page.evaluate(async tags => {
       await document.fonts.ready;
-      // Contrast must be measured after dialogs and other finite transitions settle.
-      const animations = document.getAnimations().filter(animation =>
-        animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
-      await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
       const result = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
       const findings = rules => rules.map(({ id, impact, help, helpUrl, tags, nodes, error }) => ({
         id, impact, help, helpUrl, tags, error,

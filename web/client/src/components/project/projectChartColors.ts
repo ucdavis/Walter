@@ -43,17 +43,3 @@ export function projectExpenditureCategoryColor(expenditureCategory: string) {
     ] ?? PROJECT_UNKNOWN_CATEGORY_COLOR
   );
 }
-
-export function projectExpenditureCategoryTextColor(
-  expenditureCategory: string
-) {
-  // Shade the chart hue so small category numbers clear 4.5:1 on light surfaces.
-  const color = projectExpenditureCategoryColor(expenditureCategory);
-  return `#${[1, 3, 5]
-    .map((offset) =>
-      Math.round(Number.parseInt(color.slice(offset, offset + 2), 16) * 0.8)
-        .toString(16)
-        .padStart(2, '0')
-    )
-    .join('')}`;
-}

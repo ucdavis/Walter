@@ -16,7 +16,6 @@ import {
   projectExpenditureCategoryColor,
   projectSeriesColor,
 } from '@/components/project/projectChartColors.ts';
-import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import {
   ALL_EXPENSES_SERIES,
   buildNonPersonnelCategorySeries,
@@ -438,7 +437,7 @@ function BurndownTooltip({
                   className="inline-block h-3 w-3 rounded-sm"
                   style={{ backgroundColor: color }}
                 />
-                <ExpenditureCategoryLabel category={key} />
+                {key}
               </dt>
               <dd className="ml-5">
                 Remaining {formatCurrency(remaining)}
@@ -466,11 +465,18 @@ function BurndownTooltip({
                 <TooltipLabel
                   className="min-w-0"
                   label={
-                    <span className="truncate">
-                      <ExpenditureCategoryLabel
-                        category={expenditureCategory}
+                    <>
+                      <span
+                        className="inline-block h-3 w-3 shrink-0 rounded-sm"
+                        style={{
+                          backgroundColor:
+                            projectExpenditureCategoryColor(
+                              expenditureCategory
+                            ),
+                        }}
                       />
-                    </span>
+                      <span className="truncate">{expenditureCategory}</span>
+                    </>
                   }
                   labelClassName="flex min-w-0 items-center gap-2 no-underline"
                   tooltip={expenditureCategory}
@@ -963,7 +969,15 @@ export function ProjectBurndownSection({
                           role="tab"
                           type="button"
                         >
-                          <ExpenditureCategoryLabel category={entry.key} />
+                          <span
+                            className="inline-block h-3 w-3 rounded-sm mr-2"
+                            style={{
+                              backgroundColor: projectExpenditureCategoryColor(
+                                entry.key
+                              ),
+                            }}
+                          />
+                          {entry.key}
                         </button>
                       );
                     })}

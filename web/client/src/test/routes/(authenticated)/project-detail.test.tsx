@@ -891,12 +891,8 @@ describe('project detail page', () => {
         await screen.findByRole('link', { name: 'Task Details' })
       );
 
-      expect(
-        await screen.findByRole('cell', { name: '03 - Supplies' })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('cell', { name: '07 - Travel' })
-      ).not.toBeInTheDocument();
+      expect(await screen.findByText('03 - Supplies')).toBeInTheDocument();
+      expect(screen.queryByText('07 - Travel')).not.toBeInTheDocument();
       const taskSelector = screen.getByRole('combobox', { name: /^Task:/ });
       await user.click(taskSelector);
       expect(screen.getByRole('listbox', { name: 'Task' })).toBeInTheDocument();
@@ -908,12 +904,8 @@ describe('project detail page', () => {
       await user.click(screen.getByRole('option', { name: /T002/ }));
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 
-      expect(
-        await screen.findByRole('cell', { name: '07 - Travel' })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('cell', { name: '03 - Supplies' })
-      ).not.toBeInTheDocument();
+      expect(await screen.findByText('07 - Travel')).toBeInTheDocument();
+      expect(screen.queryByText('03 - Supplies')).not.toBeInTheDocument();
       expect(router.state.location.search).toMatchObject({
         activity: 'A2',
         dept: 'ORG2',
@@ -1067,33 +1059,21 @@ describe('project detail page', () => {
       });
       await user.click(blankActivityLink);
 
-      expect(
-        await screen.findByRole('cell', { name: '03 - Supplies' })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('cell', { name: '07 - Travel' })
-      ).not.toBeInTheDocument();
+      expect(await screen.findByText('03 - Supplies')).toBeInTheDocument();
+      expect(screen.queryByText('07 - Travel')).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('combobox', { name: /^Task:/ }));
       await user.click(screen.getByRole('option', { name: /A1/ }));
-      expect(
-        await screen.findByRole('cell', { name: '07 - Travel' })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('cell', { name: '03 - Supplies' })
-      ).not.toBeInTheDocument();
+      expect(await screen.findByText('07 - Travel')).toBeInTheDocument();
+      expect(screen.queryByText('03 - Supplies')).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('combobox', { name: /^Task:/ }));
       await waitFor(() =>
         expect(screen.getByRole('option', { name: /A1/ })).toHaveFocus()
       );
       await user.keyboard('{Home}{Enter}');
-      expect(
-        await screen.findByRole('cell', { name: '03 - Supplies' })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('cell', { name: '07 - Travel' })
-      ).not.toBeInTheDocument();
+      expect(await screen.findByText('03 - Supplies')).toBeInTheDocument();
+      expect(screen.queryByText('07 - Travel')).not.toBeInTheDocument();
     } finally {
       cleanup();
     }
@@ -1499,13 +1479,9 @@ describe('project detail page', () => {
       expect(
         screen.queryByPlaceholderText('Search all columns...')
       ).not.toBeInTheDocument();
+      expect(screen.getByText('01 - Salaries and Wages')).toBeInTheDocument();
       expect(
-        screen.getByRole('cell', { name: '01 - Salaries and Wages' })
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('cell', {
-          name: '03 - Supplies / Services / Other Expenses',
-        })
+        screen.getByText('03 - Supplies / Services / Other Expenses')
       ).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: 'Expand table' })
@@ -1524,7 +1500,7 @@ describe('project detail page', () => {
         screen.getByText('Supplies / Services / Other Expenses')
       ).toBeInTheDocument();
       expect(
-        screen.queryByRole('cell', { name: '01 - Salaries and Wages' })
+        screen.queryByText('01 - Salaries and Wages')
       ).not.toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: 'Table View' })

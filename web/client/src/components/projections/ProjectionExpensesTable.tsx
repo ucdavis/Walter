@@ -11,7 +11,7 @@ import {
   type ProjectionForecastWindow,
 } from '@/lib/piProjection.ts';
 import { getHistoricalExpenseRows } from '@/lib/projectionExpenses.ts';
-import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
+import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import type { ProjectionFundingSource } from '@/queries/projections.ts';
 
 export function ProjectionExpensesTable({
@@ -93,12 +93,14 @@ export function ProjectionExpensesTable({
                 className="hover:bg-base-200/50"
                 key={`${source.id}:${row.expenditureCategory}`}
               >
-                <th className="font-normal" scope="row">
-                  <p className="font-semibold">
-                    <ExpenditureCategoryLabel
-                      category={row.expenditureCategory}
-                    />
-                  </p>
+                <th
+                  className="font-normal"
+                  scope="row"
+                  style={{
+                    boxShadow: `inset 3px 0 0 ${projectExpenditureCategoryColor(row.expenditureCategory)}`,
+                  }}
+                >
+                  <p className="font-semibold">{row.expenditureCategory}</p>
                   <p className="mt-1 text-sm text-base-content/85">
                     {source.runRates.some(
                       (rate) =>
@@ -254,10 +256,16 @@ function ExpenseRows({
         const lastMonth = forecast.months.at(-1)?.month;
         return (
           <tr className="hover:bg-base-200/50" key={`${source.id}:${item.id}`}>
-            <th className="font-normal" scope="row">
+            <th
+              className="font-normal"
+              scope="row"
+              style={{
+                boxShadow: `inset 3px 0 0 ${projectExpenditureCategoryColor(item.expenditureCategory)}`,
+              }}
+            >
               <p className="font-semibold">{item.description}</p>
               <p className="mt-1 text-sm text-base-content/85">
-                <ExpenditureCategoryLabel category={item.expenditureCategory} />
+                {item.expenditureCategory}
               </p>
             </th>
             <td>

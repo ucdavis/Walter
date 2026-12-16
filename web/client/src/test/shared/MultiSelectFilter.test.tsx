@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { MultiSelectFilter } from '@/shared/MultiSelectFilter.tsx';
-import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 
 const options = [
   { label: 'Agricultural Sciences', value: 'AG' },
@@ -11,39 +10,6 @@ const options = [
 afterEach(cleanup);
 
 describe('MultiSelectFilter accessibility', () => {
-  it('keeps category options in the enclosing dialog and preserves keyboard selection and dismissal', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    const category = '03 - Supplies / Services / Other Expenses';
-    render(
-      <dialog aria-label="Add expense" open>
-        <MultiSelectFilter
-          label="Category"
-          multiple={false}
-          onChange={onChange}
-          options={[{ label: category, value: category }]}
-          renderLabel={(label) => <ExpenditureCategoryLabel category={label} />}
-          selected={[]}
-        />
-      </dialog>
-    );
-    const trigger = screen.getByRole('combobox', { name: 'Category' });
-    await user.click(trigger);
-    const option = await screen.findByRole('option', { name: category });
-    expect(
-      screen.getByRole('dialog', { name: 'Add expense' })
-    ).toContainElement(option);
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(trigger).toHaveFocus());
-    expect(screen.queryByRole('option')).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Add expense' })).toBeVisible();
-    await user.keyboard('{Enter}');
-    await screen.findByRole('option', { name: category });
-    await user.keyboard('{ArrowDown}{Enter}');
-    expect(onChange).toHaveBeenCalledWith([category]);
-    await waitFor(() => expect(trigger).toHaveFocus());
-    expect(screen.queryByRole('option')).not.toBeInTheDocument();
-  });
   it.each(['{Enter}', ' '])(
     'opens with %s, selects an option, and returns focus on Escape',
     async (key) => {

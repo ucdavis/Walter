@@ -1,6 +1,12 @@
-import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
-import { useImperativeHandle, useRef, useState, type Ref } from 'react';
+import {
+  useImperativeHandle,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Ref,
+} from 'react';
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
+import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '@/shared/DataTable.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
@@ -85,15 +91,11 @@ export function SourceCategoryWorksheet({
       cell: ({ row: { original: row } }) => (
         <div className="min-w-28 max-w-32 whitespace-normal break-words sm:min-w-44 sm:max-w-60">
           <span className="font-medium">
-            {row.isBalanceAdjustment ? (
-              outlook.source.plannedBudgetMode === 'GeneralPool' ? (
-                'Initial planned funding and adjustments'
-              ) : (
-                'Planning balance adjustment'
-              )
-            ) : (
-              <ExpenditureCategoryLabel category={row.expenditureCategory} />
-            )}
+            {row.isBalanceAdjustment
+              ? outlook.source.plannedBudgetMode === 'GeneralPool'
+                ? 'Initial planned funding and adjustments'
+                : 'Planning balance adjustment'
+              : row.expenditureCategory}
           </span>
           {categorical && !row.hasBudget && !row.isBalanceAdjustment && (
             <span className="mt-1 block text-xs text-base-content/70">
@@ -244,11 +246,20 @@ export function SourceCategoryWorksheet({
             columns={columns}
             data={balance.categories}
             footerRowClassName="totaltr"
+            getRowProps={({ original: row }) => ({
+              style: row.isBalanceAdjustment
+                ? undefined
+                : ({
+                    '--category-border-color': projectExpenditureCategoryColor(
+                      row.expenditureCategory
+                    ),
+                  } as CSSProperties),
+            })}
             globalFilter="none"
             onOverlayActiveChange={setExpanded}
             pagination="off"
             rowHeaderColumnId="category"
-            tableClassName="[&_th]:align-top [&_thead_th]:text-right [&_th:first-child]:text-left [&_tr>:first-child]:w-32! [&_tr>:first-child]:min-w-32 [&_tr>:first-child]:max-w-32 sm:[&_tr>:first-child]:w-60! sm:[&_tr>:first-child]:max-w-60 [&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-base-100"
+            tableClassName="expenditure-category-table [&_th]:align-top [&_thead_th]:text-right [&_th:first-child]:text-left [&_tr>:first-child]:w-32! [&_tr>:first-child]:min-w-32 [&_tr>:first-child]:max-w-32 sm:[&_tr>:first-child]:w-60! sm:[&_tr>:first-child]:max-w-60 [&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-base-100"
             tableLeadingActions={
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 {expanded && (

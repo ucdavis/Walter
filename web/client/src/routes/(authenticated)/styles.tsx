@@ -1,4 +1,3 @@
-import { ExpenditureCategoryLabel } from '@/components/project/ExpenditureCategoryLabel.tsx';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   ArrowLeftIcon,
@@ -292,9 +291,7 @@ function RouteComponent() {
                           projectExpenditureCategoryColor(category),
                       }}
                     />
-                    <p className="mt-2 text-sm">
-                      <ExpenditureCategoryLabel category={category} />
-                    </p>
+                    <p className="mt-2 text-sm">{category}</p>
                   </div>
                 ))}
               </div>

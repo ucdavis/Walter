@@ -1,4 +1,3 @@
-import { selectFilterOption } from '@/test/selectFilterOption.ts';
 import { chooseMonth } from '@/test/helpers/monthPicker.ts';
 import { StrictMode } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -245,7 +244,10 @@ describe('projection creation and copies', () => {
       const expense = within(
         await screen.findByRole('dialog', { name: 'Add expense' })
       );
-      await selectFilterOption(user, 'Category', SUPPLIES_CATEGORY);
+      await user.selectOptions(
+        expense.getByRole('combobox', { name: /^Category\b/ }),
+        SUPPLIES_CATEGORY
+      );
       await user.click(expense.getByRole('button', { name: 'Cancel' }));
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(
@@ -878,7 +880,7 @@ describe('projection creation and copies', () => {
       expect(screen.queryByLabelText('Frequency')).not.toBeInTheDocument();
       expect(screen.getByLabelText('Charge to')).toHaveValue('');
       await user.type(screen.getByLabelText('Expense name'), 'Sequencer');
-      await selectFilterOption(user, 'Category', category);
+      await user.selectOptions(screen.getByLabelText('Category'), category);
       await user.type(screen.getByLabelText('Amount'), '25000');
       expect(
         screen.getByRole('button', { name: 'Apply expense' })
