@@ -27,7 +27,7 @@ public sealed partial class ProjectionsControllerTests
 
     [Theory]
     [InlineData("forecast-zero")]
-    [InlineData("forecast-13")]
+    [InlineData("forecast-37")]
     [InlineData("forecast-negative")]
     [InlineData("notes-too-long")]
     [InlineData("name-too-long")]
@@ -40,7 +40,7 @@ public sealed partial class ProjectionsControllerTests
         draft = invalid switch
         {
             "forecast-zero" => draft with { Content = draft.Content with { ForecastMonths = 0 } },
-            "forecast-13" => draft with { Content = draft.Content with { ForecastMonths = 13 } },
+            "forecast-37" => draft with { Content = draft.Content with { ForecastMonths = 37 } },
             "forecast-negative" => draft with { Content = draft.Content with { ForecastMonths = -12 } },
             "notes-too-long" => draft with { Content = draft.Content with { Notes = new string('x', 2001) } },
             _ => draft with { Name = new string('x', 201) },
@@ -61,8 +61,11 @@ public sealed partial class ProjectionsControllerTests
         ctx.Projections.Should().ContainSingle();
     }
 
-    [Fact]
-    public async Task Plan_details_preserve_plain_text_and_captured_inputs_across_save_duplicate_and_reload()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(13)]
+    [InlineData(36)]
+    public async Task Plan_details_preserve_plain_text_and_captured_inputs_across_save_duplicate_and_reload(int months)
     {
         using var ctx = TestDbContextFactory.CreateInMemory();
         var created = await CreateProjectionAsync(ctx);
@@ -70,22 +73,22 @@ public sealed partial class ProjectionsControllerTests
         var controller = CreateController(ctx, financialViewer: true, dataSource: UnavailableProjectionData());
         var notes = "  <script>plain text, not markup</script>\nSecond line.  ";
         var originalDraft = Draft(created);
-        var changed = originalDraft with { Name = new string('N', 200), Content = originalDraft.Content with { ForecastMonths = 18, Notes = notes } };
+        var changed = originalDraft with { Name = new string('N', 200), Content = originalDraft.Content with { ForecastMonths = months, Notes = notes } };
         var saved = Document(await controller.Save(created.Id, changed, default));
         ctx.ChangeTracker.Clear();
         var reopened = Document(await controller.Get(saved.Id, default));
 
         reopened.Name.Should().Be(changed.Name);
-        reopened.Content.ForecastMonths.Should().Be(18);
+        reopened.Content.ForecastMonths.Should().Be(months);
         reopened.Content.Notes.Should().Be(notes);
         JsonSerializer.Serialize(new { reopened.SeededAt, reopened.Content.FundingSources, reopened.Content.Appointments }).Should().Be(captured);
         var copy = Document(await controller.Duplicate(reopened.Id, new("Alternative", Guid.NewGuid()), default));
-        copy.Content.ForecastMonths.Should().Be(18);
+        copy.Content.ForecastMonths.Should().Be(months);
         copy.Content.Notes.Should().Be(notes);
 
         var stale = originalDraft with { Content = originalDraft.Content with { ForecastMonths = 12, Notes = "Stale local notes" } };
         ConflictCode(await controller.Save(reopened.Id, stale, default)).Should().Be("conflict");
-        reopened.Content.ForecastMonths.Should().Be(18);
+        reopened.Content.ForecastMonths.Should().Be(months);
         reopened.Content.Notes.Should().Be(notes);
         var reloaded = Document(await controller.Get(reopened.Id, default));
         var reapplied = Draft(reloaded) with { Content = reloaded.Content with { ForecastMonths = 12, Notes = new string('x', 2000) } };
@@ -98,6 +101,10 @@ public sealed partial class ProjectionsControllerTests
     }
 
     [Theory]
+    [InlineData(1, 9999, 12, true)]
+    [InlineData(13, 9998, 12, true)]
+    [InlineData(36, 9997, 1, true)]
+    [InlineData(36, 9997, 2, false)]
     [InlineData(12, 9999, 1, true)]
     [InlineData(12, 9999, 2, false)]
     [InlineData(18, 9998, 7, true)]

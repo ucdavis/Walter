@@ -295,7 +295,7 @@ describe('projection plan header', () => {
       within(navigation).getByRole('button', { name: 'Staffing' })
     );
     await user.click(
-      within(navigation).getByRole('button', { name: 'Expenses' })
+      within(navigation).getByRole('button', { name: 'Other direct costs' })
     );
     expect(
       screen.getByRole('button', { name: 'Show funding summary' })
@@ -521,7 +521,7 @@ describe('projection source focus', () => {
     await user.click(restore);
     await user.click(
       within(summary).getByRole('button', {
-        name: 'View category balances for Project A',
+        name: 'View shortfalls for Project A',
       })
     );
     const heading = await screen.findByRole('heading', {
@@ -578,7 +578,7 @@ describe('projection source focus', () => {
       name: 'Fringe budget shortfall',
     });
     const link = within(dialog).getByRole('button', {
-      name: 'View category balances',
+      name: 'View shortfalls',
     });
     link.focus();
     await user.keyboard('{Enter}');

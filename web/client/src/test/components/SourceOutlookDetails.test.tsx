@@ -178,9 +178,9 @@ describe('source outlook details', () => {
     expect(screen.getByRole('heading', { name: 'Project A' })).toBeVisible();
     // Navigation owns focus; rendering details alone must not move it.
     expect(document.activeElement).toBe(previouslyFocused);
-    const breakdown = within(
-      screen.getByLabelText('Outlook totals')
-    ).getByLabelText('Planned spending breakdown');
+    const breakdown = within(screen.getByLabelText('Outlook totals'))
+      .getByText('Salary')
+      .closest('dd');
     expect(breakdown).toHaveTextContent('Salary $2,900');
     expect(breakdown).toHaveTextContent('Fringe $580');
     expect(breakdown).toHaveTextContent('Staff fees $600');

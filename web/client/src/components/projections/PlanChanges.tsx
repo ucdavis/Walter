@@ -3,7 +3,8 @@ import {
   DocumentTextIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
-import { useId, useMemo } from 'react';
+import { useId, useMemo, type CSSProperties } from 'react';
+import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import { formatCurrency } from '@/lib/currency.ts';
 import { getSourceFundingBasis } from '@/lib/projectionBudgets.ts';
 import {
@@ -308,7 +309,7 @@ function FundingEntry({
       >
         <table
           aria-label={budgetSummary(change)}
-          className="table w-full min-w-xl tabular-nums"
+          className="table expenditure-category-table w-full min-w-xl tabular-nums"
         >
           <thead className="bg-base-200 text-base-content/85">
             <tr>
@@ -339,6 +340,14 @@ function FundingEntry({
                     : 'border-b border-main-border last:border-b-0'
                 }
                 key={row.category}
+                style={
+                  row === total
+                    ? undefined
+                    : ({
+                        '--category-border-color':
+                          projectExpenditureCategoryColor(row.category),
+                      } as CSSProperties)
+                }
               >
                 <th
                   className={`wrap-anywhere ${row === total ? 'font-semibold' : 'font-normal'}`}

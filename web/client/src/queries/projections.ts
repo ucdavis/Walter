@@ -173,15 +173,18 @@ export interface ProjectionSeedResponse {
 }
 
 export interface ProjectionSummary {
+  createdAt: string;
+  createdBy: string | null;
+  createdByName?: string | null;
   id: number;
   name: string;
+  piName?: string | null;
   seededAt: string;
   updatedAt: string;
   updatedBy: string | null;
 }
 
 export interface RecentProjectionSummary extends ProjectionSummary {
-  createdAt: string;
   piIamId: string;
   piName: string;
 }
@@ -307,8 +310,12 @@ async function cacheCreatedProjection(
       orderedTimestamp(existing.updatedAt) > orderedTimestamp(saved.updatedAt)
         ? existing
         : {
+            createdAt: saved.createdAt,
+            createdBy: saved.createdBy,
+            createdByName: existing?.createdByName,
             id: saved.id,
             name: saved.name,
+            piName: existing?.piName,
             seededAt: saved.seededAt,
             updatedAt: saved.updatedAt,
             updatedBy: saved.updatedBy,

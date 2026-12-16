@@ -113,7 +113,9 @@ describe('plan details operations', () => {
     ).toBe(false);
   });
   it.each([
-    { forecastMonths: 13 },
+    { forecastMonths: 37 },
+    { forecastMonths: 1.5 },
+    { forecastMonths: Number.NaN },
     { forecastMonths: 0 },
     { name: '   ' },
     { name: 'x'.repeat(201) },
@@ -129,7 +131,7 @@ describe('plan details operations', () => {
     ).toBe(false);
     expect(current.revision).toBe(0);
   });
-  it('accepts both durations and exact field limits while rejecting unrepresentable forecast ends', () => {
+  it('accepts exact field limits while rejecting unrepresentable forecast ends', () => {
     const inputs = {
       forecastMonths: 18,
       name: 'x'.repeat(200),
@@ -150,6 +152,14 @@ describe('plan details operations', () => {
         '9999-02-01T00:00:00Z'
       )
     ).not.toBeNull();
+  });
+  it.each([1, 13, 36])('accepts a forecast of %i months', (forecastMonths) => {
+    expect(
+      validatePlanDetails(
+        { forecastMonths, name: 'Plan', notes: null },
+        '2026-01-01T00:00:00Z'
+      )
+    ).toBeNull();
   });
   it('acknowledges a submitted version while retaining newer name, notes, and duration', () => {
     const original = createProjectionSession(plan());
@@ -187,24 +197,31 @@ describe('plan details operations', () => {
   });
 });
 describe('fixed plan forecast periods', () => {
-  it('includes the snapshot month in exactly 12 or 18 months, independently of sources', () => {
-    const draft = plan();
-    draft.seededAt = '2026-11-21T23:59:59Z';
-    expect(getProjectionForecastWindow(draft)).toEqual({
-      endMonth: '2027-10',
-      startMonth: '2026-11',
-    });
-    draft.content.forecastMonths = 18;
-    expect(getProjectionForecastWindow(draft)).toEqual({
-      endMonth: '2028-04',
-      startMonth: '2026-11',
-    });
-    draft.content.fundingSources = [];
-    expect(getProjectionForecastWindow(draft)).toEqual({
-      endMonth: '2028-04',
-      startMonth: '2026-11',
-    });
-  });
+  it.each([
+    [1, '2026-11'],
+    [13, '2027-11'],
+    [36, '2029-10'],
+  ] as const)(
+    'includes the snapshot month in %i months, independently of sources',
+    (months, endMonth) => {
+      const draft = plan();
+      draft.seededAt = '2026-11-21T23:59:59Z';
+      expect(getProjectionForecastWindow(draft)).toEqual({
+        endMonth: '2027-10',
+        startMonth: '2026-11',
+      });
+      draft.content.forecastMonths = months;
+      expect(getProjectionForecastWindow(draft)).toEqual({
+        endMonth,
+        startMonth: '2026-11',
+      });
+      draft.content.fundingSources = [];
+      expect(getProjectionForecastWindow(draft)).toEqual({
+        endMonth,
+        startMonth: '2026-11',
+      });
+    }
+  );
   it('extends open-source costs when duration changes and keeps the snapshot and schedules unchanged', () => {
     const original = createProjectionSession(plan());
     const before = computePiProjection(original.draft);

@@ -29,9 +29,10 @@ public sealed class ProjectionsController(
 {
     private static readonly int[] Windows = [3, 6, 12];
 
-    public sealed record ProjectionSummary(int Id, string Name, DateTime SeededAt, string? UpdatedBy, DateTime UpdatedAt);
+    public sealed record ProjectionSummary(int Id, string Name, DateTime SeededAt, string? UpdatedBy, DateTime UpdatedAt,
+        DateTime CreatedAt, string? CreatedBy, string? CreatedByName, string? PiName);
     public sealed record RecentProjectionSummary(int Id, string Name, DateTime SeededAt, string? UpdatedBy,
-        DateTime UpdatedAt, DateTime CreatedAt, string PiIamId, string PiName);
+        DateTime UpdatedAt, DateTime CreatedAt, string? CreatedBy, string? CreatedByName, string PiIamId, string PiName);
     public sealed record CreateProjectionRequest(ProjectionDraft? Draft, Guid CreationKey);
     public sealed record DuplicateProjectionRequest(string Name, Guid CreationKey);
     public sealed record SaveProjectionRequest(string Name, [property: JsonRequired] ProjectionContent Content,
@@ -53,10 +54,14 @@ public sealed class ProjectionsController(
         var (piEmployeeId, error) = await ResolvePiAsync(iamId, ct);
         if (error is not null) return error;
 
+        var pi = await datamart.GetSearchablePersonByEmployeeIdAsync(piEmployeeId!, ct);
         return Ok(await db.Projections
             .Where(p => p.PiEmployeeId == piEmployeeId)
             .OrderByDescending(p => p.UpdatedAt)
-            .Select(p => new ProjectionSummary(p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt))
+            .Select(p => new ProjectionSummary(p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt,
+                p.CreatedAt, p.CreatedBy,
+                db.Users.Where(u => p.CreatedBy != null && (u.Kerberos == p.CreatedBy || u.Email == p.CreatedBy))
+                    .Select(u => u.DisplayName).FirstOrDefault(), pi == null ? null : pi.Name))
             .ToListAsync(ct));
     }
 
@@ -95,7 +100,13 @@ public sealed class ProjectionsController(
             var candidates = await batch
                 .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
                 .Take(batchSize)
-                .Select(p => new { p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt, p.CreatedAt, p.PiEmployeeId })
+                .Select(p => new
+                {
+                    p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt, p.CreatedAt, p.CreatedBy, p.PiEmployeeId,
+                    CreatedByName = db.Users
+                        .Where(u => p.CreatedBy != null && (u.Kerberos == p.CreatedBy || u.Email == p.CreatedBy))
+                        .Select(u => u.DisplayName).FirstOrDefault(),
+                })
                 .ToListAsync(ct);
             if (candidates.Count == 0) break;
             // Advance past the whole batch, including plans with unresolved PI identities.
@@ -110,7 +121,7 @@ public sealed class ProjectionsController(
                     || string.IsNullOrWhiteSpace(pi.IamId)) continue;
                 includedPlanIds.Add(plan.Id);
                 recent.Add(new(plan.Id, plan.Name, plan.SeededAt, plan.UpdatedBy, plan.UpdatedAt,
-                    plan.CreatedAt, pi.IamId, pi.Name));
+                    plan.CreatedAt, plan.CreatedBy, plan.CreatedByName, pi.IamId, pi.Name));
                 if (recent.Count == 3) break;
             }
             if (candidates.Count < batchSize) break;
@@ -353,7 +364,7 @@ public sealed class ProjectionsController(
 
     /// <summary>Keep the exact selected duration within the date range supported by the saved plan and calculator.</summary>
     private static bool ValidForecastWindow(DateTime seededAt, int forecastMonths) =>
-        ProjectionPlanDefaults.ForecastMonthOptions.Contains(forecastMonths)
+        forecastMonths is >= ProjectionPlanDefaults.MinimumForecastMonths and <= ProjectionPlanDefaults.MaximumForecastMonths
         && seededAt.Year * 12 + seededAt.Month + forecastMonths - 1 <= 9999 * 12 + 12;
 
     /// <summary>Protect the original comparison from pairing a retired ID with a new row.</summary>

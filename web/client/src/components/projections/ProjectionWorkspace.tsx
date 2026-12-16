@@ -339,7 +339,7 @@ export function ProjectionWorkspace({
                 { Icon: UserGroupIcon, label: 'Staffing', section: 'staffing' },
                 {
                   Icon: ListBulletIcon,
-                  label: 'Expenses',
+                  label: 'Other direct costs',
                   section: 'expenses',
                 },
                 {

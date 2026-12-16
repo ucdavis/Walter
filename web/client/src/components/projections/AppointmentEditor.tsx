@@ -12,6 +12,7 @@ import { format } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@/shared/forms/formContext.tsx';
+import { DatePicker } from '@/shared/DatePicker.tsx';
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
 import { getAppointmentSalaryBaseMonth } from '@/lib/piProjection.ts';
 import {
@@ -294,13 +295,13 @@ function AppointmentForm({
   );
   const lookupRate = lookup?.cbr;
   const fields = [
-    { label: 'Full-time annual salary', name: 'annual', type: 'text' },
-    { label: 'FTE (%)', name: 'fte', type: 'text' },
-    { label: 'Start date', name: 'startDate', type: 'date' },
-    { label: 'End date', name: 'endDate', type: 'date' },
-    { label: 'CBR (%)', name: 'cbr', type: 'text' },
-    { label: 'Annual adjustment (%)', name: 'cola', type: 'text' },
-    { label: 'Monthly fee remission', name: 'fee', type: 'text' },
+    { label: 'Full-time annual salary', name: 'annual' },
+    { label: 'FTE (%)', name: 'fte' },
+    { label: 'Start date', name: 'startDate' },
+    { label: 'End date', name: 'endDate' },
+    { label: 'CBR (%)', name: 'cbr' },
+    { label: 'Annual adjustment (%)', name: 'cola' },
+    { label: 'Monthly fee remission', name: 'fee' },
   ] as const;
   return (
     <form
@@ -322,6 +323,7 @@ function AppointmentForm({
                 className="input input-bordered w-full"
                 onBlur={field.handleBlur}
                 onChange={(event) => field.handleChange(event.target.value)}
+                placeholder="Job Title or Employee Name"
                 ref={inputRef}
                 value={field.state.value}
               />
@@ -344,31 +346,42 @@ function AppointmentForm({
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        {fields.map(({ label, name, type }) => (
+        {fields.map(({ label, name }) => (
           <form.Field key={name} name={name}>
-            {(field) => (
-              <label className="flex flex-col gap-1.5 text-sm font-medium">
-                {label}
-                <input
-                  aria-invalid={
-                    name === 'annual'
-                      ? Boolean(
-                          salaryError ||
-                            inputs.monthlySalary === null ||
-                            !Number.isFinite(inputs.monthlySalary)
-                        )
-                      : undefined
-                  }
-                  className="input input-bordered w-full"
-                  inputMode={type === 'text' ? 'decimal' : undefined}
+            {(field) =>
+              name === 'startDate' || name === 'endDate' ? (
+                <DatePicker
+                  className="w-full"
+                  label={label}
                   onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  ref={!planned && name === 'annual' ? inputRef : undefined}
-                  type={type}
+                  onChange={field.handleChange}
+                  placeholder="Choose a date"
                   value={field.state.value}
                 />
-              </label>
-            )}
+              ) : (
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  {label}
+                  <input
+                    aria-invalid={
+                      name === 'annual'
+                        ? Boolean(
+                            salaryError ||
+                              inputs.monthlySalary === null ||
+                              !Number.isFinite(inputs.monthlySalary)
+                          )
+                        : undefined
+                    }
+                    className="input input-bordered w-full"
+                    inputMode="decimal"
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    ref={!planned && name === 'annual' ? inputRef : undefined}
+                    type="text"
+                    value={field.state.value}
+                  />
+                </label>
+              )
+            }
           </form.Field>
         ))}
         <form.Field name="colaMonth">

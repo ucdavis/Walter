@@ -71,7 +71,7 @@ export function FundingOutlookNotice({
           aria-controls={summaryId}
           aria-expanded="true"
           aria-label="Minimize funding summary"
-          className="btn btn-ghost btn-sm col-start-3 row-start-1 shrink-0"
+          className="btn btn-ghost col-start-3 row-start-1 shrink-0"
           onClick={onMinimize}
           ref={minimizeRef}
           type="button"
@@ -158,10 +158,10 @@ export function FundingOutlookNotice({
               <button
                 aria-label={
                   categoryFirst
-                    ? `View category balances for ${first.label}`
+                    ? `View shortfalls for ${first.label}`
                     : `Explore funding source ${first.label}`
                 }
-                className="btn btn-sm"
+                className="btn"
                 onClick={() =>
                   categoryFirst && onViewCategoryBalances
                     ? onViewCategoryBalances(first.source.id)
@@ -172,9 +172,7 @@ export function FundingOutlookNotice({
                 }
                 type="button"
               >
-                {categoryFirst
-                  ? 'View category balances'
-                  : 'Explore funding source'}
+                {categoryFirst ? 'View shortfalls' : 'Explore funding source'}
                 <ArrowRightIcon aria-hidden="true" className="size-4" />
               </button>
             </div>
@@ -206,7 +204,7 @@ export function FundingOutlookNotice({
             )}
             <div className="pt-1">
               <button
-                className="btn btn-sm"
+                className="btn"
                 onClick={() => onNavigate({ section: 'staffing' })}
                 type="button"
               >
@@ -283,10 +281,7 @@ export function FundingOutlookTotals({
         <dd className="stat-value-lg break-words tabular-nums">
           {formatCurrency(scope.forecast)}
         </dd>
-        <dd
-          aria-label="Planned spending breakdown"
-          className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-base-content/85"
-        >
+        <dd className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-base-content/85">
           {spending.map(({ amount, label }, index) => (
             <span className="inline-flex gap-2" key={label}>
               {index > 0 && <span aria-hidden="true">·</span>}

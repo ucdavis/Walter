@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@/shared/forms/formContext.tsx';
+import { DatePicker } from '@/shared/DatePicker.tsx';
 import {
   allocationPercentText as percentText,
   allocationRangeMatches,
@@ -86,7 +87,7 @@ export function AllocationEditor({
     getAllocationEditorSeed(appointment, month, anchorDate)
   );
   const [applyError, setApplyError] = useState<string | null>(null);
-  const startRef = useRef<HTMLInputElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
   const entireRef = useRef<HTMLButtonElement>(null);
   const errorId = useId();
   const selectedMonthRef = useRef<HTMLButtonElement>(null);
@@ -372,19 +373,15 @@ export function AllocationEditor({
               <div className="grid min-w-0 w-full gap-3 sm:w-auto sm:grid-cols-2">
                 <form.Field name="start">
                   {(field) => (
-                    <label className="flex flex-col gap-1.5 text-sm font-medium">
-                      Start date
-                      <input
-                        aria-label="Start date"
-                        className="input input-bordered w-full"
+                    <div className="space-y-1.5">
+                      <DatePicker
+                        className="w-full"
                         disabled={values.mode === 'entire'}
+                        label="Start date"
                         onBlur={field.handleBlur}
-                        onChange={(event) =>
-                          field.handleChange(event.target.value)
-                        }
+                        onChange={field.handleChange}
+                        placeholder="Choose a date"
                         ref={startRef}
-                        required={values.mode !== 'entire'}
-                        type="date"
                         value={
                           values.mode === 'entire'
                             ? (appointment.startDate ?? '')
@@ -398,23 +395,19 @@ export function AllocationEditor({
                             : 'Appointment has no start limit'}
                         </span>
                       )}
-                    </label>
+                    </div>
                   )}
                 </form.Field>
                 <form.Field name="end">
                   {(field) => (
-                    <label className="flex flex-col gap-1.5 text-sm font-medium">
-                      End date
-                      <input
-                        aria-label="End date"
-                        className="input input-bordered w-full"
+                    <div className="space-y-1.5">
+                      <DatePicker
+                        className="w-full"
                         disabled={values.mode !== 'dates'}
+                        label="End date"
                         onBlur={field.handleBlur}
-                        onChange={(event) =>
-                          field.handleChange(event.target.value)
-                        }
-                        required={values.mode === 'dates'}
-                        type="date"
+                        onChange={field.handleChange}
+                        placeholder="Choose a date"
                         value={
                           values.mode === 'dates'
                             ? field.state.value
@@ -428,7 +421,7 @@ export function AllocationEditor({
                             : 'Continues until the appointment ends'}
                         </span>
                       )}
-                    </label>
+                    </div>
                   )}
                 </form.Field>
               </div>

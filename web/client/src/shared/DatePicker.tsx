@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState, type Ref } from 'react';
 import { format } from 'date-fns';
 import {
   DayPicker,
@@ -17,6 +17,7 @@ import {
   useDismiss,
   useFloating,
   useInteractions,
+  useMergeRefs,
   useRole,
 } from '@floating-ui/react';
 import { CalendarDaysIcon } from '@heroicons/react/24/outline';
@@ -73,6 +74,7 @@ function DatePickerCaption({
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
+              event.preventDefault();
               event.currentTarget.blur();
             }
           }}
@@ -84,41 +86,60 @@ function DatePickerCaption({
 }
 
 interface DatePickerProps {
-  id: string;
+  className?: string;
+  disabled?: boolean;
+  id?: string;
   label: string;
   max?: string;
   min?: string;
+  onBlur?: () => void;
   onChange: (value: string) => void;
   placeholder?: string;
+  ref?: Ref<HTMLButtonElement>;
   value: string;
 }
 
 export function DatePicker({
-  id,
+  className = 'w-full sm:w-48',
+  disabled = false,
+  id: providedId,
   label,
   max,
   min,
+  onBlur,
   onChange,
   placeholder = 'Any date',
+  ref,
   value,
 }: DatePickerProps) {
+  const generatedId = useId();
+  const id = providedId ?? generatedId;
   const [open, setOpen] = useState(false);
+  const [portalRoot, setPortalRoot] = useState<HTMLElement>();
   const selected = parseProjectDate(value) ?? undefined;
   const minDate = parseProjectDate(min ?? '');
   const maxDate = parseProjectDate(max ?? '');
   const {
     context,
     floatingStyles,
-    refs: { setFloating, setReference },
+    refs: { domReference, setFloating, setReference },
   } = useFloating({
     middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
-    onOpenChange: setOpen,
+    onOpenChange: (next) => {
+      if (next) {
+        // Native modal dialogs make portals outside their top layer inert.
+        setPortalRoot(domReference.current?.closest('dialog') ?? undefined);
+      }
+      setOpen(next);
+    },
     open,
     placement: 'bottom-start',
+    strategy: 'fixed',
     whileElementsMounted: autoUpdate,
   });
-  const click = useClick(context);
-  const dismiss = useDismiss(context);
+  const buttonRef = useMergeRefs([setReference, ref]);
+  const click = useClick(context, { enabled: !disabled });
+  const dismiss = useDismiss(context, { bubbles: { escapeKey: false } });
   const role = useRole(context, { role: 'dialog' });
   const { getFloatingProps, getReferenceProps } = useInteractions([
     click,
@@ -127,7 +148,7 @@ export function DatePicker({
   ]);
 
   return (
-    <div className="w-full sm:w-48">
+    <div className={className}>
       <label
         className="mb-2 block text-sm font-medium text-base-content"
         htmlFor={id}
@@ -138,10 +159,12 @@ export function DatePicker({
       <button
         aria-labelledby={`${id}-label ${id}-value`}
         className="input min-h-11 w-full cursor-pointer justify-between gap-2 border-main-border bg-base-100 text-base focus:border-primary focus:outline-primary"
+        disabled={disabled}
         id={id}
-        ref={setReference}
+        ref={buttonRef}
         type="button"
-        {...getReferenceProps()}
+        value={value}
+        {...getReferenceProps({ onBlur })}
       >
         <span
           className={selected ? 'text-base-content' : 'text-base-content/70'}
@@ -149,17 +172,27 @@ export function DatePicker({
         >
           {selected ? format(selected, 'MM/dd/yyyy') : placeholder}
         </span>
-        <CalendarDaysIcon className="size-5 shrink-0 text-base-content/70" />
+        <CalendarDaysIcon
+          aria-hidden="true"
+          className="size-5 shrink-0 text-base-content/70"
+        />
       </button>
       {open ? (
-        <FloatingPortal>
+        <FloatingPortal root={portalRoot}>
           <FloatingFocusManager context={context} modal={false}>
             <div
-              aria-label={`Choose ${label.toLowerCase()} date`}
+              aria-label={`Choose ${label.toLowerCase()}${/\bdate\b/i.test(label) ? '' : ' date'}`}
               className="z-[100] max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-auto rounded-box border border-main-border bg-base-100 p-3 text-base-content shadow-lg"
               ref={setFloating}
               style={floatingStyles}
-              {...getFloatingProps()}
+              {...getFloatingProps({
+                onKeyDownCapture(event) {
+                  // Escape closes the calendar before its parent editor.
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                  }
+                },
+              })}
             >
               <DayPicker
                 autoFocus
@@ -179,10 +212,12 @@ export function DatePicker({
                 ]}
                 labels={{
                   labelDayButton: (date, modifiers, options, dateLib) =>
-                    labelDayButton(date, modifiers, options, dateLib).replaceAll(
-                      /\b(\d+)(st|nd|rd|th)\b/g,
-                      '$1'
-                    ),
+                    labelDayButton(
+                      date,
+                      modifiers,
+                      options,
+                      dateLib
+                    ).replaceAll(/\b(\d+)(st|nd|rd|th)\b/g, '$1'),
                 }}
                 mode="single"
                 navLayout="after"

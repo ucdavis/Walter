@@ -4,8 +4,8 @@ namespace server.core.Models;
 public static class ProjectionPlanDefaults
 {
     public const int DefaultForecastMonths = 12;
+    public const int MinimumForecastMonths = 1;
+    public const int MaximumForecastMonths = 36;
     public const int MaximumNameLength = 200;
     public const int MaximumNotesLength = 2000;
-
-    public static IReadOnlyList<int> ForecastMonthOptions { get; } = [12, 18];
 }

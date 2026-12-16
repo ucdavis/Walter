@@ -4,6 +4,7 @@ import type {
   ProjectionFundingSource,
 } from '@/queries/projections.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
+import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 export type ExpenseInputs = Omit<ProjectionExpense, 'id'>;
 
 export type ExpenseOperationResult<
@@ -92,7 +93,11 @@ const MAX_EXPENSE_ID = 2_147_483_647;
 const validMonth = (value: string) =>
   /^\d{4}-(0[1-9]|1[0-2])-01$/.test(value) && !value.startsWith('0000');
 
-export function validateExpenseInputs(inputs: ExpenseInputs): string | null {
+/** Pass planEndMonth ('YYYY-MM') only when entering an expense; saved dates may outlast a shortened plan. */
+export function validateExpenseInputs(
+  inputs: ExpenseInputs,
+  planEndMonth?: string
+): string | null {
   if (typeof inputs.description !== 'string' || !inputs.description.trim()) {
     return 'Enter an expense description.';
   }
@@ -119,6 +124,17 @@ export function validateExpenseInputs(inputs: ExpenseInputs): string | null {
     (!validMonth(inputs.endMonth) || inputs.endMonth < inputs.startMonth)
   ) {
     return 'Choose an end month on or after the start, or use the source end.';
+  }
+  if (planEndMonth) {
+    const isAfterPlan = (month: string | null) =>
+      month !== null && month.slice(0, 7) > planEndMonth;
+    const planEnds = `This plan ends ${fundingMonthLabel(planEndMonth)}.`;
+    if (isAfterPlan(inputs.startMonth)) {
+      return `${planEnds} Choose a start month on or before then.`;
+    }
+    if (isAfterPlan(inputs.endMonth)) {
+      return `${planEnds} Choose an end month on or before then.`;
+    }
   }
   return null;
 }

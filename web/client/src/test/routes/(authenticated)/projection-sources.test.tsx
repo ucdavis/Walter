@@ -1,3 +1,4 @@
+import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -545,8 +546,7 @@ describe('funding source lifecycle', () => {
       );
       await user.clear(screen.getByLabelText('Planning balance'));
       await user.type(screen.getByLabelText('Planning balance'), '50000');
-      await user.clear(screen.getByLabelText('End date'));
-      await user.type(screen.getByLabelText('End date'), '2026-09-30');
+      await chooseDate(user, 'End date', '2026-09-30');
       await user.click(screen.getByRole('button', { name: 'Apply' }));
       await user.click(screen.getByRole('button', { name: 'Save plan' }));
       await waitFor(() => expect(api.saves).toHaveLength(1));

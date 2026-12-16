@@ -209,7 +209,7 @@ export function ExpensesEditor<T extends ProjectionDraft>({
         <div>
           <h2 className="flex items-center gap-2 text-xl font-semibold">
             <ListBulletIcon aria-hidden="true" className="size-5 shrink-0" />
-            Expenses
+            Other direct costs
           </h2>
           <p className="mt-1 text-sm text-base-content/85">
             Review projected costs and add planned expenses.
