@@ -463,6 +463,10 @@ no end date, the selected plan period limits the calculation. The editor display
 that end month. Changing the duration changes that limit without rewriting an
 explicit expense ending month.
 
+The editor does not accept a starting or ending month after the plan's end month.
+Shortening a plan keeps its saved expenses, but editing one whose dates now fall
+after the plan end requires choosing dates within the plan.
+
 Recurring expenses, including generated estimates, are prorated for days when
 the funding source is active within their applicable months. Source start and
 end dates are inclusive.

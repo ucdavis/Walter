@@ -63,7 +63,7 @@ function defaultExpenseDates(
     ? getSourceForecastWindow(source, forecastWindow)
     : forecastWindow;
   return {
-    end: source?.endDate?.slice(0, 7) ?? window.endMonth,
+    end: window.endMonth,
     start: [
       window.startMonth,
       source?.startDate?.slice(0, 7) ?? window.startMonth,
@@ -163,7 +163,10 @@ export function ExpenseEditor(props: ExpenseEditorProps) {
       : null;
   const validationMessage = !source
     ? 'Choose a funding source to charge this expense to.'
-    : (amountError ?? (historical ? null : validateExpenseInputs(inputs)));
+    : (amountError ??
+      (historical
+        ? null
+        : validateExpenseInputs(inputs, forecastWindow.endMonth)));
   const amountMeta = formState.fieldMeta.amount;
   const showValidation =
     formState.submissionAttempts > 0 ||
@@ -448,6 +451,7 @@ export function ExpenseEditor(props: ExpenseEditorProps) {
               label={
                 values.kind === 'Monthly' ? 'Start month' : 'Expense month'
               }
+              max={forecastWindow.endMonth}
               onBlur={field.handleBlur}
               onChange={(month) => {
                 explicitStart.current = true;
@@ -500,6 +504,7 @@ export function ExpenseEditor(props: ExpenseEditorProps) {
                 {(field) => (
                   <MonthPicker
                     label="End month"
+                    max={forecastWindow.endMonth}
                     onBlur={field.handleBlur}
                     onChange={(month) => {
                       explicitEnd.current = true;

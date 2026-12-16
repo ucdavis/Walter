@@ -299,6 +299,29 @@ describe('explicit expense operations', () => {
     expect(validateExpenseInputs({ ...inputs, ...invalid })).not.toBeNull();
   });
 
+  it.each([
+    { endMonth: null, startMonth: '2027-01-01' },
+    { endMonth: null, kind: 'OneTime' as const, startMonth: '2027-01-01' },
+    { endMonth: '2027-01-01', startMonth: '2026-12-01' },
+  ])('rejects months after the plan ends: %s', (dates) => {
+    expect(validateExpenseInputs({ ...inputs, ...dates }, '2026-12')).toContain(
+      'This plan ends Dec 2026.'
+    );
+  });
+
+  it('accepts the plan end month and keeps saved expenses valid when the plan is shortened', () => {
+    const lastMonth = {
+      ...inputs,
+      endMonth: '2026-12-01',
+      startMonth: '2026-12-01',
+    };
+    expect(validateExpenseInputs(lastMonth, '2026-12')).toBeNull();
+    const { draft } = session();
+    draft.content.fundingSources[0].expenses = [{ ...lastMonth, id: 1 }];
+    draft.content.forecastMonths = 3;
+    expect(validateProjectionExpenses(draft)).toBeNull();
+  });
+
   it('validates each source identity and override category independently', () => {
     const original = session();
     original.draft.content.fundingSources[0].expenses = [

@@ -523,10 +523,10 @@ describe('other expenses planning controls', () => {
     expect(read().draft.content.fundingSources[0].expenses).toEqual([]);
   });
 
-  it('allows dates outside the forecast with an explanation and never calls a zero amount a date problem', async () => {
+  it('allows dates after the source ends with an explanation and never calls a zero amount a date problem', async () => {
     const { user } = openWorkspace();
     await addManual(user, 'Later purchase', '25');
-    await chooseMonth(user, 'Start month', '2028-01');
+    await chooseMonth(user, 'Start month', '2026-09');
     expect(screen.getByText(/These dates fall outside/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply expense' })).toBeEnabled();
     await enter(user, 'Monthly amount', '0');
@@ -547,6 +547,43 @@ describe('other expenses planning controls', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save plan' }));
     await screen.findByRole('button', { name: '✓ Saved' });
+  });
+
+  it('does not offer expense months after the plan ends', async () => {
+    const plan = expensePlan();
+    plan.content.fundingSources[0].endDate = '2028-06-30';
+    const { user } = openWorkspace(plan);
+    await addManual(user);
+    const expectPlanEndLimit = async (label: string) => {
+      await user.click(screen.getByLabelText(label));
+      const picker = within(
+        screen.getByRole('dialog', { name: `Choose ${label.toLowerCase()}` })
+      );
+      expect(picker.getByRole('button', { name: 'Dec 2026' })).toBeEnabled();
+      expect(picker.getByRole('button', { name: 'Next year' })).toBeDisabled();
+      await user.click(picker.getByRole('button', { name: 'Dec 2026' }));
+    };
+    await expectPlanEndLimit('Start month');
+    await user.selectOptions(screen.getByLabelText('End condition'), 'fixed');
+    expect(screen.getByLabelText('End month')).toHaveValue('2026-12');
+    await expectPlanEndLimit('End month');
+    await user.selectOptions(screen.getByLabelText('Frequency'), 'OneTime');
+    await expectPlanEndLimit('Expense month');
+    expect(screen.getByRole('button', { name: 'Apply expense' })).toBeEnabled();
+  });
+
+  it('blocks an expense on a source that starts after the plan ends', async () => {
+    const plan = expensePlan();
+    plan.content.fundingSources[0].startDate = '2027-02-01';
+    plan.content.fundingSources[0].endDate = '2028-06-30';
+    const { user } = openWorkspace(plan);
+    await addManual(user);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This plan ends Dec 2026. Choose a start month on or before then.'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Apply expense' })
+    ).toBeDisabled();
   });
 
   it('shows a resolved open forecast end and preserves explicit end dates and precise amounts on unchanged edits', async () => {
