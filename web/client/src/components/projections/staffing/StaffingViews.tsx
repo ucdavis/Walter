@@ -63,7 +63,7 @@ import type { ChangeProps } from '@/components/projections/staffing/ChangeDialog
 
 const views = [
   {
-    help: 'Select an appointment to review its monthly cards, edit distributions, and see alerts and balances for its funding sources.',
+    help: 'Select an appointment to review its funding timeline, edit distributions, and see alerts and balances for its funding sources.',
     icon: UserGroupIcon,
     label: 'Option 1',
     value: 'option1',
@@ -252,7 +252,7 @@ export function StaffingViews({
   onAdd,
   onApply,
   onEdit,
-  onEditFunding,
+  onEditDistribution,
   onViewSource,
   plan,
   sourceBalances,
@@ -263,7 +263,7 @@ export function StaffingViews({
   months: AppointmentFundingMonth[];
   onAdd: () => void;
   onEdit: (id: number) => void;
-  onEditFunding: (id: number, month: string) => void;
+  onEditDistribution: (id: number) => void;
   onViewSource?: (id: number) => void;
   sourceBalances: SourceFundingBalances;
   view: StaffingView;
@@ -291,7 +291,7 @@ export function StaffingViews({
       <AppointmentWorkspace
         {...liveProps}
         onAdd={onAdd}
-        onEditFunding={onEditFunding}
+        onEditDistribution={onEditDistribution}
       />
     );
   }

@@ -4,9 +4,18 @@ import {
   ChevronDoubleRightIcon,
   MagnifyingGlassIcon,
   PlusIcon,
+  UserGroupIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import type { ProjectionAppointment } from '@/queries/projections.ts';
+
+export type AppointmentSelection = number | 'all';
+
+const itemClassName = (active: boolean) =>
+  'flex w-full items-center gap-2 border-b border-l-4 border-main-border px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ' +
+  (active
+    ? 'border-l-primary bg-primary/10'
+    : 'border-l-transparent hover:bg-primary/5');
 
 export function AppointmentsSidebar({
   onAdd,
@@ -15,14 +24,14 @@ export function AppointmentsSidebar({
   selectedId,
 }: {
   onAdd: () => void;
-  onSelect: (id: number) => void;
+  onSelect: (id: AppointmentSelection) => void;
   people: {
     item: ProjectionAppointment;
     label: string | null;
     name: string;
     warning: boolean;
   }[];
-  selectedId?: number;
+  selectedId?: AppointmentSelection;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState('');
@@ -106,15 +115,28 @@ export function AppointmentsSidebar({
           className="min-h-0 flex-1 overflow-y-auto border-t border-main-border bg-base-100"
           role="group"
         >
+          <button
+            aria-pressed={selectedId === 'all'}
+            className={itemClassName(selectedId === 'all')}
+            disabled={!people.length}
+            onClick={() => onSelect('all')}
+            type="button"
+          >
+            <UserGroupIcon aria-hidden="true" className="size-5 shrink-0" />
+            <span
+              className={
+                'font-semibold ' +
+                (selectedId === 'all' ? 'text-primary ' : '') +
+                (collapsed ? '@3xl:sr-only' : '')
+              }
+            >
+              All appointments
+            </span>
+          </button>
           {filtered.map((person) => (
             <button
               aria-pressed={selectedId === person.item.id}
-              className={
-                'flex w-full items-center gap-2 border-b border-l-4 border-main-border px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ' +
-                (selectedId === person.item.id
-                  ? 'border-l-primary bg-primary/10'
-                  : 'border-l-transparent hover:bg-primary/5')
-              }
+              className={itemClassName(selectedId === person.item.id)}
               key={person.item.id}
               onClick={() => onSelect(person.item.id)}
               type="button"

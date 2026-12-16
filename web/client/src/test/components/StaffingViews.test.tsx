@@ -49,7 +49,87 @@ const proposed = () =>
 const forecast = { endDate: '2026-12-31', startDate: '2026-01-01' };
 
 describe('staffing view comparison', () => {
-  it('shows only the selected appointment’s cards, alerts and source graphs while keeping full-plan balances', async () => {
+  it('shows all distributions, collapses them independently and together, and edits the correct appointment in a modal', async () => {
+    const plan = createSalaryExample();
+    const first = plan.content.appointments[0];
+    first.allocations = [{ ...first.allocations[0], percent: 1 }];
+    plan.content.appointments.push({
+      ...structuredClone(first),
+      id: 102,
+      name: 'Jordan Example',
+      positionNumber: 'EXAMPLE-102',
+    });
+    plan.content.lastAppointmentId = 102;
+    const { read, user } = setup('option1', plan);
+    const sidebar = within(
+      await screen.findByRole('group', { name: 'Choose appointment' })
+    );
+    const all = sidebar.getByRole('button', { name: 'All appointments' });
+    await user.click(all);
+    const overview = within(
+      screen.getByRole('region', { name: 'All appointment funding' })
+    );
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      overview.getByRole('region', { name: 'Alex Example monthly funding' })
+    ).toBeVisible();
+    expect(
+      overview.getByRole('region', { name: 'Jordan Example monthly funding' })
+    ).toBeVisible();
+    const alex = overview.getByRole('button', {
+      name: 'Funding distribution for Alex Example',
+    });
+    const jordan = overview.getByRole('button', {
+      name: 'Funding distribution for Jordan Example',
+    });
+    await user.click(alex);
+    expect(alex).toHaveAttribute('aria-expanded', 'false');
+    expect(jordan).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      overview.queryByRole('region', { name: 'Alex Example monthly funding' })
+    ).not.toBeInTheDocument();
+    await user.click(overview.getByRole('button', { name: 'Expand all' }));
+    expect(alex).toHaveAttribute('aria-expanded', 'true');
+    await user.click(overview.getByRole('button', { name: 'Collapse all' }));
+    expect(alex).toHaveAttribute('aria-expanded', 'false');
+    expect(jordan).toHaveAttribute('aria-expanded', 'false');
+    await user.click(overview.getByRole('button', { name: 'Expand all' }));
+    const edit = overview.getByRole('button', {
+      name: 'Edit distribution for Jordan Example',
+    });
+    await user.click(edit);
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Jordan Example funding' })
+    );
+    expect(read().pendingEditor).toMatchObject({ appointmentId: 102 });
+    await user.selectOptions(
+      dialog.getByLabelText('Funding source 1'),
+      'outside'
+    );
+    await user.click(
+      dialog.getByRole('button', { name: 'Replace entire appointment' })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    expect(edit).toHaveFocus();
+    expect(read().draft.content.appointments[0].allocations).toEqual(
+      first.allocations
+    );
+    expect(read().draft.content.appointments[1].allocations).toEqual([
+      { endDate: null, fundingSourceId: null, percent: 1, startDate: null },
+    ]);
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+    await user.click(sidebar.getByRole('button', { name: /Alex Example/ }));
+    expect(
+      screen.queryByRole('region', { name: 'All appointment funding' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /^Project A monthly balances/ })
+    ).toBeVisible();
+    expect(read().dirty).toBe(true);
+  });
+  it('shows only the selected appointment’s funding bars, alerts and source graphs while keeping full-plan balances', async () => {
     const plan = createSalaryExample();
     const first = plan.content.appointments[0];
     first.allocations = [{ ...first.allocations[0], percent: 1 }];
@@ -78,6 +158,15 @@ describe('staffing view comparison', () => {
     });
     const balances = alexGraph.getAttribute('aria-label');
     expect(balances).toContain('Jun 2026 -$40,000');
+    const source = within(
+      screen.getByRole('region', { name: 'Funding source graphs' })
+    ).getByRole('button', { name: 'Project A' });
+    await user.hover(source);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Funding source: Project A'
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('img', { name: /^Project B monthly balances/ })
     ).not.toBeInTheDocument();
@@ -112,29 +201,38 @@ describe('staffing view comparison', () => {
     ).not.toBeInTheDocument();
     expect(await button('Edit distribution for Jordan Example')).toBeVisible();
   });
-  it('edits the selected month in the standard modal, discards cancelled typing and updates the associated graphs', async () => {
+  it('keeps funding bars read-only and edits distributions in the standard modal, discarding cancelled typing and updating the graphs', async () => {
     const plan = createSalaryExample();
     const item = plan.content.appointments[0];
     item.allocations = [{ ...item.allocations[0], percent: 1 }];
     const { read, user } = setup('option1', plan);
-    const card = await button(/^Alex Example, Mar 2026:/);
-    expect(card).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(
-      screen.queryByRole('button', {
-        name: 'Edit distribution for Alex Example',
+    const timeline = within(
+      await screen.findByRole('region', {
+        name: 'Alex Example monthly funding',
       })
-    ).not.toBeInTheDocument();
-    await user.click(card);
+    );
+    const bars = timeline.getAllByRole('img');
+    expect(bars[0]).toHaveAccessibleName(/100% Project A/);
+    expect(timeline.queryByRole('button')).not.toBeInTheDocument();
+    await user.click(bars[0]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(read().dirty).toBe(false);
+    const edit = await button('Edit distribution for Alex Example');
+    expect(edit).toHaveAttribute('aria-haspopup', 'dialog');
+    await user.click(edit);
     const editor = () =>
       within(screen.getByRole('dialog', { name: 'Alex Example funding' }));
     expect(
       screen.queryByRole('region', { name: 'Edit distribution' })
     ).not.toBeInTheDocument();
-    expect(editor().getByLabelText('Start date')).toHaveValue('2026-03-01');
-    expect(editor().getByLabelText('End date')).toHaveValue('2026-03-31');
     expect(
-      editor().getByRole('button', { name: 'Specific dates', pressed: true })
+      editor().getByRole('button', {
+        name: 'Entire appointment',
+        pressed: true,
+      })
     ).toBeVisible();
+    expect(editor().getByLabelText('Start date')).toBeDisabled();
+    expect(editor().getByLabelText('End date')).toBeDisabled();
     await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
     expect(read().pendingEditor).toMatchObject({
       appointmentId: item.id,
@@ -149,12 +247,19 @@ describe('staffing view comparison', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
-    expect(card).toHaveFocus();
+    expect(edit).toHaveFocus();
     expect(read().draft.content.appointments[0].allocations).toEqual(
       item.allocations
     );
-    await user.click(card);
+    await user.click(edit);
     expect(editor().getByLabelText('Funding source 1')).toHaveValue('1');
+    await user.click(editor().getByRole('button', { name: 'Specific dates' }));
+    fireEvent.change(editor().getByLabelText('Start date'), {
+      target: { value: '2026-03-01' },
+    });
+    fireEvent.change(editor().getByLabelText('End date'), {
+      target: { value: '2026-03-31' },
+    });
     await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
     await user.click(editor().getByRole('button', { name: 'Replace 1 month' }));
     await waitFor(() =>
@@ -180,10 +285,7 @@ describe('staffing view comparison', () => {
     expect(
       screen.getByRole('img', { name: /^Project B monthly balances/ })
     ).toBeVisible();
-    await user.click(card);
-    await user.click(
-      editor().getByRole('button', { name: 'Entire appointment' })
-    );
+    await user.click(edit);
     await user.selectOptions(
       editor().getByLabelText('Funding source 1'),
       'outside'

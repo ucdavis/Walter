@@ -29,15 +29,36 @@ export function fundColor(sources: Sources, fund: Fund) {
   return fund === 'open' ? '#ad6802' : color(sources, fund);
 }
 
-export function FundLabel({ fund, sources }: { fund: Fund; sources: Sources }) {
+export function FundLabel({
+  fund,
+  sources,
+  truncate = false,
+}: {
+  fund: Fund;
+  sources: Sources;
+  truncate?: boolean;
+}) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">
+    <span
+      className={
+        'inline-flex min-w-0 items-center gap-1.5 ' +
+        (truncate ? 'max-w-full' : 'wrap-anywhere')
+      }
+    >
       <span
         aria-hidden="true"
         className="size-2.5 shrink-0 rounded-sm"
         style={{ backgroundColor: fundColor(sources, fund) }}
       />
-      {fundName(sources, fund)}
+      <span
+        className={
+          truncate
+            ? 'truncate underline decoration-dotted underline-offset-4'
+            : undefined
+        }
+      >
+        {fundName(sources, fund)}
+      </span>
     </span>
   );
 }

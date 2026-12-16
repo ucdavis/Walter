@@ -76,7 +76,7 @@ export function AppointmentAlerts({
     });
   } else if (!appointment.allocations.length) {
     alerts.push({
-      content: 'No funding assigned. Select a monthly card to assign funding.',
+      content: 'No funding assigned. Use Edit distribution to assign funding.',
       key: 'unassigned',
       title: 'Not fully funded',
       tone: 'warning',

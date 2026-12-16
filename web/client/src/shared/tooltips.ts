@@ -78,6 +78,10 @@ export function projectionHistoryTooltip(months: number) {
   return `Spending history: ${months} months`;
 }
 
+export function projectionFundingSourceNameTooltip(name: string) {
+  return `Funding source: ${name}`;
+}
+
 export function projectionCategoryShortfallTooltip({
   firstMonth,
   missingBudget,

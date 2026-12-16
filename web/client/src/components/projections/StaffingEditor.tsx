@@ -229,7 +229,14 @@ export function StaffingEditor<T extends ProjectionDraft>({
           onAdd={() => setEditing('new')}
           onApply={apply}
           onEdit={(id) => (target ? target.onChange(id) : setEditing(id))}
-          onEditFunding={editFunding}
+          onEditDistribution={(id) => {
+            const item = draft.content.appointments.find(
+              (item) => item.id === id
+            );
+            if (item) {
+              editDistribution(item);
+            }
+          }}
           onViewSource={onViewSource}
           plan={draft}
           sourceBalances={sourceBalances}

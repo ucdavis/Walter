@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { projectionSeriesTextColor } from '@/components/projections/projectionFormatting.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import {
@@ -49,9 +50,11 @@ import {
 const columns = 'grid grid-cols-[12rem_minmax(0,1fr)_11rem] items-center';
 export function BlockLayers({
   period,
+  solid = false,
   sources,
 }: {
   period: FundingPeriod;
+  solid?: boolean;
   sources: Sources;
 }) {
   const parts = pieces(period, sources);
@@ -59,22 +62,42 @@ export function BlockLayers({
     <>
       {parts.map(({ amount, fund }, index) => {
         const c = fundColor(sources, fund);
+        const empty = solid && fund === 'open';
         return (
           <span
-            className="flex min-h-0 w-full basis-0 items-center overflow-hidden border-l-4 px-2 text-xs font-semibold whitespace-nowrap text-slate-950"
+            className={
+              'flex w-full basis-0 items-center overflow-hidden font-semibold whitespace-nowrap ' +
+              (solid
+                ? 'min-h-8 rounded-sm px-3 text-sm'
+                : 'min-h-0 border-l-4 px-2 text-xs text-slate-950') +
+              (empty ? ' border border-dashed border-base-content/50' : '')
+            }
             key={index}
             style={{
-              backgroundColor: 'color-mix(in srgb,' + c + ' 18%,white)',
+              backgroundColor: solid
+                ? empty
+                  ? 'var(--color-base-300)'
+                  : c
+                : 'color-mix(in srgb,' + c + ' 18%,white)',
               backgroundImage:
-                fund === 'open'
+                !solid && fund === 'open'
                   ? 'repeating-linear-gradient(135deg,transparent 0 6px,rgb(180 120 0 / 12%) 6px 10px)'
                   : undefined,
-              borderColor: c,
+              borderColor: empty ? undefined : c,
+              color: solid
+                ? empty
+                  ? 'var(--color-base-content)'
+                  : fund === null
+                    ? 'var(--color-neutral-content)'
+                    : projectionSeriesTextColor(
+                        sources.findIndex((source) => source.id === fund)
+                      )
+                : undefined,
               flexGrow: amount,
             }}
           >
             <span className="truncate">
-              {fund === 'open' ? '+ ' : ''}
+              {fund === 'open' && !solid ? '+ ' : ''}
               {pct(amount)} {fundName(sources, fund)}
             </span>
           </span>
