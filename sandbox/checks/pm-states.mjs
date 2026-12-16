@@ -227,7 +227,7 @@ export async function scanPmStates(page, journey, scan) {
           await startMonth.waitFor();
           await pickMonth(page, 'Start month', await startMonth.getAttribute('value'),
             () => scan('Added expense: start month picker'));
-          await expense.getByLabel('End condition', { exact: true }).selectOption('fixed');
+          await expense.getByRole('combobox', { name: 'End condition', exact: true }).selectOption('fixed');
           const endMonth = expense.getByRole('button', { name: /^End month\b/ });
           await endMonth.waitFor();
           await pickMonth(page, 'End month', await endMonth.getAttribute('value'),

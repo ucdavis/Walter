@@ -935,7 +935,10 @@ describe('combined expense tables', () => {
     expect(screen.getByLabelText('Start month')).toHaveValue('2026-02');
     expect(screen.getByText('Forecast total: $140')).toBeInTheDocument();
     await chooseMonth(user, 'Start month', '2026-03');
-    await user.selectOptions(screen.getByLabelText('End condition'), 'fixed');
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'End condition' }),
+      'fixed'
+    );
     await chooseMonth(user, 'End month', '2026-04');
     await user.selectOptions(screen.getByLabelText('Charge to'), '1');
     expect(screen.getByLabelText('Start month')).toHaveValue('2026-03');
