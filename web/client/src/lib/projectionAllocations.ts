@@ -91,6 +91,49 @@ export function validateFundingReplacement(
   return validateShares(plan, shares);
 }
 
+/** Replace an appointment's complete schedule, preserving dates and imported share precision. */
+export function replaceAppointmentAllocations<T extends ProjectionDraft>(
+  session: ProjectionSession<T>,
+  appointmentId: number,
+  allocations: ProjectionFundingAllocation[]
+): AppointmentOperationResult<T> {
+  if (
+    !session.draft.content.appointments.some(({ id }) => id === appointmentId)
+  ) {
+    return { error: 'This appointment is no longer in the plan.', ok: false };
+  }
+  const error =
+    validateShares(session.draft, allocations) ??
+    (allocations.some((allocation) => !validRange(allocation))
+      ? 'Choose valid allocation dates with the end on or after the start.'
+      : null);
+  if (error) {
+    return { error, ok: false };
+  }
+  const appointments = session.draft.content.appointments.map((appointment) =>
+    appointment.id === appointmentId
+      ? { ...appointment, allocations, hasUnmatchedFunding: false }
+      : appointment
+  );
+  if (
+    JSON.stringify(appointments) ===
+    JSON.stringify(session.draft.content.appointments)
+  ) {
+    return { ok: true, session };
+  }
+  return {
+    ok: true,
+    session: {
+      ...session,
+      draft: {
+        ...session.draft,
+        content: { ...session.draft.content, appointments },
+      },
+      revision: session.revision + 1,
+    },
+  };
+}
+
 function sharesOnDay(
   appointment: Pick<ProjectionAppointment, 'allocations'>,
   currentDay: number

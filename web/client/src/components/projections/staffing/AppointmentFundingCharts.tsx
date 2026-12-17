@@ -1,11 +1,14 @@
 import { PencilSquareIcon } from '@heroicons/react/24/outline';
+import type { ReactNode } from 'react';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { band } from '@/components/projections/staffing/TimelinePaint.tsx';
 import { BlockLayers } from '@/components/projections/staffing/TeamBlocks.tsx';
 import {
+  assessment,
   describeSplit,
   fundName,
   pieces,
+  type Fund,
 } from '@/components/projections/staffing/teamFunding.ts';
 import {
   BalanceLabel,
@@ -45,6 +48,7 @@ function MonthLabels({ months }: { months: string[] }) {
 export function AppointmentFundingCharts({
   appointment: item,
   chartMonths,
+  distributionEditor,
   endDate,
   name,
   onEditDistribution,
@@ -56,9 +60,10 @@ export function AppointmentFundingCharts({
 }: {
   appointment: ProjectionAppointment;
   chartMonths: string[];
+  distributionEditor?: ReactNode;
   endDate: string;
   name: string;
-  onEditDistribution: (id: number) => void;
+  onEditDistribution?: (id: number) => void;
   onViewSource?: (id: number) => void;
   periods: FundingPeriod[];
   showSources?: boolean;
@@ -75,20 +80,23 @@ export function AppointmentFundingCharts({
     : [];
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h4 className="font-semibold">Funding distribution</h4>
-        <button
-          aria-haspopup="dialog"
-          aria-label={'Edit distribution for ' + name}
-          className="btn btn-sm"
-          id={'edit-funding-' + item.id}
-          onClick={() => onEditDistribution(item.id)}
-          type="button"
-        >
-          <PencilSquareIcon aria-hidden="true" className="size-4" />
-          Edit distribution
-        </button>
-      </div>
+      {distributionEditor ?? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h4 className="font-semibold">Funding distribution</h4>
+          {onEditDistribution && (
+            <button
+              aria-label={'Edit distribution for ' + name}
+              className="btn btn-sm"
+              id={'edit-funding-' + item.id}
+              onClick={() => onEditDistribution(item.id)}
+              type="button"
+            >
+              <PencilSquareIcon aria-hidden="true" className="size-4" />
+              Edit distribution
+            </button>
+          )}
+        </div>
+      )}
       <div
         aria-label={
           name +
@@ -99,37 +107,73 @@ export function AppointmentFundingCharts({
         tabIndex={0}
       >
         <div style={{ minWidth: chartMonths.length * 64 }}>
-          <section aria-label={name + ' monthly funding'}>
-            <div className="mb-2">
-              <MonthLabels months={chartMonths} />
-            </div>
-            <div
-              className="relative overflow-hidden rounded-md bg-base-200"
-              style={{
-                height: Math.max(
-                  160,
-                  ...periods.map((p) => pieces(p, sources).length * 46 + 16)
-                ),
-              }}
-            >
-              {periods.map((period) => (
-                <div
-                  aria-label={`${name}, ${periodLabel(period)}: ${describeSplit(period, sources)}`}
-                  className="absolute inset-y-2 flex min-w-[3px] flex-col justify-center gap-1.5 overflow-hidden px-1"
-                  key={period.startDate}
-                  role="img"
-                  style={band(period, chartMonths)}
-                >
-                  <BlockLayers period={period} solid sources={sources} />
-                </div>
-              ))}
-              {!periods.length && (
-                <p className="flex h-full items-center justify-center px-3 text-sm text-base-content/70">
-                  Appointment is outside the forecast period.
-                </p>
-              )}
-            </div>
-          </section>
+          {!distributionEditor && (
+            <section aria-label={name + ' monthly funding'}>
+              <div className="mb-2">
+                <MonthLabels months={chartMonths} />
+              </div>
+              <div
+                className="relative overflow-hidden rounded-md bg-base-200"
+                style={{
+                  height: Math.max(
+                    160,
+                    ...periods.map((p) => pieces(p, sources).length * 46 + 16)
+                  ),
+                }}
+              >
+                {periods.map((period) => {
+                  const warnings = new Map<Fund, string>();
+                  for (const { fund } of pieces(period, sources)) {
+                    const balance =
+                      typeof fund === 'number' && sourceBalances.get(fund);
+                    if (!balance) {
+                      continue;
+                    }
+                    const warning = assessment({
+                      ...balance,
+                      months: new Map(
+                        [...balance.months].filter(
+                          ([month]) =>
+                            month >= period.startDate.slice(0, 7) &&
+                            month <= period.endDate.slice(0, 7)
+                        )
+                      ),
+                    });
+                    if (warning) {
+                      warnings.set(fund, warning);
+                    }
+                  }
+                  const warningDescription = [...warnings]
+                    .map(
+                      ([fund, warning]) =>
+                        `${fundName(sources, fund)}: ${warning}`
+                    )
+                    .join('. ');
+                  return (
+                    <div
+                      aria-label={`${name}, ${periodLabel(period)}: ${describeSplit(period, sources)}${warningDescription ? `. Warning. ${warningDescription}` : ''}`}
+                      className="absolute inset-y-2 flex min-w-[3px] flex-col justify-center gap-1.5 overflow-hidden px-1"
+                      key={period.startDate}
+                      role="group"
+                      style={band(period, chartMonths)}
+                    >
+                      <BlockLayers
+                        period={period}
+                        solid
+                        sources={sources}
+                        warnings={warnings}
+                      />
+                    </div>
+                  );
+                })}
+                {!periods.length && (
+                  <p className="flex h-full items-center justify-center px-3 text-sm text-base-content/70">
+                    Appointment is outside the forecast period.
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
           {showSources && (
             <section
               aria-label={name + ' funding source balances'}

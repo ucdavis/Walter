@@ -1,5 +1,9 @@
-import type { ReactNode } from 'react';
-import { ArrowRightIcon } from '@heroicons/react/24/outline';
+import { useState, type ReactNode } from 'react';
+import {
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from '@heroicons/react/24/outline';
 import { ExpandableAlert } from '@/components/projections/ExpandableAlert.tsx';
 import { budgetShortfallLabel } from '@/components/projections/AppointmentBudgetWarnings.tsx';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
@@ -24,24 +28,26 @@ type FundingAlert = {
   key: string;
   sourceId?: number;
   title: string;
-  tone: 'error' | 'info' | 'warning';
 };
 
-export function AppointmentAlerts({
-  appointment,
-  months,
-  name,
-  onViewSource,
-  periods,
-  sourceBalances,
-  sources,
-  window,
-}: Pick<LiveProps, 'months' | 'onViewSource' | 'sourceBalances' | 'window'> & {
+type AppointmentAlertProps = Pick<
+  LiveProps,
+  'months' | 'onViewSource' | 'sourceBalances' | 'window'
+> & {
   appointment: ProjectionAppointment;
   name: string;
   periods: FundingPeriod[];
   sources: LiveProps['plan']['content']['fundingSources'];
-}) {
+};
+
+export function getAppointmentAlerts({
+  appointment,
+  months,
+  periods,
+  sourceBalances,
+  sources,
+  window,
+}: Omit<AppointmentAlertProps, 'name' | 'onViewSource'>) {
   const alerts: FundingAlert[] = [];
   const funding = months.filter(
     (month) => month.appointmentId === appointment.id
@@ -52,7 +58,6 @@ export function AppointmentAlerts({
         'Use Edit appointment to enter a salary and include pay in the forecast.',
       key: 'salary',
       title: 'Salary needed',
-      tone: 'error',
     });
   }
   if (appointment.hasUnmatchedFunding) {
@@ -61,7 +66,6 @@ export function AppointmentAlerts({
         'An imported funding task could not be matched; review unallocated funding.',
       key: 'unmatched',
       title: 'Unmatched funding',
-      tone: 'warning',
     });
   }
   if (!periods.length) {
@@ -72,14 +76,12 @@ export function AppointmentAlerts({
           : `This appointment has no active dates in the forecast (${periodLabel(window)}).`,
       key: 'inactive',
       title: 'Outside forecast',
-      tone: 'info',
     });
   } else if (!appointment.allocations.length) {
     alerts.push({
       content: 'No funding assigned. Use Edit distribution to assign funding.',
       key: 'unassigned',
       title: 'Not fully funded',
-      tone: 'warning',
     });
   } else {
     for (const [index, period] of periods.entries()) {
@@ -108,7 +110,6 @@ export function AppointmentAlerts({
               : 'Not fully funded') +
           ' · ' +
           periodLabel(period),
-        tone: total > 1 ? 'error' : 'warning',
       });
     }
   }
@@ -153,7 +154,6 @@ export function AppointmentAlerts({
             : budgetShortfallLabel(matching)) +
           ' · ' +
           sourceName(sources, source.id),
-        tone: 'error',
       });
     }
     if (
@@ -171,35 +171,95 @@ export function AppointmentAlerts({
         key: 'unknown-' + source.id,
         sourceId: source.id,
         title: 'Budget rules unknown · ' + sourceName(sources, source.id),
-        tone: 'info',
       });
     }
   }
+  return alerts;
+}
+
+export function AppointmentAlerts(props: AppointmentAlertProps) {
+  const { appointment, name, onViewSource } = props;
+  const alerts = getAppointmentAlerts(props);
   if (!alerts.length) {
     return null;
   }
   return (
-    <section aria-label={name + ' alerts'} className="space-y-2">
-      {alerts.map((alert) => (
-        <ExpandableAlert
-          key={appointment.id + ':' + alert.key}
-          label={alert.title}
-          title={<h5 className="truncate">{alert.title}</h5>}
-          tone={alert.tone}
-        >
-          <div className="mt-1 space-y-1">{alert.content}</div>
-          {onViewSource && alert.sourceId !== undefined && (
+    <section aria-label={name + ' alerts'}>
+      <AppointmentAlertCarousel
+        alerts={alerts}
+        key={appointment.id}
+        onViewSource={onViewSource}
+      />
+    </section>
+  );
+}
+
+function AppointmentAlertCarousel({
+  alerts,
+  onViewSource,
+}: {
+  alerts: FundingAlert[];
+  onViewSource?: (id: number) => void;
+}) {
+  const [selectedKey, select] = useState(alerts[0].key);
+  const index = Math.max(
+    0,
+    alerts.findIndex((alert) => alert.key === selectedKey)
+  );
+  const alert = alerts[index];
+  return (
+    <ExpandableAlert
+      collapsedTitle={
+        <h5 className="truncate">
+          {alerts.length} {alerts.length === 1 ? 'alert' : 'alerts'}
+        </h5>
+      }
+      label="Appointment funding warnings"
+      navigation={
+        alerts.length > 1 && (
+          <div className="flex items-center gap-1">
             <button
-              className="btn mt-3"
-              onClick={() => onViewSource(alert.sourceId!)}
+              aria-label="Previous warning"
+              className="btn btn-square btn-ghost btn-sm"
+              onClick={() =>
+                select(alerts[(index - 1 + alerts.length) % alerts.length].key)
+              }
               type="button"
             >
-              {alert.action}
-              <ArrowRightIcon aria-hidden="true" className="size-4" />
+              <ChevronLeftIcon aria-hidden="true" className="size-4" />
             </button>
-          )}
-        </ExpandableAlert>
-      ))}
-    </section>
+            <span className="text-xs tabular-nums whitespace-nowrap">
+              {index + 1} of {alerts.length}
+            </span>
+            <button
+              aria-label="Next warning"
+              className="btn btn-square btn-ghost btn-sm"
+              onClick={() => select(alerts[(index + 1) % alerts.length].key)}
+              type="button"
+            >
+              <ChevronRightIcon aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        )
+      }
+      title={
+        <h5 aria-atomic="true" aria-live="polite" className="truncate">
+          {alert.title}
+        </h5>
+      }
+      tone="warning"
+    >
+      <div className="mt-1 space-y-1">{alert.content}</div>
+      {onViewSource && alert.sourceId !== undefined && (
+        <button
+          className="btn mt-3"
+          onClick={() => onViewSource(alert.sourceId!)}
+          type="button"
+        >
+          {alert.action}
+          <ArrowRightIcon aria-hidden="true" className="size-4" />
+        </button>
+      )}
+    </ExpandableAlert>
   );
 }

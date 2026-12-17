@@ -252,7 +252,6 @@ export function StaffingViews({
   onAdd,
   onApply,
   onEdit,
-  onEditDistribution,
   onViewSource,
   plan,
   sourceBalances,
@@ -263,7 +262,6 @@ export function StaffingViews({
   months: AppointmentFundingMonth[];
   onAdd: () => void;
   onEdit: (id: number) => void;
-  onEditDistribution: (id: number) => void;
   onViewSource?: (id: number) => void;
   sourceBalances: SourceFundingBalances;
   view: StaffingView;
@@ -290,8 +288,8 @@ export function StaffingViews({
     return (
       <AppointmentWorkspace
         {...liveProps}
+        editorRef={editorRef}
         onAdd={onAdd}
-        onEditDistribution={onEditDistribution}
       />
     );
   }

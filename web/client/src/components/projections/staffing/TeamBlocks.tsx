@@ -1,7 +1,11 @@
 import { useState } from 'react';
+import { ExclamationTriangleIcon } from '@heroicons/react/24/solid';
 import { projectionSeriesTextColor } from '@/components/projections/projectionFormatting.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
-import { tooltipDefinitions } from '@/shared/tooltips.ts';
+import {
+  projectionFundingWarningTooltip,
+  tooltipDefinitions,
+} from '@/shared/tooltips.ts';
 import {
   fundingMonthLabel,
   fundingMonths,
@@ -52,10 +56,12 @@ export function BlockLayers({
   period,
   solid = false,
   sources,
+  warnings,
 }: {
   period: FundingPeriod;
   solid?: boolean;
   sources: Sources;
+  warnings?: ReadonlyMap<Fund, string>;
 }) {
   const parts = pieces(period, sources);
   return (
@@ -63,12 +69,13 @@ export function BlockLayers({
       {parts.map(({ amount, fund }, index) => {
         const c = fundColor(sources, fund);
         const empty = solid && fund === 'open';
+        const warning = warnings?.get(fund);
         return (
           <span
             className={
               'flex w-full basis-0 items-center overflow-hidden font-semibold whitespace-nowrap ' +
               (solid
-                ? 'min-h-8 rounded-sm px-3 text-sm'
+                ? 'min-h-8 gap-2 rounded-sm px-3 text-sm'
                 : 'min-h-0 border-l-4 px-2 text-xs text-slate-950') +
               (empty ? ' border border-dashed border-base-content/50' : '')
             }
@@ -100,6 +107,29 @@ export function BlockLayers({
               {fund === 'open' && !solid ? '+ ' : ''}
               {pct(amount)} {fundName(sources, fund)}
             </span>
+            {warning && (
+              <TooltipLabel
+                asChild
+                clickToOpen
+                label={
+                  <button
+                    aria-label={`Funding warning for ${fundName(sources, fund)}, ${periodLabel(period)}`}
+                    className="ml-auto inline-flex shrink-0 cursor-help rounded-full bg-base-100 p-0.5 text-warning focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content"
+                    type="button"
+                  >
+                    <ExclamationTriangleIcon
+                      aria-hidden="true"
+                      className="size-4"
+                    />
+                  </button>
+                }
+                tooltip={projectionFundingWarningTooltip(
+                  fundName(sources, fund),
+                  warning,
+                  periodLabel(period)
+                )}
+              />
+            )}
           </span>
         );
       })}

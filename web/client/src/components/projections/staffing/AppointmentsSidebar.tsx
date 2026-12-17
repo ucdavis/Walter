@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
+  ExclamationTriangleIcon,
   MagnifyingGlassIcon,
   PlusIcon,
   UserGroupIcon,
@@ -26,10 +27,9 @@ export function AppointmentsSidebar({
   onAdd: () => void;
   onSelect: (id: AppointmentSelection) => void;
   people: {
+    alertCount: number;
     item: ProjectionAppointment;
-    label: string | null;
     name: string;
-    warning: boolean;
   }[];
   selectedId?: AppointmentSelection;
 }) {
@@ -142,34 +142,32 @@ export function AppointmentsSidebar({
               type="button"
             >
               <span className="min-w-0 flex-1">
-                <span
-                  className={
-                    'block truncate font-semibold ' +
-                    (selectedId === person.item.id ? 'text-primary' : '')
-                  }
-                >
-                  {person.name}
+                <span className="flex items-center justify-between gap-2">
+                  <span
+                    className={
+                      'min-w-0 truncate font-semibold ' +
+                      (selectedId === person.item.id ? 'text-primary' : '')
+                    }
+                  >
+                    {person.name}
+                  </span>
+                  {person.alertCount > 0 && (
+                    <span className="shrink-0">
+                      <ExclamationTriangleIcon
+                        aria-hidden="true"
+                        className="size-5 text-warning"
+                      />
+                      <span className="sr-only">
+                        {person.alertCount}{' '}
+                        {person.alertCount === 1 ? 'alert' : 'alerts'}
+                      </span>
+                    </span>
+                  )}
                 </span>
-                {!collapsed && (
-                  <>
-                    {person.item.title && (
-                      <span className="mt-1 block text-sm text-base-content/85">
-                        {person.item.title}
-                      </span>
-                    )}
-                    {person.label && (
-                      <span
-                        className={
-                          'mt-2 ' +
-                          (person.warning
-                            ? 'badge badge-warning badge-soft h-auto py-0.5 text-base-content'
-                            : 'block text-sm text-base-content/70')
-                        }
-                      >
-                        {person.label}
-                      </span>
-                    )}
-                  </>
+                {!collapsed && person.item.title && (
+                  <span className="mt-1 block text-sm text-base-content/85">
+                    {person.item.title}
+                  </span>
                 )}
               </span>
             </button>

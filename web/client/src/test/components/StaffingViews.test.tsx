@@ -49,7 +49,7 @@ const proposed = () =>
 const forecast = { endDate: '2026-12-31', startDate: '2026-01-01' };
 
 describe('staffing view comparison', () => {
-  it('shows all distributions, collapses them independently and together, and edits the correct appointment in a modal', async () => {
+  it('shows all distributions, collapses them independently and together, and opens the correct inline editor', async () => {
     const plan = createSalaryExample();
     const first = plan.content.appointments[0];
     first.allocations = [{ ...first.allocations[0], percent: 1 }];
@@ -99,26 +99,28 @@ describe('staffing view comparison', () => {
     });
     await user.click(edit);
     const dialog = within(
-      screen.getByRole('dialog', { name: 'Jordan Example funding' })
+      screen.getByRole('region', {
+        name: 'Edit distribution for Jordan Example',
+      })
     );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(read().pendingEditor).toMatchObject({ appointmentId: 102 });
     await user.selectOptions(
       dialog.getByLabelText('Funding source 1'),
       'outside'
     );
-    await user.click(
-      dialog.getByRole('button', { name: 'Replace entire appointment' })
-    );
+    await user.click(dialog.getByRole('button', { name: 'Save distribution' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
-    expect(edit).toHaveFocus();
+    expect(await button('Edit distribution for Jordan Example')).toHaveFocus();
     expect(read().draft.content.appointments[0].allocations).toEqual(
       first.allocations
     );
     expect(read().draft.content.appointments[1].allocations).toEqual([
-      { endDate: null, fundingSourceId: null, percent: 1, startDate: null },
+      { ...first.allocations[0], fundingSourceId: null },
     ]);
+    await user.click(all);
     expect(all).toHaveAttribute('aria-pressed', 'true');
     await user.click(sidebar.getByRole('button', { name: /Alex Example/ }));
     expect(
@@ -176,7 +178,7 @@ describe('staffing view comparison', () => {
     expect(
       within(
         screen.getByRole('region', { name: 'Alex Example alerts' })
-      ).getByText(/Budget rules unknown/)
+      ).getByRole('heading', { name: '1 alert' })
     ).toBeVisible();
     await user.click(sidebar.getByRole('button', { name: /Jordan Example/ }));
     expect(
@@ -201,7 +203,7 @@ describe('staffing view comparison', () => {
     ).not.toBeInTheDocument();
     expect(await button('Edit distribution for Jordan Example')).toBeVisible();
   });
-  it('keeps funding bars read-only and edits distributions in the standard modal, discarding cancelled typing and updating the graphs', async () => {
+  it('replaces the read-only bars with inline fields and previews source balances and alerts before saving or cancelling', async () => {
     const plan = createSalaryExample();
     const item = plan.content.appointments[0];
     item.allocations = [{ ...item.allocations[0], percent: 1 }];
@@ -211,28 +213,59 @@ describe('staffing view comparison', () => {
         name: 'Alex Example monthly funding',
       })
     );
-    const bars = timeline.getAllByRole('img');
+    const bars = timeline.getAllByRole('group');
     expect(bars[0]).toHaveAccessibleName(/100% Project A/);
-    expect(timeline.queryByRole('button')).not.toBeInTheDocument();
+    const warning = timeline.getByRole('button', {
+      name: /^Funding warning for Project A,/,
+    });
+    expect(timeline.getAllByRole('button')).toEqual([warning]);
     await user.click(bars[0]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(read().dirty).toBe(false);
+    await user.hover(warning);
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Project A · Budget rules unknown');
+    expect(tooltip).toHaveTextContent(/Jan 1.*Jun 30.*2026/);
+    expect(timeline.queryByRole('tooltip')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    await user.unhover(warning);
+    await user.click(warning);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Budget rules unknown'
+    );
+    await user.keyboard('{Escape}');
+    await user.tab();
+    await user.tab({ shift: true });
+    expect(warning).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Budget rules unknown'
+    );
+    await user.keyboard('{Escape}');
+    expect(read().dirty).toBe(false);
     const edit = await button('Edit distribution for Alex Example');
-    expect(edit).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(edit).not.toHaveAttribute('aria-haspopup');
+    const originalGraph = screen
+      .getByRole('img', { name: /^Project A monthly balances/ })
+      .getAttribute('aria-label');
     await user.click(edit);
     const editor = () =>
-      within(screen.getByRole('dialog', { name: 'Alex Example funding' }));
+      within(
+        screen.getByRole('region', {
+          name: 'Edit distribution for Alex Example',
+        })
+      );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('region', { name: 'Edit distribution' })
+      screen.queryByRole('region', { name: 'Alex Example monthly funding' })
     ).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
     expect(
-      editor().getByRole('button', {
-        name: 'Entire appointment',
-        pressed: true,
-      })
+      screen.getByRole('button', { name: 'Edit appointment for Alex Example' })
     ).toBeVisible();
-    expect(editor().getByLabelText('Start date')).toBeDisabled();
-    expect(editor().getByLabelText('End date')).toBeDisabled();
+    expect(
+      screen.getByRole('region', { name: 'Alex Example alerts' })
+    ).toBeVisible();
     await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
     expect(read().pendingEditor).toMatchObject({
       appointmentId: item.id,
@@ -240,65 +273,190 @@ describe('staffing view comparison', () => {
       kind: 'allocation',
     });
     expect(read().dirty).toBe(false);
-    fireEvent(
-      screen.getByRole('dialog', { name: 'Alex Example funding' }),
-      new Event('cancel', { cancelable: true })
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    );
+    expect(
+      screen.getByRole('img', { name: /^Project B monthly balances/ })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('img', { name: /^Project A monthly balances/ })
+    ).not.toBeInTheDocument();
+    fireEvent.change(editor().getByLabelText('Appointment share 1 (%)'), {
+      target: { value: '50' },
+    });
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Alex Example alerts' })
+      ).getByRole('heading', { name: '2 alerts' })
+    ).toBeVisible();
+    const validGraph = screen
+      .getByRole('img', { name: /^Project B monthly balances/ })
+      .getAttribute('aria-label');
+    fireEvent.change(editor().getByLabelText('Appointment share 1 (%)'), {
+      target: { value: '125' },
+    });
+    expect(editor().getByRole('alert')).toHaveTextContent('0% to 100%');
+    expect(
+      editor().getByRole('button', { name: 'Save distribution' })
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('img', { name: /^Project B monthly balances/ })
+    ).toHaveAttribute('aria-label', validGraph);
+    await user.click(editor().getByRole('button', { name: 'Cancel' }));
     expect(edit).toHaveFocus();
     expect(read().draft.content.appointments[0].allocations).toEqual(
       item.allocations
     );
-    await user.click(edit);
-    expect(editor().getByLabelText('Funding source 1')).toHaveValue('1');
-    await user.click(editor().getByRole('button', { name: 'Specific dates' }));
-    fireEvent.change(editor().getByLabelText('Start date'), {
-      target: { value: '2026-03-01' },
-    });
-    fireEvent.change(editor().getByLabelText('End date'), {
-      target: { value: '2026-03-31' },
-    });
-    await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
-    await user.click(editor().getByRole('button', { name: 'Replace 1 month' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    );
-    expect(read().dirty).toBe(true);
-    const periods = staffingPeriods(
-      read().draft.content.appointments[0],
-      read().draft.content.fundingSources,
-      forecast
-    );
+    expect(read().dirty).toBe(false);
+    expect(read().pendingEditor).toBeNull();
     expect(
-      periods.map((period) => [
-        period.startDate,
-        period.endDate,
-        shareOf(period.shares, 2),
-      ])
-    ).toEqual([
-      ['2026-01-01', '2026-02-28', 0],
-      ['2026-03-01', '2026-03-31', 1],
-      ['2026-04-01', '2026-06-30', 0],
-    ]);
+      screen.getByRole('img', { name: /^Project A monthly balances/ })
+    ).toHaveAttribute('aria-label', originalGraph);
     expect(
-      screen.getByRole('img', { name: /^Project B monthly balances/ })
+      screen.getByRole('region', { name: 'Alex Example monthly funding' })
     ).toBeVisible();
     await user.click(edit);
     await user.selectOptions(
       editor().getByLabelText('Funding source 1'),
       'outside'
     );
-    await user.click(
-      editor().getByRole('button', { name: 'Replace entire appointment' })
-    );
     expect(
       screen.queryByRole('region', { name: 'Funding source graphs' })
     ).not.toBeInTheDocument();
     expect(
+      screen.queryByRole('region', { name: 'Alex Example alerts' })
+    ).not.toBeInTheDocument();
+    expect(
       screen.getByText(/No in-plan funding sources are assigned/)
     ).toBeVisible();
+    await user.click(
+      editor().getByRole('button', { name: 'Save distribution' })
+    );
+    expect(edit).toHaveFocus();
+    expect(read().dirty).toBe(true);
+    expect(read().draft.content.appointments[0].allocations).toEqual([
+      { ...item.allocations[0], fundingSourceId: null },
+    ]);
+    expect(
+      screen.getByRole('region', { name: 'Alex Example monthly funding' })
+    ).toBeVisible();
+  });
+
+  it('preserves all dated rows and imported precision, requires explicit open bounds, and keeps edits when switching appointments', async () => {
+    const plan = createSalaryExample();
+    const first = plan.content.appointments[0];
+    first.allocations = [
+      {
+        endDate: '2026-03-15',
+        fundingSourceId: 1,
+        percent: 0.333_333_333_333_333_3,
+        startDate: null,
+      },
+      {
+        endDate: null,
+        fundingSourceId: 2,
+        percent: 0.5,
+        startDate: '2026-03-16',
+      },
+      {
+        endDate: '2026-02-17',
+        fundingSourceId: null,
+        percent: 0.25,
+        startDate: '2026-02-02',
+      },
+    ];
+    plan.content.appointments.push({
+      ...structuredClone(first),
+      id: 102,
+      name: 'Jordan Example',
+      positionNumber: 'SECOND',
+    });
+    plan.content.lastAppointmentId = 102;
+    const { read, user } = setup('option1', plan);
+    await user.click(await button('Edit distribution for Alex Example'));
+    const editor = () =>
+      within(
+        screen.getByRole('region', {
+          name: 'Edit distribution for Alex Example',
+        })
+      );
+    expect(
+      editor().getByRole('checkbox', {
+        name: 'Use appointment start for allocation 1',
+      })
+    ).toBeChecked();
+    expect(
+      editor().getByRole('checkbox', {
+        name: 'Use appointment end for allocation 2',
+      })
+    ).toBeChecked();
+    await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
+    const sidebar = within(
+      screen.getByRole('group', { name: 'Choose appointment' })
+    );
+    await user.click(sidebar.getByRole('button', { name: /Jordan Example/ }));
+    await user.click(await button('Edit distribution for Jordan Example'));
+    await user.selectOptions(
+      screen.getByLabelText('Funding source 1'),
+      'outside'
+    );
+    await user.click(sidebar.getByRole('button', { name: /Alex Example/ }));
+    expect(editor().getByLabelText('Funding source 1')).toHaveValue('2');
+    const row = within(editor().getByRole('group', { name: 'Allocation 1' }));
+    await user.click(row.getByRole('button', { name: /^End date/ }));
+    await user.click(screen.getByRole('button', { name: 'Clear date' }));
+    expect(editor().getByRole('alert')).toHaveTextContent(
+      'valid replacement period'
+    );
+    expect(
+      editor().getByRole('button', { name: 'Save distribution' })
+    ).toBeDisabled();
+    expect(
+      editor().getByRole('checkbox', {
+        name: 'Use appointment end for allocation 1',
+      })
+    ).not.toBeChecked();
+    await user.click(row.getByRole('button', { name: /^End date/ }));
+    await user.selectOptions(screen.getByLabelText('Calendar month'), '2');
+    fireEvent.change(screen.getByLabelText('Calendar year'), {
+      target: { value: '2026' },
+    });
+    fireEvent.blur(screen.getByLabelText('Calendar year'));
+    await user.click(screen.getByRole('button', { name: /March 15, 2026/ }));
+    expect(editor().queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(editor().getByRole('button', { name: 'Add allocation' }));
+    expect(
+      editor().getByRole('button', { name: 'Save distribution' })
+    ).toBeDisabled();
+    await user.click(
+      editor().getByRole('button', { name: 'Remove allocation 4' })
+    );
+    await user.click(
+      editor().getByRole('button', { name: 'Save distribution' })
+    );
+    expect(read().draft.content.appointments[0].allocations).toEqual([
+      { ...first.allocations[0], fundingSourceId: 2 },
+      ...first.allocations.slice(1),
+    ]);
+    expect(read().draft.content.appointments[1].allocations).toEqual(
+      first.allocations
+    );
+    expect(read().pendingEditor).toMatchObject({
+      appointmentId: 102,
+      hasChanges: true,
+    });
+    await user.click(sidebar.getByRole('button', { name: /Jordan Example/ }));
+    expect(screen.getByLabelText('Funding source 1')).toHaveValue('outside');
+    await user.click(
+      within(
+        screen.getByRole('region', {
+          name: 'Edit distribution for Jordan Example',
+        })
+      ).getByRole('button', { name: 'Save distribution' })
+    );
+    expect(read().draft.content.appointments[1].allocations[0]).toEqual({
+      ...first.allocations[0],
+      fundingSourceId: null,
+    });
+    expect(read().pendingEditor).toBeNull();
   });
   it('keeps appointments for the same person distinct and retains selection when editing appointment details', async () => {
     const plan = createSalaryExample();
@@ -316,9 +474,7 @@ describe('staffing view comparison', () => {
       await screen.findByRole('group', { name: 'Choose appointment' })
     );
     await user.click(sidebar.getByRole('button', { name: /SECOND-POSITION/ }));
-    expect(
-      screen.getByRole('heading', { name: 'Not fully funded' })
-    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: '1 alert' })).toBeVisible();
     expect(screen.getByText(/No funding assigned\./)).not.toBeVisible();
     await user.click(
       await button(/Edit appointment for Alex Example.*SECOND-POSITION/)
@@ -370,7 +526,7 @@ describe('staffing view comparison', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Time assigned')).not.toBeInTheDocument();
   });
-  it('keeps staffing alert titles visible and expands their details independently', async () => {
+  it('combines staffing warnings into one expandable alert and cycles through their titles and details', async () => {
     const plan = createSalaryExample();
     const { appointments, fundingSources } = plan.content;
     const item = appointments[0];
@@ -395,43 +551,62 @@ describe('staffing view comparison', () => {
     const alerts = within(
       await screen.findByRole('region', { name: 'Alex Example alerts' })
     );
-    expect(
-      alerts.getByRole('heading', { name: /Overallocated funding · / })
-    ).toBeVisible();
-    expect(
-      alerts.getByRole('heading', { name: /Not fully funded · / })
-    ).toBeVisible();
-    expect(
-      alerts.getByRole('heading', { name: 'Missing fringe budget · Project A' })
-    ).toBeVisible();
+    expect(alerts.getByRole('heading', { name: '5 alerts' })).toBeVisible();
+    expect(alerts.getAllByRole('heading')).toHaveLength(1);
+    expect(alerts.queryByText('1 of 5')).not.toBeInTheDocument();
     expect(alerts.getByText(/150% assigned/)).not.toBeVisible();
     expect(
       alerts.queryByRole('button', { name: 'View shortfalls' })
     ).not.toBeInTheDocument();
-    const more = alerts.getAllByRole('button', { name: /^More about / });
-    for (const button of more) {
-      expect(button).toHaveAttribute('aria-expanded', 'false');
-    }
-    await user.click(more[0]);
-    expect(more[1]).toHaveAttribute('aria-expanded', 'false');
-    await user.click(more[1]);
-    await user.click(alerts.getAllByRole('button', { name: /^Close / })[0]);
-    expect(more[1]).toHaveAttribute('aria-expanded', 'true');
-    for (const button of alerts.getAllByRole('button', {
-      name: /^More about /,
-    })) {
-      await user.click(button);
-    }
+    const more = alerts.getByRole('button', {
+      name: 'More about appointment funding warnings',
+    });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      alerts.queryByRole('button', { name: 'Next warning' })
+    ).not.toBeInTheDocument();
+    await user.click(more);
+    const next = alerts.getByRole('button', { name: 'Next warning' });
+    const previous = alerts.getByRole('button', { name: 'Previous warning' });
+    expect(alerts.getByText('1 of 5')).toBeVisible();
+    expect(
+      alerts.getByRole('heading', { name: /Overallocated funding · / })
+    ).toBeVisible();
     expect(alerts.getByText(/150% assigned/)).toBeVisible();
+    await user.click(next);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    await user.click(next);
     expect(alerts.getByText(/50% unassigned/)).toBeVisible();
+    expect(alerts.queryByText(/150% assigned/)).not.toBeInTheDocument();
+    await user.click(next);
     expect(
-      alerts.getAllByRole('button', { name: 'View shortfalls' })
-    ).toHaveLength(2);
+      alerts.getByRole('heading', { name: 'Missing fringe budget · Project A' })
+    ).toBeVisible();
     expect(
-      screen
-        .getByRole('region', { name: 'Alex Example alerts' })
-        .querySelector('details')
-    ).toBeNull();
+      alerts.getByRole('button', { name: 'View shortfalls' })
+    ).toBeVisible();
+    await user.click(next);
+    expect(alerts.getByText('5 of 5')).toBeVisible();
+    expect(
+      alerts.getByRole('heading', { name: 'Missing fringe budget · Project B' })
+    ).toBeVisible();
+    expect(
+      alerts.getByRole('button', { name: 'View shortfalls' })
+    ).toBeVisible();
+    await user.click(next);
+    expect(alerts.getByText('1 of 5')).toBeVisible();
+    expect(alerts.getByText(/150% assigned/)).toBeVisible();
+    await user.click(previous);
+    expect(alerts.getByText('5 of 5')).toBeVisible();
+    await user.click(
+      alerts.getByRole('button', { name: 'Close appointment funding warnings' })
+    );
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(alerts.getByRole('heading', { name: '5 alerts' })).toBeVisible();
+    expect(alerts.queryByText('5 of 5')).not.toBeInTheDocument();
+    expect(
+      alerts.queryByRole('button', { name: 'Next warning' })
+    ).not.toBeInTheDocument();
   });
   it('keeps a one-day handoff, expired source, gap and overlap distinct even with a balanced monthly average', () => {
     const plan = createSalaryExample();

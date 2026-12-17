@@ -3,6 +3,7 @@ import { createSalaryExample } from '@/test/fixtures/projections.ts';
 import {
   allocationRangeMatches,
   getAllocationEditorSeed,
+  replaceAppointmentAllocations,
   replaceAppointmentFunding,
   validateFundingReplacement,
   validateProjectionAllocations,
@@ -59,6 +60,57 @@ const summer: AllocationRange = {
   startDate: '2026-07-01',
 };
 const shareB: AllocationShare[] = [{ fundingSourceId: 2, percent: 1 }];
+
+describe('editing a complete appointment allocation schedule', () => {
+  it('preserves exact dates, repeated sources, imported precision, and all other appointments', () => {
+    const session = initial();
+    session.draft.content.appointments.push({
+      ...session.draft.content.appointments[0],
+      id: 102,
+    });
+    const allocations = [
+      allocation(1, 1 / 3, null, '2026-03-15'),
+      allocation(1, 0.5, '2026-03-16', null),
+      allocation(null, 0.25, '2026-02-02', '2026-02-17'),
+    ];
+    const next = applied(
+      replaceAppointmentAllocations(session, 101, allocations)
+    );
+    expect(next.draft.content.appointments[0].allocations).toEqual(allocations);
+    expect(next.draft.content.appointments[1]).toBe(
+      session.draft.content.appointments[1]
+    );
+    expect(next.draft.content.fundingSources).toBe(
+      session.draft.content.fundingSources
+    );
+    expect(next.revision).toBe(1);
+    expect(session.draft.content.appointments[0].allocations).toHaveLength(1);
+    expect(applied(replaceAppointmentAllocations(next, 101, allocations))).toBe(
+      next
+    );
+  });
+  it('rejects stale targets, invalid dates, shares, and missing funding sources', () => {
+    const session = initial();
+    for (const rows of [
+      [allocation(1, 1, '', null)],
+      [allocation(1, 1, '2026-03-16', '2026-03-15')],
+      [allocation(1, 1.25)],
+      [allocation(999, 1)],
+    ]) {
+      expect(replaceAppointmentAllocations(session, 101, rows).ok).toBe(false);
+    }
+    expect(replaceAppointmentAllocations(session, 999, []).ok).toBe(false);
+  });
+  it('allows clearing all funding and resolves unmatched imported funding on save', () => {
+    const session = initial();
+    session.draft.content.appointments[0].hasUnmatchedFunding = true;
+    const next = applied(replaceAppointmentAllocations(session, 101, []));
+    expect(next.draft.content.appointments[0]).toMatchObject({
+      allocations: [],
+      hasUnmatchedFunding: false,
+    });
+  });
+});
 
 describe('replacing an appointment funding period', () => {
   it('switches a middle period while preserving both sides and every other plan input', () => {

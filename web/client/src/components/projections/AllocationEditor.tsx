@@ -39,7 +39,7 @@ import {
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 
 export interface AllocationEditorHandle {
-  read: () => PendingAllocationEditor;
+  read: () => PendingAllocationEditor | null;
 }
 
 type EditorShare = {

@@ -82,6 +82,14 @@ export function projectionFundingSourceNameTooltip(name: string) {
   return `Funding source: ${name}`;
 }
 
+export function projectionFundingWarningTooltip(
+  source: string,
+  warning: string,
+  period: string
+) {
+  return `${source} · ${warning} · ${period}`;
+}
+
 export function projectionCategoryShortfallTooltip({
   firstMonth,
   missingBudget,
