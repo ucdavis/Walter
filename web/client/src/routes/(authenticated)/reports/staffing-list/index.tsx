@@ -8,6 +8,7 @@ import { StaffingPicker } from '@/components/staffingList/StaffingPicker.tsx';
 import { StaffingTable } from '@/components/staffingList/StaffingTable.tsx';
 import { SummaryStrip } from '@/components/staffingList/SummaryStrip.tsx';
 import type { FundOption } from '@/components/staffingList/WhatIfControls.tsx';
+import { MultiSelectFilter } from '@/shared/MultiSelectFilter.tsx';
 import { joinCodeList, parseCodeList } from '@/lib/departmentBalances.ts';
 import {
   EMPTY_WHAT_IF,
@@ -15,6 +16,9 @@ import {
   filterPositions,
   fundTotals,
   isPositionEdited,
+  lineFilterOptions,
+  type LineFilters,
+  positionsInView,
   resetPosition,
   selectedPositions,
   staffingExportRows,
@@ -39,10 +43,19 @@ import { meQueryOptions } from '@/queries/user.ts';
 import { canAccessDepartmentReports } from '@/shared/auth/roleAccess.ts';
 
 interface StaffingSearch {
+  activities?: string;
   depts?: string;
   employees?: string;
+  funds?: string;
   outside?: boolean;
+  projects?: string;
 }
+
+const FILTER_PICKERS = [
+  { key: 'activities', label: 'Activity', placeholder: 'Any activity' },
+  { key: 'funds', label: 'Fund', placeholder: 'Any fund' },
+  { key: 'projects', label: 'Project', placeholder: 'Any project' },
+] as const;
 
 export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
   {
@@ -55,10 +68,13 @@ export const Route = createFileRoute('/(authenticated)/reports/staffing-list/')(
     },
     component: RouteComponent,
     validateSearch: (search: Record<string, unknown>): StaffingSearch => ({
+      activities: joinCodeList(parseCodeList(search.activities)),
       depts: joinCodeList(parseCodeList(search.depts)),
       employees: joinCodeList(parseCodeList(search.employees)),
+      funds: joinCodeList(parseCodeList(search.funds)),
       outside:
         search.outside === true || search.outside === 'true' ? true : undefined,
+      projects: joinCodeList(parseCodeList(search.projects)),
     }),
   }
 );
@@ -89,12 +105,34 @@ function RouteComponent() {
   const fundingTab = mode === 'departments' && showFunding;
   const includeOutside = mode === 'employees' || search.outside === true;
 
+  const filters = useMemo<LineFilters>(
+    () => ({
+      activities: parseCodeList(search.activities),
+      funds: parseCodeList(search.funds),
+      projects: parseCodeList(search.projects),
+    }),
+    [search.activities, search.funds, search.projects]
+  );
+  const keptFilters = {
+    activities: search.activities,
+    funds: search.funds,
+    projects: search.projects,
+  };
+
   const { data, isError, isFetching } = useStaffingListQuery(selection);
   const lines = useMemo(() => data ?? [], [data]);
   const positions = useMemo(() => selectedPositions(lines), [lines]);
+  const inView = useMemo(
+    () => positionsInView(positions, includeOutside, filters),
+    [positions, includeOutside, filters]
+  );
   const shown = useMemo(
-    () => filterPositions(positions, filterText),
-    [positions, filterText]
+    () => filterPositions(inView, filterText),
+    [inView, filterText]
+  );
+  const filterOptions = useMemo(
+    () => lineFilterOptions(lines, filters),
+    [lines, filters]
   );
 
   const saved = useStaffingWhatIfQuery();
@@ -148,11 +186,11 @@ function RouteComponent() {
       ),
     [shown, editedOnly, offHundredOnly, state]
   );
-  const summary = useMemo(() => summarizePositions(positions), [positions]);
+  const summary = useMemo(() => summarizePositions(inView), [inView]);
   const changed = whatIfChangeCount(positions, state);
   const totals = useMemo(
-    () => fundTotals(shown, { includeOutside, state }),
-    [shown, includeOutside, state]
+    () => fundTotals(shown, { filters, includeOutside, state }),
+    [shown, filters, includeOutside, state]
   );
   const employeeNames = useMemo(
     () => new Map(lines.map((l) => [l.employeeId, l.name])),
@@ -195,12 +233,35 @@ function RouteComponent() {
           employeeNames={employeeNames}
           employees={employees}
           onDepartmentsChange={(codes) =>
-            setSearch({ depts: joinCodeList(codes), outside: search.outside })
+            setSearch({
+              ...keptFilters,
+              depts: joinCodeList(codes),
+              outside: search.outside,
+            })
           }
           onEmployeesChange={(ids) =>
-            setSearch({ employees: joinCodeList(ids) })
+            setSearch({ ...keptFilters, employees: joinCodeList(ids) })
           }
         />
+        {selection === null ? null : (
+          <div className="grid gap-4 md:grid-cols-3">
+            {FILTER_PICKERS.map(({ key, label, placeholder }) => (
+              <div className="flex flex-col gap-2" key={key}>
+                <span className="text-sm font-semibold">{label}</span>
+                <MultiSelectFilter
+                  label={label}
+                  onChange={(codes) =>
+                    setSearch({ ...search, [key]: joinCodeList(codes) })
+                  }
+                  options={filterOptions[key]}
+                  placeholder={placeholder}
+                  searchPlaceholder="Search by code or name…"
+                  selected={filters[key]}
+                />
+              </div>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {selection?.kind === 'departments' ? (
             <label className="label cursor-pointer gap-2 text-base-content">
@@ -209,6 +270,7 @@ function RouteComponent() {
                 className="toggle toggle-sm"
                 onChange={(e) =>
                   setSearch({
+                    ...keptFilters,
                     depts: search.depts,
                     outside: e.target.checked ? true : undefined,
                   })
@@ -264,6 +326,10 @@ function RouteComponent() {
             ? 'No one is funded in the selected departments.'
             : 'No current funding was found for the selected employees.'}
         </div>
+      ) : inView.length === 0 ? (
+        <div className="alert alert-info alert-soft" role="status">
+          No funding lines match these filters.
+        </div>
       ) : (
         <div className="flex flex-col gap-6">
           {mode === 'departments' ? (
@@ -296,7 +362,8 @@ function RouteComponent() {
             <div aria-label="Funding comparison" role="tabpanel">
               <FundingComparison
                 departments={departments}
-                positions={positions}
+                filters={filters}
+                positions={inView}
                 state={state}
               />
             </div>
@@ -354,21 +421,29 @@ function RouteComponent() {
                       </button>
                       <ExportDataButton
                         columns={STAFFING_EXPORT_COLUMNS}
-                        data={staffingExportRows(listed, state, includeOutside)}
+                        data={staffingExportRows(
+                          listed,
+                          state,
+                          includeOutside,
+                          filters
+                        )}
                         filename="staffing-list.csv"
                         label="Export list"
                       />
                     </div>
                   </div>
                   <p className="text-sm text-base-content/70">
-                    {listed.length} of {positions.length} positions
+                    {listed.length} of {inView.length} positions
                   </p>
                   <StaffingTable
+                    filters={filters}
                     fundOptions={fundOptions}
                     includeOutside={includeOutside}
                     mode={mode}
                     onChange={updateState}
-                    onOpenEmployee={(id) => setSearch({ employees: id })}
+                    onOpenEmployee={(id) =>
+                      setSearch({ ...keptFilters, employees: id })
+                    }
                     positions={listed}
                     state={state}
                   />

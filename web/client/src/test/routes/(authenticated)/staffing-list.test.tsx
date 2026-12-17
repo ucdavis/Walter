@@ -816,6 +816,99 @@ const openFunding = async (
   return { ...route, bodies };
 };
 
+/** Serves department lines with per-test overrides; Lee is the third line. */
+const serveLines = (lines: ReturnType<typeof staffingLine>[]) =>
+  server.use(http.post('/api/staffinglist/query', () => HttpResponse.json(lines)));
+
+const openFiltered = async (query: string, lines = departmentLines) => {
+  mockStaffingApi();
+  serveLines(lines);
+  const route = renderRoute({ initialPath: `/reports/staffing-list?depts=ADNO001&${query}` });
+  await screen.findByText(/of \d+ positions|No funding lines match these filters/);
+  return route;
+};
+
+const withLeeActivity = () =>
+  departmentLines.map((l) => (l.employeeId === '20000002' ? { ...l, activity: '202037' } : l));
+
+describe('staffing list filters', () => {
+  it('narrows lines by activity from the URL', async () => {
+    const { cleanup } = await openFiltered('activities=202037', withLeeActivity());
+
+    try {
+      expect(screen.getByRole('button', { name: 'Show funding for Lee,Sam' })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Show funding for Smith,Pat' })
+      ).not.toBeInTheDocument();
+      expect(fundTotal('13U00')).toHaveTextContent('$90,000');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('writes picked funds to the URL', async () => {
+    const { cleanup, router } = await openFiltered('outside=true');
+
+    try {
+      await userEvent.click(screen.getByText('Any fund'));
+      await userEvent.click(await screen.findByRole('option', { name: /13U02 - Other Core/ }));
+
+      await waitFor(() => {
+        expect(router.state.location.search).toMatchObject({ funds: '13U02' });
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps filters when the outside switch changes', async () => {
+    const { cleanup, router } = await openFiltered('funds=13U00');
+
+    try {
+      await userEvent.click(
+        screen.getByRole('checkbox', {
+          name: 'Include lines paid from funds outside these departments',
+        })
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.search).toEqual({
+          depts: 'ADNO001',
+          funds: '13U00',
+          outside: true,
+        });
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('rolls hidden lines into "Not in this view"', async () => {
+    const { cleanup } = await openFiltered('outside=true&funds=13U00');
+
+    try {
+      const table = await openEditor('Smith,Pat');
+      expect(
+        within(table).getByRole('rowheader', { name: /Not in this view/ }).closest('tr')
+      ).toHaveTextContent('40%$72,000.0040%$72,000.00');
+      expect(within(table).getByText('Distribution total').closest('tr')).toHaveTextContent('100%');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('says when no lines match the filters', async () => {
+    const { cleanup } = await openFiltered('activities=000000');
+
+    try {
+      expect(screen.getByText('No funding lines match these filters.')).toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Staffing list positions' })).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+});
+
 describe('staffing list funding comparison', () => {
   it('opens from a tab without changing the URL', async () => {
     const { cleanup, router } = await openFunding([]);
@@ -918,6 +1011,31 @@ describe('staffing list funding comparison', () => {
       expect(within(fundingStrip()).getByText('-$8,000')).toHaveClass('text-error');
       expect(stripValue('Funds over')).toHaveTextContent('1 of 2');
       expect(stripValue('Personnel commitments')).toHaveTextContent('$198,000');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('compares only filtered funds', async () => {
+    mockAppropriations([glRow('13U00', 'Core', 250_000)]);
+    const { cleanup } = await openFiltered('funds=13U00', [
+      ...departmentLines,
+      staffingLine({
+        accountCode: 'E',
+        employeeId: '20000002',
+        fundCode: '19900',
+        fundDescription: 'Gifts',
+        monthlyRate: 5000,
+        name: 'Lee,Sam',
+        positionNumber: '40000003',
+      }),
+    ]);
+
+    try {
+      await userEvent.click(fundingTab());
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      expect(fundingRow('13U00')).not.toBeNull();
+      expect(fundingRow('19900')).toBeNull();
     } finally {
       cleanup();
     }
