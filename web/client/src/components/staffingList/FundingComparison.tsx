@@ -68,8 +68,14 @@ export function FundingComparison({
     [filters, positions, state]
   );
   const comparison = useMemo(
-    () => fundingComparison(totals, balances.data ?? []),
-    [totals, balances.data]
+    () =>
+      fundingComparison(
+        totals,
+        (balances.data ?? []).filter(
+          (row) => filters.funds.length === 0 || filters.funds.includes(row.fund ?? '')
+        )
+      ),
+    [totals, balances.data, filters.funds]
   );
 
   if (periods.data?.length === 0) {

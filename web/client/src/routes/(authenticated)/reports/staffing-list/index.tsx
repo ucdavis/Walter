@@ -122,14 +122,6 @@ function RouteComponent() {
   const { data, isError, isFetching } = useStaffingListQuery(selection);
   const lines = useMemo(() => data ?? [], [data]);
   const positions = useMemo(() => selectedPositions(lines), [lines]);
-  const inView = useMemo(
-    () => positionsInView(positions, includeOutside, filters),
-    [positions, includeOutside, filters]
-  );
-  const shown = useMemo(
-    () => filterPositions(inView, filterText),
-    [inView, filterText]
-  );
   const filterOptions = useMemo(
     () => lineFilterOptions(lines, filters),
     [lines, filters]
@@ -153,6 +145,14 @@ function RouteComponent() {
   }
   const { dropped } = draft;
   const state = draft.state ?? EMPTY_WHAT_IF;
+  const inView = useMemo(
+    () => positionsInView(positions, includeOutside, filters, state),
+    [positions, includeOutside, filters, state]
+  );
+  const shown = useMemo(
+    () => filterPositions(inView, filterText),
+    [inView, filterText]
+  );
 
   // Save whenever the what-if differs from what was loaded; never before it loads, so nothing is wiped.
   useEffect(() => {

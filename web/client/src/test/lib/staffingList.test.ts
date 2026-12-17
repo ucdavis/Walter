@@ -529,8 +529,8 @@ describe('line filters', () => {
       staffingLine({ accountCode: 'C', employeeId: '2', name: 'Lee,Sam', positionNumber: '40000002' }),
     ]);
 
-    expect(positionsInView(positions, false, funds(['13U02']))).toEqual([]);
-    expect(positionsInView(positions, true, funds(['13U02'])).map((p) => p.name)).toEqual([
+    expect(positionsInView(positions, false, funds(['13U02']), EMPTY_WHAT_IF)).toEqual([]);
+    expect(positionsInView(positions, true, funds(['13U02']), EMPTY_WHAT_IF).map((p) => p.name)).toEqual([
       'Smith,Pat',
     ]);
   });
@@ -585,5 +585,25 @@ describe('activity names', () => {
       { label: '202037 - Base Funded Staff', value: '202037' },
       { label: '202038', value: '202038' },
     ]);
+  });
+});
+
+describe('what-if added lines under filters', () => {
+  it('keeps a position whose added line matches the filters', () => {
+    const [smith] = insideOutside();
+    const state = edit({}, [
+      {
+        activity: null,
+        fundCode: '19977',
+        fundDescription: null,
+        id: 'x',
+        percent: 10,
+        positionKey: smith.key,
+      },
+    ]);
+
+    expect(positionsInView([smith], false, funds(['19977']), state)).toEqual([smith]);
+    expect(positionsInView([smith], false, funds(['19977']), EMPTY_WHAT_IF)).toEqual([]);
+    expect(positionsInView([smith], false, funds(['19900']), state)).toEqual([]);
   });
 });

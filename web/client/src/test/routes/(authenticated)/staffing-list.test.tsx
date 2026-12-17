@@ -1017,7 +1017,7 @@ describe('staffing list funding comparison', () => {
   });
 
   it('compares only filtered funds', async () => {
-    mockAppropriations([glRow('13U00', 'Core', 250_000)]);
+    mockAppropriations([glRow('13U00', 'Core', 250_000), glRow('19900', 'Gifts', 50_000)]);
     const { cleanup } = await openFiltered('funds=13U00', [
       ...departmentLines,
       staffingLine({

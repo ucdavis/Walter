@@ -300,11 +300,23 @@ export const countsInView = (
   filters: LineFilters = NO_FILTERS
 ) => (includeOutside || line.inSelection) && matchesFilters(line, filters);
 
+/** Positions with a line in view, or a what-if added line the filters match (added lines have no project). */
 export const positionsInView = (
   positions: StaffingPosition[],
   includeOutside: boolean,
-  filters: LineFilters
-) => positions.filter((p) => p.lines.some((l) => countsInView(l, includeOutside, filters)));
+  filters: LineFilters,
+  state: WhatIfState
+) =>
+  positions.filter(
+    (p) =>
+      p.lines.some((l) => countsInView(l, includeOutside, filters)) ||
+      addedLinesFor(p, state).some(
+        (a) =>
+          matchesAny(filters.activities, a.activity) &&
+          matchesAny(filters.funds, a.fundCode) &&
+          matchesAny(filters.projects, null)
+      )
+  );
 
 const codeOptions = (
   lines: StaffingLine[],
