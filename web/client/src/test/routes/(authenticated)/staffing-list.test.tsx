@@ -103,6 +103,101 @@ const setPercent = async (table: HTMLElement, fund: string, value: string) => {
 };
 
 describe('staffing list route', () => {
+  it('uses one search field and selects multiple departments by keyboard', async () => {
+    mockStaffingApi();
+    const { cleanup, router } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      const input = await screen.findByRole('combobox', { name: 'Search financial departments' });
+      expect(screen.getAllByRole('combobox')).toHaveLength(1);
+      await userEvent.type(input, 'Dean');
+      await screen.findByRole('option', { name: "ADNO001 — Dean's Office" });
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      await waitFor(() => expect(router.state.location.search).toEqual({ depts: 'ADNO001' }));
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('');
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      await userEvent.type(input, 'CA&ES');
+      await screen.findByRole('option', { name: /AAES00C — CA&ES/ });
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      await waitFor(() => expect(router.state.location.search).toEqual({ depts: 'AAES00C,ADNO001' }));
+      expect(within(screen.getByRole('list', { name: 'Selected financial departments' })).getAllByRole('button')).toHaveLength(2);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps the search usable while departments load and filters the results when they arrive', async () => {
+    mockStaffingApi();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    server.use(http.get('/api/staffinglist/departments', async () => {
+      await pending;
+      return HttpResponse.json(departments);
+    }));
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      const input = await screen.findByRole('combobox', { name: 'Search financial departments' });
+      await userEvent.type(input, 'Dean');
+      expect(input).toHaveValue('Dean');
+      expect(screen.getByText('Loading departments…')).toHaveAttribute('role', 'status');
+      expect(screen.queryByText(/No matching departments/)).not.toBeInTheDocument();
+      finish();
+      expect(await screen.findByRole('option', { name: "ADNO001 — Dean's Office" })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /CA&ES/ })).not.toBeInTheDocument();
+    } finally {
+      finish();
+      cleanup();
+    }
+  });
+
+  it('offers retry when departments fail to load', async () => {
+    mockStaffingApi();
+    let fail = true;
+    server.use(http.get('/api/staffinglist/departments', () => fail
+      ? new HttpResponse(null, { status: 500 })
+      : HttpResponse.json(departments)));
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Search financial departments' }));
+      expect(await screen.findByText('Could not load departments.')).toHaveAttribute('role', 'alert');
+      fail = false;
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('option', { name: /ADNO001/ })).toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('switches the selection type and keeps employee search after removing the last employee', async () => {
+    const { cleanup, router } = await openDepartment();
+    server.use(http.get('/api/staffinglist/employees', () => HttpResponse.json([
+      { employeeId: '10000001', name: 'Pat Smith' },
+    ])));
+
+    try {
+      await userEvent.click(screen.getByRole('radio', { name: 'Employees' }));
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+      expect(screen.queryByRole('list', { name: 'Selected financial departments' })).not.toBeInTheDocument();
+      const input = screen.getByRole('combobox', { name: 'Search employees' });
+      expect(screen.getAllByRole('combobox')).toHaveLength(1);
+      await userEvent.type(input, 'Smith');
+      expect(screen.getByText('Searching employees…')).toHaveAttribute('role', 'status');
+      await userEvent.click(await screen.findByRole('option', { name: 'Pat Smith (10000001)' }));
+      await waitFor(() => expect(router.state.location.search).toEqual({ employees: '10000001' }));
+      const selected = screen.getByRole('list', { name: 'Selected employees' });
+      await userEvent.click(within(selected).getByRole('button', { name: /^Remove / }));
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+      expect(screen.getByRole('radio', { name: 'Employees' })).toBeChecked();
+      expect(input).toHaveFocus();
+    } finally {
+      cleanup();
+    }
+  });
+
   it('asks for 3 characters before searching employees', async () => {
     mockStaffingApi();
     let searches = 0;
@@ -115,7 +210,7 @@ describe('staffing list route', () => {
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
 
     try {
-      await userEvent.click(await screen.findByText('Pick employees…'));
+      await userEvent.click(await screen.findByRole('radio', { name: 'Employees' }));
       await userEvent.type(screen.getByPlaceholderText('Search by name or employee ID…'), 'sm');
 
       expect(await screen.findByText('Type at least 3 characters')).toBeInTheDocument();
@@ -135,12 +230,12 @@ describe('staffing list route', () => {
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
 
     try {
-      await userEvent.click(await screen.findByText('Pick employees…'));
+      await userEvent.click(await screen.findByRole('radio', { name: 'Employees' }));
       await userEvent.type(screen.getByPlaceholderText('Search by name or employee ID…'), 'smi');
       expect(await screen.findByText('Pat Smith (10000001)')).toBeInTheDocument();
 
       await userEvent.keyboard('{Escape}');
-      await userEvent.click(screen.getByText('Pick employees…'));
+      await userEvent.click(screen.getByRole('combobox', { name: 'Search employees' }));
 
       expect(screen.getByPlaceholderText('Search by name or employee ID…')).toHaveValue('');
       expect(await screen.findByText('Type at least 3 characters')).toBeInTheDocument();
