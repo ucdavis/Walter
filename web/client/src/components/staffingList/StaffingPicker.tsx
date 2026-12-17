@@ -22,8 +22,8 @@ interface StaffingPickerProps {
 
 type PickerMode = 'departments' | 'employees';
 interface PickerOption {
-  parent?: boolean;
   label: string;
+  parent?: boolean;
   value: string;
 }
 
@@ -81,8 +81,8 @@ export function StaffingPicker({
             a.code.localeCompare(b.code)
         )
         .map(({ code, level, name }) => ({
-          parent: level === 'Parent',
           label: `${code} — ${name}`,
+          parent: level === 'Parent',
           value: code,
         }))
     : !loading && canSearchEmployees
@@ -97,10 +97,11 @@ export function StaffingPicker({
   const ready = !loading && !error && (byDepartment || canSearchEmployees);
 
   useEffect(() => {
-    if (open && activeIndex >= 0)
+    if (open && activeIndex >= 0) {
       document
         .getElementById(`${listId}-${activeIndex}`)
         ?.scrollIntoView({ block: 'nearest' });
+    }
   }, [activeIndex, listId, open]);
 
   const close = () => {
@@ -109,25 +110,31 @@ export function StaffingPicker({
     setActiveValue(null);
   };
   const switchMode = (next: PickerMode) => {
-    if (next === mode) return;
+    if (next === mode) {
+      return;
+    }
     close();
     setEmptyMode(next);
-    if (next === 'departments') onDepartmentsChange([]);
-    else onEmployeesChange([]);
+    if (next === 'departments') {
+      onDepartmentsChange([]);
+    } else {
+      onEmployeesChange([]);
+    }
   };
   const select = (option: PickerOption) => {
     setEmptyMode(mode);
-    if (!byDepartment)
+    if (!byDepartment) {
       setEmployeeLabels((current) =>
         new Map(current).set(option.value, option.label)
       );
+    }
     onChange(
       selected.includes(option.value)
         ? selected.filter((value) => value !== option.value)
         : [...selected, option.value]
     );
-    close();
     input.current?.focus();
+    close();
   };
   const labelFor = (value: string) => {
     if (byDepartment) {
@@ -166,7 +173,9 @@ export function StaffingPicker({
       <div
         className="relative"
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) close();
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            close();
+          }
         }}
       >
         <label className="sr-only" htmlFor={id}>
@@ -292,6 +301,7 @@ export function StaffingPicker({
               </p>
             ) : null}
             <ul
+              aria-busy={loading}
               aria-label={byDepartment ? 'Financial departments' : 'Employees'}
               aria-multiselectable="true"
               className="max-h-72 overflow-y-auto p-1 empty:hidden"

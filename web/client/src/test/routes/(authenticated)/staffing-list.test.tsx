@@ -121,7 +121,7 @@ describe('staffing list route', () => {
       await userEvent.type(input, 'CA&ES');
       await screen.findByRole('option', { name: /AAES00C — CA&ES/ });
       await userEvent.keyboard('{ArrowDown}{Enter}');
-      await waitFor(() => expect(router.state.location.search).toEqual({ depts: 'AAES00C,ADNO001' }));
+      await waitFor(() => expect(router.state.location.search).toEqual({ depts: 'ADNO001,AAES00C' }));
       expect(within(screen.getByRole('list', { name: 'Selected financial departments' })).getAllByRole('button')).toHaveLength(2);
     } finally {
       cleanup();
@@ -193,6 +193,32 @@ describe('staffing list route', () => {
       await waitFor(() => expect(router.state.location.search).toEqual({}));
       expect(screen.getByRole('radio', { name: 'Employees' })).toBeChecked();
       expect(input).toHaveFocus();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('does not select stale employee results while the next search is loading', async () => {
+    mockStaffingApi();
+    server.use(http.get('/api/staffinglist/employees', ({ request }) => {
+      const q = new URL(request.url).searchParams.get('q');
+      return HttpResponse.json(q === 'Smith'
+        ? [{ employeeId: '10000001', name: 'Pat Smith' }]
+        : [{ employeeId: '20000002', name: 'Sam Lee' }]);
+    }));
+    const { cleanup, router } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      await userEvent.click(await screen.findByRole('radio', { name: 'Employees' }));
+      const input = screen.getByRole('combobox', { name: 'Search employees' });
+      await userEvent.type(input, 'Smith');
+      await screen.findByRole('option', { name: 'Pat Smith (10000001)' });
+      await userEvent.clear(input);
+      await userEvent.type(input, 'Lee');
+      expect(screen.queryByRole('option', { name: /Pat Smith/ })).not.toBeInTheDocument();
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      expect(router.state.location.search).toEqual({});
+      expect(await screen.findByRole('option', { name: 'Sam Lee (20000002)' })).toBeInTheDocument();
     } finally {
       cleanup();
     }

@@ -78,6 +78,23 @@ try {
   await checkReportCell('DEMO-FIELD', 'Ending Balance', '$38,000.00');
   await inspectPage('Taylor’s department balances');
 
+  await page.goto('/reports/staffing-list');
+  const staffingDepartments = page.getByRole('combobox', { name: 'Search financial departments', exact: true });
+  await staffingDepartments.fill('DEMO-DEPT');
+  await page.getByRole('option', { name: /^DEMO-DEPT/ }).waitFor();
+  await inspectPage('Staffing: department search');
+  await page.getByRole('option', { name: /^DEMO-DEPT/ }).click();
+  await page.getByRole('list', { name: 'Selected financial departments', exact: true }).waitFor();
+  await page.getByText('Loading staffing list…', { exact: true }).waitFor({ state: 'hidden' });
+  await inspectPage('Staffing: selected department');
+  await page.getByRole('radio', { name: 'Employees', exact: true }).check();
+  const staffingEmployees = page.getByRole('combobox', { name: 'Search employees', exact: true });
+  await staffingEmployees.fill('Taylor');
+  await page.getByRole('option', { name: /Taylor Sample/ }).waitFor();
+  await inspectPage('Staffing: employee search');
+  await page.keyboard.press('Escape');
+  await staffingEmployees.press('Tab');
+
   await page.goto('/accruals/department/DEMO-DEPT');
   await checkReportCell('Taylor Sample', 'Status', 'At Cap');
   await inspectPage('Taylor’s vacation accruals');
