@@ -1016,8 +1016,28 @@ describe('staffing list funding comparison', () => {
     }
   });
 
+  it('asks for appropriations with the same filters', async () => {
+    const bodies = mockAppropriations([glRow('13U00', 'Core', 250_000)]);
+    const { cleanup } = await openFiltered(
+      'activities=202037&funds=13U00&projects=K30ABC',
+      withLeeActivity().map((l) => ({ ...l, projectId: 'K30ABC' }))
+    );
+
+    try {
+      await userEvent.click(fundingTab());
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      expect(bodies.at(-1)).toMatchObject({
+        activities: ['202037'],
+        funds: ['13U00'],
+        projects: ['K30ABC'],
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
   it('compares only filtered funds', async () => {
-    mockAppropriations([glRow('13U00', 'Core', 250_000), glRow('19900', 'Gifts', 50_000)]);
+    mockAppropriations([glRow('13U00', 'Core', 250_000)]);
     const { cleanup } = await openFiltered('funds=13U00', [
       ...departmentLines,
       staffingLine({

@@ -60,6 +60,10 @@ export function FundingComparison({
     dimensions: ['Fund'],
     financialDepartments: departments,
     periodName,
+    // Appropriations follow the same filters as the personnel side; empty ones are left off.
+    ...(Object.fromEntries(
+      Object.entries(filters).filter(([, codes]) => codes.length > 0)
+    ) as Partial<LineFilters>),
   });
 
   // Appropriations cover only the selected departments, so outside lines never count here.
@@ -68,14 +72,8 @@ export function FundingComparison({
     [filters, positions, state]
   );
   const comparison = useMemo(
-    () =>
-      fundingComparison(
-        totals,
-        (balances.data ?? []).filter(
-          (row) => filters.funds.length === 0 || filters.funds.includes(row.fund ?? '')
-        )
-      ),
-    [totals, balances.data, filters.funds]
+    () => fundingComparison(totals, balances.data ?? []),
+    [totals, balances.data]
   );
 
   if (periods.data?.length === 0) {
