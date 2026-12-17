@@ -1,5 +1,6 @@
 import type { CsvColumn } from '@/lib/csv.ts';
 import type { StaffingLine } from '@/queries/staffingList.ts';
+import type { FilterOption } from '@/shared/MultiSelectFilter.tsx';
 
 export interface StaffingPosition {
   annualBenefits: number | null;
@@ -205,9 +206,13 @@ const distinct = (values: (string | null | undefined)[]) => [
   ...new Set(values.filter(Boolean) as string[]),
 ];
 
-export function fundLines(position: StaffingPosition, includeOutside = true): FundLine[] {
+export function fundLines(
+  position: StaffingPosition,
+  includeOutside = true,
+  filters = NO_FILTERS
+): FundLine[] {
   const byFund = new Map<string, StaffingLine[]>();
-  for (const line of position.lines.filter((l) => countsInView(l, includeOutside))) {
+  for (const line of position.lines.filter((l) => countsInView(l, includeOutside, filters))) {
     const code = line.fundCode ?? '';
     byFund.set(code, [...(byFund.get(code) ?? []), line]);
   }
@@ -238,9 +243,14 @@ export const fundLineCurrent = (fund: FundLine) => sumPercents(fund.lines, lineS
 export const fundLineWhatIf = (fund: FundLine, state: WhatIfState) =>
   sumPercents(fund.lines, (l) => whatIfPercent(l, state));
 
-/** Share of pay charged outside the picked departments, as one figure; null when there is none. */
-export function outsideShare(position: StaffingPosition, state: WhatIfState) {
-  const lines = position.lines.filter((l) => !l.inSelection);
+/** Share of pay on lines the view hides, as one figure; null when there is none. */
+export function hiddenShare(
+  position: StaffingPosition,
+  state: WhatIfState,
+  includeOutside: boolean,
+  filters: LineFilters
+) {
+  const lines = position.lines.filter((l) => !countsInView(l, includeOutside, filters));
   if (lines.length === 0) {
     return null;
   }
@@ -263,15 +273,85 @@ export function setFundPercent(state: WhatIfState, fund: FundLine, percent: numb
   }, state);
 }
 
-/** Lines a view counts: in-selection only by default, everything with includeOutside. */
-export const countsInView = (line: StaffingLine, includeOutside: boolean) =>
-  includeOutside || line.inSelection;
+/** Activity, fund and project codes to narrow lines to; an empty list matches everything. */
+export interface LineFilters {
+  activities: string[];
+  funds: string[];
+  projects: string[];
+}
+
+export const NO_FILTERS: LineFilters = { activities: [], funds: [], projects: [] };
+
+export const hasFilters = (filters: LineFilters) =>
+  filters.activities.length > 0 || filters.funds.length > 0 || filters.projects.length > 0;
+
+const matchesAny = (values: string[], value: string | null) =>
+  values.length === 0 || (value !== null && values.includes(value));
+
+export const matchesFilters = (line: StaffingLine, filters: LineFilters) =>
+  matchesAny(filters.activities, line.activity) &&
+  matchesAny(filters.funds, line.fundCode) &&
+  matchesAny(filters.projects, line.projectId || null);
+
+/** Lines a view counts: in-selection only by default, everything with includeOutside; filters narrow both. */
+export const countsInView = (
+  line: StaffingLine,
+  includeOutside: boolean,
+  filters: LineFilters = NO_FILTERS
+) => (includeOutside || line.inSelection) && matchesFilters(line, filters);
+
+export const positionsInView = (
+  positions: StaffingPosition[],
+  includeOutside: boolean,
+  filters: LineFilters
+) => positions.filter((p) => p.lines.some((l) => countsInView(l, includeOutside, filters)));
+
+const codeOptions = (
+  lines: StaffingLine[],
+  pick: (line: StaffingLine) => { code: string | null; description: string | null },
+  selected: string[]
+): FilterOption[] => {
+  const byCode = new Map<string, string>();
+  for (const line of lines) {
+    const { code, description } = pick(line);
+    if (code && !byCode.has(code)) {
+      byCode.set(code, description ? `${code} - ${description}` : code);
+    }
+  }
+  for (const code of selected) {
+    if (!byCode.has(code)) {
+      byCode.set(code, code);
+    }
+  }
+  return [...byCode.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([value, label]) => ({ label, value }));
+};
+
+/** Picker options from the loaded lines; picked codes not on them stay listed so their chips keep a label. */
+export const lineFilterOptions = (lines: StaffingLine[], selected: LineFilters) => ({
+  activities: codeOptions(
+    lines,
+    (l) => ({ code: l.activity, description: null }),
+    selected.activities
+  ),
+  funds: codeOptions(
+    lines,
+    (l) => ({ code: l.fundCode, description: l.fundDescription }),
+    selected.funds
+  ),
+  projects: codeOptions(
+    lines,
+    (l) => ({ code: l.projectId, description: l.projectDescription }),
+    selected.projects
+  ),
+});
 
 export function fundTotals(
   positions: StaffingPosition[],
-  options: { includeOutside: boolean; state: WhatIfState }
+  options: { filters?: LineFilters; includeOutside: boolean; state: WhatIfState }
 ): FundTotals {
-  const { includeOutside, state } = options;
+  const { filters = NO_FILTERS, includeOutside, state } = options;
   const byFund = new Map<string, FundTotalRow>();
   const add = (fundCode: string | null, description: string | null, current: number, whatIf: number) => {
     const code = fundCode ?? '';
@@ -291,7 +371,7 @@ export function fundTotals(
   for (const position of positions) {
     for (const line of position.lines) {
       const current = lineSharePercent(line);
-      if (current === null || !countsInView(line, includeOutside)) {
+      if (current === null || !countsInView(line, includeOutside, filters)) {
         continue;
       }
       const next = whatIfPercent(line, state) ?? current;
@@ -319,7 +399,9 @@ export function fundTotals(
     rows,
     unbalancedCount: positions.filter((p) => isUnbalanced(p, state)).length,
     unknownSplitCount: positions.filter((p) =>
-      p.lines.some((l) => countsInView(l, includeOutside) && lineSharePercent(l) === null)
+      p.lines.some(
+        (l) => countsInView(l, includeOutside, filters) && lineSharePercent(l) === null
+      )
     ).length,
     whatIf: rows.reduce((total, r) => total + r.whatIf, 0),
   };
@@ -352,7 +434,8 @@ const amountAt = (position: StaffingPosition, percent: number | null) =>
 export function staffingExportRows(
   positions: StaffingPosition[],
   state: WhatIfState,
-  includeOutside: boolean
+  includeOutside: boolean,
+  filters = NO_FILTERS
 ): StaffingExportRow[] {
   return positions.flatMap((position) => {
     const person = {
@@ -368,7 +451,7 @@ export function staffingExportRows(
     };
     // Edited positions export every line, so their what-if percents add up.
     const edited = isPositionEdited(position, state);
-    const lines = fundLines(position, edited || includeOutside)
+    const lines = (edited ? fundLines(position) : fundLines(position, includeOutside, filters))
       .map((fund) => {
         const current = fundLineCurrent(fund);
         const next = fundLineWhatIf(fund, state);

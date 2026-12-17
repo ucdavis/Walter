@@ -12,8 +12,9 @@ import {
   fundLineWhatIf,
   fundLines,
   lineKey,
+  hiddenShare,
   lineSharePercent,
-  outsideShare,
+  NO_FILTERS,
   positionBalance,
   removeWhatIfLine,
   resetPosition,
@@ -104,7 +105,9 @@ export function FundingEditor({
   const { checkable, sum: whatIf } = positionBalance(position, state);
   const total = (text: string) => (checkable ? text : 'Unknown');
   const showsOutside = mode === 'departments' && position.hasOutsideLines;
-  const outside = includeOutside ? null : outsideShare(position, state);
+  const outside = includeOutside
+    ? null
+    : hiddenShare(position, state, false, NO_FILTERS);
 
   return (
     <div className="flex flex-col gap-4 p-5">
