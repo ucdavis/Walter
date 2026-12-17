@@ -9,6 +9,7 @@ export interface StaffingLine extends Omit<PersonnelRecord, 'compositeBenefitRat
   /** PeopleSoft combo code. */
   accountCode: string;
   activity: string | null;
+  activityDescription: string | null;
   /** Null when the job code has no CBR row. */
   compositeBenefitRate: number | null;
   financialDept: string | null;

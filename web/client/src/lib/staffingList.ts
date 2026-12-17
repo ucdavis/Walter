@@ -332,7 +332,7 @@ const codeOptions = (
 export const lineFilterOptions = (lines: StaffingLine[], selected: LineFilters) => ({
   activities: codeOptions(
     lines,
-    (l) => ({ code: l.activity, description: null }),
+    (l) => ({ code: l.activity, description: l.activityDescription }),
     selected.activities
   ),
   funds: codeOptions(

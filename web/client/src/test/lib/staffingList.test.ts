@@ -570,3 +570,20 @@ describe('line filters', () => {
     expect(options.projects).toEqual([{ label: 'K30ABC - Corn', value: 'K30ABC' }]);
   });
 });
+
+describe('activity names', () => {
+  it('labels an activity with its name when the line has one', () => {
+    const options = lineFilterOptions(
+      [
+        staffingLine({ activity: '202037', activityDescription: 'Base Funded Staff' }),
+        staffingLine({ activity: '202038' }),
+      ],
+      NO_FILTERS
+    );
+
+    expect(options.activities).toEqual([
+      { label: '202037 - Base Funded Staff', value: '202037' },
+      { label: '202038', value: '202038' },
+    ]);
+  });
+});
