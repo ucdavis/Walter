@@ -66,8 +66,9 @@ export const useSaveStaffingWhatIf = () =>
     scope: { id: 'staffing-what-if' },
   });
 
-export const useFinancialDepartmentsQuery = () =>
+export const useFinancialDepartmentsQuery = (enabled = true) =>
   useQuery({
+    enabled,
     queryFn: () => fetchJson<DepartmentBalanceOption[]>('/api/staffinglist/departments'),
     queryKey: ['staffing-list-departments'] as const,
     staleTime: HOUR,
