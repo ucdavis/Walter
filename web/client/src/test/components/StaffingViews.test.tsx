@@ -300,6 +300,36 @@ describe('staffing view comparison', () => {
     expect(
       screen.getByRole('img', { name: /^Project B monthly balances/ })
     ).toHaveAttribute('aria-label', validGraph);
+    const viewDistribution = screen.getByRole('button', {
+      name: 'View distribution for Alex Example',
+    });
+    expect(viewDistribution).toHaveTextContent('View distribution');
+    expect(viewDistribution).toHaveAttribute('aria-expanded', 'true');
+    await user.click(viewDistribution);
+    expect(
+      screen.queryByRole('region', {
+        name: 'Edit distribution for Alex Example',
+      })
+    ).not.toBeInTheDocument();
+    const previewTimeline = within(
+      screen.getByRole('region', { name: 'Alex Example monthly funding' })
+    );
+    expect(previewTimeline.getAllByRole('group')[0]).toHaveAccessibleName(
+      /50% Project B/
+    );
+    expect(read().pendingEditor).toMatchObject({ hasChanges: true });
+    const returnToEditor = screen.getByRole('button', {
+      name: 'Edit distribution for Alex Example',
+    });
+    expect(returnToEditor).toHaveAttribute('aria-expanded', 'false');
+    await user.click(returnToEditor);
+    expect(editor().getByLabelText('Funding source 1')).toHaveValue('2');
+    expect(editor().getByLabelText('Appointment share 1 (%)')).toHaveValue(
+      '125'
+    );
+    expect(
+      editor().getByRole('button', { name: 'Save distribution' })
+    ).toBeDisabled();
     await user.click(editor().getByRole('button', { name: 'Cancel' }));
     expect(edit).toHaveFocus();
     expect(read().draft.content.appointments[0].allocations).toEqual(
@@ -388,6 +418,28 @@ describe('staffing view comparison', () => {
         name: 'Use appointment end for allocation 2',
       })
     ).toBeChecked();
+    const secondAllocation = within(
+      editor().getByRole('group', { name: 'Allocation 2' })
+    );
+    const inheritedEnd = secondAllocation.getByRole('button', {
+      name: /^End date/,
+    });
+    expect(inheritedEnd).toBeDisabled();
+    expect(inheritedEnd).toHaveTextContent('06/30/2026');
+    await user.click(inheritedEnd);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(
+      secondAllocation.getByRole('checkbox', {
+        name: 'Use appointment end for allocation 2',
+      })
+    );
+    expect(inheritedEnd).toBeEnabled();
+    await user.click(
+      secondAllocation.getByRole('checkbox', {
+        name: 'Use appointment end for allocation 2',
+      })
+    );
+    expect(inheritedEnd).toBeDisabled();
     await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
     const sidebar = within(
       screen.getByRole('group', { name: 'Choose appointment' })

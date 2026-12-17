@@ -84,6 +84,7 @@ function DatePickerCaption({
 }
 
 interface DatePickerProps {
+  disabled?: boolean;
   id: string;
   label: string;
   max?: string;
@@ -94,6 +95,7 @@ interface DatePickerProps {
 }
 
 export function DatePicker({
+  disabled = false,
   id,
   label,
   max,
@@ -113,11 +115,11 @@ export function DatePicker({
   } = useFloating({
     middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
     onOpenChange: setOpen,
-    open,
+    open: open && !disabled,
     placement: 'bottom-start',
     whileElementsMounted: autoUpdate,
   });
-  const click = useClick(context);
+  const click = useClick(context, { enabled: !disabled });
   const dismiss = useDismiss(context);
   const role = useRole(context, { role: 'dialog' });
   const { getFloatingProps, getReferenceProps } = useInteractions([
@@ -137,21 +139,24 @@ export function DatePicker({
       </label>
       <button
         aria-labelledby={`${id}-label ${id}-value`}
-        className="input min-h-11 w-full cursor-pointer justify-between gap-2 border-main-border bg-base-100 text-base focus:border-primary focus:outline-primary"
+        className="input min-h-11 w-full cursor-pointer justify-between gap-2 border-main-border bg-base-100 text-base focus:border-primary focus:outline-primary disabled:cursor-not-allowed disabled:bg-base-200"
+        disabled={disabled}
         id={id}
         ref={setReference}
         type="button"
         {...getReferenceProps()}
       >
         <span
-          className={selected ? 'text-base-content' : 'text-base-content/70'}
+          className={
+            selected && !disabled ? 'text-base-content' : 'text-base-content/70'
+          }
           id={`${id}-value`}
         >
           {selected ? format(selected, 'MM/dd/yyyy') : placeholder}
         </span>
         <CalendarDaysIcon className="size-5 shrink-0 text-base-content/70" />
       </button>
-      {open ? (
+      {open && !disabled ? (
         <FloatingPortal>
           <FloatingFocusManager context={context} modal={false}>
             <div
@@ -179,10 +184,12 @@ export function DatePicker({
                 ]}
                 labels={{
                   labelDayButton: (date, modifiers, options, dateLib) =>
-                    labelDayButton(date, modifiers, options, dateLib).replaceAll(
-                      /\b(\d+)(st|nd|rd|th)\b/g,
-                      '$1'
-                    ),
+                    labelDayButton(
+                      date,
+                      modifiers,
+                      options,
+                      dateLib
+                    ).replaceAll(/\b(\d+)(st|nd|rd|th)\b/g, '$1'),
                 }}
                 mode="single"
                 navLayout="after"

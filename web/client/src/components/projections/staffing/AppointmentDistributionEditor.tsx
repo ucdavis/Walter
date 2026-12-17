@@ -109,13 +109,16 @@ export function AppointmentDistributionEditor({
                 : appointment.endDate;
               return (
                 <div className="min-w-0 space-y-2 [&>div]:w-full" key={bound}>
-                  {row[bound] !== null ? (
+                  {row[bound] !== null || !start ? (
                     <DatePicker
+                      disabled={row[bound] === null}
                       id={`${id}-${row.key}-${bound}`}
                       label={`${label} date`}
                       onChange={(value) => update(index, { [bound]: value })}
-                      placeholder="Choose a date"
-                      value={row[bound]}
+                      placeholder={
+                        row[bound] === null ? 'No end limit' : 'Choose a date'
+                      }
+                      value={row[bound] ?? appointmentDate ?? ''}
                     />
                   ) : (
                     <div className="text-sm">

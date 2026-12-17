@@ -298,6 +298,10 @@ export async function scanPmStates(page, journey, scan) {
           await role('region', 'Taylor Sample monthly funding').waitFor({ state: 'hidden' });
           await role('region', 'Taylor Sample funding source balances').waitFor();
           await scan('Staffing Option 1: inline distribution with source graphs and alerts');
+          const inheritedEnd = optionDistribution.getByRole('checkbox', { name: 'Use appointment end for allocation 1', exact: true });
+          await inheritedEnd.check();
+          await optionDistribution.getByRole('group', { name: 'Allocation 1', exact: true }).getByRole('button', { name: /^End date/ }).waitFor();
+          await scan('Staffing Option 1: disabled appointment end date');
           const appointmentStart = optionDistribution.getByRole('checkbox', { name: 'Use appointment start for allocation 1', exact: true });
           if (await appointmentStart.isChecked()) await appointmentStart.uncheck();
           await optionDistribution.getByRole('group', { name: 'Allocation 1', exact: true }).getByRole('button', { name: /^Start date/ }).click();
@@ -308,6 +312,13 @@ export async function scanPmStates(page, journey, scan) {
           await optionDistribution.getByLabel('Appointment share 1 (%)', { exact: true }).fill('125');
           await optionDistribution.getByRole('alert').waitFor();
           await scan('Staffing Option 1: invalid inline distribution');
+          await button('View distribution for Taylor Sample').click();
+          await role('region', 'Taylor Sample monthly funding').waitFor();
+          await optionDistribution.waitFor({ state: 'hidden' });
+          await scan('Staffing Option 1: view distribution with pending edits');
+          await button('Edit distribution for Taylor Sample').click();
+          await optionDistribution.getByLabel('Appointment share 1 (%)', { exact: true }).waitFor();
+          await optionDistribution.getByRole('alert').waitFor();
           await optionDistribution.getByLabel('Appointment share 1 (%)', { exact: true }).fill('50');
           await optionDistribution.getByRole('button', { name: 'Save distribution', exact: true }).waitFor();
           const distributionViewport = page.viewportSize();

@@ -9,7 +9,7 @@ import {
 import type { ProjectionFundingAllocation } from '@/queries/projections.ts';
 import { computePiProjection } from '@/lib/piProjection.ts';
 import { buildSourceFundingBalances } from '@/lib/projectionFundingBalances.ts';
-import { PencilSquareIcon } from '@heroicons/react/24/outline';
+import { EyeIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
 import { fundingMonths } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as money } from '@/components/projections/projectionFormatting.ts';
 import { appointmentName } from '@/components/projections/staffing/directFunding.ts';
@@ -64,7 +64,11 @@ export function AppointmentWorkspace({
   const [edits, setEdits] = useState<
     Record<
       number,
-      { allocations: ProjectionFundingAllocation[]; rows: DistributionRow[] }
+      {
+        allocations: ProjectionFundingAllocation[];
+        rows: DistributionRow[];
+        visible: boolean;
+      }
     >
   >({});
   const [applyError, setApplyError] = useState<string | null>(null);
@@ -163,12 +167,13 @@ export function AppointmentWorkspace({
     select(id);
     setEdits((current) =>
       current[id]
-        ? current
+        ? { ...current, [id]: { ...current[id], visible: true } }
         : {
             ...current,
             [id]: {
               allocations: item.allocations,
               rows: item.allocations.map(distributionRow),
+              visible: true,
             },
           }
     );
@@ -269,6 +274,7 @@ export function AppointmentWorkspace({
   const { item, periods } = selected;
   const name = appointmentName(plan, item);
   const edit = edits[item.id];
+  const editingDistribution = !!edit?.visible;
   const distribution = edit
     ? readDistribution(edit.rows, draftPlan, item.id)
     : null;
@@ -308,26 +314,38 @@ export function AppointmentWorkspace({
               </button>
               <button
                 aria-controls={
-                  edit ? 'distribution-editor-' + item.id : undefined
+                  editingDistribution
+                    ? 'distribution-editor-' + item.id
+                    : undefined
                 }
-                aria-expanded={!!edit}
-                aria-label={'Edit distribution for ' + name}
+                aria-expanded={editingDistribution}
+                aria-label={
+                  (editingDistribution ? 'View' : 'Edit') +
+                  ' distribution for ' +
+                  name
+                }
                 className="btn btn-sm"
                 id={'edit-funding-' + item.id}
                 onClick={() => {
-                  if (edit) {
-                    document
-                      .getElementById('distribution-editor-' + item.id)
-                      ?.querySelector<HTMLElement>('h4')
-                      ?.focus();
+                  if (editingDistribution) {
+                    setEdits((current) => ({
+                      ...current,
+                      [item.id]: { ...current[item.id], visible: false },
+                    }));
                     return;
                   }
                   openEditor(item.id);
                 }}
                 type="button"
               >
-                <PencilSquareIcon aria-hidden="true" className="size-4" />
-                Edit distribution
+                {editingDistribution ? (
+                  <EyeIcon aria-hidden="true" className="size-4" />
+                ) : (
+                  <PencilSquareIcon aria-hidden="true" className="size-4" />
+                )}
+                {editingDistribution
+                  ? 'View distribution'
+                  : 'Edit distribution'}
               </button>
             </div>
           </div>
@@ -364,7 +382,7 @@ export function AppointmentWorkspace({
           appointment={item}
           chartMonths={chartMonths}
           distributionEditor={
-            edit && distribution ? (
+            editingDistribution && edit && distribution ? (
               <AppointmentDistributionEditor
                 appointment={item}
                 error={distribution.error ?? applyError}
@@ -376,6 +394,7 @@ export function AppointmentWorkspace({
                   setEdits((current) => ({
                     ...current,
                     [item.id]: {
+                      ...current[item.id],
                       allocations: next.error
                         ? current[item.id].allocations
                         : next.allocations,
