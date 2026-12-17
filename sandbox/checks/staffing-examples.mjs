@@ -1,4 +1,4 @@
-// Run against a local sandbox to create editable plans for comparing Staffing views.
+// Run against a local sandbox to create editable staffing example plans.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
@@ -35,10 +35,7 @@ try {
     });
     assert.equal(result.status(), 200, await result.text());
     const { id } = await result.json();
-    const views = content === draft.content ? ['paint', 'choices'] : ['cards', 'ask', 'desk', 'review', 'blocks', 'board', 'scenario'];
-    for (const view of views) {
-      console.log(name, baseURL + '/projections/DEMO000001/' + id + '?section=staffing&staffingView=' + view);
-    }
+    console.log(name, baseURL + '/projections/DEMO000001/' + id + '?section=staffing');
   }
 
   sky.name = 'Sky Garden';

@@ -140,7 +140,7 @@ export async function scanPmStates(page, journey, scan) {
       const nav = role('navigation', 'Plan sections');
       for (const [name, ready] of [
         ['Funding', button('Add funding source')],
-        ['Staffing', button(/Edit allocations/).first()],
+        ['Staffing', role('group', 'Choose appointment')],
         ['Expenses', button('Change history window')],
         ['Plan changes', heading('No changes from captured inputs')],
       ]) {
@@ -149,7 +149,7 @@ export async function scanPmStates(page, journey, scan) {
         await scan('Saved projection: ' + name);
         const dialogs = {
           Funding: [['Add funding source', 'Add funding sources'], ['Add planned source', 'Add planned funding']],
-          Staffing: [[/Edit allocations/, 'Taylor Sample funding']],
+          Staffing: [['Edit appointment for Taylor Sample', 'Edit appointment for Taylor Sample']],
           Expenses: [['Change history window', 'Change spending history'], [/Edit expense /, /^Edit expense:/]],
         };
         for (const [trigger, title] of dialogs[name] || []) {
@@ -176,60 +176,51 @@ export async function scanPmStates(page, journey, scan) {
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
         if (name === 'Staffing') {
-          const editDistribution = button('Edit distribution for Taylor Sample');
-          await editDistribution.click();
-          const dialog = role('dialog', 'Taylor Sample funding');
-          await dialog.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
-          await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
-          await scan('Projection distribution editor: entire appointment');
-          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-
-          await button('Option 1').click();
           const appointments = role('group', 'Choose appointment');
           await appointments.getByRole('button', { name: /Taylor Sample/ }).click();
           await role('region', 'Taylor Sample monthly funding').waitFor();
           await role('region', 'Taylor Sample funding source balances').waitFor();
           await role('region', 'Funding source graphs').getByRole('img').first().waitFor();
-          await scan('Staffing Option 1: selected appointment, alerts and source graphs');
+          await scan('Staffing: selected appointment, alerts and source graphs');
           const distributionWarning = role('region', 'Taylor Sample monthly funding').getByRole('button', { name: /^Funding warning for / }).first();
           if (await distributionWarning.count()) {
             await distributionWarning.hover();
             await role('tooltip').waitFor();
-            await scan('Staffing Option 1: distribution warning hover details');
+            await scan('Staffing: distribution warning hover details');
             await page.keyboard.press('Escape');
             await role('tooltip').waitFor({ state: 'hidden' });
             await distributionWarning.focus();
             await role('tooltip').waitFor();
-            await scan('Staffing Option 1: distribution warning keyboard details');
+            await scan('Staffing: distribution warning keyboard details');
             await page.keyboard.press('Escape');
             await role('tooltip').waitFor({ state: 'hidden' });
           }
           await role('region', 'Funding source graphs').getByRole('button').first().hover();
           await role('tooltip').waitFor();
-          await scan('Staffing Option 1: full funding source name');
+          await scan('Staffing: full funding source name');
           await page.keyboard.press('Escape');
           await role('tooltip').waitFor({ state: 'hidden' });
           const fundingTimeline = role('region', 'Taylor Sample funding timeline and balances');
           await fundingTimeline.evaluate(element => { element.scrollLeft = element.scrollWidth; });
-          await scan('Staffing Option 1: horizontally scrolled funding timeline and balances');
+          await scan('Staffing: horizontally scrolled funding timeline and balances');
           await fundingTimeline.evaluate(element => { element.scrollLeft = 0; });
           await appointments.getByRole('button', { name: 'All appointments', exact: true }).click();
           const allAppointments = role('region', 'All appointment funding');
           await allAppointments.getByRole('region', { name: 'Taylor Sample monthly funding', exact: true }).waitFor();
           await allAppointments.getByRole('region', { name: 'Morgan Makebelieve monthly funding', exact: true }).waitFor();
-          await scan('Staffing Option 1: all appointment distributions');
+          await scan('Staffing: all appointment distributions');
           await allAppointments.getByRole('button', { name: 'Funding distribution for Taylor Sample', exact: true }).click();
           await allAppointments.getByRole('region', { name: 'Taylor Sample monthly funding', exact: true }).waitFor({ state: 'hidden' });
-          await scan('Staffing Option 1: independently collapsed appointment distribution');
+          await scan('Staffing: independently collapsed appointment distribution');
           await allAppointments.getByRole('button', { name: 'Expand all', exact: true }).click();
           await allAppointments.getByRole('button', { name: 'Collapse all', exact: true }).click();
           await allAppointments.getByRole('region', { name: 'Morgan Makebelieve monthly funding', exact: true }).waitFor({ state: 'hidden' });
-          await scan('Staffing Option 1: all distributions collapsed');
+          await scan('Staffing: all distributions collapsed');
           await allAppointments.getByRole('button', { name: 'Expand all', exact: true }).click();
           await allAppointments.getByRole('button', { name: 'Edit distribution for Morgan Makebelieve', exact: true }).click();
           const allDistribution = role('region', 'Edit distribution for Morgan Makebelieve');
           await allDistribution.getByRole('button', { name: 'Save distribution', exact: true }).waitFor();
-          await scan('Staffing Option 1: inline distribution from all appointments');
+          await scan('Staffing: inline distribution from all appointments');
           await allDistribution.getByRole('button', { name: 'Cancel', exact: true }).click();
           await appointments.getByRole('button', { name: /Taylor Sample/ }).click();
           await role('region', 'Funding source graphs').getByRole('img').first().waitFor();
@@ -241,17 +232,17 @@ export async function scanPmStates(page, journey, scan) {
             const detailsId = await localMore.getAttribute('aria-controls');
             await localMore.click();
             await page.locator('[id="' + detailsId + '"]').waitFor();
-            await scan('Staffing Option 1: expanded appointment alert');
+            await scan('Staffing: expanded appointment alert');
             if (await nextAppointmentWarning.count()) {
               const firstWarningTitle = await selectedAppointmentAlerts.getByRole('heading').textContent();
               await nextAppointmentWarning.click();
               await selectedAppointmentAlerts.getByRole('heading', { name: firstWarningTitle, exact: true }).waitFor({ state: 'hidden' });
               await page.locator('[id="' + detailsId + '"]').waitFor();
-              await scan('Staffing Option 1: next expanded appointment warning');
+              await scan('Staffing: next expanded appointment warning');
             }
             await selectedAppointmentAlerts.getByRole('button', { name: moreLabel.replace('More about ', 'Close '), exact: true }).click();
             await selectedAppointmentAlerts.getByRole('button', { name: moreLabel, exact: true }).waitFor();
-            await scan('Staffing Option 1: collapsed appointment alert');
+            await scan('Staffing: collapsed appointment alert');
           }
           const optionFundingMore = button('More about plan-wide funding alert');
           const optionStaffingMore = button('More about plan-wide staffing alert');
@@ -279,17 +270,17 @@ export async function scanPmStates(page, journey, scan) {
           }
           await page.getByLabel('Search appointments', { exact: true }).fill('Morgan');
           await appointments.getByRole('button', { name: /Morgan Makebelieve/ }).waitFor();
-          await scan('Staffing Option 1: searched appointments');
+          await scan('Staffing: searched appointments');
           await button('Clear appointment search').click();
           await button('Collapse appointment list').click();
           await button('Expand appointment list').waitFor();
-          await scan('Staffing Option 1: collapsed appointment sidebar');
+          await scan('Staffing: collapsed appointment sidebar');
           await button('Expand appointment list').click();
           await page.getByLabel('Search appointments', { exact: true }).waitFor();
           await role('complementary', 'Appointments').getByRole('button', { name: 'Add appointment', exact: true }).click();
           const addFromSidebar = role('dialog', 'Add appointment');
           await addFromSidebar.getByLabel('Appointment name', { exact: true }).waitFor();
-          await scan('Staffing Option 1: add appointment from sidebar');
+          await scan('Staffing: add appointment from sidebar');
           await addFromSidebar.getByRole('button', { name: 'Cancel', exact: true }).click();
           await button('Edit distribution for Taylor Sample').click();
           const optionDistribution = role('region', 'Edit distribution for Taylor Sample');
@@ -297,25 +288,25 @@ export async function scanPmStates(page, journey, scan) {
           await optionDistribution.getByRole('button', { name: 'Save distribution', exact: true }).waitFor();
           await role('region', 'Taylor Sample monthly funding').waitFor({ state: 'hidden' });
           await role('region', 'Taylor Sample funding source balances').waitFor();
-          await scan('Staffing Option 1: inline distribution with source graphs and alerts');
+          await scan('Staffing: inline distribution with source graphs and alerts');
           const inheritedEnd = optionDistribution.getByRole('checkbox', { name: 'Use appointment end for allocation 1', exact: true });
           await inheritedEnd.check();
           await optionDistribution.getByRole('group', { name: 'Allocation 1', exact: true }).getByRole('button', { name: /^End date/ }).waitFor();
-          await scan('Staffing Option 1: disabled appointment end date');
+          await scan('Staffing: disabled appointment end date');
           const appointmentStart = optionDistribution.getByRole('checkbox', { name: 'Use appointment start for allocation 1', exact: true });
           if (await appointmentStart.isChecked()) await appointmentStart.uncheck();
           await optionDistribution.getByRole('group', { name: 'Allocation 1', exact: true }).getByRole('button', { name: /^Start date/ }).click();
           await role('spinbutton', 'Calendar year').waitFor();
-          await scan('Staffing Option 1: inline distribution date picker');
+          await scan('Staffing: inline distribution date picker');
           await page.keyboard.press('Escape');
           await role('spinbutton', 'Calendar year').waitFor({ state: 'hidden' });
           await optionDistribution.getByLabel('Appointment share 1 (%)', { exact: true }).fill('125');
           await optionDistribution.getByRole('alert').waitFor();
-          await scan('Staffing Option 1: invalid inline distribution');
+          await scan('Staffing: invalid inline distribution');
           await button('View distribution for Taylor Sample').click();
           await role('region', 'Taylor Sample monthly funding').waitFor();
           await optionDistribution.waitFor({ state: 'hidden' });
-          await scan('Staffing Option 1: view distribution with pending edits');
+          await scan('Staffing: view distribution with pending edits');
           await button('Edit distribution for Taylor Sample').click();
           await optionDistribution.getByLabel('Appointment share 1 (%)', { exact: true }).waitFor();
           await optionDistribution.getByRole('alert').waitFor();
@@ -323,297 +314,21 @@ export async function scanPmStates(page, journey, scan) {
           await optionDistribution.getByRole('button', { name: 'Save distribution', exact: true }).waitFor();
           const distributionViewport = page.viewportSize();
           await page.setViewportSize({ width: 390, height: 844 });
-          await scan('Staffing Option 1: narrow inline distribution');
+          await scan('Staffing: narrow inline distribution');
           await page.setViewportSize(distributionViewport);
           await optionDistribution.getByRole('button', { name: 'Cancel', exact: true }).click();
           await optionDistribution.waitFor({ state: 'hidden' });
           await appointments.getByRole('button', { name: /Morgan Makebelieve/ }).click();
           await role('region', 'Morgan Makebelieve monthly funding').waitFor();
-          await scan('Staffing Option 1: another appointment');
+          await scan('Staffing: another appointment');
           await button('Edit distribution for Morgan Makebelieve').click();
           const morganDistribution = role('region', 'Edit distribution for Morgan Makebelieve');
           await morganDistribution.getByRole('button', { name: 'Save distribution', exact: true }).waitFor();
-          await scan('Staffing Option 1: another appointment inline distribution');
+          await scan('Staffing: another appointment inline distribution');
           await morganDistribution.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-          await button('A · Guided').click();
-          const change = button(/^Change funding for Taylor Sample/).first();
-          await change.waitFor();
-          await scan('Staffing A: guided periods');
-          const guidedPlanAlertMore = button('More about plan-wide funding alert');
-          if (await guidedPlanAlertMore.count()) {
-            await guidedPlanAlertMore.click();
-            await button('Close plan-wide funding alert').waitFor();
-            await scan('Staffing A: expanded plan funding alert');
-            await button('Close plan-wide funding alert').click();
-          }
-          const explanation = page.locator('summary').filter({ hasText: 'What does this mean?' }).first();
-          if (await explanation.count()) {
-            await explanation.click();
-            await page.getByText(/Even a 100% split/).first().waitFor();
-            await scan('Staffing A: explained budget warning');
-            await explanation.click();
-          }
-          await change.click();
-          const guide = role('dialog', 'Change funding · Taylor Sample');
-          await guide.getByLabel('Start date').waitFor();
-          await scan('Staffing A: choose dates');
-          await button('Choose funding').click();
-          await guide.getByLabel('Funding source 1').waitFor();
-          await scan('Staffing A: choose shares');
-          await guide.getByLabel('Share 1 (%)').fill('125');
-          await guide.getByRole('alert').waitFor();
-          await scan('Staffing A: invalid share');
-          await guide.getByLabel('Share 1 (%)').fill('70');
-          await button('Review changes').click();
-          await heading('Check the new split').waitFor();
-          await scan('Staffing A: review split');
-          await guide.getByRole('button', { name: 'Cancel' }).click();
-
-          await button('B · Calendar').click();
-          const move = button(/^Move funding for Taylor Sample/).first();
-          await move.waitFor();
-          await scan('Staffing B: funding calendar');
-          await move.hover();
-          await page.getByRole('tooltip').filter({ hasText: 'Select these dates' }).waitFor();
-          await scan('Staffing B: dates and shares tooltip');
-          await move.click();
-          const transfer = role('dialog', 'Move funding · Taylor Sample');
-          await transfer.getByRole('combobox', { name: 'Move to', exact: true }).selectOption('outside');
-          await transfer.getByText(/^After the move/).waitFor();
-          await scan('Staffing B: preview transfer');
-          await transfer.getByRole('button', { name: 'Cancel' }).click();
-
-          await button('C · Worksheet').click();
-          const sheet = button('Edit worksheet for Taylor Sample');
-          await sheet.waitFor();
-          await scan('Staffing C: appointment worksheet');
-          await sheet.click();
-          const grid = role('dialog', 'Edit worksheet · Taylor Sample');
-          await grid.getByLabel(/^Outside this plan · /).first().fill('25');
-          await grid.getByText(/^1 period changed/).waitFor();
-          await scan('Staffing C: edit worksheet');
-          await grid.getByRole('button', { name: 'Cancel' }).click();
-
-          await button('D · Paint').click();
-          await heading('Paint the funding timeline').waitFor();
-          await scan('Staffing D: paint timeline');
-          await button('Outside this plan').click();
-          await button('100%').click();
-          await button(/^Select .* for Taylor Sample/).first().click();
-          await button('Apply to draft').waitFor();
-          await scan('Staffing D: preview outside funding');
-          await page.getByRole('article', { name: 'Taylor Sample schedule' })
-            .locator('button[aria-expanded="false"]').first().click();
-          await page.getByLabel('End date', { exact: true }).waitFor();
-          await scan('Staffing D: exact dates');
-          await button('Apply to draft').click();
-          await page.getByRole('button', { name: 'Undo', exact: true, disabled: false }).waitFor();
-          await scan('Staffing D: applied change');
-          await button('Undo').click();
-
-          await button('E · Compare').click();
-          await heading('Compare funding options').waitFor();
-          await button('Adjust dates').waitFor();
-          await scan('Staffing E: compare source balances');
-          await button('Adjust dates').click();
-          await page.getByLabel('Start date', { exact: true }).waitFor();
-          await button(/^Half \(/).click();
-          await scan('Staffing E: split share and adjust dates');
-          await button(/Outside this plan.*Assign/).click();
-          await page.getByRole('button', { name: 'Undo', exact: true, disabled: false }).waitFor();
-          await scan('Staffing E: updated funding');
-          await button('Undo').click();
-
-          // Stage a 125% split on this journey's disposable plan, then discard it.
-          await button('C · Worksheet').click();
-          await sheet.click();
-          await grid.getByRole('table').getByRole('textbox').first().fill('75');
-          await grid.getByLabel(/^Outside this plan · /).first().fill('50');
-          await grid.getByRole('button', { name: 'Apply to draft' }).click();
-          await button('E · Compare').click();
-          await heading('Which share should be smaller?').waitFor();
-          await scan('Staffing E: compare overlap reductions');
-          await button('Move time instead').click();
-          await button('Resolve overlap').waitFor();
-          await scan('Staffing E: transfer with overlap');
-
-          await button('F · Blocks').click();
-          const block = button(/^Taylor Sample,/).first();
-          await block.waitFor();
-          await scan('Staffing F: team timeline with source balances');
-          await block.hover();
-          await page.getByRole('tooltip').filter({ hasText: 'Select this block' }).waitFor();
-          await scan('Staffing F: block explanation');
-          await block.click();
-          const mixer = role('region', 'Split funding for Taylor Sample');
-          await mixer.getByRole('slider').first().waitFor();
-          await scan('Staffing F: split an appointment');
-          await mixer.getByRole('button', { name: /Edit dates/ }).click();
-          await mixer.getByLabel('Start date').waitFor();
-          await mixer.getByRole('slider').first().press('ArrowRight');
-          await mixer.getByText('Preview', { exact: true }).waitFor();
-          await scan('Staffing F: dated share preview');
-          await button('Apply to draft').click();
-          await button('Undo').waitFor();
-          await scan('Staffing F: changed blocks');
-          await button('Undo').click();
-          await button(/^Highlight /).first().click();
-          await page.getByRole('button', { name: /^Highlight /, pressed: true }).waitFor();
-          await scan('Staffing F: highlighted funding source');
-
-          await button('G · Board').click();
-          const outsideCard = button(/^Taylor Sample 50% Through .*Outside this plan/);
-          await outsideCard.waitFor();
-          await scan('Staffing G: shares by payer');
-          await outsideCard.click();
-          await button('Half (25%)').click();
-          const sendHalf = button(/^Move 25% here/).first();
-          await sendHalf.waitFor();
-          await scan('Staffing G: partial move');
-          await page.getByLabel('Share to move (%)').fill('80');
-          await role('group', 'Move a share').getByRole('alert').waitFor();
-          await scan('Staffing G: invalid amount');
-          await button('Half (25%)').click();
-          await sendHalf.click();
-          await button('Undo').waitFor();
-          await scan('Staffing G: moved share');
-          await button('Undo').click();
-
-          await button('H · What if').click();
-          await role('region', 'Team funding scenario').waitFor();
-          const include = role('checkbox', 'Include Taylor Sample');
-          await include.waitFor();
-          await scan('Staffing H: team scenario');
-          await button('Current draft').click();
-          await page.getByText(/Showing the current draft/).waitFor();
-          await scan('Staffing H: current draft');
-          await button('What if').click();
-          await include.uncheck();
-          await page.getByText(/No shares selected/).waitFor();
-          await scan('Staffing H: excluded appointment');
-          await include.check();
-          await button('Swap funding sources').click();
-          await role('region', 'Team funding scenario').locator('button[aria-expanded="false"]').first().click();
-          await page.getByLabel('Start date', { exact: true }).waitFor();
-          await scan('Staffing H: dated transfer');
-          await button('Apply to 1 appointment').click();
-          await button('Undo').waitFor();
-          await scan('Staffing H: scenario applied to draft');
-          await button('Undo').click();
-
-          const ask = role('textbox', 'Ask Walter');
-          const proposed = role('region', 'Proposed funding');
-          await button('I · Timeline').click();
-          await ask.waitFor();
-          await scan('Staffing I: timeline with suggested questions');
-          const selected = button(/^Taylor Sample · /).first();
-          await selected.hover();
-          await page.getByRole('tooltip').filter({ hasText: 'Select to ask about this period' }).waitFor();
-          await scan('Staffing I: timeline details');
-          await selected.click();
-          const reduce = button(/^Remove 25% from/).first();
-          await reduce.waitFor();
-          await scan('Staffing I: conversation about overlap');
-          await reduce.click();
-          await proposed.waitFor();
-          await scan('Staffing I: proposed correction');
-          await button('Compare with draft').click();
-          await button('Show proposal').waitFor();
-          await scan('Staffing I: original split');
-          await button('Show proposal').click();
-          await page.locator('summary').filter({ hasText: 'Earlier messages' }).click();
-          await page.getByText(/This counts some time twice/).first().waitFor();
-          await scan('Staffing I: earlier conversation');
-          await button('Apply to draft').click();
-          await button('Undo').waitFor();
-          await scan('Staffing I: applied correction');
-          await button('Undo').click();
-          await button('Edit manually').click();
-          await heading('People and funding over time').waitFor();
-          await scan('Staffing I: manual blocks');
-          await button('Back to assistant').click();
-          await ask.waitFor();
-
-          await button('J · Worksheet').click();
-          await button('Show all dates').waitFor();
-          await scan('Staffing J: worksheet with chat');
-          await button('Show all dates').click();
-          await button('Show one day').waitFor();
-          await scan('Staffing J: all dates');
-          await ask.fill('Split Taylor 60/40 between Sky Garden and outside');
-          await ask.press('Enter');
-          await proposed.waitFor();
-          await scan('Staffing J: typed split preview');
-          await button('Discard').click();
-          await button('Edit manually').click();
-          await sheet.waitFor();
-          await scan('Staffing J: manual worksheet');
-          await button('Back to assistant').click();
-          await ask.waitFor();
-
-          await button('K · Walkthrough').click();
-          await role('navigation', 'Review topics').waitFor();
-          const overlap = button(/Time counted twice/);
-          await overlap.click();
-          await heading('Time counted twice').waitFor();
-          await scan('Staffing K: review by issue');
-          await role('region', 'Under review').getByRole('button').first().click();
-          await reduce.waitFor();
-          await scan('Staffing K: selected appointment');
-          await reduce.click();
-          await proposed.waitFor();
-          await scan('Staffing K: proposed fix');
-          await button('Discard').click();
-          await button('Show the whole team').click();
-          await role('region', 'Appointment worksheet').waitFor();
-          await scan('Staffing K: whole team');
-          await button('Edit manually').click();
-          await editDistribution.waitFor();
-          await scan('Staffing K: manual distribution editor');
-
-          await button('L · Cards').click();
-          await button('Examples').waitFor();
-          await scan('Staffing L: quiet timeline');
-          await button('Examples').click();
-          await button('Who needs funding?').waitFor();
-          await scan('Staffing L: suggested prompts');
-          await selected.click();
-          const conversation = role('region', 'Funding conversation');
-          await conversation.getByText(/shares add up to more than 100%/).waitFor();
-          await scan('Staffing L: selected period');
-          await reduce.click();
-          await conversation.getByRole('article').first().waitFor();
-          await scan('Staffing L: correction card');
-          await button('Show draft on timeline').click();
-          await button('Show proposal on timeline').waitFor();
-          await scan('Staffing L: compare with current split');
-          await button('Show proposal on timeline').click();
-          await button('Apply to draft').click();
-          await button('Undo').waitFor();
-          await scan('Staffing L: correction in draft');
-          await button('Undo').click();
-          const cardsPlanAlert = role('region', 'Plan-wide staffing alert');
-          await cardsPlanAlert.getByRole('button', { name: 'More about plan-wide staffing alert', exact: true }).click();
-          await cardsPlanAlert.getByRole('button', { name: 'Review staffing', exact: true }).click();
-          const walkthrough = role('region', 'Warning walkthrough');
-          await walkthrough.waitFor();
-          await scan('Staffing L: walkthrough from funding warnings');
-          const nextWarning = button('Next warning');
-          if (await nextWarning.count()) {
-            await nextWarning.click();
-            await walkthrough.getByText(/^Warning 2 of/).waitFor();
-            await scan('Staffing L: next warning');
-          }
-          await button('Leave warning walkthrough').click();
-          await button('Examples').waitFor();
-          await button('Edit manually').click();
-          await heading('People and funding over time').waitFor();
-          await scan('Staffing L: manual edit');
-          await button('Current').click();
-          await editDistribution.waitFor();
           await page.reload();
-          await editDistribution.waitFor();
+          await role('group', 'Choose appointment').waitFor();
         }
         if (name === 'Expenses') {
           await page.getByRole('rowgroup', { name: 'Projected expenses', exact: true })

@@ -1,8 +1,10 @@
 import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import type { ReactNode } from 'react';
-import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
-import { band } from '@/components/projections/staffing/TimelinePaint.tsx';
-import { BlockLayers } from '@/components/projections/staffing/TeamBlocks.tsx';
+import {
+  fundingMonthLabel,
+  fundingMonthRange,
+} from '@/components/projections/fundingTimelineDates.ts';
+import { BlockLayers } from '@/components/projections/staffing/FundingDistributionBars.tsx';
 import {
   assessment,
   describeSplit,
@@ -29,6 +31,29 @@ import type {
 } from '@/queries/projections.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { projectionFundingSourceNameTooltip } from '@/shared/tooltips.ts';
+
+// Each month has the same width. Date boundaries inside a month use its actual day count.
+function axis(date: string, months: string[], inclusiveEnd = false) {
+  const month = date.slice(0, 7);
+  const days = Number(fundingMonthRange(month).endDate.slice(-2));
+  return (
+    (100 *
+      (months.indexOf(month) +
+        (Number(date.slice(-2)) - (inclusiveEnd ? 0 : 1)) / days)) /
+    months.length
+  );
+}
+
+function band(
+  dates: Pick<FundingPeriod, 'startDate' | 'endDate'>,
+  months: string[]
+) {
+  const left = axis(dates.startDate, months);
+  return {
+    left: left + '%',
+    width: axis(dates.endDate, months, true) - left + '%',
+  };
+}
 
 function MonthLabels({ months }: { months: string[] }) {
   return (

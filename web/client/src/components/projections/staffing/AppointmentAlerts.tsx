@@ -17,7 +17,7 @@ import {
   sourceName,
   totalShare,
 } from '@/components/projections/staffing/staffing.ts';
-import type { LiveProps } from '@/components/projections/staffing/TimelinePaint.tsx';
+import type { StaffingProps } from '@/components/projections/staffing/staffing.ts';
 import type { FundingPeriod } from '@/lib/projectionAllocations.ts';
 import { getAppointmentFundingShortfalls } from '@/lib/projectionFundingBalances.ts';
 import type { ProjectionAppointment } from '@/queries/projections.ts';
@@ -31,13 +31,13 @@ type FundingAlert = {
 };
 
 type AppointmentAlertProps = Pick<
-  LiveProps,
+  StaffingProps,
   'months' | 'onViewSource' | 'sourceBalances' | 'window'
 > & {
   appointment: ProjectionAppointment;
   name: string;
   periods: FundingPeriod[];
-  sources: LiveProps['plan']['content']['fundingSources'];
+  sources: StaffingProps['plan']['content']['fundingSources'];
 };
 
 export function getAppointmentAlerts({

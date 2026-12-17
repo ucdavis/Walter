@@ -12,8 +12,8 @@ import { buildSourceFundingBalances } from '@/lib/projectionFundingBalances.ts';
 import { EyeIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
 import { fundingMonths } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as money } from '@/components/projections/projectionFormatting.ts';
-import { appointmentName } from '@/components/projections/staffing/directFunding.ts';
-import { type LiveProps } from '@/components/projections/staffing/TimelinePaint.tsx';
+import { appointmentName } from '@/components/projections/staffing/staffing.ts';
+import type { StaffingProps } from '@/components/projections/staffing/staffing.ts';
 import {
   AppointmentAlerts,
   getAppointmentAlerts,
@@ -44,12 +44,14 @@ export function AppointmentWorkspace({
   onAdd,
   onApply,
   onEdit,
+  onSelect: select,
   onViewSource,
   plan: draftPlan,
+  selectedId,
   sourceBalances: draftBalances,
   window,
 }: Pick<
-  LiveProps,
+  StaffingProps,
   | 'months'
   | 'onApply'
   | 'onEdit'
@@ -60,6 +62,8 @@ export function AppointmentWorkspace({
 > & {
   editorRef: Ref<AllocationEditorHandle>;
   onAdd: () => void;
+  onSelect: (id: AppointmentSelection) => void;
+  selectedId?: AppointmentSelection;
 }) {
   const [edits, setEdits] = useState<
     Record<
@@ -109,9 +113,6 @@ export function AppointmentWorkspace({
     [draftBalances, plan.content.fundingSources, preview]
   );
   const { appointments, fundingSources: sources } = plan.content;
-  const [selectedId, select] = useState<AppointmentSelection | undefined>(
-    appointments[0]?.id
-  );
   useImperativeHandle(editorRef, () => ({
     read: () => {
       const entries = Object.entries(edits).filter(([id]) =>

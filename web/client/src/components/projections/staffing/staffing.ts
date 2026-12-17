@@ -1,52 +1,33 @@
-import {
-  allocationPercentText,
-  replaceAppointmentFunding,
-  type AllocationShare,
-  type FundingPeriod,
+import type {
+  AllocationShare,
+  FundingPeriod,
 } from '@/lib/projectionAllocations.ts';
-import type { AppointmentOperation } from '@/lib/projectionAppointments.ts';
-import type { ProjectionFundingSource } from '@/queries/projections.ts';
+import type {
+  AppointmentOperation,
+  AppointmentOperationResult,
+} from '@/lib/projectionAppointments.ts';
+import type {
+  ProjectionAppointment,
+  ProjectionDraft,
+  ProjectionFundingSource,
+} from '@/queries/projections.ts';
+import type { AppointmentFundingMonth } from '@/lib/piProjection.ts';
+import type { SourceFundingBalances } from '@/lib/projectionFundingBalances.ts';
 import { sourceLabel } from '@/lib/projectionSources.ts';
-import { isPlanningDate } from '@/lib/date.ts';
 import { projectionSeriesColor } from '@/components/projections/projectionFormatting.ts';
 
-export const assistantViews = {
-  ask: { label: 'I · Timeline', manual: 'blocks', title: 'Team timeline' },
-  cards: { label: 'L · Cards', manual: 'blocks', title: 'Team timeline' },
-  desk: {
-    label: 'J · Worksheet',
-    manual: 'worksheet',
-    title: 'Funding by appointment',
-  },
-  review: {
-    label: 'K · Walkthrough',
-    manual: undefined,
-    title: 'Staffing review',
-  },
-} as const;
-export type WarningReview = {
-  onChange: (open: boolean) => void;
-  open: boolean;
-};
-export type AssistantView = keyof typeof assistantViews;
-export function isAssistantView(view?: unknown): view is AssistantView {
-  return typeof view === 'string' && Object.hasOwn(assistantViews, view);
-}
-
-export type StaffingView =
-  | AssistantView
-  | 'option1'
-  | 'guided'
-  | 'calendar'
-  | 'worksheet'
-  | 'paint'
-  | 'choices'
-  | 'blocks'
-  | 'board'
-  | 'scenario';
 export type Dates = Pick<FundingPeriod, 'startDate' | 'endDate'>;
 export type Sources = ProjectionFundingSource[];
 export type SourceId = number | null;
+export interface StaffingProps {
+  months: AppointmentFundingMonth[];
+  onApply: (operation: AppointmentOperation) => AppointmentOperationResult;
+  onEdit: (id: number) => void;
+  onViewSource?: (id: number) => void;
+  plan: ProjectionDraft;
+  sourceBalances: SourceFundingBalances;
+  window: Dates;
+}
 
 const dateFormat = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
@@ -128,48 +109,17 @@ export function coverageText(total: number) {
       : pct(total) + ' assigned';
 }
 
-export function dateError(dates: Dates, limit: Dates) {
-  if (!isPlanningDate(dates.startDate) || !isPlanningDate(dates.endDate)) {
-    return 'Enter a start date and an end date.';
-  }
-  if (dates.startDate > dates.endDate) {
-    return 'The end date must be on or after the start date.';
-  }
-  if (dates.startDate < limit.startDate || dates.endDate > limit.endDate) {
-    return 'Choose dates within ' + periodLabel(limit) + '.';
-  }
-  return null;
-}
-
-export function parsePercent(text: string, original?: number) {
-  if (original !== undefined && text === allocationPercentText(original)) {
-    return original;
-  }
-  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(text.trim())) {
-    return Number.NaN;
-  }
-  return Number(text) / 100;
-}
-
-/** Apply all periods to a temporary session first so a failed row cannot leave a partial edit. */
-export function changeFunding(
-  appointmentId: number,
-  changes: FundingPeriod[]
-): AppointmentOperation {
-  return (session) => {
-    let next = session;
-    for (const { endDate, shares, startDate } of changes) {
-      const result = replaceAppointmentFunding(
-        next,
-        appointmentId,
-        { endDate, startDate },
-        shares
-      );
-      if (!result.ok) {
-        return result;
-      }
-      next = result.session;
-    }
-    return { ok: true, session: next };
-  };
+export function appointmentName(
+  plan: ProjectionDraft,
+  appointment: ProjectionAppointment
+) {
+  return plan.content.appointments.some(
+    (a) => a.id !== appointment.id && a.name === appointment.name
+  )
+    ? appointment.name +
+        ' · ' +
+        (appointment.positionNumber ||
+          appointment.title ||
+          'Appointment ' + appointment.id)
+    : appointment.name;
 }

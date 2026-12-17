@@ -1,28 +1,17 @@
-import { useState } from 'react';
-import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as money } from '@/components/projections/projectionFormatting.ts';
 import {
-  ScheduleNotes,
-  type LiveProps,
-} from '@/components/projections/staffing/TimelinePaint.tsx';
-import {
   color,
-  eligibleShares,
-  isBalanced,
-  totalShare,
   type Sources,
 } from '@/components/projections/staffing/staffing.ts';
 import {
   assessment,
   fundName,
   type Fund,
-  type Member,
 } from '@/components/projections/staffing/teamFunding.ts';
-import {
-  getAppointmentFundingShortfalls,
-  type SourceFundingBalance,
-  type SourceFundingBalances,
+import type {
+  SourceFundingBalance,
+  SourceFundingBalances,
 } from '@/lib/projectionFundingBalances.ts';
 
 export function fundColor(sources: Sources, fund: Fund) {
@@ -60,164 +49,6 @@ export function FundLabel({
         {fundName(sources, fund)}
       </span>
     </span>
-  );
-}
-
-export function Person({
-  member,
-  props,
-}: {
-  member: Member;
-  props: LiveProps;
-}) {
-  return (
-    <button
-      aria-label={'Edit appointment for ' + member.name}
-      className="inline-flex items-center gap-1 text-left font-semibold hover:text-primary hover:underline wrap-anywhere"
-      id={'edit-appointment-' + member.item.id}
-      onClick={() => props.onEdit(member.item.id)}
-      type="button"
-    >
-      {member.name}{' '}
-      <PencilSquareIcon
-        aria-hidden="true"
-        className="size-3.5 shrink-0 text-base-content/65"
-      />
-    </button>
-  );
-}
-
-export function TeamNote({
-  member,
-  props,
-}: {
-  member: Member;
-  props: LiveProps;
-}) {
-  const { item, periods } = member;
-  const [open, setOpen] = useState(false);
-  const { months, onViewSource, plan, sourceBalances } = props;
-  const sources = plan.content.fundingSources;
-  const funding = months.filter((m) => m.appointmentId === item.id);
-  const short = getAppointmentFundingShortfalls(funding, sourceBalances)[0];
-  const issue = periods.find((p) => {
-    const active = eligibleShares(p, sources);
-    return active.length !== p.shares.length || !isBalanced(totalShare(active));
-  });
-  const unknown = funding.some((m) =>
-    m.shares.some(
-      (s) =>
-        s.fundingSourceId !== null &&
-        s.percent > 0 &&
-        sourceBalances.get(s.fundingSourceId)?.basis === 'unknown'
-    )
-  );
-  const flags = [
-    item.monthlySalary === null && 'No salary',
-    item.hasUnmatchedFunding && 'Unmatched',
-    issue &&
-      (totalShare(eligibleShares(issue, sources)) > 1
-        ? 'Overlap'
-        : totalShare(eligibleShares(issue, sources)) < 1
-          ? 'Open time'
-          : 'Inactive source'),
-    short
-      ? short.personnelDeficits.some((d) => d.missingBudget)
-        ? 'Missing budget'
-        : 'Budget shortfall'
-      : unknown && 'Check budget',
-  ].filter(Boolean);
-  if (!flags.length) {
-    return null;
-  }
-  return (
-    <details
-      className="text-sm"
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary className="cursor-pointer font-medium text-xs text-amber-950 underline decoration-dotted underline-offset-2">
-        {flags.join(' · ')}
-      </summary>
-      {open && (
-        <div className="mt-1 rounded bg-base-100 p-2">
-          <ScheduleNotes
-            expanded
-            item={item}
-            months={months}
-            onViewSource={onViewSource}
-            periods={periods}
-            sourceBalances={sourceBalances}
-            sources={sources}
-          />
-        </div>
-      )}
-    </details>
-  );
-}
-
-export function Impact({
-  after,
-  before,
-  edits,
-  showBalances = true,
-}: {
-  after: LiveProps;
-  before: LiveProps;
-  edits: number[];
-  showBalances?: boolean;
-}) {
-  const sources = before.plan.content.fundingSources;
-  const others = before.plan.content.appointments.filter(
-    (a) => !edits.includes(a.id)
-  );
-  const warnings = (props: LiveProps, id: number) =>
-    getAppointmentFundingShortfalls(
-      props.months.filter((m) => m.appointmentId === id),
-      props.sourceBalances
-    );
-  const affected = others.filter((a) => {
-    const previous = warnings(before, a.id);
-    return warnings(after, a.id).some(
-      (w) =>
-        !previous.some(
-          (p) => p.fundingSourceId === w.fundingSourceId && p.month === w.month
-        )
-    );
-  });
-  const changed = sources.filter(
-    (s) =>
-      money(balanceEnd(before.sourceBalances.get(s.id))?.[1].remaining) !==
-      money(balanceEnd(after.sourceBalances.get(s.id))?.[1].remaining)
-  );
-  return (
-    <>
-      {showBalances && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <strong>Preview</strong>
-          {changed.length
-            ? changed.map((s) => (
-                <span
-                  className="inline-flex flex-wrap items-center gap-x-2"
-                  key={s.id}
-                >
-                  <FundLabel fund={s.id} sources={sources} />
-                  <BalanceLabel
-                    after={after.sourceBalances.get(s.id)}
-                    before={before.sourceBalances.get(s.id)}
-                  />
-                  <FundWarning balance={after.sourceBalances.get(s.id)} />
-                </span>
-              ))
-            : 'No change to ending balances.'}
-        </div>
-      )}
-      {!!affected.length && (
-        <p className="text-sm font-medium text-amber-950">
-          New budget warnings also affect{' '}
-          {affected.map((a) => a.name).join(', ')}.
-        </p>
-      )}
-    </>
   );
 }
 

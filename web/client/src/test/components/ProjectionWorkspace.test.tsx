@@ -122,11 +122,13 @@ describe('projection plan header', () => {
     const openAllocations = async () => {
       await user.click(
         await screen.findByRole('button', {
-          name: /Alex Example, Jan 2026:.*Edit allocations/,
+          name: 'Edit distribution for Alex Example',
         })
       );
       return within(
-        screen.getByRole('dialog', { name: 'Alex Example funding' })
+        screen.getByRole('region', {
+          name: 'Edit distribution for Alex Example',
+        })
       );
     };
     const applyShares = async (
@@ -140,7 +142,9 @@ describe('projection plan header', () => {
         await user.clear(input);
         await user.type(input, value);
       }
-      await user.click(editor.getByRole('button', { name: /^Replace / }));
+      await user.click(
+        editor.getByRole('button', { name: 'Save distribution' })
+      );
     };
     const openReport = async () => {
       await user.click(screen.getByRole('button', { name: 'Plan changes' }));
@@ -258,7 +262,7 @@ describe('projection plan header', () => {
     ).toBeVisible();
   });
 
-  it.each(['overview', 'option1'])(
+  it.each(['overview', 'staffing'])(
     'opens and closes plan-wide alerts independently across tabs from %s without changing the plan',
     async (view) => {
       const plan = createSalaryExample();
@@ -267,9 +271,7 @@ describe('projection plan header', () => {
         allocation.percent = 0.25;
       }
       const { user } = openWorkspace(
-        view === 'option1'
-          ? '?section=staffing&staffingView=option1'
-          : '?section=overview',
+        view === 'staffing' ? '?section=staffing' : '?section=overview',
         plan
       );
       const funding = within(
@@ -589,17 +591,15 @@ describe('projection source focus', () => {
       spentToDate: 100,
     });
     const { user } = openWorkspace('?section=staffing', plan);
-    const badge = await screen.findByRole('button', {
-      name: 'Fringe budget shortfall',
+    const alerts = within(
+      await screen.findByRole('region', { name: 'Alex Example alerts' })
+    );
+    const more = alerts.getByRole('button', {
+      name: 'More about appointment funding warnings',
     });
-    badge.focus();
+    more.focus();
     await user.keyboard('{Enter}');
-    const dialog = screen.getByRole('dialog', {
-      name: 'Fringe budget shortfall',
-    });
-    const link = within(dialog).getByRole('button', {
-      name: 'View category balances',
-    });
+    const link = alerts.getByRole('button', { name: 'View shortfalls' });
     link.focus();
     await user.keyboard('{Enter}');
     const heading = await screen.findByRole('heading', {
