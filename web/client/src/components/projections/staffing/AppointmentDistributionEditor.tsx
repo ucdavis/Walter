@@ -11,6 +11,7 @@ import type {
 import { sourceLabel } from '@/lib/projectionSources.ts';
 import { DatePicker } from '@/shared/DatePicker.tsx';
 import { formatDate } from '@/lib/date.ts';
+import { color } from '@/components/projections/staffing/staffing.ts';
 
 export function AppointmentDistributionEditor({
   appointment,
@@ -34,9 +35,9 @@ export function AppointmentDistributionEditor({
   window: { endDate: string; startDate: string };
 }) {
   const id = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
+  const editor = useRef<HTMLElement>(null);
   useEffect(() => {
-    heading.current?.focus();
+    editor.current?.focus();
   }, []);
   const update = (index: number, changes: Partial<DistributionRow>) =>
     onChange(
@@ -45,17 +46,12 @@ export function AppointmentDistributionEditor({
   return (
     <section
       aria-label={'Edit distribution for ' + name}
-      className="@container space-y-4"
+      className="@container space-y-4 focus:outline-none"
       id={'distribution-editor-' + appointment.id}
+      ref={editor}
+      tabIndex={-1}
     >
       <div>
-        <h4
-          className="font-semibold focus:outline-none"
-          ref={heading}
-          tabIndex={-1}
-        >
-          Edit funding distribution
-        </h4>
         <p className="mt-1 text-sm text-base-content/85">
           Set each funding source’s share and dates. Alerts and balances preview
           your changes. Use Save distribution to apply them to this plan’s
@@ -66,9 +62,17 @@ export function AppointmentDistributionEditor({
         {rows.map((row, index) => (
           <div
             aria-label={'Allocation ' + (index + 1)}
-            className="grid min-w-0 grid-cols-1 items-start gap-3 rounded-md border border-main-border bg-base-200 p-3 @xl:grid-cols-2 @5xl:grid-cols-[minmax(12rem,1fr)_6rem_12rem_12rem_auto]"
+            className="grid min-w-0 grid-cols-1 items-start gap-3 border-s-4 py-2 ps-3 @xl:grid-cols-2 @5xl:grid-cols-[minmax(12rem,1fr)_6rem_12rem_12rem_auto]"
             key={row.key}
             role="group"
+            style={{
+              borderInlineStartColor: row.source
+                ? color(
+                    sources,
+                    row.source === 'outside' ? null : Number(row.source)
+                  )
+                : 'var(--color-base-300)',
+            }}
           >
             <label className="grid min-w-0 gap-2 text-sm font-medium">
               Funding source

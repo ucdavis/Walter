@@ -9,7 +9,7 @@ import {
 import type { ProjectionFundingAllocation } from '@/queries/projections.ts';
 import { computePiProjection } from '@/lib/piProjection.ts';
 import { buildSourceFundingBalances } from '@/lib/projectionFundingBalances.ts';
-import { EyeIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
+import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import { fundingMonths } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as money } from '@/components/projections/projectionFormatting.ts';
 import { appointmentName } from '@/components/projections/staffing/staffing.ts';
@@ -313,41 +313,6 @@ export function AppointmentWorkspace({
                 <PencilSquareIcon aria-hidden="true" className="size-4" />
                 Edit appointment
               </button>
-              <button
-                aria-controls={
-                  editingDistribution
-                    ? 'distribution-editor-' + item.id
-                    : undefined
-                }
-                aria-expanded={editingDistribution}
-                aria-label={
-                  (editingDistribution ? 'View' : 'Edit') +
-                  ' distribution for ' +
-                  name
-                }
-                className="btn btn-sm"
-                id={'edit-funding-' + item.id}
-                onClick={() => {
-                  if (editingDistribution) {
-                    setEdits((current) => ({
-                      ...current,
-                      [item.id]: { ...current[item.id], visible: false },
-                    }));
-                    return;
-                  }
-                  openEditor(item.id);
-                }}
-                type="button"
-              >
-                {editingDistribution ? (
-                  <EyeIcon aria-hidden="true" className="size-4" />
-                ) : (
-                  <PencilSquareIcon aria-hidden="true" className="size-4" />
-                )}
-                {editingDistribution
-                  ? 'View distribution'
-                  : 'Edit distribution'}
-              </button>
             </div>
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
@@ -426,8 +391,19 @@ export function AppointmentWorkspace({
               />
             ) : undefined
           }
+          editingDistribution={editingDistribution}
           endDate={window.endDate}
           name={name}
+          onEditDistribution={(id) => {
+            if (editingDistribution) {
+              setEdits((current) => ({
+                ...current,
+                [id]: { ...current[id], visible: false },
+              }));
+            } else {
+              openEditor(id);
+            }
+          }}
           onViewSource={onViewSource}
           periods={periods}
           sourceBalances={sourceBalances}

@@ -1,4 +1,4 @@
-import { PencilSquareIcon } from '@heroicons/react/24/outline';
+import { EyeIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
 import type { ReactNode } from 'react';
 import {
   fundingMonthLabel,
@@ -74,6 +74,7 @@ export function AppointmentFundingCharts({
   appointment: item,
   chartMonths,
   distributionEditor,
+  editingDistribution = false,
   endDate,
   name,
   onEditDistribution,
@@ -86,6 +87,7 @@ export function AppointmentFundingCharts({
   appointment: ProjectionAppointment;
   chartMonths: string[];
   distributionEditor?: ReactNode;
+  editingDistribution?: boolean;
   endDate: string;
   name: string;
   onEditDistribution?: (id: number) => void;
@@ -105,23 +107,34 @@ export function AppointmentFundingCharts({
     : [];
   return (
     <div>
-      {distributionEditor ?? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h4 className="font-semibold">Funding distribution</h4>
-          {onEditDistribution && (
-            <button
-              aria-label={'Edit distribution for ' + name}
-              className="btn btn-sm"
-              id={'edit-funding-' + item.id}
-              onClick={() => onEditDistribution(item.id)}
-              type="button"
-            >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h4 className="text-lg font-semibold">Funding distribution</h4>
+        {onEditDistribution && (
+          <button
+            aria-controls={
+              editingDistribution ? 'distribution-editor-' + item.id : undefined
+            }
+            aria-expanded={editingDistribution}
+            aria-label={
+              (editingDistribution ? 'View' : 'Edit') +
+              ' distribution for ' +
+              name
+            }
+            className="btn btn-sm"
+            id={'edit-funding-' + item.id}
+            onClick={() => onEditDistribution(item.id)}
+            type="button"
+          >
+            {editingDistribution ? (
+              <EyeIcon aria-hidden="true" className="size-4" />
+            ) : (
               <PencilSquareIcon aria-hidden="true" className="size-4" />
-              Edit distribution
-            </button>
-          )}
-        </div>
-      )}
+            )}
+            {editingDistribution ? 'View distribution' : 'Edit distribution'}
+          </button>
+        )}
+      </div>
+      {distributionEditor}
       <div
         aria-label={
           name +
@@ -206,7 +219,7 @@ export function AppointmentFundingCharts({
             >
               {associatedSources.length ? (
                 <div aria-label="Funding source graphs" role="region">
-                  <h4 className="sticky left-0 mb-3 w-[100cqw] px-3 font-semibold">
+                  <h4 className="sticky left-0 mb-3 w-[100cqw] px-3 text-lg font-semibold">
                     Funding sources
                   </h4>
                   <div className="border-b border-main-border pb-2">
