@@ -79,11 +79,6 @@ const mockWhatIf = (saved?: unknown) => {
   return puts;
 };
 
-const totalsPanel = () => screen.getByRole('region', { name: 'Totals by fund' });
-const fundTotal = (code: string) =>
-  within(totalsPanel()).getByRole('rowheader', { name: code }).closest('tr') as HTMLElement;
-const queryFundTotal = (code: string) =>
-  within(totalsPanel()).queryByRole('rowheader', { name: code });
 const disclosure = (name: string) => screen.getByRole('button', { name: `Show funding for ${name}` });
 const positionRow = (name: string) => disclosure(name).closest('tr') as HTMLElement;
 const editor = (name: string) => screen.getByRole('table', { name: `Funding for ${name}` });
@@ -239,25 +234,24 @@ describe('staffing list route', () => {
     }
   });
 
-  it('shows fund totals for the selected departments in whole dollars', async () => {
+  it('keeps fund totals in the funding comparison tab instead of beside the personnel table', async () => {
     const { cleanup } = await openDepartment();
+    mockAppropriations([]);
 
     try {
-      expect(fundTotal('13U00')).toHaveTextContent('$198,000$198,000no change');
-      expect(queryFundTotal('13U02')).not.toBeInTheDocument();
-      expect(
-        within(totalsPanel())
-          .getAllByRole('columnheader')
-          .map((h) => h.textContent)
-      ).toEqual(['Fund', 'Current', 'What-if', 'Change in cost']);
-      expect(within(totalsPanel()).getByRole('rowheader', { name: 'All funds' })).toBeInTheDocument();
-      expect(
-        within(totalsPanel()).getByText('+ means more salary and benefits charged to the fund.')
-      ).toBeInTheDocument();
-      expect(within(totalsPanel()).queryByText(/now /)).not.toBeInTheDocument();
-      expect(totalsPanel()).not.toHaveTextContent(/Balanced what-if|supplemental/);
-      expect(within(totalsPanel()).getByText('Selected departments only')).toBeInTheDocument();
-      expect(within(totalsPanel()).getByText('All funds').parentElement).toHaveTextContent('$198,000');
+      expect(screen.getByRole('table', { name: 'Staffing list positions' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Totals by fund' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Totals by fund' })).not.toBeInTheDocument();
+
+      await userEvent.click(fundingTab());
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+
+      expect(fundingRow('13U00')).toHaveTextContent('$0$198,000$198,000$0-$198,000');
+      expect(fundingRow('13U02')).toBeNull();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Personnel commitments' }));
+      expect(screen.getByRole('table', { name: 'Staffing list positions' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Totals by fund' })).not.toBeInTheDocument();
     } finally {
       cleanup();
     }
@@ -287,8 +281,9 @@ describe('staffing list route', () => {
         within(table).queryByRole('rowheader', { name: /Outside these departments/ })
       ).not.toBeInTheDocument();
       expect(positionRow('Smith,Pat')).toHaveTextContent('13U00, 13U02');
-      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
-      expect(within(totalsPanel()).getByText('All funding for these people')).toBeInTheDocument();
+      expect(
+        within(table).getByRole('cell', { name: /^13U02/ }).closest('tr')
+      ).toHaveTextContent('$72,000.00');
     } finally {
       cleanup();
     }
@@ -320,7 +315,10 @@ describe('staffing list route', () => {
     try {
       await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
       expect(bodies).toEqual([{ employeeIds: ['10000001'] }]);
-      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
+      const table = await openEditor('Smith,Pat');
+      expect(
+        within(table).getByRole('cell', { name: /^13U02/ }).closest('tr')
+      ).toHaveTextContent('$72,000.00');
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     } finally {
       cleanup();
@@ -360,8 +358,9 @@ describe('staffing list route', () => {
   describe('what-if', () => {
     const smithInside = '10000001|40000001|A|';
 
-    it('recomputes the line, the header and the fund panel as you edit', async () => {
+    it('recomputes the line and header and carries edits into funding comparison', async () => {
       const { cleanup } = await openDepartment();
+      mockAppropriations([]);
 
       try {
         const table = await openEditor('Smith,Pat');
@@ -372,9 +371,12 @@ describe('staffing list route', () => {
           .closest('tr');
         expect(line).toHaveTextContent('$108,000.00');
         expect(line).toHaveTextContent('$72,000.00');
-        expect(fundTotal('13U00')).toHaveTextContent('$198,000$162,000-$36,000');
         expect(screen.getByText('1 what-if change · 1 position')).toBeInTheDocument();
         expect(positionRow('Smith,Pat')).toHaveTextContent('Edited');
+
+        await userEvent.click(fundingTab());
+        await screen.findByRole('table', { name: 'Funding comparison by fund' });
+        expect(fundingRow('13U00')).toHaveTextContent('$198,000$162,000-$36,000');
       } finally {
         cleanup();
       }
@@ -433,8 +435,9 @@ describe('staffing list route', () => {
       }
     });
 
-    it('shows pay with no known split as unknown and marks fund totals partial', async () => {
+    it('shows pay with no known split as unknown and marks funding comparison totals partial', async () => {
       mockStaffingApi();
+      mockAppropriations([]);
       server.use(
         http.post('/api/staffinglist/query', () =>
           HttpResponse.json([
@@ -465,8 +468,9 @@ describe('staffing list route', () => {
         expect(total).not.toHaveTextContent('0%');
         expect(total).toHaveTextContent('Unknown');
 
+        await userEvent.click(fundingTab());
         expect(
-          within(totalsPanel()).getByText(
+          await screen.findByText(
             "These totals are partial. 1 position's pay can't be split across funds because its UCP-310 is unavailable."
           )
         ).toBeInTheDocument();
@@ -486,10 +490,14 @@ describe('staffing list route', () => {
         await userEvent.type(within(cell).getByRole('spinbutton', { name: 'Percent of pay' }), '20');
         await userEvent.click(within(cell).getByRole('button', { name: 'Add' }));
 
-        expect(fundTotal('75172')).toHaveTextContent('+$36,000');
+        expect(
+          within(table).getByRole('spinbutton', { name: 'What-if % for added 75172' }).closest('tr')
+        ).toHaveTextContent('$36,000.00');
 
         await userEvent.click(within(cell).getByRole('button', { name: 'Remove 75172' }));
-        expect(queryFundTotal('75172')).not.toBeInTheDocument();
+        expect(
+          within(table).queryByRole('spinbutton', { name: 'What-if % for added 75172' })
+        ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
@@ -953,7 +961,7 @@ describe('staffing list funding comparison', () => {
     try {
       await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
+      expect(screen.queryByRole('region', { name: 'Totals by fund' })).not.toBeInTheDocument();
     } finally {
       cleanup();
     }
