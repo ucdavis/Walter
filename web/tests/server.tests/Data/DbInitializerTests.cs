@@ -41,6 +41,7 @@ public sealed class DbInitializerTests
                 Role.Names.FinancialViewer,
                 Role.Names.ProjectManager,
                 Role.Names.DepartmentViewer,
+                Role.Names.AssistantUser,
             ]);
 
         var permissions = await ctx.Permissions
@@ -59,7 +60,7 @@ public sealed class DbInitializerTests
         permissions[0].DeptCode.Should().BeNull();
 
         ctx.Users.Count().Should().Be(4);
-        ctx.Permissions.Count().Should().Be(5);
+        ctx.Permissions.Count().Should().Be(6);
     }
 
     [Fact]
@@ -102,6 +103,7 @@ public sealed class DbInitializerTests
         grants.Select(grant => (grant.UserId, grant.Role)).Should().BeEquivalentTo(new[]
         {
             (owners["ada.example"], Role.Names.Manager),
+            (owners["ada.example"], Role.Names.AssistantUser),
             (owners["pat.demo"], Role.Names.ProjectManager),
             (owners["taylor.sample"], Role.Names.FinancialViewer),
             (owners["taylor.sample"], Role.Names.AccrualViewer),

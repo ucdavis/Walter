@@ -7,9 +7,11 @@ using Razor.Templating.Core;
 using server.core.Data;
 using server.HealthChecks;
 using server.Helpers;
+using Server.Assistant;
 using Server.Demo;
 using Server.Services;
 using server.core.Services;
+using UCDavis.CaesAi.AppSdk;
 using server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -113,6 +115,15 @@ else
 }
 builder.Services.AddScoped<PpmPortfolioService>();
 builder.Services.AddScoped<ProjectNicknameService>();
+
+// The assistant is optional; without CaesAi:ServerUrl the session endpoint returns 503.
+var caesAiSection = builder.Configuration.GetSection(CaesAiAppOptions.SectionName);
+var caesAiConfigured = !string.IsNullOrWhiteSpace(caesAiSection["ServerUrl"]);
+if (caesAiConfigured)
+{
+    builder.Services.AddCaesAiAppSdk(caesAiSection);
+    builder.Services.AddScoped<ICaesAiToolDispatcher, PortfolioToolDispatcher>();
+}
 builder.Services.AddScoped<ProjectionSeeder>();
 
 // add scoped services here
@@ -227,6 +238,10 @@ app.UseAuthorization();
 // app.UseHttpLogging(); // if you want extra logging. It's a little overkill though with the current logging setup
 
 app.MapControllers();
+if (caesAiConfigured)
+{
+    app.MapCaesAiToolCallback();
+}
 
 app.MapHealthChecks("/health");
 

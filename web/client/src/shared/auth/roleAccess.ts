@@ -1,6 +1,7 @@
 export const ROLE_NAMES = {
   accrualViewer: 'AccrualViewer',
   admin: 'Admin',
+  assistantUser: 'AssistantUser',
   departmentViewer: 'DepartmentViewer',
   financialViewer: 'FinancialViewer',
   manager: 'Manager',
@@ -71,6 +72,10 @@ export const canAccessReportsNav = (roles: readonly string[]) =>
 // policy, where AdminBypassHandler lets Admin through every policy.
 export const canAccessDepartmentReports = (roles: readonly string[]) =>
   hasAdminRole(roles) || roles.includes(ROLE_NAMES.departmentViewer);
+
+// Mirrors the server's CanUseAssistant policy, including the Admin bypass.
+export const canUseAssistant = (roles: readonly string[]) =>
+  hasAdminRole(roles) || roles.includes(ROLE_NAMES.assistantUser);
 
 export const canViewProjectDiscrepancy = (
   roles: readonly string[],

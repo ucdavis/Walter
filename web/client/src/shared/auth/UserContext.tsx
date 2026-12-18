@@ -9,6 +9,7 @@ type UserRole =
   | 'AccrualViewer'
   | 'FinancialViewer'
   | 'DepartmentViewer'
+  | 'AssistantUser'
   | 'ProjectManager';
 
 /**
