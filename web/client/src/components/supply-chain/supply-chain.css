@@ -1,0 +1,281 @@
+.supply-workspace {
+  --supply-border: #d2dce7;
+  --supply-ink: #182d4c;
+  --supply-muted: #495d72;
+  padding-block: 2rem 4rem;
+  color: var(--supply-ink);
+}
+.supply-heading {
+  margin-bottom: 1.4rem;
+}
+.supply-heading p {
+  margin-top: 0.35rem;
+  color: var(--supply-muted);
+}
+.supply-lookup {
+  margin-bottom: 1rem;
+}
+.supply-lookup > summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--color-primary);
+}
+.supply-picker {
+  margin-top: 0.75rem;
+}
+.supply-broadened {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--supply-border);
+}
+.supply-welcome > svg {
+  width: 1.6rem;
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+.supply-caption {
+  font-size: 0.9rem;
+  color: var(--supply-muted);
+}
+.supply-chain-chat[data-layout='inline'] {
+  --caes-ai-assistant-accent: var(--color-primary);
+  --caes-ai-assistant-muted: var(--supply-muted);
+  --caes-ai-assistant-text: var(--supply-ink);
+  --caes-ai-assistant-border: var(--supply-border);
+  --caes-ai-assistant-message-surface: #f7f9fc;
+  --caes-ai-assistant-user-message-surface: #e9f1fa;
+  --caes-ai-assistant-heading-surface: #f1f5fa;
+  --caes-ai-assistant-font: inherit;
+  display: block;
+  min-height: 0;
+  height: auto;
+  overflow: visible;
+  border-radius: 0.65rem;
+}
+.supply-chain-chat .caes-ai-assistant__header {
+  position: sticky;
+  top: var(--supply-navigation-height, 0px);
+  z-index: 2;
+  padding: 0.5rem 1rem;
+  background: #17365b;
+  color: white;
+  border-radius: 0.6rem 0.6rem 0 0;
+}
+.supply-chain-chat .caes-ai-assistant__header .supply-chat-context {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.supply-chat-context p {
+  font-size: 0.875rem;
+}
+.supply-chain-chat .caes-ai-assistant__header span {
+  margin-left: 0.35rem;
+  font-weight: normal;
+  color: #d7e5f3;
+}
+.supply-chain-chat .caes-ai-assistant__header button {
+  color: white;
+  flex-shrink: 0;
+  border-color: #859bb3;
+  background: transparent;
+  font-size: 0.85rem;
+}
+.supply-chain-chat .caes-ai-assistant__messages,
+.supply-chain-chat .caes-ai-assistant__tool-content,
+.supply-chain-chat .caes-ai-assistant__generic-result {
+  max-height: none;
+  overflow: visible;
+}
+.supply-chat-history {
+  margin-bottom: 0.4rem;
+  color: var(--supply-muted);
+  font-size: 0.875rem;
+}
+.supply-chat-history summary {
+  cursor: pointer;
+}
+.supply-chat-step {
+  color: var(--supply-muted);
+  font-size: 0.875rem;
+}
+.supply-chat-step span {
+  margin-left: 0.4rem;
+  font-weight: 600;
+}
+.supply-chain-chat .caes-ai-assistant__message:last-child {
+  margin-bottom: 0;
+}
+.supply-chain-chat .caes-ai-assistant__message--user {
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+}
+.supply-chain-chat .caes-ai-assistant__presentation-content {
+  padding: 0.9rem 1rem;
+}
+.supply-chain-chat .caes-ai-assistant__welcome {
+  text-align: left;
+  padding: 1.5rem;
+}
+.supply-welcome {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+.supply-welcome h2 {
+  color: var(--supply-ink);
+  font-size: 1.18rem;
+  font-weight: 700;
+}
+.supply-welcome p {
+  margin: 0.2rem 0 0.85rem;
+  font-size: 0.95rem;
+}
+.supply-chain-chat .supply-welcome button {
+  color: var(--color-primary);
+  font-size: 0.9rem;
+}
+.supply-chain-chat .caes-ai-assistant__composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 1rem;
+  border-radius: 0 0 0.65rem 0.65rem;
+  background: white;
+}
+.supply-chain-chat .caes-ai-assistant__composer textarea {
+  flex: 1 1 14rem;
+  min-width: 0;
+  height: 2.75rem;
+  max-height: 25vh;
+}
+.supply-chain-chat .caes-ai-assistant__composer-actions {
+  justify-content: flex-end;
+  align-items: center;
+  margin: 0 0 0 auto;
+}
+.supply-chain-chat .caes-ai-assistant__composer-actions label {
+  margin-right: auto;
+}
+.supply-chain-chat .caes-ai-assistant__composer textarea:focus {
+  outline-color: #adcaef;
+}
+.supply-workspace .supply-matches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0.4rem 0 0;
+  list-style: none;
+}
+.supply-matches button {
+  height: auto;
+  min-height: 2rem;
+  white-space: normal;
+}
+.supply-workspace button[aria-pressed='true'] {
+  color: #123c71;
+  background: #e4eefa;
+}
+.supply-summary {
+  border-top: 1px solid var(--supply-border);
+  padding-top: 1rem;
+  margin-top: 0.75rem;
+}
+.supply-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.supply-total {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.supply-total span {
+  color: var(--supply-muted);
+  font-weight: 400;
+  font-size: 0.9rem;
+}
+.supply-workspace .supply-link {
+  color: var(--color-primary);
+  border: none;
+  background: none;
+  padding: 0.15rem 0;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+  cursor: pointer;
+}
+.supply-lines {
+  margin-top: 0.75rem;
+}
+.supply-workspace .supply-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.supply-workspace .supply-table :is(th, td) {
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--supply-border);
+  vertical-align: top;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.supply-workspace .supply-table :is(th, td):first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.supply-table th {
+  background: #eff4f9;
+  color: var(--supply-muted);
+  font-size: 0.78rem;
+}
+.supply-table :is(th, td):nth-child(2),
+.supply-table td:last-child {
+  white-space: nowrap;
+}
+.supply-line-table td small,
+.supply-po-description {
+  display: block;
+  color: var(--supply-muted);
+}
+.supply-line-table td small {
+  font-size: 0.72rem;
+}
+.supply-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.65rem;
+  font-size: 0.85rem;
+}
+@media (max-width: 700px) {
+  .supply-chain-chat .caes-ai-assistant__messages,
+  .supply-chain-chat .caes-ai-assistant__presentation-content {
+    padding: 0.65rem;
+  }
+  .supply-chain-chat .caes-ai-assistant__message {
+    padding: 0.65rem;
+  }
+  .supply-workspace .supply-table :is(th, td) {
+    padding: 0.35rem;
+  }
+}
+.supply-workspace .supply-table td.supply-example-cell {
+  white-space: normal;
+}
+.supply-open-supplier,
+.supply-overview-cell {
+  background: #f5f8fc;
+}
+.supply-overview-cell > .supply-summary {
+  margin: 0.25rem 0 0.5rem;
+  border: 0;
+  border-left: 3px solid var(--color-primary);
+  padding: 0.25rem 0.75rem;
+}

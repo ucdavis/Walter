@@ -21,3 +21,8 @@ walter/obj/
 walter/**/*.user
 
 .vs/
+
+# Local supply chain chat configuration and Oracle exports
+/.env.supply-chain
+*.xlsx
+/sandbox/checks/supply-chain-chat.local.json

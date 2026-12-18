@@ -13,6 +13,7 @@ import { Route as LocalLoginRouteImport } from './routes/local-login'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as authenticatedRouteRouteImport } from './routes/(authenticated)/route'
 import { Route as authenticatedIndexRouteImport } from './routes/(authenticated)/index'
+import { Route as authenticatedSupplyChainRouteImport } from './routes/(authenticated)/supply-chain'
 import { Route as authenticatedStylesRouteImport } from './routes/(authenticated)/styles'
 import { Route as authenticatedReportsRouteImport } from './routes/(authenticated)/reports'
 import { Route as authenticatedPersonnelRouteImport } from './routes/(authenticated)/personnel'
@@ -65,6 +66,12 @@ const authenticatedIndexRoute = authenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => authenticatedRouteRoute,
 } as any)
+const authenticatedSupplyChainRoute =
+  authenticatedSupplyChainRouteImport.update({
+    id: '/supply-chain',
+    path: '/supply-chain',
+    getParentRoute: () => authenticatedRouteRoute,
+  } as any)
 const authenticatedStylesRoute = authenticatedStylesRouteImport.update({
   id: '/styles',
   path: '/styles',
@@ -262,6 +269,7 @@ export interface FileRoutesByFullPath {
   '/personnel': typeof authenticatedPersonnelRoute
   '/reports': typeof authenticatedReportsRouteWithChildren
   '/styles': typeof authenticatedStylesRoute
+  '/supply-chain': typeof authenticatedSupplyChainRoute
   '/': typeof authenticatedIndexRoute
   '/projects/$iamId': typeof authenticatedProjectsIamIdRouteRouteWithChildren
   '/accruals/about': typeof authenticatedAccrualsAboutRoute
@@ -297,6 +305,7 @@ export interface FileRoutesByTo {
   '/me': typeof authenticatedMeRoute
   '/personnel': typeof authenticatedPersonnelRoute
   '/styles': typeof authenticatedStylesRoute
+  '/supply-chain': typeof authenticatedSupplyChainRoute
   '/': typeof authenticatedIndexRoute
   '/accruals/about': typeof authenticatedAccrualsAboutRoute
   '/accruals/overview': typeof authenticatedAccrualsOverviewRoute
@@ -335,6 +344,7 @@ export interface FileRoutesById {
   '/(authenticated)/personnel': typeof authenticatedPersonnelRoute
   '/(authenticated)/reports': typeof authenticatedReportsRouteWithChildren
   '/(authenticated)/styles': typeof authenticatedStylesRoute
+  '/(authenticated)/supply-chain': typeof authenticatedSupplyChainRoute
   '/(authenticated)/': typeof authenticatedIndexRoute
   '/(authenticated)/projects/$iamId': typeof authenticatedProjectsIamIdRouteRouteWithChildren
   '/(authenticated)/accruals/about': typeof authenticatedAccrualsAboutRoute
@@ -374,6 +384,7 @@ export interface FileRouteTypes {
     | '/personnel'
     | '/reports'
     | '/styles'
+    | '/supply-chain'
     | '/'
     | '/projects/$iamId'
     | '/accruals/about'
@@ -409,6 +420,7 @@ export interface FileRouteTypes {
     | '/me'
     | '/personnel'
     | '/styles'
+    | '/supply-chain'
     | '/'
     | '/accruals/about'
     | '/accruals/overview'
@@ -446,6 +458,7 @@ export interface FileRouteTypes {
     | '/(authenticated)/personnel'
     | '/(authenticated)/reports'
     | '/(authenticated)/styles'
+    | '/(authenticated)/supply-chain'
     | '/(authenticated)/'
     | '/(authenticated)/projects/$iamId'
     | '/(authenticated)/accruals/about'
@@ -508,6 +521,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof authenticatedIndexRouteImport
+      parentRoute: typeof authenticatedRouteRoute
+    }
+    '/(authenticated)/supply-chain': {
+      id: '/(authenticated)/supply-chain'
+      path: '/supply-chain'
+      fullPath: '/supply-chain'
+      preLoaderRoute: typeof authenticatedSupplyChainRouteImport
       parentRoute: typeof authenticatedRouteRoute
     }
     '/(authenticated)/styles': {
@@ -826,6 +846,7 @@ interface authenticatedRouteRouteChildren {
   authenticatedPersonnelRoute: typeof authenticatedPersonnelRoute
   authenticatedReportsRoute: typeof authenticatedReportsRouteWithChildren
   authenticatedStylesRoute: typeof authenticatedStylesRoute
+  authenticatedSupplyChainRoute: typeof authenticatedSupplyChainRoute
   authenticatedIndexRoute: typeof authenticatedIndexRoute
   authenticatedAccrualsAboutRoute: typeof authenticatedAccrualsAboutRoute
   authenticatedAccrualsOverviewRoute: typeof authenticatedAccrualsOverviewRoute
@@ -848,6 +869,7 @@ const authenticatedRouteRouteChildren: authenticatedRouteRouteChildren = {
   authenticatedPersonnelRoute: authenticatedPersonnelRoute,
   authenticatedReportsRoute: authenticatedReportsRouteWithChildren,
   authenticatedStylesRoute: authenticatedStylesRoute,
+  authenticatedSupplyChainRoute: authenticatedSupplyChainRoute,
   authenticatedIndexRoute: authenticatedIndexRoute,
   authenticatedAccrualsAboutRoute: authenticatedAccrualsAboutRoute,
   authenticatedAccrualsOverviewRoute: authenticatedAccrualsOverviewRoute,

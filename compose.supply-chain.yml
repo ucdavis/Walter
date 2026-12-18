@@ -1,0 +1,9 @@
+name: walter-supply-chain-preview
+
+services:
+  app:
+    environment:
+      CaesAi__ServerUrl: ${CaesAi__ServerUrl:?Set the CAES AI server URL}
+      CaesAi__ApplicationId: ${CaesAi__ApplicationId:?Set the CAES AI application ID}
+      CaesAi__ApplicationApiKey: ${CaesAi__ApplicationApiKey:?Set the CAES AI application key}
+      CaesAi__ContextSigningKey: ${CaesAi__ContextSigningKey:?Generate a local signing key}
