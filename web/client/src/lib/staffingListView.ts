@@ -3,6 +3,7 @@ import {
   countsInView,
   isPositionEdited,
   lineKey,
+  NO_FILTERS,
   positionBalance,
   type StaffingPosition,
   type WhatIfState,
@@ -16,10 +17,13 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' :
 export function positionFunds(
   position: StaffingPosition,
   state: WhatIfState,
-  includeOutside = true
+  includeOutside = true,
+  filters = NO_FILTERS
 ): string[] {
   const codes = [
-    ...position.lines.filter((l) => countsInView(l, includeOutside)).map((l) => l.fundCode ?? ''),
+    ...position.lines
+      .filter((l) => countsInView(l, includeOutside, filters))
+      .map((l) => l.fundCode ?? ''),
     ...addedLinesFor(position, state).map((a) => a.fundCode),
   ];
   return [...new Set(codes.filter(Boolean))];

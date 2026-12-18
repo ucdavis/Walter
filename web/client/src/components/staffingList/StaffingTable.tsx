@@ -3,6 +3,7 @@ import { ChevronRightIcon } from '@heroicons/react/20/solid';
 import { formatCurrency } from '@/lib/currency.ts';
 import {
   isPositionEdited,
+  type LineFilters,
   type StaffingPosition,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
@@ -18,6 +19,7 @@ import { tooltipDefinitions } from '@/shared/tooltips.ts';
 export type StaffingMode = 'departments' | 'employees';
 
 interface StaffingTableProps {
+  filters: LineFilters;
   fundOptions: FundOption[];
   includeOutside: boolean;
   mode: StaffingMode;
@@ -31,15 +33,17 @@ const COLUMNS = 7;
 const SHOWN_FUNDS = 3;
 
 function FundsCell({
+  filters,
   includeOutside,
   position,
   state,
 }: {
+  filters: LineFilters;
   includeOutside: boolean;
   position: StaffingPosition;
   state: WhatIfState;
 }) {
-  const funds = positionFunds(position, state, includeOutside);
+  const funds = positionFunds(position, state, includeOutside, filters);
   const extra = funds.length - SHOWN_FUNDS;
   return (
     <td>
@@ -55,6 +59,7 @@ function FundsCell({
 }
 
 export function StaffingTable({
+  filters,
   fundOptions,
   includeOutside,
   mode,
@@ -161,6 +166,7 @@ export function StaffingTable({
                     </div>
                   </td>
                   <FundsCell
+                    filters={filters}
                     includeOutside={includeOutside}
                     position={position}
                     state={state}
@@ -196,6 +202,7 @@ export function StaffingTable({
                   <tr>
                     <td className="staffing-funding-cell" colSpan={COLUMNS}>
                       <FundingEditor
+                        filters={filters}
                         fundOptions={fundOptions}
                         includeOutside={includeOutside}
                         mode={mode}

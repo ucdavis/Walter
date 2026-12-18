@@ -79,11 +79,6 @@ const mockWhatIf = (saved?: unknown) => {
   return puts;
 };
 
-const totalsPanel = () => screen.getByRole('region', { name: 'Totals by fund' });
-const fundTotal = (code: string) =>
-  within(totalsPanel()).getByRole('rowheader', { name: code }).closest('tr') as HTMLElement;
-const queryFundTotal = (code: string) =>
-  within(totalsPanel()).queryByRole('rowheader', { name: code });
 const disclosure = (name: string) => screen.getByRole('button', { name: `Show funding for ${name}` });
 const positionRow = (name: string) => disclosure(name).closest('tr') as HTMLElement;
 const editor = (name: string) => screen.getByRole('table', { name: `Funding for ${name}` });
@@ -108,6 +103,127 @@ const setPercent = async (table: HTMLElement, fund: string, value: string) => {
 };
 
 describe('staffing list route', () => {
+  it('uses one search field and selects multiple departments by keyboard', async () => {
+    mockStaffingApi();
+    const { cleanup, router } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      const input = await screen.findByRole('combobox', { name: 'Search financial departments' });
+      expect(screen.getAllByRole('combobox')).toHaveLength(1);
+      await userEvent.type(input, 'Dean');
+      await screen.findByRole('option', { name: "ADNO001 — Dean's Office" });
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      await waitFor(() => expect(router.state.location.search).toEqual({ depts: 'ADNO001' }));
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('');
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      await userEvent.type(input, 'CA&ES');
+      await screen.findByRole('option', { name: /AAES00C — CA&ES/ });
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      await waitFor(() => expect(router.state.location.search).toEqual({ depts: 'ADNO001,AAES00C' }));
+      expect(within(screen.getByRole('list', { name: 'Selected financial departments' })).getAllByRole('button')).toHaveLength(2);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps the search usable while departments load and filters the results when they arrive', async () => {
+    mockStaffingApi();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    server.use(http.get('/api/staffinglist/departments', async () => {
+      await pending;
+      return HttpResponse.json(departments);
+    }));
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      const input = await screen.findByRole('combobox', { name: 'Search financial departments' });
+      await userEvent.type(input, 'Dean');
+      expect(input).toHaveValue('Dean');
+      expect(screen.getByText('Loading departments…')).toHaveAttribute('role', 'status');
+      expect(screen.queryByText(/No matching departments/)).not.toBeInTheDocument();
+      finish();
+      expect(await screen.findByRole('option', { name: "ADNO001 — Dean's Office" })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /CA&ES/ })).not.toBeInTheDocument();
+    } finally {
+      finish();
+      cleanup();
+    }
+  });
+
+  it('offers retry when departments fail to load', async () => {
+    mockStaffingApi();
+    let fail = true;
+    server.use(http.get('/api/staffinglist/departments', () => fail
+      ? new HttpResponse(null, { status: 500 })
+      : HttpResponse.json(departments)));
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Search financial departments' }));
+      expect(await screen.findByText('Could not load departments.')).toHaveAttribute('role', 'alert');
+      fail = false;
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('option', { name: /ADNO001/ })).toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('switches the selection type and keeps employee search after removing the last employee', async () => {
+    const { cleanup, router } = await openDepartment();
+    server.use(http.get('/api/staffinglist/employees', () => HttpResponse.json([
+      { employeeId: '10000001', name: 'Pat Smith' },
+    ])));
+
+    try {
+      await userEvent.click(screen.getByRole('radio', { name: 'Employees' }));
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+      expect(screen.queryByRole('list', { name: 'Selected financial departments' })).not.toBeInTheDocument();
+      const input = screen.getByRole('combobox', { name: 'Search employees' });
+      expect(screen.getAllByRole('combobox')).toHaveLength(1);
+      await userEvent.type(input, 'Smith');
+      expect(screen.getByText('Searching employees…')).toHaveAttribute('role', 'status');
+      await userEvent.click(await screen.findByRole('option', { name: 'Pat Smith (10000001)' }));
+      await waitFor(() => expect(router.state.location.search).toEqual({ employees: '10000001' }));
+      const selected = screen.getByRole('list', { name: 'Selected employees' });
+      await userEvent.click(within(selected).getByRole('button', { name: /^Remove / }));
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+      expect(screen.getByRole('radio', { name: 'Employees' })).toBeChecked();
+      expect(input).toHaveFocus();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('does not select stale employee results while the next search is loading', async () => {
+    mockStaffingApi();
+    server.use(http.get('/api/staffinglist/employees', ({ request }) => {
+      const q = new URL(request.url).searchParams.get('q');
+      return HttpResponse.json(q === 'Smith'
+        ? [{ employeeId: '10000001', name: 'Pat Smith' }]
+        : [{ employeeId: '20000002', name: 'Sam Lee' }]);
+    }));
+    const { cleanup, router } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      await userEvent.click(await screen.findByRole('radio', { name: 'Employees' }));
+      const input = screen.getByRole('combobox', { name: 'Search employees' });
+      await userEvent.type(input, 'Smith');
+      await screen.findByRole('option', { name: 'Pat Smith (10000001)' });
+      await userEvent.clear(input);
+      await userEvent.type(input, 'Lee');
+      expect(screen.queryByRole('option', { name: /Pat Smith/ })).not.toBeInTheDocument();
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      expect(router.state.location.search).toEqual({});
+      expect(await screen.findByRole('option', { name: 'Sam Lee (20000002)' })).toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
   it('asks for 3 characters before searching employees', async () => {
     mockStaffingApi();
     let searches = 0;
@@ -120,7 +236,7 @@ describe('staffing list route', () => {
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
 
     try {
-      await userEvent.click(await screen.findByText('Pick employees…'));
+      await userEvent.click(await screen.findByRole('radio', { name: 'Employees' }));
       await userEvent.type(screen.getByPlaceholderText('Search by name or employee ID…'), 'sm');
 
       expect(await screen.findByText('Type at least 3 characters')).toBeInTheDocument();
@@ -140,12 +256,12 @@ describe('staffing list route', () => {
     const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
 
     try {
-      await userEvent.click(await screen.findByText('Pick employees…'));
+      await userEvent.click(await screen.findByRole('radio', { name: 'Employees' }));
       await userEvent.type(screen.getByPlaceholderText('Search by name or employee ID…'), 'smi');
       expect(await screen.findByText('Pat Smith (10000001)')).toBeInTheDocument();
 
       await userEvent.keyboard('{Escape}');
-      await userEvent.click(screen.getByText('Pick employees…'));
+      await userEvent.click(screen.getByRole('combobox', { name: 'Search employees' }));
 
       expect(screen.getByPlaceholderText('Search by name or employee ID…')).toHaveValue('');
       expect(await screen.findByText('Type at least 3 characters')).toBeInTheDocument();
@@ -239,25 +355,24 @@ describe('staffing list route', () => {
     }
   });
 
-  it('shows fund totals for the selected departments in whole dollars', async () => {
+  it('keeps fund totals in the funding comparison tab instead of beside the personnel table', async () => {
     const { cleanup } = await openDepartment();
+    mockAppropriations([]);
 
     try {
-      expect(fundTotal('13U00')).toHaveTextContent('$198,000$198,000no change');
-      expect(queryFundTotal('13U02')).not.toBeInTheDocument();
-      expect(
-        within(totalsPanel())
-          .getAllByRole('columnheader')
-          .map((h) => h.textContent)
-      ).toEqual(['Fund', 'Current', 'What-if', 'Change in cost']);
-      expect(within(totalsPanel()).getByRole('rowheader', { name: 'All funds' })).toBeInTheDocument();
-      expect(
-        within(totalsPanel()).getByText('+ means more salary and benefits charged to the fund.')
-      ).toBeInTheDocument();
-      expect(within(totalsPanel()).queryByText(/now /)).not.toBeInTheDocument();
-      expect(totalsPanel()).not.toHaveTextContent(/Balanced what-if|supplemental/);
-      expect(within(totalsPanel()).getByText('Selected departments only')).toBeInTheDocument();
-      expect(within(totalsPanel()).getByText('All funds').parentElement).toHaveTextContent('$198,000');
+      expect(screen.getByRole('table', { name: 'Staffing list positions' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Totals by fund' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Totals by fund' })).not.toBeInTheDocument();
+
+      await userEvent.click(fundingTab());
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+
+      expect(fundingRow('13U00')).toHaveTextContent('$0$198,000$198,000$0-$198,000');
+      expect(fundingRow('13U02')).toBeNull();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Personnel commitments' }));
+      expect(screen.getByRole('table', { name: 'Staffing list positions' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Totals by fund' })).not.toBeInTheDocument();
     } finally {
       cleanup();
     }
@@ -287,8 +402,9 @@ describe('staffing list route', () => {
         within(table).queryByRole('rowheader', { name: /Outside these departments/ })
       ).not.toBeInTheDocument();
       expect(positionRow('Smith,Pat')).toHaveTextContent('13U00, 13U02');
-      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
-      expect(within(totalsPanel()).getByText('All funding for these people')).toBeInTheDocument();
+      expect(
+        within(table).getByRole('cell', { name: /^13U02/ }).closest('tr')
+      ).toHaveTextContent('$72,000.00');
     } finally {
       cleanup();
     }
@@ -320,7 +436,10 @@ describe('staffing list route', () => {
     try {
       await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
       expect(bodies).toEqual([{ employeeIds: ['10000001'] }]);
-      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
+      const table = await openEditor('Smith,Pat');
+      expect(
+        within(table).getByRole('cell', { name: /^13U02/ }).closest('tr')
+      ).toHaveTextContent('$72,000.00');
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     } finally {
       cleanup();
@@ -360,8 +479,9 @@ describe('staffing list route', () => {
   describe('what-if', () => {
     const smithInside = '10000001|40000001|A|';
 
-    it('recomputes the line, the header and the fund panel as you edit', async () => {
+    it('recomputes the line and header and carries edits into funding comparison', async () => {
       const { cleanup } = await openDepartment();
+      mockAppropriations([]);
 
       try {
         const table = await openEditor('Smith,Pat');
@@ -372,9 +492,12 @@ describe('staffing list route', () => {
           .closest('tr');
         expect(line).toHaveTextContent('$108,000.00');
         expect(line).toHaveTextContent('$72,000.00');
-        expect(fundTotal('13U00')).toHaveTextContent('$198,000$162,000-$36,000');
         expect(screen.getByText('1 what-if change · 1 position')).toBeInTheDocument();
         expect(positionRow('Smith,Pat')).toHaveTextContent('Edited');
+
+        await userEvent.click(fundingTab());
+        await screen.findByRole('table', { name: 'Funding comparison by fund' });
+        expect(fundingRow('13U00')).toHaveTextContent('$198,000$162,000-$36,000');
       } finally {
         cleanup();
       }
@@ -433,8 +556,9 @@ describe('staffing list route', () => {
       }
     });
 
-    it('shows pay with no known split as unknown and marks fund totals partial', async () => {
+    it('shows pay with no known split as unknown and marks funding comparison totals partial', async () => {
       mockStaffingApi();
+      mockAppropriations([]);
       server.use(
         http.post('/api/staffinglist/query', () =>
           HttpResponse.json([
@@ -465,8 +589,9 @@ describe('staffing list route', () => {
         expect(total).not.toHaveTextContent('0%');
         expect(total).toHaveTextContent('Unknown');
 
+        await userEvent.click(fundingTab());
         expect(
-          within(totalsPanel()).getByText(
+          await screen.findByText(
             "These totals are partial. 1 position's pay can't be split across funds because its UCP-310 is unavailable."
           )
         ).toBeInTheDocument();
@@ -486,10 +611,14 @@ describe('staffing list route', () => {
         await userEvent.type(within(cell).getByRole('spinbutton', { name: 'Percent of pay' }), '20');
         await userEvent.click(within(cell).getByRole('button', { name: 'Add' }));
 
-        expect(fundTotal('75172')).toHaveTextContent('+$36,000');
+        expect(
+          within(table).getByRole('spinbutton', { name: 'What-if % for added 75172' }).closest('tr')
+        ).toHaveTextContent('$36,000.00');
 
         await userEvent.click(within(cell).getByRole('button', { name: 'Remove 75172' }));
-        expect(queryFundTotal('75172')).not.toBeInTheDocument();
+        expect(
+          within(table).queryByRole('spinbutton', { name: 'What-if % for added 75172' })
+        ).not.toBeInTheDocument();
       } finally {
         cleanup();
       }
@@ -816,6 +945,125 @@ const openFunding = async (
   return { ...route, bodies };
 };
 
+/** Serves department lines with per-test overrides; Lee is the third line. */
+const serveLines = (lines: ReturnType<typeof staffingLine>[]) =>
+  server.use(http.post('/api/staffinglist/query', () => HttpResponse.json(lines)));
+
+const openFiltered = async (query: string, lines = departmentLines) => {
+  mockStaffingApi();
+  serveLines(lines);
+  const route = renderRoute({ initialPath: `/reports/staffing-list?depts=ADNO001&${query}` });
+  await screen.findByText(/of \d+ positions|No funding lines match these filters/);
+  return route;
+};
+
+const withLeeActivity = () =>
+  departmentLines.map((l) => (l.employeeId === '20000002' ? { ...l, activity: '202037' } : l));
+
+describe('staffing list filters', () => {
+  it('shows funding filters after a department or employee is selected', async () => {
+    mockStaffingApi();
+    const { cleanup } = renderRoute({ initialPath: '/reports/staffing-list' });
+
+    try {
+      const input = await screen.findByRole('combobox', { name: 'Search financial departments' });
+      expect(screen.queryByRole('group', { name: 'Filter funding lines' })).not.toBeInTheDocument();
+      await userEvent.type(input, 'Dean');
+      await userEvent.click(await screen.findByRole('option', { name: "ADNO001 — Dean's Office" }));
+      const filters = await screen.findByRole('group', { name: 'Filter funding lines' });
+      expect(within(filters).getByRole('combobox', { name: 'Activity' })).toBeInTheDocument();
+      expect(within(filters).getByRole('combobox', { name: 'Fund' })).toBeInTheDocument();
+      expect(within(filters).getByRole('combobox', { name: 'Project' })).toBeInTheDocument();
+      expect(input.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      await userEvent.click(screen.getByRole('radio', { name: 'Employees' }));
+      await waitFor(() => expect(screen.queryByRole('group', { name: 'Filter funding lines' })).not.toBeInTheDocument());
+      expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('narrows lines by activity from the URL', async () => {
+    const { cleanup } = await openFiltered('activities=202037', withLeeActivity());
+    mockAppropriations([]);
+
+    try {
+      expect(screen.getByRole('button', { name: 'Show funding for Lee,Sam' })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Show funding for Smith,Pat' })
+      ).not.toBeInTheDocument();
+      await userEvent.click(fundingTab());
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      expect(fundingRow('13U00')).toHaveTextContent('$90,000$90,000');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('writes picked funds to the URL', async () => {
+    const { cleanup, router } = await openFiltered('outside=true');
+
+    try {
+      await userEvent.click(screen.getByText('Any fund'));
+      await userEvent.click(await screen.findByRole('option', { name: /13U02 - Other Core/ }));
+
+      await waitFor(() => {
+        expect(router.state.location.search).toMatchObject({ funds: '13U02' });
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps filters when the outside switch changes', async () => {
+    const { cleanup, router } = await openFiltered('funds=13U00');
+
+    try {
+      await userEvent.click(
+        screen.getByRole('checkbox', {
+          name: 'Include lines paid from funds outside these departments',
+        })
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.search).toEqual({
+          depts: 'ADNO001',
+          funds: '13U00',
+          outside: true,
+        });
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('rolls hidden lines into "Not in this view"', async () => {
+    const { cleanup } = await openFiltered('outside=true&funds=13U00');
+
+    try {
+      const table = await openEditor('Smith,Pat');
+      expect(
+        within(table).getByRole('rowheader', { name: /Not in this view/ }).closest('tr')
+      ).toHaveTextContent('40%$72,000.0040%$72,000.00');
+      expect(within(table).getByText('Distribution total').closest('tr')).toHaveTextContent('100%');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('says when no lines match the filters', async () => {
+    const { cleanup } = await openFiltered('activities=000000');
+
+    try {
+      expect(screen.getByText('No funding lines match these filters.')).toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Staffing list positions' })).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+});
+
 describe('staffing list funding comparison', () => {
   it('opens from a tab without changing the URL', async () => {
     const { cleanup, router } = await openFunding([]);
@@ -923,6 +1171,51 @@ describe('staffing list funding comparison', () => {
     }
   });
 
+  it('asks for appropriations with the same filters', async () => {
+    const bodies = mockAppropriations([glRow('13U00', 'Core', 250_000)]);
+    const { cleanup } = await openFiltered(
+      'activities=202037&funds=13U00&projects=K30ABC',
+      withLeeActivity().map((l) => ({ ...l, projectId: 'K30ABC' }))
+    );
+
+    try {
+      await userEvent.click(fundingTab());
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      expect(bodies.at(-1)).toMatchObject({
+        activities: ['202037'],
+        funds: ['13U00'],
+        projects: ['K30ABC'],
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('compares only filtered funds', async () => {
+    mockAppropriations([glRow('13U00', 'Core', 250_000)]);
+    const { cleanup } = await openFiltered('funds=13U00', [
+      ...departmentLines,
+      staffingLine({
+        accountCode: 'E',
+        employeeId: '20000002',
+        fundCode: '19900',
+        fundDescription: 'Gifts',
+        monthlyRate: 5000,
+        name: 'Lee,Sam',
+        positionNumber: '40000003',
+      }),
+    ]);
+
+    try {
+      await userEvent.click(fundingTab());
+      await screen.findByRole('table', { name: 'Funding comparison by fund' });
+      expect(fundingRow('13U00')).not.toBeNull();
+      expect(fundingRow('19900')).toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
   it('stays on the tab when the outside switch changes', async () => {
     const { cleanup, router } = await openFunding([glRow('13U00', 'Core', 250_000)]);
 
@@ -953,7 +1246,7 @@ describe('staffing list funding comparison', () => {
     try {
       await screen.findByRole('button', { name: 'Show funding for Smith,Pat' });
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-      expect(fundTotal('13U02')).toHaveTextContent('$72,000');
+      expect(screen.queryByRole('region', { name: 'Totals by fund' })).not.toBeInTheDocument();
     } finally {
       cleanup();
     }

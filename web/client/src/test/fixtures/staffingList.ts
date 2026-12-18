@@ -3,6 +3,7 @@ import type { StaffingLine } from '@/queries/staffingList.ts';
 export const staffingLine = (overrides: Partial<StaffingLine> = {}): StaffingLine => ({
   accountCode: 'COMBO1',
   activity: null,
+  activityDescription: null,
   compositeBenefitRate: 0.5,
   distributionPercent: 100,
   earnCode: '',

@@ -11,9 +11,11 @@ import {
   fundLineCurrent,
   fundLineWhatIf,
   fundLines,
+  hasFilters,
+  hiddenShare,
+  type LineFilters,
   lineKey,
   lineSharePercent,
-  outsideShare,
   positionBalance,
   removeWhatIfLine,
   resetPosition,
@@ -41,6 +43,8 @@ const BALANCE_TOLERANCE = 0.005;
 const UNKNOWN_SPLIT = 'Unknown, UCP-310 unavailable';
 
 interface FundingEditorProps {
+  /** Lines these filters hide roll into the read-only row too. */
+  filters: LineFilters;
   fundOptions: FundOption[];
   /** False rolls lines outside the picked departments into one read-only row. */
   includeOutside: boolean;
@@ -82,6 +86,7 @@ function DistributionStatus({
 }
 
 export function FundingEditor({
+  filters,
   fundOptions,
   includeOutside,
   mode,
@@ -104,7 +109,7 @@ export function FundingEditor({
   const { checkable, sum: whatIf } = positionBalance(position, state);
   const total = (text: string) => (checkable ? text : 'Unknown');
   const showsOutside = mode === 'departments' && position.hasOutsideLines;
-  const outside = includeOutside ? null : outsideShare(position, state);
+  const hidden = hiddenShare(position, state, includeOutside, filters);
 
   return (
     <div className="flex flex-col gap-4 p-5">
@@ -142,7 +147,7 @@ export function FundingEditor({
           </tr>
         </thead>
         <tbody>
-          {fundLines(position, includeOutside).map((fund) => {
+          {fundLines(position, includeOutside, filters).map((fund) => {
             const current = fundLineCurrent(fund);
             const next = fundLineWhatIf(fund, state);
             const edited = fund.lines.some((l) => lineKey(l) in state.percents);
@@ -203,31 +208,33 @@ export function FundingEditor({
               </tr>
             );
           })}
-          {outside ? (
+          {hidden ? (
             <tr>
               <th className="font-normal" colSpan={3} scope="row">
-                Outside these departments
+                {hasFilters(filters)
+                  ? 'Not in this view'
+                  : 'Outside these departments'}
                 <div className="text-sm text-base-content/70">
-                  {plural(outside.funds, 'fund')}
+                  {plural(hidden.funds, 'fund')}
                 </div>
               </th>
               <td className="text-right tabular-nums">
                 <span className="text-base-content/85">
-                  {formatPercent(outside.current)}
+                  {formatPercent(hidden.current)}
                 </span>
               </td>
               <td className="text-right tabular-nums">
                 <span className="text-base-content/85">
-                  {outside.current === null
+                  {hidden.current === null
                     ? UNKNOWN_SPLIT
-                    : amount(outside.current)}
+                    : amount(hidden.current)}
                 </span>
               </td>
               <td className="text-right tabular-nums">
-                {formatPercent(outside.whatIf)}
+                {formatPercent(hidden.whatIf)}
               </td>
               <td className="text-right tabular-nums">
-                {amount(outside.whatIf)}
+                {amount(hidden.whatIf)}
               </td>
             </tr>
           ) : null}
