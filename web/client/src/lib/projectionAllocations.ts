@@ -119,7 +119,7 @@ function shareKey(shares: AllocationShare[]) {
 }
 
 function allocationBoundaries(
-  appointment: Pick<ProjectionAppointment, 'allocations'>,
+  appointment: { allocations: AllocationRange[] },
   range: AllocationRange
 ) {
   const { end, start } = bounds(range);
@@ -134,6 +134,66 @@ function allocationBoundaries(
     }
   }
   return [...boundaries].sort((a, b) => a - b);
+}
+
+export interface FundingPeriod {
+  endDate: string;
+  shares: AllocationShare[];
+  startDate: string;
+}
+
+/** Keep midmonth changes and expiring sources visible even when monthly averages look balanced. */
+export function staffingPeriods(
+  appointment: ProjectionAppointment,
+  sources: ProjectionDraft['content']['fundingSources'],
+  window: Pick<FundingPeriod, 'startDate' | 'endDate'>
+) {
+  const range = {
+    endDate:
+      appointment.endDate && appointment.endDate < window.endDate
+        ? appointment.endDate
+        : window.endDate,
+    startDate:
+      appointment.startDate && appointment.startDate > window.startDate
+        ? appointment.startDate
+        : window.startDate,
+  };
+  if (range.startDate > range.endDate) {
+    return [];
+  }
+  const usedIds = new Set(
+    appointment.allocations
+      .filter((s) => s.percent > 0)
+      .map((s) => s.fundingSourceId)
+  );
+  const used = sources.filter((s) => usedIds.has(s.id));
+  const boundaries = allocationBoundaries(
+    { allocations: [...appointment.allocations, ...used] },
+    range
+  );
+  const periods: FundingPeriod[] = [];
+  let lastKey: string | undefined;
+  for (const [index, start] of boundaries.slice(0, -1).entries()) {
+    const shares = sharesOnDay(appointment, start);
+    const eligible = used.filter((source) => {
+      const dates = bounds(source);
+      return (
+        dates.start <= start &&
+        start <= dates.end &&
+        shares.some((s) => s.fundingSourceId === source.id && s.percent > 0)
+      );
+    });
+    // Coalesce adjacent equal splits, including boundaries of unrelated sources.
+    const key = JSON.stringify([shareKey(shares), eligible.map((s) => s.id)]);
+    const endDate = date(boundaries[index + 1] - 1);
+    if (lastKey === key) {
+      periods.at(-1)!.endDate = endDate;
+    } else {
+      periods.push({ endDate, shares, startDate: date(start) });
+      lastKey = key;
+    }
+  }
+  return periods;
 }
 
 export interface AllocationDifference {

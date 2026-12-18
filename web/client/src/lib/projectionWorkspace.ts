@@ -52,6 +52,8 @@ export interface ProjectionNavigation {
   fundingMonth?: string;
   section: 'overview' | 'funding' | 'staffing' | 'expenses' | 'changes';
   source?: number;
+  staffingView?: string;
+  staffingWarnings?: boolean;
 }
 
 export function readProjectionLocation(

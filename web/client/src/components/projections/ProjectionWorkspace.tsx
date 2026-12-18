@@ -1,4 +1,6 @@
 import { PlanChanges } from '@/components/projections/PlanChanges.tsx';
+import { isAssistantView } from '@/components/projections/staffing/staffing.ts';
+import { ViewSwitcher } from '@/components/projections/staffing/StaffingViews.tsx';
 import { DuplicateProjectionButton } from '@/components/projections/DuplicateProjectionButton.tsx';
 import type { Projection } from '@/queries/projections.ts';
 import { useFundingSummaryMotion } from '@/components/projections/useFundingSummaryMotion.ts';
@@ -123,6 +125,26 @@ export function ProjectionWorkspace({
     toggle: toggleSummary,
   } = useFundingSummaryMotion(hasFundingWarnings);
   const location = readProjectionLocation(search, draft);
+  const compareStaffing = ['localhost', '127.0.0.1', '[::1]'].includes(
+    window.location.hostname
+  );
+  const staffingView =
+    compareStaffing &&
+    (search.staffingView === 'guided' ||
+      search.staffingView === 'calendar' ||
+      search.staffingView === 'worksheet' ||
+      search.staffingView === 'paint' ||
+      search.staffingView === 'choices' ||
+      search.staffingView === 'blocks' ||
+      search.staffingView === 'board' ||
+      search.staffingView === 'scenario' ||
+      isAssistantView(search.staffingView))
+      ? search.staffingView
+      : undefined;
+  const compactSummary =
+    !!staffingView && location.section === 'staffing' && hasFundingWarnings;
+  const warningsPanel = useRef<HTMLDetailsElement>(null);
+  const [manualStaffing, setManualStaffing] = useState(false);
   const [editingDetails, setEditingDetails] = useState(false);
   const detailsEditorRef = useRef<PlanDetailsEditorHandle>(null);
   const editorRef = useRef<StaffingEditorHandle>(null);
@@ -168,7 +190,7 @@ export function ProjectionWorkspace({
         pendingSourceFocus.current = target.source;
       }
     }
-    navigate(target, replace);
+    navigate(staffingView ? { staffingView, ...target } : target, replace);
   }
   const sourceSearch =
     location.fundingSourceId === null
@@ -204,28 +226,68 @@ export function ProjectionWorkspace({
       ),
   }));
 
+  const warningReview =
+    staffingView === 'cards'
+      ? {
+          onChange: (open: boolean) => {
+            if (warningsPanel.current) {
+              warningsPanel.current.open = false;
+            }
+            setManualStaffing(false);
+            onNavigate(
+              {
+                ...sourceSearch,
+                section: 'staffing',
+                ...(open ? { staffingWarnings: true } : {}),
+              },
+              true
+            );
+          },
+          open:
+            search.staffingWarnings === true ||
+            search.staffingWarnings === 'true',
+        }
+      : undefined;
+  const summary = (
+    <FundingOutlookNotice
+      minimizeRef={minimizeSummaryRef}
+      minimizeTooltipEnabled={!summaryMinimized && !summaryAnimating}
+      onMinimize={compactSummary ? undefined : toggleSummary}
+      onNavigate={(target) => {
+        if (warningReview && target.section === 'staffing') {
+          warningReview.onChange(true);
+        } else {
+          onNavigate(target);
+        }
+      }}
+      onViewCategoryBalances={(id) =>
+        onNavigate({ section: 'overview', source: id }, false, true)
+      }
+      outlook={outlook}
+      ref={noticeRef}
+      summaryId={summaryId}
+    />
+  );
   return (
     <div className="relative min-w-0" ref={containerRef}>
-      <div hidden={summaryMinimized} id={summaryId}>
-        <FundingOutlookNotice
-          minimizeRef={minimizeSummaryRef}
-          minimizeTooltipEnabled={!summaryMinimized && !summaryAnimating}
-          onMinimize={toggleSummary}
-          onNavigate={onNavigate}
-          onViewCategoryBalances={(id) =>
-            onNavigate({ section: 'overview', source: id }, false, true)
-          }
-          outlook={outlook}
-          ref={noticeRef}
-          summaryId={summaryId}
-        />
-      </div>
+      {compactSummary ? (
+        <details className="mb-4 text-sm" ref={warningsPanel}>
+          <summary className="cursor-pointer font-semibold text-error">
+            View plan-wide funding warnings
+          </summary>
+          <div className="mt-3">{summary}</div>
+        </details>
+      ) : (
+        <div hidden={summaryMinimized} id={summaryId}>
+          {summary}
+        </div>
+      )}
       <div ref={contentRef}>
         <header className="mb-6 flex flex-wrap items-start justify-between gap-4 md:items-center">
           <div className="min-w-0 flex-1 basis-80">
             <div className="flex items-start gap-2">
               <h1 className="h1 min-w-0 break-words">{draft.name}</h1>
-              {summaryMinimized && hasFundingWarnings && (
+              {!compactSummary && summaryMinimized && hasFundingWarnings && (
                 <TooltipLabel
                   asChild
                   focusEnabled={!summaryAnimating}
@@ -322,7 +384,14 @@ export function ProjectionWorkspace({
 
         <ProjectionSaveFeedback onNavigate={onNavigate} search={search} />
 
-        <nav aria-label="Plan sections" className="mb-6 overflow-x-auto">
+        <nav
+          aria-label="Plan sections"
+          className={
+            staffingView && location.section === 'staffing'
+              ? 'mb-2 overflow-x-auto'
+              : 'mb-6 overflow-x-auto'
+          }
+        >
           <div className="join flex w-full min-w-max">
             {(
               [
@@ -424,10 +493,31 @@ export function ProjectionWorkspace({
           </section>
         ) : location.section === 'staffing' ? (
           <section>
+            {compareStaffing && (
+              <ViewSwitcher
+                onChange={(view) => {
+                  setManualStaffing(false);
+                  navigate({
+                    ...sourceSearch,
+                    section: 'staffing',
+                    ...(view ? { staffingView: view } : {}),
+                  });
+                }}
+                view={staffingView}
+              />
+            )}
             <StaffingEditor
               appointmentFunding={results.appointmentFunding}
               forecastWindow={results.forecastWindow}
-              key={`${reloadVersion}:${location.appointmentId ?? 'list'}:${location.fundingMonth ?? 'details'}:${location.fundingDate ?? ''}`}
+              key={`${staffingView}:${reloadVersion}:${location.appointmentId ?? 'list'}:${location.fundingMonth ?? 'details'}:${location.fundingDate ?? ''}`}
+              manualMode={
+                isAssistantView(staffingView)
+                  ? {
+                      active: manualStaffing,
+                      toggle: () => setManualStaffing((value) => !value),
+                    }
+                  : undefined
+              }
               onOperation={applyAppointmentOperation}
               onViewSource={(id) =>
                 onNavigate({ section: 'overview', source: id }, false, true)
@@ -452,6 +542,8 @@ export function ProjectionWorkspace({
                     id === null
                   ),
               }}
+              view={staffingView}
+              warningReview={warningReview}
             />
           </section>
         ) : location.section === 'changes' ? (
