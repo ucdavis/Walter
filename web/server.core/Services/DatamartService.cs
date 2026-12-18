@@ -127,7 +127,7 @@ public interface IDatamartService
     Task<IReadOnlyList<DepartmentBalanceOption>> GetFinancialDepartmentsAsync(CancellationToken ct = default);
 }
 
-public sealed class DatamartService : IDatamartService, IPpmPortfolioReader, IAccrualReportDataSource, IProjectionDataSource
+public sealed partial class DatamartService : IDatamartService, IPpmPortfolioReader, IAccrualReportDataSource, IProjectionDataSource
 {
     private const string GetSearchablePeopleSproc = "dbo.usp_GetSearchablePeople";
 

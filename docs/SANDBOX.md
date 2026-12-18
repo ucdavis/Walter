@@ -56,6 +56,65 @@ The PM scan uses axe's WCAG 2.0 and 2.1 Level A and AA tags. When a scan complet
 
 For manual review, take a PM through finding an investigator, interpreting a project and creating and reopening a projection. Use the keyboard to check focus order, visibility, dialog entry and focus return. With a screen reader, check chart alternatives, table header associations, alerts and form errors. Check text resizing and reflow at 320 CSS pixels, including access to wide tables. Record the build, state, browser and assistive technology, applicable criterion, result and reproduction steps. Review every applicable A and AA criterion before making a conformance claim.
 
+## Supply chain chat
+
+This optional sandbox has its own SQL database and login cookies. It needs Docker Compose, Python 3 with venv, OpenSSL and access to a CAES AI test application that allows `http://localhost:5286`. On Apple Silicon, enable Linux AMD64 emulation for SQL Server.
+
+Get the Oracle export privately and keep it outside the checkout. Obtain the test server URL, application ID and API key through a secure channel. The sandbox uses a local demo login. Keep it on loopback and use only data approved for that test service. Chat requests can send purchase details, including item excerpts and totals, to CAES AI.
+
+### Start the preview
+
+From the repository root, create the ignored configuration file once and generate a signing key on your machine.
+
+```sh
+cp .env.supply-chain.example .env.supply-chain
+openssl rand -base64 48
+```
+
+Edit `.env.supply-chain`. Fill in the server URL, application ID and API key. Paste the generated value into `CaesAi__ContextSigningKey`. Leave the port at `5286` so the browser origin matches the registration.
+
+```sh
+docker compose --env-file .env.supply-chain -f compose.sandbox.yml -f compose.supply-chain.yml up -d --build --wait
+```
+
+### Load purchase lines
+
+Replace the final path below with the path to the workbook. The active sheet must have these seven columns in order.
+
+```text
+PO Description | Supplier Number | Supplier | Item Description | Purchase Order Line Amount | Category Code | Category Name
+```
+
+```sh
+python3 -m venv "$HOME/.venvs/walter-po"
+"$HOME/.venvs/walter-po/bin/python" -m pip install openpyxl==3.1.5
+"$HOME/.venvs/walter-po/bin/python" sandbox/import-supply-chain.py "/path/to/purchases.xlsx"
+```
+
+The importer replaces the purchase lines in the `walter-supply-chain-preview` sandbox. It checks the SQL row count and net amount against the workbook before committing the transaction. Rerun just the last command to refresh the data.
+
+Open [Supply chain chat](http://localhost:5286/supply-chain) and choose **Taylor Sample** under **Demo**. Try “Show me batteries from Amazon” followed by “What categories do those fall into?” Open a category to inspect matching lines. Try “Who do we buy gravel from?” to switch back to all suppliers.
+
+To stop the preview and keep its data, run the following command. Run the startup command again to resume.
+
+```sh
+docker compose --env-file .env.supply-chain -f compose.sandbox.yml -f compose.supply-chain.yml down
+```
+
+### Replay conversations
+
+After importing the workbook, install the [browser check dependencies](#browser-checks). From the repository root, run all default checks or select specific cases.
+
+```sh
+npm --prefix sandbox/checks run chat:replay
+npm --prefix sandbox/checks run chat:replay -- battery-ranking topic-switch
+npm --prefix sandbox/checks run chat:replay -- glove-evidence toner-without-leader
+```
+
+The [example conversations](../sandbox/checks/supply-chain-chat.json) check behavior with common products and suppliers. They assume the corresponding purchases exist in the imported data. Each case starts a fresh browser session. Cases marked `diagnostic` run only when named and require manual review.
+
+For exact amounts, counts and source rows, set `CHAT_REPLAY_FILE` to the absolute path of a private catalog using the same JSON structure. Keep that file and replay output private. The runner prints answers, which can include financial details. Set `CHAT_EXPECT_EFFORT` to check the reasoning setting and print timings.
+
 ## Restart, isolate, or reset
 
 This stops the containers and preserves both databases and the login keys.
