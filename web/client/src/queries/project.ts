@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { financialViewerKey, type User } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { fetchJson } from '../lib/api.ts';
 
@@ -144,10 +145,7 @@ export interface ManagedPisEnvelope {
   } | null;
 }
 
-export const projectsDetailQueryOptions = (
-  iamId: string,
-  viewerId: string
-) => ({
+export const projectsDetailQueryOptions = (iamId: string, viewer: User) => ({
   enabled: Boolean(iamId),
   queryFn: async () => {
     const encodedIamId = encodeURIComponent(iamId);
@@ -155,13 +153,13 @@ export const projectsDetailQueryOptions = (
       `/api/project/by-iam/${encodedIamId}`
     );
   },
-  queryKey: ['projects', 'by-iam', iamId, viewerId] as const,
+  queryKey: ['projects', 'by-iam', iamId, financialViewerKey(viewer)] as const,
   staleTime: 60 * 60 * 1000, // 1 hour
 });
 
 export const useProjectsDetailQuery = (iamId: string) => {
   const user = useUser();
-  return useQuery(projectsDetailQueryOptions(iamId, user.id));
+  return useQuery(projectsDetailQueryOptions(iamId, user));
 };
 
 export const managedPisQueryOptions = (iamId: string) => ({

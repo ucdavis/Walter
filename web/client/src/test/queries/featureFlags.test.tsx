@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ReactNode } from 'react';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 
-const user = vi.hoisted(() => ({ id: 'first-user' }));
+const user = vi.hoisted(() => ({ iamId: 'first-iam', id: 'first-user' }));
 vi.mock('@/shared/auth/UserContext.tsx', () => ({ useUser: () => user }));
 
 const flags = (enabled: boolean) => ({
@@ -23,6 +23,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 
 beforeEach(() => {
+  user.iamId = 'first-iam';
   user.id = 'first-user';
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
@@ -45,28 +46,31 @@ describe('authenticated feature flags', () => {
     );
   });
 
-  it("does not display a previous user's cached enabled flags after identity changes", async () => {
-    let completeSecondRequest!: (response: Response) => void;
-    const secondResponse = new Promise<Response>((resolve) => {
-      completeSecondRequest = resolve;
-    });
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(Response.json(flags(true)))
-      .mockReturnValueOnce(secondResponse);
-    vi.stubGlobal('fetch', fetch);
-    const { rerender, result } = renderHook(() => useFeatureFlagsQuery(), {
-      wrapper,
-    });
-    await waitFor(() => expect(result.current.data).toEqual(flags(true)));
+  it.each(['id', 'iamId'] as const)(
+    'does not reuse cached enabled flags when the effective %s changes',
+    async (field) => {
+      let completeSecondRequest!: (response: Response) => void;
+      const secondResponse = new Promise<Response>((resolve) => {
+        completeSecondRequest = resolve;
+      });
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(flags(true)))
+        .mockReturnValueOnce(secondResponse);
+      vi.stubGlobal('fetch', fetch);
+      const { rerender, result } = renderHook(() => useFeatureFlagsQuery(), {
+        wrapper,
+      });
+      await waitFor(() => expect(result.current.data).toEqual(flags(true)));
 
-    user.id = 'second-user';
-    rerender();
-    expect(result.current.data).toBeUndefined();
-    completeSecondRequest(Response.json(flags(false)));
-    await waitFor(() => expect(result.current.data).toEqual(flags(false)));
-    expect(fetch).toHaveBeenCalledTimes(2);
-  });
+      user[field] = 'second-user';
+      rerender();
+      expect(result.current.data).toBeUndefined();
+      completeSecondRequest(Response.json(flags(false)));
+      await waitFor(() => expect(result.current.data).toEqual(flags(false)));
+      expect(fetch).toHaveBeenCalledTimes(2);
+    }
+  );
 
   it('refreshes mounted results after two minutes without a navigation', async () => {
     vi.useFakeTimers();

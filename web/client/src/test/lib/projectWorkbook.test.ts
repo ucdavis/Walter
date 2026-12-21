@@ -52,6 +52,7 @@ describe('project workbook', () => {
       awardNumber: '0012',
       expenditureCategoryName: 'Supplies',
       flowThroughFundsAmount: '2,345.67',
+      primarySponsorName: 'Research sponsor',
       projectBurdenCostRate: '0.5925',
       projectNickname: '=1+2',
       sponsorAwardNumber: '00042',
@@ -92,6 +93,8 @@ describe('project workbook', () => {
     });
     expect(cover.getCell('D13').value).toBe(0.5);
     expect(cover.getCell('A17').value).toBe(1);
+    expect(cover.getCell('C8').value).toBe('0012');
+    expect(cover.getCell('I8').value).toBe('Research sponsor');
     for (const detail of [categories, people, funding]) {
       expect(detail.views[0]).toMatchObject({ state: 'frozen', ySplit: 3 });
       expect(detail.getTables()).toHaveLength(1);
@@ -186,6 +189,7 @@ describe('project workbook', () => {
       expect(cover.getCell('A18').text).toContain('No personnel');
       expect(cover.getCell('C6').value).toBe('PI Name');
       expect(cover.getCell('I6').value).toBe('PM Name');
+      expect(cover.getCell('A8').value).toBeNull();
       expect(JSON.stringify(cover.getSheetValues())).not.toContain('Extra ');
     }
   );
@@ -436,6 +440,34 @@ describe('project workbook', () => {
     expect(funding.getCell('K4').value).toBeNull();
   });
 
+  it.each([false, true])(
+    'does not offer edits when a zero split has a fixed known benefit (future %s)',
+    (isFuture) => {
+      const split = entry({
+        distributionPercent: 0,
+        earnCodeShare: 0.6,
+        earnCodeStatus: 'Split',
+        isFuture,
+      });
+      const [cover, , people, funding] = build(undefined, [
+        split,
+        { ...split, compositeBenefitRate: null, earnCodeShare: 0.4 },
+      ]).worksheets;
+      expect(funding.getCell('G4').value).toBe(0);
+      expect(funding.getCell('H4').result).toBe(0);
+      expect(funding.getCell('I4').value).toBe(0);
+      expect(funding.getCell('L4').value).toBeNull();
+      expect(funding.getCell('G4').dataValidation).toBeUndefined();
+      expect(funding.getCell('G4').fill).not.toEqual(
+        expect.objectContaining({ pattern: 'solid' })
+      );
+      if (!isFuture) {
+        expect(people.getCell('F4').result).toBe(0);
+        expect(cover.getCell('G17').result).toBe(0);
+      }
+    }
+  );
+
   it('keeps zero rates, pay, FTE and shares distinct from unavailable inputs', () => {
     const [cover, , people, funding] = build(undefined, [
       entry({ accountCode: 'A', compositeBenefitRate: 0 }),
@@ -473,6 +505,9 @@ describe('project workbook', () => {
     expect(funding.getCell('I4').value).toEqual({
       formula: 'G4*(1200/1)',
       result: 1200,
+    });
+    expect(funding.getCell('G4').dataValidation).toMatchObject({
+      formulae: [0, 1],
     });
     expect(funding.getCell('M4').text).toContain('Partial');
     expect(people.getCell('G4').result).toBe(6200);
@@ -512,10 +547,40 @@ describe('project workbook', () => {
     expect(cover.getCell('J13').value).toBe(0.4);
     expect(cover.getCell('A17').value).toBe(0);
     expect(cover.getCell('A18').text).toContain('Only future');
+    expect(cover.getCell('C8').text).toBe(
+      'AWD001 · First sponsor\n0002 · Next sponsor'
+    );
+    expect(cover.getCell('J8').hyperlink).toContain('Award Information');
     expect(people.getCell('D4').value).toBe('Future only');
     expect(funding.getCell('C4').value).toBe('Future');
     expect(awards.getCell('B4').value).toBe('First sponsor');
     expect(awards.getCell('B23').value).toBe('Next sponsor');
     expect(awards.model.rowBreaks).toHaveLength(1);
+  });
+
+  it('bounds the printed award summary while preserving every full sponsor on the reference sheet', async () => {
+    const sponsor = 'Shared sponsor '.repeat(12).trim();
+    const original = build(
+      ['001', '002', '003', '004'].map((awardNumber) =>
+        createProject({ awardNumber, primarySponsorName: sponsor })
+      )
+    );
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await original.xlsx.writeBuffer());
+    const cover = book.getWorksheet('Overview')!;
+    expect(cover.pageSetup).toMatchObject({
+      orientation: 'landscape',
+      fitToHeight: 1,
+      fitToWidth: 1,
+    });
+    expect(cover.getCell('A8').text).toBe('Awards (2 of 4)');
+    expect(cover.getCell('C8').text.split('\n')).toEqual([
+      expect.stringMatching(/^001 · Shared sponsor .*…$/),
+      expect.stringMatching(/^002 · Shared sponsor .*…$/),
+    ]);
+    expect(cover.getCell('J8').hyperlink).toContain('Award Information');
+    const awards = book.getWorksheet('Award Information')!;
+    expect(awards.getCell('B59').value).toBe('004');
+    expect(awards.getCell('B61').value).toBe(sponsor);
   });
 });

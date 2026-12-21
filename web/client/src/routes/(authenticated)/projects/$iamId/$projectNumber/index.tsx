@@ -12,6 +12,7 @@ import { ProjectWorkbookButton } from '@/components/project/ProjectWorkbookButto
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
 import { usePersonnelQuery } from '@/queries/personnel.ts';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
+import { financialViewerKey } from '@/queries/user.ts';
 import {
   summarizeProjectByNumber,
   type ProjectSummary,
@@ -90,7 +91,7 @@ function ProjectContent({
   summary: ProjectSummary;
 }) {
   const personnelQuery = usePersonnelQuery(iamId, [summary.projectNumber]);
-  const { data: featureFlags } = useFeatureFlagsQuery();
+  const { data: featureFlags, isSuccess: flagsReady } = useFeatureFlagsQuery();
   const user = useUser();
   const canSeeDiscrepancy = canViewProjectDiscrepancy(
     user.roles,
@@ -117,7 +118,7 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
-  const showWorkbook = projectReady && featureFlags?.projectWorkbookEnabled;
+  const showWorkbook = flagsReady && featureFlags.projectWorkbookEnabled;
   const personnelSettled = personnelQuery.fetchStatus === 'idle';
   const showProjectCosts = featureFlags?.projectCostsEnabled;
 
@@ -236,13 +237,14 @@ function ProjectContent({
               {showWorkbook && (
                 <ProjectWorkbookButton
                   iamId={iamId}
-                  key={`${user.id}:${summary.projectNumber}`}
+                  key={`${financialViewerKey(user)}:${summary.projectNumber}`}
                   personnel={
                     personnelQuery.isSuccess && personnelSettled
                       ? personnelQuery.data
                       : undefined
                   }
                   personnelError={personnelQuery.isError && personnelSettled}
+                  projectReady={projectReady}
                   records={projectRecords}
                   retryPersonnel={() => void personnelQuery.refetch()}
                   summary={summary}
@@ -339,7 +341,7 @@ function RouteComponent() {
     data: projects,
     fetchStatus,
     isSuccess,
-  } = useSuspenseQuery(projectsDetailQueryOptions(iamId, user.id));
+  } = useSuspenseQuery(projectsDetailQueryOptions(iamId, user));
   const summary = summarizeProjectByNumber(projects, projectNumber);
 
   if (!summary) {

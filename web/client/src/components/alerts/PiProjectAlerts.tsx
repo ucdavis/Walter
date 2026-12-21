@@ -31,7 +31,7 @@ export function usePiProjectAlerts(
   );
   const projectsQueries = useQueries({
     queries: navigablePis.map((pi) =>
-      projectsDetailQueryOptions(pi.iamId!, user.id)
+      projectsDetailQueryOptions(pi.iamId!, user)
     ),
   });
 

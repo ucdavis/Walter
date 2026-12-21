@@ -53,8 +53,8 @@ export const Route = createFileRoute(
   }) => {
     const user = await queryClient.ensureQueryData(meQueryOptions());
     const [, featureFlags] = await Promise.all([
-      queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user.id)),
-      queryClient.ensureQueryData(featureFlagsQueryOptions(user.id)),
+      queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user)),
+      queryClient.ensureQueryData(featureFlagsQueryOptions(user)),
     ]);
 
     if (featureFlags.projectCostsEnabled) {
@@ -84,10 +84,10 @@ function RouteComponent() {
   const { iamId, projectNumber } = Route.useParams();
   const { category, task } = Route.useSearch();
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user.id)
+    projectsDetailQueryOptions(iamId, user)
   );
   const { data: featureFlags } = useSuspenseQuery(
-    featureFlagsQueryOptions(user.id)
+    featureFlagsQueryOptions(user)
   );
   const summary = summarizeProjectByNumber(projects, projectNumber);
 

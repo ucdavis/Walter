@@ -24,7 +24,7 @@ export const Route = createFileRoute('/(authenticated)/projections/')({
   beforeLoad: async ({ context }) => {
     const user = await context.queryClient.ensureQueryData(meQueryOptions());
     const flags = await context.queryClient.fetchQuery(
-      featureFlagsQueryOptions(user.id)
+      featureFlagsQueryOptions(user)
     );
     if (!flags.projectionsEnabled) {
       return;

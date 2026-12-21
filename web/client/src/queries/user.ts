@@ -12,14 +12,22 @@ export type User = {
   roles: string[];
 };
 
+export const financialViewerKey = (user: User) =>
+  JSON.stringify([
+    user.id,
+    user.iamId,
+    user.employeeId,
+    user.isEmulating,
+    [...user.roles].sort(),
+  ]);
+
 export const meQueryOptions = () => ({
-  queryFn: async (): Promise<User> => {
-    return await fetchJson<User>('/api/user/me', { cache: 'no-store' });
-  },
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    fetchJson<User>('/api/user/me', { cache: 'no-store' }, signal),
   queryKey: ['users', 'me'] as const,
   staleTime: 5 * 60_000, // 5 minutes
 });
 
 export const useMeQuery = () => {
-  return useQuery({ ...meQueryOptions(), refetchOnWindowFocus: 'always' });
+  return useQuery(meQueryOptions());
 };

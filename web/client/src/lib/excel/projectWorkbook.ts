@@ -134,13 +134,24 @@ function overview(
       awards[0].primarySponsorName
     );
   } else if (awards.length > 1) {
-    facts(
-      8,
-      'Awards',
-      awards.length,
-      'Award details',
-      sheetLink('Award Information')
+    const pairs = awards.slice(0, 2).map((award) => {
+      const pair =
+        `${award.awardNumber} · ${award.primarySponsorName || '—'}`.replaceAll(
+          /\s+/g,
+          ' '
+        );
+      return pair.length > 62 ? `${pair.slice(0, 61)}…` : pair;
+    });
+    block(
+      sheet,
+      'A8:B8',
+      awards.length > pairs.length
+        ? `Awards (${pairs.length} of ${awards.length})`
+        : 'Awards',
+      label
     );
+    block(sheet, 'C8:I8', pairs.join('\n'), { size: 10 });
+    block(sheet, 'J8:L8', sheetLink('Award Information'));
   }
 
   const { balance, budget, encumbrance, expense } = summary.totals;

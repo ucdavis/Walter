@@ -32,7 +32,7 @@ function RouteComponent() {
   const { iamId } = Route.useParams();
   const user = useUser();
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user.id)
+    projectsDetailQueryOptions(iamId, user)
   );
 
   const projectNumbers = useMemo(

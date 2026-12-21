@@ -57,7 +57,7 @@ function RouteComponent() {
 
   const user = useUser();
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user.id)
+    projectsDetailQueryOptions(iamId, user)
   );
   const { data: featureFlags } = useFeatureFlagsQuery();
 

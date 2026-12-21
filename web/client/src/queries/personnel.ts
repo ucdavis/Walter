@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchJson } from '@/lib/api.ts';
+import { financialViewerKey, type User } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export interface PersonnelRecord {
@@ -34,7 +35,7 @@ export interface PersonnelRecord {
 export const personnelQueryOptions = (
   iamId: string,
   projectCodes: string[],
-  viewerId: string
+  viewer: User
 ) => {
   const trimmedIamId = iamId.trim();
 
@@ -53,7 +54,7 @@ export const personnelQueryOptions = (
       'by-iam',
       trimmedIamId,
       projectCodes,
-      viewerId,
+      financialViewerKey(viewer),
     ] as const,
     staleTime: 60 * 60 * 1000, // 1 hour
   };
@@ -61,5 +62,5 @@ export const personnelQueryOptions = (
 
 export const usePersonnelQuery = (iamId: string, projectCodes: string[]) => {
   const user = useUser();
-  return useQuery(personnelQueryOptions(iamId, projectCodes, user.id));
+  return useQuery(personnelQueryOptions(iamId, projectCodes, user));
 };

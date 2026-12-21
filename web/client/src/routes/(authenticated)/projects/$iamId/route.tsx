@@ -18,7 +18,7 @@ export const Route = createFileRoute('/(authenticated)/projects/$iamId')({
   loader: async ({ context: { queryClient }, params: { iamId } }) => {
     const user = await queryClient.ensureQueryData(meQueryOptions());
     return queryClient.ensureQueryData(
-      projectsDetailQueryOptions(iamId, user.id)
+      projectsDetailQueryOptions(iamId, user)
     );
   },
   pendingComponent: () => <PageLoading message="Fetching projects..." />,

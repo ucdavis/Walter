@@ -126,10 +126,10 @@ export function ProjectsSidebar() {
   const user = useUser();
   const { iamId, projectNumber } = useParams({ strict: false });
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user.id)
+    projectsDetailQueryOptions(iamId, user)
   );
   const { data: featureFlags } = useSuspenseQuery(
-    featureFlagsQueryOptions(user.id)
+    featureFlagsQueryOptions(user)
   );
   const currentPathname = useRouterState({
     select: (state) => state.location.pathname,

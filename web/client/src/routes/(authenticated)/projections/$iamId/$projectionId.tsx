@@ -44,7 +44,7 @@ export const Route = createFileRoute(
   }) => {
     const user = await queryClient.ensureQueryData(meQueryOptions());
     const flags = await queryClient.fetchQuery(
-      featureFlagsQueryOptions(user.id)
+      featureFlagsQueryOptions(user)
     );
     if (!flags.projectionsEnabled) {
       return { enabled: false };

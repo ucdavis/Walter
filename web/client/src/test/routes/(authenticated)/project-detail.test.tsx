@@ -64,6 +64,12 @@ const workbookButton = () =>
 
 describe('project workbook export', () => {
   const user = { employeeId: '1000', name: 'PI User' };
+  const profile = {
+    ...user,
+    iamId: '1000',
+    id: 'user-1',
+    roles: ['FinancialViewer', 'Manager'],
+  };
   const initialPath = '/projects/1000/P1';
   const file = new File([], 'Walter_P1.xlsx');
 
@@ -123,132 +129,252 @@ describe('project workbook export', () => {
     }
   });
 
-  it('reuses the loader and personnel for the same viewer, then replaces both before exporting for another viewer', async () => {
-    const first = createProject({ displayName: 'First project record' });
-    const second = createProject({
-      budget: 2500,
-      displayName: 'Second project record',
-    });
-    const firstEmployee = createPersonnel({
-      name: 'First employee',
-      projectId: 'P1',
-    });
-    const secondEmployee = createPersonnel({
-      name: 'Second employee',
-      projectId: 'P1',
-    });
-    setupHandlers(user, [first]);
-    const viewer = vi.fn(() =>
-      HttpResponse.json({ ...user, iamId: '1000', id: 'user-1', roles: [] })
-    );
-    const projects = vi.fn(() => HttpResponse.json([first]));
-    const personnel = vi.fn(() => HttpResponse.json([firstEmployee]));
-    server.use(
-      http.get('/api/user/me', viewer),
-      http.get('/api/project/by-iam/:iamId', projects),
-      http.get('/api/project/personnel', personnel)
-    );
-    const { cleanup } = renderRoute({ initialPath });
-    const pending = Promise.withResolvers<void>();
-    const generating = Promise.withResolvers<File>();
-    const interaction = userEvent.setup();
-    try {
-      await waitFor(() => expect(workbookButton()).toBeEnabled());
-      window.dispatchEvent(new Event('visibilitychange'));
-      await waitFor(() => expect(viewer).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(workbookButton()).toBeEnabled());
-      expect(projects).toHaveBeenCalledTimes(1);
-      expect(personnel).toHaveBeenCalledTimes(1);
-
-      createFile.mockReturnValueOnce(generating.promise);
-      await interaction.click(workbookButton());
-      await waitFor(() => expect(createFile).toHaveBeenCalledTimes(1));
-      server.use(
-        http.get('/api/user/me', () =>
-          HttpResponse.json({
-            employeeId: '2000',
-            iamId: '2000',
-            id: 'user-2',
-            name: 'Next viewer',
-            roles: [],
-          })
-        ),
-        http.get('/api/project/by-iam/:iamId', () =>
-          HttpResponse.json([second])
-        ),
-        http.get('/api/project/personnel', async () => {
-          await pending.promise;
-          return HttpResponse.json([secondEmployee]);
-        })
-      );
-      window.dispatchEvent(new Event('visibilitychange'));
-      await screen.findByRole('heading', { name: second.displayName });
-      expect(workbookButton()).toBeDisabled();
-      expect(screen.queryByText(/First employee/)).not.toBeInTheDocument();
-      generating.resolve(file);
-      pending.resolve();
-      await waitFor(() => expect(workbookButton()).toBeEnabled());
-      expect(download).not.toHaveBeenCalled();
-      await interaction.click(workbookButton());
-      await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
-      expect(createFile).toHaveBeenLastCalledWith({
-        iamId: '1000',
-        personnel: [secondEmployee],
-        records: [second],
-        summary: expect.objectContaining({
-          totals: expect.objectContaining({ budget: 2500 }),
-        }),
+  it.each([
+    ['account', { id: 'user-2', iamId: '2000', employeeId: '2000' }],
+    ['employee number', { employeeId: '2000' }],
+    ['financial role', { roles: ['Manager'] }],
+  ] as const)(
+    'reuses the loader and personnel for stable access, then replaces both on a change of %s',
+    async (_, change) => {
+      const first = createProject({ displayName: 'First project record' });
+      const second = createProject({
+        budget: 2500,
+        displayName: 'Second project record',
       });
-    } finally {
-      generating.resolve(file);
-      pending.resolve();
-      cleanup();
-    }
-  });
+      const firstEmployee = createPersonnel({
+        name: 'First employee',
+        projectId: 'P1',
+      });
+      const secondEmployee = createPersonnel({
+        name: 'Second employee',
+        projectId: 'P1',
+      });
+      setupHandlers(user, [first]);
+      const viewer = vi.fn(() => HttpResponse.json(profile));
+      const projects = vi.fn(() => HttpResponse.json([first]));
+      const personnel = vi.fn(() => HttpResponse.json([firstEmployee]));
+      server.use(
+        http.get('/api/user/me', viewer),
+        http.get('/api/project/by-iam/:iamId', projects),
+        http.get('/api/project/personnel', personnel)
+      );
+      const { cleanup } = renderRoute({ initialPath });
+      const pending = Promise.withResolvers<void>();
+      const generating = Promise.withResolvers<File>();
+      const interaction = userEvent.setup();
+      try {
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        viewer.mockImplementationOnce(() =>
+          HttpResponse.json({
+            ...profile,
+            roles: ['Manager', 'FinancialViewer'],
+          })
+        );
+        window.dispatchEvent(new Event('visibilitychange'));
+        await waitFor(() => expect(viewer).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        expect(projects).toHaveBeenCalledTimes(1);
+        expect(personnel).toHaveBeenCalledTimes(1);
 
-  it('rechecks a fresh sign-in on tab return before allowing access to cached payroll', async () => {
+        createFile.mockReturnValueOnce(generating.promise);
+        await interaction.click(workbookButton());
+        await waitFor(() => expect(createFile).toHaveBeenCalledTimes(1));
+        server.use(
+          http.get('/api/user/me', () =>
+            HttpResponse.json({ ...profile, ...change })
+          ),
+          http.get('/api/project/by-iam/:iamId', () =>
+            HttpResponse.json([second])
+          ),
+          http.get('/api/project/personnel', async () => {
+            await pending.promise;
+            return HttpResponse.json([secondEmployee]);
+          })
+        );
+        window.dispatchEvent(new Event('visibilitychange'));
+        await screen.findByRole('heading', { name: second.displayName });
+        expect(workbookButton()).toBeDisabled();
+        expect(screen.queryByText(/First employee/)).not.toBeInTheDocument();
+        generating.resolve(file);
+        pending.resolve();
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        expect(download).not.toHaveBeenCalled();
+        await interaction.click(workbookButton());
+        await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
+        expect(createFile).toHaveBeenLastCalledWith({
+          iamId: '1000',
+          personnel: [secondEmployee],
+          records: [second],
+          summary: expect.objectContaining({
+            totals: expect.objectContaining({ budget: 2500 }),
+          }),
+        });
+      } finally {
+        generating.resolve(file);
+        pending.resolve();
+        cleanup();
+      }
+    }
+  );
+
+  it.each([
+    ['visibilitychange', { id: 'user-3', employeeId: '3000', iamId: '3000' }],
+    ['focus', { id: 'user-3', employeeId: '3000', iamId: '3000' }],
+    ['focus', { roles: ['Manager'] }],
+  ] as const)(
+    'rejects cached payroll on %s after the viewer loses access (%j)',
+    async (event, change) => {
+      setupHandlers(user, [createProject()]);
+      server.use(
+        http.get('/api/user/me', () => HttpResponse.json(profile)),
+        http.get('/api/project/personnel', () =>
+          HttpResponse.json([
+            createPersonnel({ name: 'Previous employee', projectId: 'P1' }),
+          ])
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath });
+      const pending = Promise.withResolvers<void>();
+      try {
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        server.use(
+          http.get('/api/user/me', async () => {
+            await pending.promise;
+            return HttpResponse.json({ ...profile, ...change });
+          }),
+          http.get('/api/project/by-iam/:iamId', () =>
+            HttpResponse.json({}, { status: 403 })
+          )
+        );
+        window.dispatchEvent(new Event(event));
+        await waitFor(() => expect(workbookButton()).toBeDisabled());
+        pending.resolve();
+        await screen.findByRole('heading', {
+          name: 'You do not have access to this portfolio',
+        });
+        expect(
+          screen.queryByRole('button', { name: 'Export Project Workbook' })
+        ).not.toBeInTheDocument();
+        expect(screen.queryByText(/Previous employee/)).not.toBeInTheDocument();
+      } finally {
+        pending.resolve();
+        cleanup();
+      }
+    }
+  );
+
+  it('checks cached payroll on dashboard reentry without checking on unrelated pages', async () => {
     setupHandlers(user, [createProject()]);
-    server.use(
-      http.get('/api/project/personnel', () =>
-        HttpResponse.json([
-          createPersonnel({ name: 'Previous employee', projectId: 'P1' }),
-        ])
-      )
-    );
-    const { cleanup } = renderRoute({ initialPath });
+    const { cleanup, router } = renderRoute({ initialPath });
     const pending = Promise.withResolvers<void>();
     try {
       await waitFor(() => expect(workbookButton()).toBeEnabled());
+      await act(() => router.navigate({ to: '/me' }));
+      await screen.findByText('Hello PI User!');
+      const viewer = vi.fn(async () => {
+        await pending.promise;
+        return HttpResponse.json({ ...profile, id: 'new-viewer' });
+      });
       server.use(
-        http.get('/api/user/me', async () => {
-          await pending.promise;
-          return HttpResponse.json({
-            employeeId: '3000',
-            iamId: '3000',
-            id: 'user-3',
-            name: 'Denied viewer',
-            roles: [],
-          });
-        }),
+        http.get('/api/user/me', viewer),
         http.get('/api/project/by-iam/:iamId', () =>
           HttpResponse.json({}, { status: 403 })
         )
       );
-      window.dispatchEvent(new Event('visibilitychange'));
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(viewer).not.toHaveBeenCalled();
+      await act(() => router.navigate({ to: initialPath }));
       await waitFor(() => expect(workbookButton()).toBeDisabled());
+      await waitFor(() => expect(viewer).toHaveBeenCalledOnce());
       pending.resolve();
       await screen.findByRole('heading', {
         name: 'You do not have access to this portfolio',
       });
-      expect(
-        screen.queryByRole('button', { name: 'Export Project Workbook' })
-      ).not.toBeInTheDocument();
-      expect(screen.queryByText(/Previous employee/)).not.toBeInTheDocument();
     } finally {
       pending.resolve();
       cleanup();
     }
   });
+
+  it.each(['focus', 'visibilitychange'])(
+    'requires a new profile on each %s even when the previous check is still pending',
+    async (event) => {
+      setupHandlers(user, [createProject()]);
+      const first = Promise.withResolvers<void>();
+      const latest = Promise.withResolvers<void>();
+      const { cleanup } = renderRoute({ initialPath });
+      try {
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        const checks = vi
+          .fn()
+          .mockImplementationOnce(async () => {
+            await first.promise;
+            return HttpResponse.json({ ...user, id: 'user-1', roles: [] });
+          })
+          .mockImplementationOnce(async () => {
+            await latest.promise;
+            return HttpResponse.json({ ...profile, id: 'other' });
+          });
+        server.use(
+          http.get('/api/user/me', checks),
+          http.get('/api/project/by-iam/:iamId', () =>
+            HttpResponse.json({}, { status: 403 })
+          )
+        );
+        window.dispatchEvent(new Event(event));
+        await waitFor(() => expect(checks).toHaveBeenCalledOnce());
+        window.dispatchEvent(new Event(event));
+        await waitFor(() => expect(checks).toHaveBeenCalledTimes(2));
+        first.resolve();
+        await userEvent.setup().click(workbookButton());
+        expect(workbookButton()).toBeDisabled();
+        expect(createFile).not.toHaveBeenCalled();
+        latest.resolve();
+        await screen.findByRole('heading', {
+          name: 'You do not have access to this portfolio',
+        });
+      } finally {
+        first.resolve();
+        latest.resolve();
+        cleanup();
+      }
+    }
+  );
+
+  it.each(['focus', 'visibilitychange'])(
+    'discards a file started before %s even when the same viewer returns',
+    async (event) => {
+      setupHandlers(user, [createProject()]);
+      const viewer = vi.fn(() => HttpResponse.json(profile));
+      server.use(http.get('/api/user/me', viewer));
+      const { cleanup, queryClient } = renderRoute({ initialPath });
+      const generating = Promise.withResolvers<File>();
+      const interaction = userEvent.setup();
+      try {
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        createFile.mockReturnValueOnce(generating.promise);
+        await interaction.click(workbookButton());
+        await waitFor(() => expect(createFile).toHaveBeenCalledOnce());
+        window.dispatchEvent(new Event(event));
+        await waitFor(() => expect(viewer).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+        generating.resolve(file);
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        expect(download).not.toHaveBeenCalled();
+        await interaction.click(workbookButton());
+        await waitFor(() =>
+          expect(download).toHaveBeenCalledWith(file, file.name)
+        );
+        expect(viewer).toHaveBeenCalledTimes(2);
+      } finally {
+        generating.resolve(file);
+        cleanup();
+      }
+    }
+  );
 
   it.each([
     ['projects', 403],
@@ -411,7 +537,9 @@ describe('project workbook export', () => {
 
   it('keeps existing exports available when the workbook feature is off', async () => {
     setupHandlers(user, [createProject()]);
+    const viewer = vi.fn(() => HttpResponse.json(profile));
     server.use(
+      http.get('/api/user/me', viewer),
       http.get('/api/system/features', () =>
         HttpResponse.json({
           projectCostsEnabled: true,
@@ -428,6 +556,11 @@ describe('project workbook export', () => {
       expect(
         screen.getAllByRole('button', { name: /export/i }).length
       ).toBeGreaterThan(0);
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(viewer).toHaveBeenCalledOnce();
     } finally {
       cleanup();
     }

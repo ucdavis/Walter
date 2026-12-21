@@ -199,7 +199,13 @@ export function addPersonnel(
         dates('Funding start'),
         dates('Funding end'),
         {
-          editable: (row) => Boolean(row.getCell('H').formula),
+          editable: (row) => {
+            const benefits = row.getCell('I');
+            return Boolean(
+              row.getCell('H').formula &&
+                (benefits.value === null || benefits.formula)
+            );
+          },
           format: percent,
           name: 'Distribution',
           width: 18,
