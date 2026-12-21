@@ -58,7 +58,8 @@ export interface ProjectRecord {
   projectStartDate: string | null;
   projectStatusCode: string;
   projectType: string;
-  purposeDesc: string;
+  purposeCode?: string | null;
+  purposeDesc: string | null;
   sponsorAwardNumber: string | null;
   taskName: string;
   /** Shared nickname for this row's task; absent when none is set. */
@@ -143,7 +144,10 @@ export interface ManagedPisEnvelope {
   } | null;
 }
 
-export const projectsDetailQueryOptions = (iamId: string, viewerId: string) => ({
+export const projectsDetailQueryOptions = (
+  iamId: string,
+  viewerId: string
+) => ({
   enabled: Boolean(iamId),
   queryFn: async () => {
     const encodedIamId = encodeURIComponent(iamId);

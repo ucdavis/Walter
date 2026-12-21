@@ -1,4 +1,4 @@
-import type { CellValue, Workbook, Worksheet } from 'exceljs';
+import type { CellValue, Row, Workbook, Worksheet } from 'exceljs';
 import { parseProjectDate } from '@/lib/date.ts';
 
 export const colors = {
@@ -110,7 +110,7 @@ export const band = {
 export const label = { background: colors.ice, bold: true, size: 10 };
 
 export interface Column {
-  editable?: boolean;
+  editable?: (row: Row) => boolean;
   format?: string;
   name: string;
   sum?: boolean;
@@ -221,7 +221,7 @@ export function addDetail(
         cell.numFmt = format;
       }
       cell.alignment = { vertical: 'middle', wrapText: !format };
-      if (editable && typeof cell.value === 'number') {
+      if (typeof cell.value === 'number' && editable?.(sheet.getRow(r))) {
         cell.fill = fill(colors.cream);
         cell.font = { bold: true, color: { argb: colors.blue } };
         cell.dataValidation = {

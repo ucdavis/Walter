@@ -14,12 +14,12 @@ export type User = {
 
 export const meQueryOptions = () => ({
   queryFn: async (): Promise<User> => {
-    return await fetchJson<User>('/api/user/me');
+    return await fetchJson<User>('/api/user/me', { cache: 'no-store' });
   },
   queryKey: ['users', 'me'] as const,
   staleTime: 5 * 60_000, // 5 minutes
 });
 
 export const useMeQuery = () => {
-  return useQuery(meQueryOptions());
+  return useQuery({ ...meQueryOptions(), refetchOnWindowFocus: 'always' });
 };

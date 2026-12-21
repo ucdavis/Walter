@@ -129,6 +129,8 @@ describe('project workbook', () => {
         fundCode: '0001',
         pa: 'Extra administrator',
         projectType,
+        purposeCode: '001',
+        purposeDesc: 'Research',
         taskNickname: 'Shared nickname',
         taskNum: '001',
       });
@@ -137,6 +139,13 @@ describe('project workbook', () => {
         { ...project, expenses: 2 },
         { ...project, balance: 0, fundCode: '0002', taskStatus: 'Closed' },
         { ...project, expenditureCategoryName: 'Travel' },
+        {
+          ...project,
+          expenses: 7,
+          purposeCode: '002',
+          purposeDesc: 'Teaching',
+        },
+        { ...project, expenses: 3, purposeCode: '003' },
       ]);
       expect(book.worksheets.map((s) => s.name)).toEqual([
         'Overview',
@@ -151,10 +160,25 @@ describe('project workbook', () => {
       expect(tasks.getCell('D5').value).toBe('Closed');
       expect(tasks.getCell('H5').value).toBe(0);
       expect(tasks.getCell('K5').value).toBe('0002');
-      expect(categories.getCell('C4').value).toBe(10_002);
+      expect(tasks.getCell('Q4').value).toBe('001');
+      expect(tasks.getCell('R4').value).toBe('Research');
+      expect(tasks.getCell('F4').value).toBe(10_002);
+      expect(tasks.getCell('Q6').value).toBe('002');
+      expect(tasks.getCell('R6').value).toBe('Teaching');
+      expect(tasks.getCell('F6').value).toBe(7);
+      expect(tasks.getCell('Q7').value).toBe('003');
+      expect(tasks.getCell('F7').value).toBe(3);
+      expect(categories.getCell('C4').value).toBe(10_012);
+      expect(detail.getCell('R4').value).toBe('001');
+      expect(detail.getCell('S4').value).toBe('Research');
       expect(detail.getCell('G4').value).toBe(5002);
       expect(detail.getCell('G5').value).toBe(5000);
       expect(detail.getCell('G6').value).toBe(5000);
+      expect(detail.getCell('R7').value).toBe('002');
+      expect(detail.getCell('S7').value).toBe('Teaching');
+      expect(detail.getCell('G7').value).toBe(7);
+      expect(detail.getCell('R8').value).toBe('003');
+      expect(detail.getCell('G8').value).toBe(3);
       expect(
         detail.getCell('B2').text.includes('Internal project budgets')
       ).toBe(projectType === 'Internal');
@@ -339,6 +363,9 @@ describe('project workbook', () => {
       formula: 'G4*K4',
       result: 5000,
     });
+    expect(funding.getCell('G4').dataValidation).toMatchObject({
+      formulae: [0, 1],
+    });
     expect(funding.getCell('L4').value).toBeNull();
     expect(funding.getCell('I4').value).toBeNull();
     expect(funding.getCell('I5').value).toBeNull();
@@ -368,6 +395,14 @@ describe('project workbook', () => {
       expect(funding.getCell('G4').value).toBe(
         field === 'distributionPercent' ? null : 1
       );
+      expect(funding.getCell('G4').dataValidation).toBeUndefined();
+      expect(funding.getCell('G4').fill).not.toEqual(
+        expect.objectContaining({ pattern: 'solid' })
+      );
+      expect(funding.getCell('G5').fill).toMatchObject({ pattern: 'solid' });
+      expect(funding.getCell('G5').dataValidation).toMatchObject({
+        formulae: [0, 1],
+      });
       expect(funding.getCell('M4').text).toContain('not available');
       expect(funding.getCell('J5').result).toBe(7000);
       expect(funding.getCell('J6').formula).toBe(
@@ -385,6 +420,22 @@ describe('project workbook', () => {
     }
   );
 
+  it('keeps known zero pay without offering to scale a split with no salary basis', () => {
+    const split = entry({
+      distributionPercent: 0,
+      earnCodeShare: 0.5,
+      earnCodeStatus: 'Split',
+    });
+    const funding = build(undefined, [
+      split,
+      { ...split, monthlyRate: null },
+    ]).getWorksheet('Funding')!;
+    expect(funding.getCell('G4').value).toBe(0);
+    expect(funding.getCell('G4').dataValidation).toBeUndefined();
+    expect(funding.getCell('H4').value).toBe(0);
+    expect(funding.getCell('K4').value).toBeNull();
+  });
+
   it('keeps zero rates, pay, FTE and shares distinct from unavailable inputs', () => {
     const [cover, , people, funding] = build(undefined, [
       entry({ accountCode: 'A', compositeBenefitRate: 0 }),
@@ -395,6 +446,9 @@ describe('project workbook', () => {
     ]).worksheets;
     expect(funding.getCell('L4').value).toBe(0);
     expect(funding.getCell('I4').result).toBe(0);
+    expect(funding.getCell('G7').dataValidation).toMatchObject({
+      formulae: [0, 1],
+    });
     for (const row of [5, 6, 7]) {
       expect(funding.getCell(`H${row}`).result).toBe(0);
       expect(funding.getCell(`J${row}`).result).toBe(0);

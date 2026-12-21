@@ -277,7 +277,6 @@ function getExportData(positions: AggregatedPosition[]) {
       fte: pos.fte,
       fundingEffectiveDate: dist.record.fundingEffectiveDate ?? '',
       fundingEndDate: dist.record.fundingEndDate ?? '',
-      fundingInfo: fundingStatus(dist),
       future: dist.record.isFuture ? 'Yes' : '',
       jobCode: pos.jobCode,
       monthlyFringe: dist.monthlyFringe,
@@ -327,7 +326,6 @@ const personnelCsvColumns = [
     header: 'Monthly Total',
     key: 'monthlyTotal' as const,
   },
-  { header: 'Funding information', key: 'fundingInfo' as const },
 ];
 
 interface PersonnelTableProps {

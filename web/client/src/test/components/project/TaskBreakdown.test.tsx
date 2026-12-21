@@ -209,6 +209,27 @@ describe('TaskBreakdown', () => {
     }
   });
 
+  it('keeps purposes together in the dashboard task row and CSV', () => {
+    render(
+      <TaskBreakdown
+        isInternal={true}
+        projectNumber="P1"
+        records={[
+          createProject({ expenses: 10, purposeCode: '001' }),
+          createProject({ expenses: 20, purposeCode: '002' }),
+        ]}
+      />
+    );
+    expect(screen.getByText('T001').closest('tr')).toHaveTextContent('$30.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const [header, ...rows] = vi
+      .mocked(downloadExcelCsv)
+      .mock.calls[0][0].split('\r\n');
+    expect(header).not.toContain('Purpose');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain(',30.00,');
+  });
+
   it('shows chartfield details when hovering their table cells', async () => {
     const user = userEvent.setup();
     render(

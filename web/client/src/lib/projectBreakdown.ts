@@ -14,6 +14,8 @@ export interface TaskBreakdownRow {
   fundDesc: string;
   programCode: string;
   programDesc: string;
+  purposeCode: string;
+  purposeDesc: string;
   taskName: string;
   /** Empty when the task has no nickname. */
   taskNickname: string;
@@ -38,7 +40,10 @@ export interface ExpenditureCategoryRow {
 }
 
 // A task can span multiple chart strings. Keep each one separate even if its balance is zero.
-function groupTaskRecords(records: ProjectRecord[]) {
+function groupTaskRecords(
+  records: ProjectRecord[],
+  { byPurpose = false } = {}
+) {
   const groups = new Map<string, ProjectRecord[]>();
   for (const r of records) {
     const key = [
@@ -47,6 +52,7 @@ function groupTaskRecords(records: ProjectRecord[]) {
       r.fundCode,
       r.programCode,
       r.activityCode,
+      byPurpose ? r.purposeCode : '',
     ].join('|');
     const group = groups.get(key);
     if (group) {
@@ -68,6 +74,8 @@ function taskDetails(r: ProjectRecord) {
     fundDesc: r.fundDesc,
     programCode: r.programCode ?? '',
     programDesc: r.programDesc,
+    purposeCode: r.purposeCode ?? '',
+    purposeDesc: r.purposeDesc ?? '',
     taskName: r.taskName ?? '',
     taskNickname: r.taskNickname ?? '',
     taskNum: r.taskNum ?? '',
@@ -75,15 +83,18 @@ function taskDetails(r: ProjectRecord) {
   };
 }
 
-export function buildTaskRows(records: ProjectRecord[]): TaskBreakdownRow[] {
-  return groupTaskRecords(records).map((group) => ({
+export function buildTaskRows(
+  records: ProjectRecord[],
+  options?: { byPurpose: boolean }
+): TaskBreakdownRow[] {
+  return groupTaskRecords(records, options).map((group) => ({
     ...taskDetails(group[0]),
     ...sumAmounts(group),
   }));
 }
 
 export function buildTaskCategoryRows(records: ProjectRecord[]) {
-  return groupTaskRecords(records).flatMap((group) =>
+  return groupTaskRecords(records, { byPurpose: true }).flatMap((group) =>
     buildCategoryRows(group).map((row) => ({
       ...taskDetails(group[0]),
       ...row,

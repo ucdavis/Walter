@@ -94,13 +94,14 @@ function fundingRow(entry: AggregatedDistribution, key: string, row: number) {
     formula: string,
     rate: number | null,
     result: number | null
-  ) =>
-    calculated(
-      rate === null && result !== null && share
-        ? `G${row}*(${result}/${share})`
-        : formula,
-      result
-    );
+  ) => {
+    if (rate !== null) {
+      return calculated(formula, result);
+    }
+    return result !== null && share
+      ? calculated(`G${row}*(${result}/${share})`, result)
+      : result;
+  };
   return [
     record.name,
     record.positionNumber,
@@ -197,7 +198,12 @@ export function addPersonnel(
         { name: 'Task', width: 14 },
         dates('Funding start'),
         dates('Funding end'),
-        { editable: true, format: percent, name: 'Distribution', width: 18 },
+        {
+          editable: (row) => Boolean(row.getCell('H').formula),
+          format: percent,
+          name: 'Distribution',
+          width: 18,
+        },
         ...projectAmounts,
         amount('Salary at FTE', false),
         { format: percent, name: 'CBR rate', width: 15 },

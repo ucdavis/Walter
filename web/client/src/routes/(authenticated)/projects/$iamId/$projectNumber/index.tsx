@@ -80,10 +80,12 @@ const getProjectStatusDotClassName = (status: string | null) =>
 
 function ProjectContent({
   iamId,
+  projectReady,
   projectRecords,
   summary,
 }: {
   iamId: string;
+  projectReady: boolean;
   projectRecords: ProjectRecord[];
   summary: ProjectSummary;
 }) {
@@ -115,7 +117,7 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
-  const showWorkbook = featureFlags?.projectWorkbookEnabled;
+  const showWorkbook = projectReady && featureFlags?.projectWorkbookEnabled;
   const personnelSettled = personnelQuery.fetchStatus === 'idle';
   const showProjectCosts = featureFlags?.projectCostsEnabled;
 
@@ -333,9 +335,11 @@ function ProjectContent({
 function RouteComponent() {
   const { iamId, projectNumber } = Route.useParams();
   const user = useUser();
-  const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user.id)
-  );
+  const {
+    data: projects,
+    fetchStatus,
+    isSuccess,
+  } = useSuspenseQuery(projectsDetailQueryOptions(iamId, user.id));
   const summary = summarizeProjectByNumber(projects, projectNumber);
 
   if (!summary) {
@@ -349,6 +353,7 @@ function RouteComponent() {
   return (
     <ProjectContent
       iamId={iamId}
+      projectReady={isSuccess && fetchStatus === 'idle'}
       projectRecords={projectRecords}
       summary={summary}
     />

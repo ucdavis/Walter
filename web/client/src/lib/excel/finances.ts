@@ -28,6 +28,8 @@ const chartColumns = [
   { name: 'Program description', width: 32 },
   { name: 'Activity', width: 15 },
   { name: 'Activity description', width: 32 },
+  { name: 'Purpose', width: 15 },
+  { name: 'Purpose description', width: 32 },
 ];
 
 function amounts(
@@ -51,6 +53,8 @@ function chart(row: TaskBreakdownRow) {
     row.programDesc,
     row.activityCode,
     row.activityDesc,
+    row.purposeCode,
+    row.purposeDesc,
   ];
 }
 
@@ -71,7 +75,7 @@ export function addFinances(
       name: 'Tasks',
       note: 'One row per task and chart string. Includes closed and zero-balance tasks.',
       project,
-      rows: buildTaskRows(records).map((row) => [
+      rows: buildTaskRows(records, { byPurpose: true }).map((row) => [
         ...task(row),
         ...amounts(row),
         ...chart(row),

@@ -14,6 +14,9 @@ import { formatDate } from '@/lib/date.ts';
 import { createPersonnel as createRecord } from '@/test/fixtures/project.ts';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
+const personnelCsvHeader =
+  '\ufeffName,Position Number,Position,Job Code,FTE,Project,Task,Dist %,Eff. Date,End Date,Future,Monthly Salary (Distributed),Monthly CBR (Distributed),Monthly Total';
+
 vi.mock('@/lib/csv.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/csv.ts')>();
 
@@ -423,9 +426,16 @@ describe('PersonnelTable', () => {
     expect(footer).toHaveTextContent('$0.00');
     expect(screen.getByText(/incomplete for 1 person/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    const csv = vi.mocked(downloadExcelCsv).mock.calls[0][0];
-    expect(csv).toContain('"3,000.00",,"3,000.00",Partial funding');
-    expect(csv).toContain('"2,000.00",0.00,"2,000.00"');
+    const [header, ...rows] = vi
+      .mocked(downloadExcelCsv)
+      .mock.calls[0][0].split('\r\n');
+    expect(header).toBe(personnelCsvHeader);
+    expect(rows).toContainEqual(
+      expect.stringMatching(/"3,000\.00",,"3,000\.00"$/)
+    );
+    expect(rows).toContainEqual(
+      expect.stringMatching(/"2,000\.00",0\.00,"2,000\.00"$/)
+    );
   });
 
   it('leaves the footer unknown when no current amounts can be computed', () => {
@@ -846,6 +856,7 @@ describe('PersonnelTable', () => {
     const csv = vi.mocked(downloadExcelCsv).mock.calls[0]?.[0];
     const filename = vi.mocked(downloadExcelCsv).mock.calls[0]?.[1];
 
+    expect(csv.split('\r\n')[0]).toBe(personnelCsvHeader);
     expect(csv).toContain('Adams, Alice');
     expect(csv).toContain('Sunny Project');
     expect(csv).not.toContain('Baker, Bob');

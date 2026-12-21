@@ -1,11 +1,17 @@
 import { useState } from 'react';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
-import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { downloadBlob } from '@/lib/downloadBlob.ts';
 import type { ProjectSummary } from '@/lib/projectSummary.ts';
-import type { PersonnelRecord } from '@/queries/personnel.ts';
-import type { ProjectRecord } from '@/queries/project.ts';
-import { meQueryOptions, type User } from '@/queries/user.ts';
+import {
+  personnelQueryOptions,
+  type PersonnelRecord,
+} from '@/queries/personnel.ts';
+import {
+  projectsDetailQueryOptions,
+  type ProjectRecord,
+} from '@/queries/project.ts';
+import { meQueryOptions, useMeQuery, type User } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
@@ -29,14 +35,40 @@ export function ProjectWorkbookButton({
 }: ProjectWorkbookButtonProps) {
   const user = useUser();
   const queryClient = useQueryClient();
-  const { queryKey } = meQueryOptions();
-  const checkingViewer = useIsFetching({ queryKey }) > 0;
+  const viewer = useMeQuery();
+  const checkingViewer =
+    !viewer.isSuccess ||
+    viewer.fetchStatus !== 'idle' ||
+    viewer.data.id !== user.id;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const disabled = busy || checkingViewer || personnelError || !personnel;
 
+  function canDownload() {
+    const identity = queryClient.getQueryState<User>(meQueryOptions().queryKey);
+    const projects = queryClient.getQueryState<ProjectRecord[]>(
+      projectsDetailQueryOptions(iamId, user.id).queryKey
+    );
+    const staff = queryClient.getQueryState<PersonnelRecord[]>(
+      personnelQueryOptions(iamId, [summary.projectNumber], user.id).queryKey
+    );
+    const selected = projects?.data?.filter(
+      (record) => record.projectNumber === summary.projectNumber
+    );
+    return (
+      document.visibilityState !== 'hidden' &&
+      [identity, projects, staff].every(
+        (query) => query?.status === 'success' && query.fetchStatus === 'idle'
+      ) &&
+      identity?.data?.id === user.id &&
+      staff?.data === personnel &&
+      selected?.length === records.length &&
+      selected.every((record, index) => record === records[index])
+    );
+  }
+
   async function download() {
-    if (disabled || !personnel) {
+    if (disabled || !personnel || !canDownload()) {
       return;
     }
     setBusy(true);
@@ -51,12 +83,7 @@ export function ProjectWorkbookButton({
         records,
         summary,
       });
-      const viewer = queryClient.getQueryState<User>(queryKey);
-      if (
-        viewer?.status === 'success' &&
-        viewer.fetchStatus === 'idle' &&
-        viewer.data?.id === user.id
-      ) {
+      if (canDownload()) {
         downloadBlob(file, file.name);
       } else {
         setFailed(true);
