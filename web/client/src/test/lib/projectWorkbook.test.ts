@@ -91,6 +91,7 @@ describe('project workbook', () => {
       formula: 'SUM(ProjectCategories[Balance])',
       result: 4000,
     });
+    expect(cover.getCell('A13').text).toBe('Share of budget');
     expect(cover.getCell('D13').value).toBe(0.5);
     expect(cover.getCell('A17').value).toBe(1);
     expect(cover.getCell('C8').value).toBe('0012');
@@ -528,6 +529,25 @@ describe('project workbook', () => {
     expect(cover.getCell('J13').numFmt).toContain('over');
   });
 
+  it.each([0, -500])(
+    'labels the $10,000 component basis when the reported budget is %i',
+    (budget) => {
+      const [cover] = build([
+        createProject({
+          balance: 4000,
+          budget,
+          commitments: 1000,
+          expenses: 5000,
+        }),
+      ]).worksheets;
+      expect(cover.getCell('A12').result).toBe(budget);
+      expect(cover.getCell('A13').text).toBe('Share of $10,000.00');
+      expect(cover.getCell('D13').value).toBe(0.5);
+      expect(cover.getCell('G13').value).toBe(0.1);
+      expect(cover.getCell('J13').value).toBe(0.4);
+    }
+  );
+
   it('handles only future funding, zero budget, and multiple awards without combining sponsors', () => {
     const first = createProject({
       budget: 0,
@@ -542,6 +562,7 @@ describe('project workbook', () => {
       [first, first, second],
       [entry({ isFuture: true })]
     ).worksheets;
+    expect(cover.getCell('A13').text).toBe('Share of $30,000.00');
     expect(cover.getCell('D13').value).toBe(0.5);
     expect(cover.getCell('G13').value).toBe(0.1);
     expect(cover.getCell('J13').value).toBe(0.4);

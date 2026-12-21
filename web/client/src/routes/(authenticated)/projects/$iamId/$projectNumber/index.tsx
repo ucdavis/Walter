@@ -91,7 +91,11 @@ function ProjectContent({
   summary: ProjectSummary;
 }) {
   const personnelQuery = usePersonnelQuery(iamId, [summary.projectNumber]);
-  const { data: featureFlags, isSuccess: flagsReady } = useFeatureFlagsQuery();
+  const {
+    data: featureFlags,
+    fetchStatus: flagsFetchStatus,
+    isSuccess: flagsLoaded,
+  } = useFeatureFlagsQuery();
   const user = useUser();
   const canSeeDiscrepancy = canViewProjectDiscrepancy(
     user.roles,
@@ -118,7 +122,7 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
-  const showWorkbook = flagsReady && featureFlags.projectWorkbookEnabled;
+  const showWorkbook = flagsLoaded && featureFlags.projectWorkbookEnabled;
   const personnelSettled = personnelQuery.fetchStatus === 'idle';
   const showProjectCosts = featureFlags?.projectCostsEnabled;
 
@@ -236,15 +240,15 @@ function ProjectContent({
               ) : null}
               {showWorkbook && (
                 <ProjectWorkbookButton
+                  accessReady={projectReady && flagsFetchStatus === 'idle'}
                   iamId={iamId}
-                  key={`${financialViewerKey(user)}:${summary.projectNumber}`}
+                  key={`${financialViewerKey(user)}:${iamId}:${summary.projectNumber}`}
                   personnel={
                     personnelQuery.isSuccess && personnelSettled
                       ? personnelQuery.data
                       : undefined
                   }
                   personnelError={personnelQuery.isError && personnelSettled}
-                  projectReady={projectReady}
                   records={projectRecords}
                   retryPersonnel={() => void personnelQuery.refetch()}
                   summary={summary}

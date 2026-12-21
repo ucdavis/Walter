@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { downloadBlob } from '@/lib/downloadBlob.ts';
@@ -25,20 +25,20 @@ import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
 interface ProjectWorkbookButtonProps {
+  accessReady: boolean;
   iamId: string;
   personnel?: PersonnelRecord[];
   personnelError: boolean;
-  projectReady: boolean;
   records: ProjectRecord[];
   retryPersonnel: () => void;
   summary: ProjectSummary;
 }
 
 export function ProjectWorkbookButton({
+  accessReady,
   iamId,
   personnel,
   personnelError,
-  projectReady,
   records,
   retryPersonnel,
   summary,
@@ -47,36 +47,38 @@ export function ProjectWorkbookButton({
   const queryClient = useQueryClient();
   const viewer = useQuery({
     ...meQueryOptions(),
-    refetchOnMount: personnel ? 'always' : true,
+    refetchOnMount: false,
   });
   const { refetch } = viewer;
   const session = useRef(0);
-  useEffect(() => {
-    function onWindowChange(event: Event) {
+  useLayoutEffect(() => {
+    function checkViewer(event?: Event) {
       session.current += 1;
-      if (event.type !== 'blur' && document.visibilityState !== 'hidden') {
+      if (event?.type !== 'blur' && document.visibilityState !== 'hidden') {
         void refetch({ cancelRefetch: true });
       }
     }
-    window.addEventListener('blur', onWindowChange);
-    window.addEventListener('focus', onWindowChange);
-    window.addEventListener('visibilitychange', onWindowChange);
+    checkViewer();
+    window.addEventListener('blur', checkViewer);
+    window.addEventListener('focus', checkViewer);
+    window.addEventListener('visibilitychange', checkViewer);
     return () => {
       session.current += 1;
-      window.removeEventListener('blur', onWindowChange);
-      window.removeEventListener('focus', onWindowChange);
-      window.removeEventListener('visibilitychange', onWindowChange);
+      window.removeEventListener('blur', checkViewer);
+      window.removeEventListener('focus', checkViewer);
+      window.removeEventListener('visibilitychange', checkViewer);
     };
   }, [refetch]);
 
   const viewerKey = financialViewerKey(user);
   const checkingViewer =
+    !viewer.isFetchedAfterMount ||
     !viewer.isSuccess ||
     viewer.fetchStatus !== 'idle' ||
     financialViewerKey(viewer.data) !== viewerKey;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (!projectReady) {
+  if (!accessReady) {
     return null;
   }
   const disabled = busy || checkingViewer || personnelError || !personnel;
@@ -97,13 +99,12 @@ export function ProjectWorkbookButton({
     );
     return (
       document.visibilityState !== 'hidden' &&
-      [identity, projects, staff].every(
+      [identity, flags, projects, staff].every(
         (query) => query?.status === 'success' && query.fetchStatus === 'idle'
       ) &&
       identity?.data &&
       financialViewerKey(identity.data) === viewerKey &&
-      flags?.status === 'success' &&
-      flags.data?.projectWorkbookEnabled &&
+      flags?.data?.projectWorkbookEnabled &&
       staff?.data === personnel &&
       selected?.length === records.length &&
       selected.every((record, index) => record === records[index])

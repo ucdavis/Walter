@@ -53,6 +53,7 @@ export function getSummaryBudgetProgress(totals: ProjectTotals) {
   const basis = budget || total;
   return {
     balanceShare: overrun && !budget ? null : (overrun || remaining) / basis,
+    basis,
     budget,
     committed,
     committedPercent: progressPercent(committed, total),

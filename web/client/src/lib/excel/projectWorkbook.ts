@@ -1,5 +1,6 @@
 import { format, isDate } from 'date-fns';
 import ExcelJS, { type CellValue, type Worksheet } from 'exceljs';
+import { formatCurrency } from '@/lib/currency.ts';
 import { addAwards } from '@/lib/excel/awards.ts';
 import { addFinances } from '@/lib/excel/finances.ts';
 import { addPersonnel } from '@/lib/excel/personnel.ts';
@@ -191,8 +192,15 @@ function overview(
       categoryTotal('Balance', balance),
     ]
   );
-  block(sheet, 'A13:C13', 'Share of budget', note);
   const progress = getSummaryBudgetProgress(summary.totals);
+  block(
+    sheet,
+    'A13:C13',
+    progress.budget
+      ? 'Share of budget'
+      : `Share of ${formatCurrency(progress.basis)}`,
+    note
+  );
   block(sheet, 'D13:F13', progress.spentShare, { ...note, format: percent });
   block(sheet, 'G13:I13', progress.committedShare, {
     ...note,
