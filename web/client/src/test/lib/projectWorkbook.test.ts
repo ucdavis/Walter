@@ -219,24 +219,24 @@ describe('project workbook', () => {
     const [cover, , people, funding] = build(undefined, [
       entry({
         accountCode: '001',
+        distributionPercent: 50,
         earnCode: 'REG',
         earnCodeShare: 0.8,
         earnCodeStatus: 'Split',
-        distributionPercent: 50,
       }),
       entry({
         accountCode: '002',
+        distributionPercent: 50,
         earnCode: 'REG',
         earnCodeShare: 0.8,
         earnCodeStatus: 'Split',
-        distributionPercent: 50,
       }),
       entry({
         accountCode: '001',
+        distributionPercent: 100,
         earnCode: 'NNC',
         earnCodeShare: 0.2,
         earnCodeStatus: 'Split',
-        distributionPercent: 100,
       }),
     ]).worksheets;
     expect(funding.getCell('P3').value).toBe('Account code');
@@ -495,11 +495,11 @@ describe('project workbook', () => {
 
   it('retains known benefits in a partial split without reporting a false blended rate', () => {
     const [cover, , people, funding] = build(undefined, [
-      entry({ earnCodeStatus: 'Split', earnCodeShare: 0.6 }),
+      entry({ earnCodeShare: 0.6, earnCodeStatus: 'Split' }),
       entry({
-        earnCodeStatus: 'Split',
-        earnCodeShare: 0.4,
         compositeBenefitRate: null,
+        earnCodeShare: 0.4,
+        earnCodeStatus: 'Split',
       }),
     ]).worksheets;
     expect(funding.getCell('L4').value).toBeNull();
@@ -590,9 +590,9 @@ describe('project workbook', () => {
     await book.xlsx.load(await original.xlsx.writeBuffer());
     const cover = book.getWorksheet('Overview')!;
     expect(cover.pageSetup).toMatchObject({
-      orientation: 'landscape',
       fitToHeight: 1,
       fitToWidth: 1,
+      orientation: 'landscape',
     });
     expect(cover.getCell('A8').text).toBe('Awards (2 of 4)');
     expect(cover.getCell('C8').text.split('\n')).toEqual([

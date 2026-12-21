@@ -130,7 +130,7 @@ describe('project workbook export', () => {
   });
 
   it.each([
-    ['account', { id: 'user-2', iamId: '2000', employeeId: '2000' }],
+    ['account', { employeeId: '2000', iamId: '2000', id: 'user-2' }],
     ['employee number', { employeeId: '2000' }],
     ['financial role', { roles: ['Manager'] }],
   ] as const)(
@@ -220,8 +220,8 @@ describe('project workbook export', () => {
   );
 
   it.each([
-    ['visibilitychange', { id: 'user-3', employeeId: '3000', iamId: '3000' }],
-    ['focus', { id: 'user-3', employeeId: '3000', iamId: '3000' }],
+    ['visibilitychange', { employeeId: '3000', iamId: '3000', id: 'user-3' }],
+    ['focus', { employeeId: '3000', iamId: '3000', id: 'user-3' }],
     ['focus', { roles: ['Manager'] }],
   ] as const)(
     'rejects cached payroll on %s after the viewer loses access (%j)',
@@ -447,11 +447,9 @@ describe('project workbook export', () => {
           queryKey:
             source === 'features' ? ['system', 'features'] : [source, 'by-iam'],
         });
-        if (status === 403) {
-          await act(() => refresh);
-        } else {
-          await waitFor(() => expect(deny).toHaveBeenCalledOnce());
-        }
+        await (status === 403
+          ? act(() => refresh)
+          : waitFor(() => expect(deny).toHaveBeenCalledOnce()));
         await act(async () => {
           generating.resolve(file);
           await generating.promise;
