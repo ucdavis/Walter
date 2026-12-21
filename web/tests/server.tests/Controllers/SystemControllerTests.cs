@@ -145,14 +145,15 @@ public class SystemControllerTests
     }
 
     [Theory]
-    [InlineData(true, true, true, false, true, false)]
-    [InlineData(true, false, false, true, false, true)]
-    [InlineData(false, true, false, false, true, true)]
-    [InlineData(false, false, true, true, false, false)]
+    [InlineData(true, true, true, false, false, true, false)]
+    [InlineData(true, false, false, true, true, false, true)]
+    [InlineData(false, true, false, true, false, true, true)]
+    [InlineData(false, false, true, false, true, false, false)]
     public async Task GetFeatures_reflects_the_configured_flags(
         bool burndownEnabled,
         bool expenditureProgressEnabled,
         bool projectCostsEnabled,
+        bool projectWorkbookEnabled,
         bool projectionsEnabled,
         bool nicknamesEnabled,
         bool staffingListEnabled)
@@ -166,6 +167,7 @@ public class SystemControllerTests
                 BurndownEnabled = burndownEnabled,
                 ExpenditureProgressEnabled = expenditureProgressEnabled,
                 ProjectCostsEnabled = projectCostsEnabled,
+                ProjectWorkbookEnabled = projectWorkbookEnabled,
                 ProjectionsEnabled = projectionsEnabled,
                 NicknamesEnabled = nicknamesEnabled,
                 StaffingListEnabled = staffingListEnabled,
@@ -178,6 +180,7 @@ public class SystemControllerTests
                 burndownEnabled,
                 expenditureProgressEnabled,
                 projectCostsEnabled,
+                projectWorkbookEnabled,
                 projectionsEnabled,
                 nicknamesEnabled,
                 staffingListEnabled));
@@ -401,6 +404,7 @@ public class SystemControllerTests
             ["FeatureFlags:BurndownEnabled"] = configuredFlags.BurndownEnabled.ToString(),
             ["FeatureFlags:ExpenditureProgressEnabled"] = configuredFlags.ExpenditureProgressEnabled.ToString(),
             ["FeatureFlags:ProjectCostsEnabled"] = configuredFlags.ProjectCostsEnabled.ToString(),
+            ["FeatureFlags:ProjectWorkbookEnabled"] = configuredFlags.ProjectWorkbookEnabled.ToString(),
             ["FeatureFlags:ProjectionsEnabled"] = configuredFlags.ProjectionsEnabled.ToString(),
             ["FeatureFlags:NicknamesEnabled"] = configuredFlags.NicknamesEnabled.ToString(),
             ["FeatureFlags:StaffingListEnabled"] = configuredFlags.StaffingListEnabled.ToString(),

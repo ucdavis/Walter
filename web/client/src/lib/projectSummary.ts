@@ -68,7 +68,7 @@ const buildEmptyTotals = (): ProjectTotals => ({
   expense: 0,
 });
 
-const aggregateTotals = (records: ProjectRecord[]): ProjectTotals => {
+export const aggregateTotals = (records: ProjectRecord[]): ProjectTotals => {
   const totals = buildEmptyTotals();
 
   for (const record of records) {

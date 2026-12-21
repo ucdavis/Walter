@@ -47,6 +47,11 @@ export async function scanPmStates(page, journey, scan) {
   await visit('Moon Orchard project', robin + '/SP0DEMO103', button(/Casey Placeholder/));
   await visit('Rainbow Soil project', ada + '/SP0DEMO102', button(/Taylor Sample/));
   await visit('Sky Garden project', sky, button(/Taylor Sample/), async () => {
+    const workbook = button('Export Project Workbook');
+    await workbook.focus();
+    await page.getByRole('tooltip').filter({ hasText: 'Download an Excel workbook' }).waitFor();
+    await scan('Project workbook export instructions');
+    await workbook.press('Escape');
     await button('Graph View').click();
     await button('Table View').waitFor();
     await button('Show more').click();

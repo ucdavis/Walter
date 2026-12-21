@@ -1,3 +1,4 @@
+import { downloadBlob } from '@/lib/downloadBlob.ts';
 import { format, parseISO } from 'date-fns';
 
 type CsvValue = string | number | boolean | null | undefined;
@@ -16,21 +17,27 @@ export interface CsvColumn<T> {
 }
 
 function escapeCsvValue(value: CsvValue): string {
-  if (value === null || value === undefined) return '';
+  if (value === null || value === undefined) {
+    return '';
+  }
   const str = String(value);
   if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-    return `"${str.replace(/"/g, '""')}"`;
+    return `"${str.replaceAll('"', '""')}"`;
   }
   return str;
 }
 
 const defaultFormat = (value: unknown): string => {
-  if (value === null || value === undefined) return '';
+  if (value === null || value === undefined) {
+    return '';
+  }
   return String(value);
 };
 
 function formatDateCsv(value: unknown): string {
-  if (value === null || value === undefined) return '';
+  if (value === null || value === undefined) {
+    return '';
+  }
   try {
     return format(parseISO(String(value)), 'MM/dd/yyyy');
   } catch {
@@ -39,18 +46,26 @@ function formatDateCsv(value: unknown): string {
 }
 
 function formatCurrencyCsv(value: unknown): string {
-  if (value === null || value === undefined) return '';
+  if (value === null || value === undefined) {
+    return '';
+  }
   const amount = Number(value);
-  if (!Number.isFinite(amount)) return '';
+  if (!Number.isFinite(amount)) {
+    return '';
+  }
   return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
     maximumFractionDigits: 6,
+    minimumFractionDigits: 2,
   }).format(amount);
 }
 
 function resolveFormat(fmt?: CsvFormat): (value: unknown) => string {
-  if (fmt === 'date') return formatDateCsv;
-  if (fmt === 'currency') return formatCurrencyCsv;
+  if (fmt === 'date') {
+    return formatDateCsv;
+  }
+  if (fmt === 'currency') {
+    return formatCurrencyCsv;
+  }
   return defaultFormat;
 }
 
@@ -73,21 +88,13 @@ export function toCsv<T>(
   return options?.includeBom ? `\ufeff${csv}` : csv;
 }
 
-export function toExcelCsv<T>(
-  rows: T[],
-  columns: CsvColumn<T>[]
-): string {
+export function toExcelCsv<T>(rows: T[], columns: CsvColumn<T>[]): string {
   return toCsv(rows, columns, { includeBom: true, lineEnding: '\r\n' });
 }
 
 export function downloadCsv(content: string, filename: string): void {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
 }
 
 export function downloadExcelCsv(content: string, filename: string): void {

@@ -43,6 +43,7 @@ public class FeatureManagementTests
             ["FeatureManagement:walter.BurndownEnabled"] = "true",
             ["FeatureManagement:walter.ExpenditureProgressEnabled"] = "false",
             ["FeatureManagement:walter.ProjectCostsEnabled"] = "true",
+            ["FeatureManagement:walter.ProjectWorkbookEnabled"] = "true",
             ["FeatureManagement:walter.ProjectionsEnabled"] = "false",
             ["FeatureManagement:walter.NicknamesEnabled"] = "true",
             ["FeatureManagement:walter.StaffingListEnabled"] = "false",
@@ -58,6 +59,7 @@ public class FeatureManagementTests
             ["burndownEnabled"] = true,
             ["expenditureProgressEnabled"] = false,
             ["projectCostsEnabled"] = true,
+            ["projectWorkbookEnabled"] = true,
             ["projectionsEnabled"] = false,
             ["nicknamesEnabled"] = true,
             ["staffingListEnabled"] = false,
@@ -72,6 +74,7 @@ public class FeatureManagementTests
     [InlineData("walter.BurndownEnabled", "burndownEnabled")]
     [InlineData("walter.ExpenditureProgressEnabled", "expenditureProgressEnabled")]
     [InlineData("walter.ProjectCostsEnabled", "projectCostsEnabled")]
+    [InlineData("walter.ProjectWorkbookEnabled", "projectWorkbookEnabled")]
     [InlineData("walter.ProjectionsEnabled", "projectionsEnabled")]
     [InlineData("walter.NicknamesEnabled", "nicknamesEnabled")]
     [InlineData("walter.StaffingListEnabled", "staffingListEnabled")]
@@ -194,6 +197,7 @@ public class FeatureManagementTests
             ["FeatureFlags:BurndownEnabled"] = "true",
             ["FeatureFlags:ExpenditureProgressEnabled"] = "false",
             ["FeatureFlags:ProjectCostsEnabled"] = "false",
+            ["FeatureFlags:ProjectWorkbookEnabled"] = "false",
             ["FeatureFlags:ProjectionsEnabled"] = "true",
             ["FeatureFlags:NicknamesEnabled"] = "true",
             ["FeatureFlags:StaffingListEnabled"] = "false",
@@ -203,6 +207,7 @@ public class FeatureManagementTests
             ["walter.BurndownEnabled"] = false,
             ["walter.ExpenditureProgressEnabled"] = true,
             ["walter.ProjectCostsEnabled"] = true,
+            ["walter.ProjectWorkbookEnabled"] = true,
             ["walter.ProjectionsEnabled"] = false,
             ["walter.NicknamesEnabled"] = false,
             ["walter.StaffingListEnabled"] = true,
@@ -224,7 +229,8 @@ public class FeatureManagementTests
         (await host.Flags()).Should().BeEquivalentTo(new Dictionary<string, bool>
         {
             ["burndownEnabled"] = true, ["expenditureProgressEnabled"] = false,
-            ["projectCostsEnabled"] = false, ["projectionsEnabled"] = true,
+            ["projectCostsEnabled"] = false, ["projectWorkbookEnabled"] = false,
+            ["projectionsEnabled"] = true,
             ["nicknamesEnabled"] = true, ["staffingListEnabled"] = false,
         });
     }

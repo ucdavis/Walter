@@ -8,6 +8,7 @@ export type FeatureFlags = {
   nicknamesEnabled: boolean;
   projectCostsEnabled: boolean;
   projectionsEnabled: boolean;
+  projectWorkbookEnabled: boolean;
   staffingListEnabled: boolean;
 };
 

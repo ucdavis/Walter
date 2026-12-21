@@ -7,13 +7,11 @@ import {
   within,
 } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import {
-  aggregateByPosition,
-  PersonnelTable,
-} from '@/components/project/PersonnelTable.tsx';
+import { aggregateByPosition } from '@/lib/projectPersonnel.ts';
+import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
 import { downloadExcelCsv } from '@/lib/csv.ts';
 import { formatDate } from '@/lib/date.ts';
-import { PersonnelRecord } from '@/queries/personnel.ts';
+import { createPersonnel as createRecord } from '@/test/fixtures/project.ts';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
 vi.mock('@/lib/csv.ts', async (importOriginal) => {
@@ -30,33 +28,6 @@ afterEach(() => {
   vi.mocked(downloadExcelCsv).mockClear();
   document.body.style.overflow = '';
   document.body.style.paddingRight = '';
-});
-
-const createRecord = (
-  overrides: Partial<PersonnelRecord> = {}
-): PersonnelRecord => ({
-  compositeBenefitRate: 0.4,
-  distributionPercent: 100,
-  earnCode: null,
-  earnCodeShare: null,
-  earnCodeStatus: null,
-  employeeId: '1001',
-  fte: 1.0,
-  fundingEffectiveDate: '2025-07-01T00:00:00.000Z',
-  fundingEndDate: '2026-12-31T00:00:00.000Z',
-  isFuture: false,
-  jobCode: '001234',
-  jobEffectiveDate: '2020-01-01T00:00:00.000Z',
-  jobEndDate: null,
-  monthlyRate: 5000,
-  name: 'Smith, John',
-  positionDescription: 'PROF-FY',
-  positionNumber: '40001234',
-  projectDescription: 'Test Project',
-  projectId: 'PROJ1',
-  projectType: null,
-  task: null,
-  ...overrides,
 });
 
 describe('aggregateByPosition', () => {

@@ -19,10 +19,8 @@ import {
   useListNavigation,
   useRole,
 } from '@floating-ui/react';
-import {
-  ExpenditureCategoryBreakdown,
-  type ExpenditureCategoryFilters,
-} from '@/components/project/ExpenditureCategoryBreakdown.tsx';
+import { ExpenditureCategoryBreakdown } from '@/components/project/ExpenditureCategoryBreakdown.tsx';
+import type { ExpenditureCategoryFilters } from '@/lib/projectBreakdown.ts';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -6,70 +6,8 @@ import type { ProjectRecord } from '@/queries/project.ts';
 import type { ProjectProjectionResult } from '@/queries/projectProjection.ts';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
+import { createProject } from '@/test/fixtures/project.ts';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
-
-const createProject = (
-  overrides: Partial<ProjectRecord> = {}
-): ProjectRecord => ({
-  activityCode: null,
-  activityDesc: 'Activity',
-  awardCloseDate: null,
-  awardEndDate: '2099-12-31',
-  awardName: null,
-  awardNumber: 'AWD001',
-  awardPi: null,
-  awardStartDate: '2024-01-01',
-  awardStatus: null,
-  awardType: null,
-  balance: 4000,
-  billingCycle: null,
-  budget: 10_000,
-  commitments: 1000,
-  contractAdministrator: null,
-  copi: null,
-  costShareRequiredBySponsor: null,
-  displayName: 'Test Project',
-  expenditureCategoryName: null,
-  expenses: 5000,
-  flowThroughFundsAmount: null,
-  flowThroughFundsEndDate: null,
-  flowThroughFundsPrimarySponsor: null,
-  flowThroughFundsReferenceAwardName: null,
-  flowThroughFundsStartDate: null,
-  fundCode: null,
-  fundDesc: 'Federal',
-  grantAdministrator: null,
-  ownerName: null,
-  pa: null,
-  pi: 'PI Name',
-  pm: 'PM Name',
-  pmEmployeeId: '2000',
-  postReportingPeriod: null,
-  ppmBudBal: 4000,
-  ppmBudget: 10_000,
-  ppmCommitments: 1000,
-  ppmExpenses: 5000,
-  primarySponsorName: null,
-  programCode: null,
-  programDesc: 'Program',
-  projectBurdenCostRate: null,
-  projectBurdenScheduleBase: null,
-  projectEndDate: '2099-12-31',
-  projectFund: null,
-  projectName: 'Test Project',
-  projectNumber: 'P1',
-  projectOwningOrg: 'ORG001',
-  projectOwningOrgCode: 'ORG001',
-  projectStartDate: '2024-01-01',
-  projectStatusCode: 'ACTIVE',
-  projectType: 'Sponsored',
-  purposeDesc: 'Research',
-  sponsorAwardNumber: null,
-  taskName: 'Task 1',
-  taskNum: 'T001',
-  taskStatus: 'Active',
-  ...overrides,
-});
 
 const emptyProjection: ProjectProjectionResult = {
   categories: [],
@@ -113,6 +51,120 @@ const serveNicknames = (enabled: boolean, editable: string[] = ['P1']) =>
       HttpResponse.json({ nicknamesEnabled: enabled })
     )
   );
+
+const download = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/excel/projectWorkbook.ts', () => ({
+  downloadProjectWorkbook: download,
+}));
+
+const workbookButton = () =>
+  screen.getByRole('button', { name: 'Export Project Workbook' });
+
+describe('project workbook export', () => {
+  const user = { employeeId: '1000', name: 'PI User' };
+  const initialPath = '/projects/1000/P1';
+
+  it('uses only this project and permits a successful empty personnel query without refetching', async () => {
+    const project = createProject();
+    setupHandlers(user, [project, createProject({ projectNumber: 'P2' })]);
+    const pending = Promise.withResolvers<void>();
+    server.use(
+      http.get('/api/project/personnel', async () => {
+        await pending.promise;
+        return HttpResponse.json([]);
+      })
+    );
+    const { cleanup } = renderRoute({ initialPath });
+    const interaction = userEvent.setup();
+    try {
+      await waitFor(() => expect(workbookButton()).toBeDisabled());
+      await interaction.hover(workbookButton().closest('[tabindex]')!);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        tooltipDefinitions.projectWorkbookLoading
+      );
+      pending.resolve();
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      const fetch = vi.spyOn(globalThis, 'fetch');
+      try {
+        const generating = Promise.withResolvers<void>();
+        download.mockReturnValueOnce(generating.promise);
+        await interaction.click(workbookButton());
+        expect(
+          await screen.findByRole('button', { name: 'Preparing workbook…' })
+        ).toBeDisabled();
+        await waitFor(() =>
+          expect(download).toHaveBeenCalledWith({
+            iamId: '1000',
+            personnel: [],
+            records: [project],
+            summary: expect.objectContaining({ projectNumber: 'P1' }),
+          })
+        );
+        expect(fetch).not.toHaveBeenCalled();
+        generating.resolve();
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+      } finally {
+        fetch.mockRestore();
+      }
+    } finally {
+      pending.resolve();
+      cleanup();
+    }
+  });
+
+  it('requires an explicit retry after a personnel error and recovers from a workbook failure', async () => {
+    setupHandlers(user, [createProject()]);
+    server.use(
+      http.get(
+        '/api/project/personnel',
+        () => HttpResponse.json({}, { status: 500 }),
+        { once: true }
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath });
+    const interaction = userEvent.setup();
+    try {
+      const retry = await screen.findByRole('button', {
+        name: 'Retry personnel',
+      });
+      expect(workbookButton()).toBeDisabled();
+      await interaction.click(retry);
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      download.mockRejectedValueOnce(new Error('Failed to generate'));
+      await interaction.click(workbookButton());
+      expect(
+        await screen.findByText(/could not create the workbook/i)
+      ).toBeInTheDocument();
+      expect(workbookButton()).toBeEnabled();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps existing exports available when the workbook feature is off', async () => {
+    setupHandlers(user, [createProject()]);
+    server.use(
+      http.get('/api/system/features', () =>
+        HttpResponse.json({
+          projectCostsEnabled: true,
+          projectWorkbookEnabled: false,
+        })
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath });
+    try {
+      await screen.findByRole('link', { name: 'Project Costs' });
+      expect(
+        screen.queryByRole('button', { name: 'Export Project Workbook' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getAllByRole('button', { name: /export/i }).length
+      ).toBeGreaterThan(0);
+    } finally {
+      cleanup();
+    }
+  });
+});
 
 describe('project detail page', () => {
   describe('nicknames', () => {

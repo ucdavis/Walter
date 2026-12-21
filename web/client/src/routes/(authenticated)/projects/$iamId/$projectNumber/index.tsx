@@ -8,6 +8,7 @@ import { TaskBreakdown } from '@/components/project/TaskBreakdown.tsx';
 import { NicknameEditor } from '@/components/project/NicknameEditor.tsx';
 import { Nickname } from '@/components/project/Nickname.tsx';
 import { ProjectDetails } from '@/components/project/ProjectDetails.tsx';
+import { ProjectWorkbookButton } from '@/components/project/ProjectWorkbookButton.tsx';
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
 import { usePersonnelQuery } from '@/queries/personnel.ts';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
@@ -114,6 +115,7 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
+  const showWorkbook = featureFlags?.projectWorkbookEnabled;
   const showProjectCosts = featureFlags?.projectCostsEnabled;
 
   return (
@@ -192,7 +194,10 @@ function ProjectContent({
 
       <ProjectDetails
         actions={
-          summary.isInternal || showProjectBurndown || showProjectCosts ? (
+          summary.isInternal ||
+          showProjectBurndown ||
+          showProjectCosts ||
+          showWorkbook ? (
             <>
               {summary.isInternal ? (
                 <Link
@@ -225,6 +230,21 @@ function ProjectContent({
                   Project Costs
                 </Link>
               ) : null}
+              {showWorkbook && (
+                <ProjectWorkbookButton
+                  iamId={iamId}
+                  key={summary.projectNumber}
+                  personnel={
+                    personnelQuery.isSuccess ? personnelQuery.data : undefined
+                  }
+                  personnelError={
+                    personnelQuery.isError && !personnelQuery.isFetching
+                  }
+                  records={projectRecords}
+                  retryPersonnel={() => void personnelQuery.refetch()}
+                  summary={summary}
+                />
+              )}
             </>
           ) : null
         }

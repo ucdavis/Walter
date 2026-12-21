@@ -1,0 +1,148 @@
+import { aggregateTotals } from '@/lib/projectSummary.ts';
+import type { ProjectRecord } from '@/queries/project.ts';
+
+export interface TaskBreakdownRow {
+  activityCode: string;
+  activityDesc: string;
+  balance: number;
+  budget: number;
+  commitments: number;
+  expenses: number;
+  financialDepartment: string;
+  financialDepartmentCode: string;
+  fundCode: string;
+  fundDesc: string;
+  programCode: string;
+  programDesc: string;
+  taskName: string;
+  /** Empty when the task has no nickname. */
+  taskNickname: string;
+  taskNum: string;
+  taskStatus: string;
+}
+
+export interface ExpenditureCategoryFilters {
+  activity?: string;
+  dept?: string;
+  fund?: string;
+  program?: string;
+  task?: string;
+}
+
+export interface ExpenditureCategoryRow {
+  balance: number;
+  budget: number;
+  commitments: number;
+  expenditureCategoryName: string;
+  expenses: number;
+}
+
+// A task can span multiple chart strings. Keep each one separate even if its balance is zero.
+function groupTaskRecords(records: ProjectRecord[]) {
+  const groups = new Map<string, ProjectRecord[]>();
+  for (const r of records) {
+    const key = [
+      r.taskNum,
+      r.projectOwningOrgCode,
+      r.fundCode,
+      r.programCode,
+      r.activityCode,
+    ].join('|');
+    const group = groups.get(key);
+    if (group) {
+      group.push(r);
+    } else {
+      groups.set(key, [r]);
+    }
+  }
+  return Array.from(groups.values());
+}
+
+function taskDetails(r: ProjectRecord) {
+  return {
+    activityCode: r.activityCode ?? '',
+    activityDesc: r.activityDesc,
+    financialDepartment: r.projectOwningOrg,
+    financialDepartmentCode: r.projectOwningOrgCode ?? '',
+    fundCode: r.fundCode ?? '',
+    fundDesc: r.fundDesc,
+    programCode: r.programCode ?? '',
+    programDesc: r.programDesc,
+    taskName: r.taskName ?? '',
+    taskNickname: r.taskNickname ?? '',
+    taskNum: r.taskNum ?? '',
+    taskStatus: r.taskStatus,
+  };
+}
+
+export function buildTaskRows(records: ProjectRecord[]): TaskBreakdownRow[] {
+  return groupTaskRecords(records).map((group) => ({
+    ...taskDetails(group[0]),
+    ...sumAmounts(group),
+  }));
+}
+
+export function buildTaskCategoryRows(records: ProjectRecord[]) {
+  return groupTaskRecords(records).flatMap((group) =>
+    buildCategoryRows(group).map((row) => ({
+      ...taskDetails(group[0]),
+      ...row,
+    }))
+  );
+}
+
+function sumAmounts(records: ProjectRecord[]) {
+  const { balance, budget, encumbrance, expense } = aggregateTotals(records);
+  return { balance, budget, commitments: encumbrance, expenses: expense };
+}
+
+export function buildCategoryRows(
+  records: ProjectRecord[],
+  filters: ExpenditureCategoryFilters = {}
+): ExpenditureCategoryRow[] {
+  const filtered = records.filter((r) => {
+    if (filters.task !== undefined && (r.taskNum ?? '') !== filters.task) {
+      return false;
+    }
+    if (filters.fund !== undefined && (r.fundCode ?? '') !== filters.fund) {
+      return false;
+    }
+    if (
+      filters.program !== undefined &&
+      (r.programCode ?? '') !== filters.program
+    ) {
+      return false;
+    }
+    if (
+      filters.activity !== undefined &&
+      (r.activityCode ?? '') !== filters.activity
+    ) {
+      return false;
+    }
+    if (
+      filters.dept !== undefined &&
+      (r.projectOwningOrgCode ?? '') !== filters.dept
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const groups = new Map<string, ProjectRecord[]>();
+  for (const r of filtered) {
+    const category = r.expenditureCategoryName ?? '';
+    const group = groups.get(category);
+    if (group) {
+      group.push(r);
+    } else {
+      groups.set(category, [r]);
+    }
+  }
+
+  return Array.from(groups, ([expenditureCategoryName, group]) => ({
+    expenditureCategoryName,
+    ...sumAmounts(group),
+  })).sort((a, b) =>
+    a.expenditureCategoryName.localeCompare(b.expenditureCategoryName)
+  );
+}

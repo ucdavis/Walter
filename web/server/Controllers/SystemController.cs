@@ -65,6 +65,7 @@ public class SystemController : ApiControllerBase
             await IsFeatureEnabledAsync(UiFeatureNames.Burndown),
             await IsFeatureEnabledAsync(UiFeatureNames.ExpenditureProgress),
             await IsFeatureEnabledAsync(UiFeatureNames.ProjectCosts),
+            await IsFeatureEnabledAsync(UiFeatureNames.ProjectWorkbook),
             await IsFeatureEnabledAsync(UiFeatureNames.Projections),
             await IsFeatureEnabledAsync(UiFeatureNames.Nicknames),
             await IsFeatureEnabledAsync(UiFeatureNames.StaffingList)));
@@ -255,6 +256,7 @@ public sealed record ClientFeatures(
     bool BurndownEnabled,
     bool ExpenditureProgressEnabled,
     bool ProjectCostsEnabled,
+    bool ProjectWorkbookEnabled,
     bool ProjectionsEnabled,
     bool NicknamesEnabled,
     bool StaffingListEnabled);
