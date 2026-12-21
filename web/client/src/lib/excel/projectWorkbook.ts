@@ -1,6 +1,5 @@
 import { format, isDate } from 'date-fns';
 import ExcelJS, { type CellValue, type Worksheet } from 'exceljs';
-import { downloadBlob } from '@/lib/downloadBlob.ts';
 import { addAwards } from '@/lib/excel/awards.ts';
 import { addFinances } from '@/lib/excel/finances.ts';
 import { addPersonnel } from '@/lib/excel/personnel.ts';
@@ -17,6 +16,7 @@ import {
   sheetLink,
 } from '@/lib/excel/sheets.ts';
 import type { ProjectSummary } from '@/lib/projectSummary.ts';
+import { getSummaryBudgetProgress } from '@/lib/projectProgress.ts';
 import type { PersonnelRecord } from '@/queries/personnel.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
 
@@ -141,14 +141,6 @@ function overview(
       'Award details',
       sheetLink('Award Information')
     );
-  } else {
-    facts(
-      8,
-      'Project administrator',
-      summary.pa,
-      'Co-investigator',
-      summary.copi
-    );
   }
 
   const { balance, budget, encumbrance, expense } = summary.totals;
@@ -189,16 +181,15 @@ function overview(
     ]
   );
   block(sheet, 'A13:C13', 'Share of budget', note);
-  [expense, encumbrance, balance].forEach((value, i) => {
-    const [from, to] = segments[i + 1];
-    block(
-      sheet,
-      `${from}13:${to}13`,
-      budget > 0
-        ? { formula: `IF(A12>0,${from}12/A12,"")`, result: value / budget }
-        : '—',
-      { ...note, format: percent }
-    );
+  const progress = getSummaryBudgetProgress(summary.totals);
+  block(sheet, 'D13:F13', progress.spentShare, { ...note, format: percent });
+  block(sheet, 'G13:I13', progress.committedShare, {
+    ...note,
+    format: percent,
+  });
+  block(sheet, 'J13:L13', progress.balanceShare, {
+    ...note,
+    format: progress.overrun ? `${percent} "over"` : percent,
   });
 
   block(
@@ -267,12 +258,15 @@ export function buildProjectWorkbook(
   return book;
 }
 
-export async function downloadProjectWorkbook(snapshot: ProjectSnapshot) {
+export async function createProjectWorkbookFile(snapshot: ProjectSnapshot) {
   const date = format(new Date(), 'yyyy-MM-dd');
   const book = buildProjectWorkbook(snapshot, date, window.location.origin);
   const buffer = await book.xlsx.writeBuffer();
-  const file = new Blob([buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
-  downloadBlob(file, `Walter_${snapshot.summary.projectNumber}_${date}.xlsx`);
+  return new File(
+    [buffer],
+    `Walter_${snapshot.summary.projectNumber}_${date}.xlsx`,
+    {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    }
+  );
 }

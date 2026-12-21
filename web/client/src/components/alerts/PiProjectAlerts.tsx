@@ -5,6 +5,7 @@ import {
   type PiProjectAlert,
 } from '@/lib/projectAlerts.ts';
 import { getLocalDateOnly, parseProjectDate } from '@/lib/date.ts';
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import {
   projectsDetailQueryOptions,
   type ManagedPiRecord,
@@ -23,12 +24,15 @@ export function usePiProjectAlerts(
   managedPis: ManagedPiRecord[],
   pmEmployeeId: string
 ): PiProjectAlertsState {
+  const user = useUser();
   const navigablePis = useMemo(
     () => managedPis.filter((pi) => Boolean(pi.iamId)),
     [managedPis]
   );
   const projectsQueries = useQueries({
-    queries: navigablePis.map((pi) => projectsDetailQueryOptions(pi.iamId!)),
+    queries: navigablePis.map((pi) =>
+      projectsDetailQueryOptions(pi.iamId!, user.id)
+    ),
   });
 
   const firstError = projectsQueries.find((q) => q.isError);

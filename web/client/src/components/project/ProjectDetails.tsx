@@ -2,7 +2,7 @@ import { formatDate } from '@/lib/date.ts';
 import { formatCurrency } from '@/lib/currency.ts';
 import { ProjectProgressBar } from '@/components/project/ProjectProgressBar.tsx';
 import type { ProjectSummary } from '@/lib/projectSummary.ts';
-import { type BudgetProgressSummary } from '@/lib/projectProgress.ts';
+import { getSummaryBudgetProgress } from '@/lib/projectProgress.ts';
 import { Currency } from '@/shared/Currency.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
@@ -27,12 +27,7 @@ const SPONSORED_PROJECT_COLOR = 'var(--color-secondary)';
 const hasProjectDates = (summary: ProjectSummary) =>
   Boolean(summary.projectStartDate || summary.projectEndDate);
 
-const nonnegative = (value: number) => Math.max(0, value);
-
-const progressPercent = (value: number, total: number) =>
-  total > 0 ? (value / total) * 100 : 0;
-
-const formatPacingPercent = (value: number) => `${Math.round(value)}%`;
+const formatShare = (share: number) => `${Math.round(share * 100)}%`;
 
 const commitmentColor = (color: string) =>
   `color-mix(in srgb, ${color} 68%, white)`;
@@ -40,59 +35,12 @@ const commitmentColor = (color: string) =>
 const availableColor = (color: string) =>
   `color-mix(in srgb, ${color} 24%, var(--color-base-300))`;
 
-function getSummaryBudgetProgress(
-  summary: ProjectSummary
-): BudgetProgressSummary {
-  const budget = nonnegative(summary.totals.budget);
-  const committed = nonnegative(summary.totals.encumbrance);
-  const spent = nonnegative(summary.totals.expense);
-  const overrun = Math.max(nonnegative(-summary.totals.balance), 0);
-  const remaining = nonnegative(summary.totals.balance);
-  const total = Math.max(
-    spent + committed + remaining + overrun,
-    budget + overrun,
-    1
-  );
+type SummaryProgress = ReturnType<typeof getSummaryBudgetProgress>;
 
-  return {
-    budget,
-    committed,
-    committedPercent: progressPercent(committed, total),
-    overrun,
-    overrunPercent: progressPercent(overrun, total),
-    remaining,
-    remainingPercent: progressPercent(remaining, total),
-    spent,
-    spentPercent: progressPercent(spent, total),
-  };
-}
-
-// Labels read as a share of budget; bar widths stay normalized so an overrun fits the track.
-const budgetPercent = (
-  value: number,
-  barPercent: number,
-  progress: BudgetProgressSummary
-) =>
-  formatPacingPercent(
-    progress.budget > 0 ? (value / progress.budget) * 100 : barPercent
-  );
-
-function getBudgetRemainingText(progress: BudgetProgressSummary) {
-  if (progress.overrun > 0) {
-    return progress.budget > 0
-      ? `${formatCurrency(progress.overrun)} (${budgetPercent(
-          progress.overrun,
-          progress.overrunPercent,
-          progress
-        )}) over`
-      : `${formatCurrency(progress.overrun)} over`;
-  }
-
-  return `${formatCurrency(progress.remaining)} (${budgetPercent(
-    progress.remaining,
-    progress.remainingPercent,
-    progress
-  )})`;
+function getBudgetRemainingText(progress: SummaryProgress) {
+  const { balanceShare, overrun, remaining } = progress;
+  const label = balanceShare === null ? '' : ` (${formatShare(balanceShare)})`;
+  return `${formatCurrency(overrun || remaining)}${label}${overrun ? ' over' : ''}`;
 }
 
 function AllExpensesProgress({
@@ -100,10 +48,10 @@ function AllExpensesProgress({
   progress,
 }: {
   baseColor: string;
-  progress: BudgetProgressSummary;
+  progress: SummaryProgress;
 }) {
-  const spentText = `${formatCurrency(progress.spent)} (${budgetPercent(progress.spent, progress.spentPercent, progress)}) spent`;
-  const committedText = `${formatCurrency(progress.committed)} (${budgetPercent(progress.committed, progress.committedPercent, progress)}) committed`;
+  const spentText = `${formatCurrency(progress.spent)} (${formatShare(progress.spentShare)}) spent`;
+  const committedText = `${formatCurrency(progress.committed)} (${formatShare(progress.committedShare)}) committed`;
   const remainingText = getBudgetRemainingText(progress);
   const budgetText = `${formatCurrency(progress.budget)} budget`;
   const overrunText =
@@ -155,7 +103,7 @@ function AllExpensesProgress({
 }
 
 export function ProjectDetails({ actions, summary }: ProjectDetailsProps) {
-  const budgetProgress = getSummaryBudgetProgress(summary);
+  const budgetProgress = getSummaryBudgetProgress(summary.totals);
   const projectColor = summary.isInternal
     ? INTERNAL_PROJECT_COLOR
     : SPONSORED_PROJECT_COLOR;

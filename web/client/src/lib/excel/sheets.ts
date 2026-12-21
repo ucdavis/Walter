@@ -182,10 +182,19 @@ export function addDetail(
     columns: columns.map(({ name, sum }, index) => {
       // An entirely unavailable pay column has no meaningful subtotal.
       const subtotal = sum && rows.some((row) => row[index] != null);
+      const hasBlanks = subtotal && rows.some((row) => row[index] == null);
+      const range = `${table}[${name}]`;
       return {
         filterButton: true,
         name,
-        totalsRowFunction: subtotal ? ('sum' as const) : undefined,
+        totalsRowFormula: hasBlanks
+          ? `IF(SUBTOTAL(102,${range}),SUBTOTAL(109,${range}),"")`
+          : undefined,
+        totalsRowFunction: hasBlanks
+          ? ('custom' as const)
+          : subtotal
+            ? ('sum' as const)
+            : undefined,
         totalsRowLabel: index === 0 ? 'Visible total' : undefined,
         totalsRowResult: subtotal
           ? rows.reduce((total, row) => total + numberValue(row[index]), 0)

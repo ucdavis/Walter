@@ -116,6 +116,7 @@ function ProjectContent({
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
   const showWorkbook = featureFlags?.projectWorkbookEnabled;
+  const personnelSettled = personnelQuery.fetchStatus === 'idle';
   const showProjectCosts = featureFlags?.projectCostsEnabled;
 
   return (
@@ -233,13 +234,13 @@ function ProjectContent({
               {showWorkbook && (
                 <ProjectWorkbookButton
                   iamId={iamId}
-                  key={summary.projectNumber}
+                  key={`${user.id}:${summary.projectNumber}`}
                   personnel={
-                    personnelQuery.isSuccess ? personnelQuery.data : undefined
+                    personnelQuery.isSuccess && personnelSettled
+                      ? personnelQuery.data
+                      : undefined
                   }
-                  personnelError={
-                    personnelQuery.isError && !personnelQuery.isFetching
-                  }
+                  personnelError={personnelQuery.isError && personnelSettled}
                   records={projectRecords}
                   retryPersonnel={() => void personnelQuery.refetch()}
                   summary={summary}
@@ -331,8 +332,9 @@ function ProjectContent({
 
 function RouteComponent() {
   const { iamId, projectNumber } = Route.useParams();
+  const user = useUser();
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId)
+    projectsDetailQueryOptions(iamId, user.id)
   );
   const summary = summarizeProjectByNumber(projects, projectNumber);
 

@@ -5,19 +5,20 @@ import type { PersonnelRecord } from '@/queries/personnel.ts';
 import type { DepartmentBalanceOption } from '@/queries/departmentBalances.ts';
 
 /** One current UCP-391 funding line on the staffing list. */
-export interface StaffingLine extends Omit<PersonnelRecord, 'compositeBenefitRate'> {
+export interface StaffingLine extends PersonnelRecord {
   /** PeopleSoft combo code. */
   accountCode: string;
   activity: string | null;
   activityDescription: string | null;
-  /** Null when the job code has no CBR row. */
-  compositeBenefitRate: number | null;
+  distributionPercent: number;
   financialDept: string | null;
   financialDeptDescription: string | null;
+  fte: number;
   fundCode: string | null;
   fundDescription: string | null;
   /** False when charged outside the picked departments. */
   inSelection: boolean;
+  monthlyRate: number;
 }
 
 export type StaffingSelection =

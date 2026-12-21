@@ -1,6 +1,9 @@
 import ExcelJS from 'exceljs';
-import { describe, expect, it } from 'vitest';
-import { buildProjectWorkbook } from '@/lib/excel/projectWorkbook.ts';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  buildProjectWorkbook,
+  createProjectWorkbookFile,
+} from '@/lib/excel/projectWorkbook.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
 import type { PersonnelRecord } from '@/queries/personnel.ts';
 import { createPersonnel, createProject } from '@/test/fixtures/project.ts';
@@ -23,6 +26,27 @@ function build(records = [createProject()], personnel: PersonnelRecord[] = []) {
 }
 
 describe('project workbook', () => {
+  it('prepares the selected project as a file dated in local time', async () => {
+    const records = [createProject()];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 6, 5, 23, 30));
+    try {
+      const file = await createProjectWorkbookFile({
+        iamId: '1000',
+        personnel: [],
+        records,
+        summary: summarizeProjectByNumber(records, 'P1')!,
+      });
+      expect(file.name).toBe('Walter_P1_2026-07-05.xlsx');
+      expect(file.type).toBe(
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      expect(file.size).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('round trips a sponsored project with native tables, dates, links and full-project totals', async () => {
     const project = createProject({
       awardNumber: '0012',
@@ -66,7 +90,7 @@ describe('project workbook', () => {
       formula: 'SUM(ProjectCategories[Balance])',
       result: 4000,
     });
-    expect(cover.getCell('D13').result).toBe(0.5);
+    expect(cover.getCell('D13').value).toBe(0.5);
     expect(cover.getCell('A17').value).toBe(1);
     for (const detail of [categories, people, funding]) {
       expect(detail.views[0]).toMatchObject({ state: 'frozen', ySplit: 3 });
@@ -100,8 +124,10 @@ describe('project workbook', () => {
     (projectType) => {
       const project = createProject({
         awardNumber: null,
+        copi: 'Extra investigator',
         expenditureCategoryName: 'Supplies',
         fundCode: '0001',
+        pa: 'Extra administrator',
         projectType,
         taskNickname: 'Shared nickname',
         taskNum: '001',
@@ -134,8 +160,69 @@ describe('project workbook', () => {
       ).toBe(projectType === 'Internal');
       expect(personnel.getCell('B2').text).toContain('No personnel');
       expect(cover.getCell('A18').text).toContain('No personnel');
+      expect(cover.getCell('C6').value).toBe('PI Name');
+      expect(cover.getCell('I6').value).toBe('PM Name');
+      expect(JSON.stringify(cover.getSheetValues())).not.toContain('Extra ');
     }
   );
+
+  it.each(['Internal', 'Sponsored', 'Capital', 'Fabrication'])(
+    'keeps distinct %s funding tasks but displays task codes only for Internal projects',
+    (projectType) => {
+      const book = build(
+        [createProject({ projectType })],
+        [
+          entry({ distributionPercent: 70, projectType, task: '0001' }),
+          entry({ distributionPercent: 30, projectType, task: '0002' }),
+        ]
+      );
+      const funding = book.getWorksheet('Funding')!;
+      expect(funding.getCell('G4').value).toBe(0.7);
+      expect(funding.getCell('G5').value).toBe(0.3);
+      expect([
+        funding.getCell('D4').value,
+        funding.getCell('D5').value,
+      ]).toEqual(projectType === 'Internal' ? ['0001', '0002'] : [null, null]);
+    }
+  );
+
+  it('keeps account codes and editable shares distinct while combining earn codes within each account', () => {
+    const [cover, , people, funding] = build(undefined, [
+      entry({
+        accountCode: '001',
+        earnCode: 'REG',
+        earnCodeShare: 0.8,
+        earnCodeStatus: 'Split',
+        distributionPercent: 50,
+      }),
+      entry({
+        accountCode: '002',
+        earnCode: 'REG',
+        earnCodeShare: 0.8,
+        earnCodeStatus: 'Split',
+        distributionPercent: 50,
+      }),
+      entry({
+        accountCode: '001',
+        earnCode: 'NNC',
+        earnCodeShare: 0.2,
+        earnCodeStatus: 'Split',
+        distributionPercent: 100,
+      }),
+    ]).worksheets;
+    expect(funding.getCell('P3').value).toBe('Account code');
+    expect(funding.getCell('P4').value).toBe('001');
+    expect(funding.getCell('P5').value).toBe('002');
+    expect(funding.getCell('G4').value).toBeCloseTo(0.6);
+    expect(funding.getCell('G5').value).toBeCloseTo(0.4);
+    expect(funding.getCell('H4').result).toBeCloseTo(3000);
+    expect(funding.getCell('H5').result).toBeCloseTo(2000);
+    expect(funding.getCell('H5').formula).toBe('G5*K5');
+    expect(funding.getCell('G5').dataValidation.type).toBe('decimal');
+    expect(funding.getCell('A6').value).toBe('Visible total');
+    expect(people.getCell('E4').result).toBe(5000);
+    expect(cover.getCell('J17').result).toBe(7000);
+  });
 
   it('keeps distribution inputs editable and rolls up current costs by position and distinct person', () => {
     const split = { earnCodeStatus: 'Split', fte: 0.8 };
@@ -182,7 +269,7 @@ describe('project workbook', () => {
     ]);
     const [cover, , people, funding] = book.worksheets;
     expect(cover.getCell('A18').text).toContain('Monthly costs are unknown');
-    expect(cover.getCell('J17').value).toBe('—');
+    expect(cover.getCell('J17').value).toBeNull();
     expect(people.getCell('G5').value).toBeNull();
     expect(funding.getCell('J5').value).toBeNull();
     expect(people.getCell('M4').value).toBeNull();
@@ -203,9 +290,153 @@ describe('project workbook', () => {
       entry({ earnCodeStatus: 'Unsplit' }),
       entry({ employeeId: 'PRIVATE-2' }),
     ]).worksheets;
-    expect(cover.getCell('A18').text).toContain('exclude 1 person');
+    expect(cover.getCell('A18').text).toBe(
+      'Funding information is incomplete for 1 person. Totals include known current amounts only.'
+    );
     expect(cover.getCell('A17').value).toBe(2);
     expect(cover.getCell('J17').result).toBe(7000);
+  });
+
+  it.each([true, false])(
+    'includes the known current costs of one person with mixed funding (missing first %s)',
+    (missingFirst) => {
+      const known = entry({ accountCode: 'A', distributionPercent: 60 });
+      const missing = entry({
+        accountCode: 'B',
+        earnCodeStatus: 'Unsplit',
+        monthlyRate: 987_654,
+      });
+      const [cover, , people, funding] = build(undefined, [
+        ...(missingFirst ? [missing, known] : [known, missing]),
+        entry({ earnCodeStatus: 'Unsplit', positionNumber: '00002' }),
+        entry({ isFuture: true, monthlyRate: 100_000 }),
+      ]).worksheets;
+      expect(cover.getCell('A17').value).toBe(1);
+      expect(cover.getCell('A18').text).toBe(
+        'Funding information is incomplete for 1 person. Totals include known current amounts only.'
+      );
+      expect(cover.getCell('J17').result).toBe(4200);
+      expect(people.getCell('Q4').text).toBe('Partial current funding');
+      expect(people.getCell('E4').result).toBe(3000);
+      expect(people.getCell('F4').result).toBe(1200);
+      expect(people.getCell('M4').value).toBe(5000);
+      expect(people.getCell('G5').value).toBeNull();
+      expect(funding.getCell(missingFirst ? 'K4' : 'K5').value).toBeNull();
+      for (const sheet of [people, funding]) {
+        expect(JSON.stringify(sheet.getSheetValues())).not.toMatch(
+          /987654|PRIVATE-/
+        );
+      }
+    }
+  );
+
+  it('preserves salary without inventing a CBR rate or a benefit amount', async () => {
+    const original = build(undefined, [entry({ compositeBenefitRate: null })]);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await original.xlsx.writeBuffer());
+    const [cover, , people, funding] = book.worksheets;
+    expect(funding.getCell('H4').value).toEqual({
+      formula: 'G4*K4',
+      result: 5000,
+    });
+    expect(funding.getCell('L4').value).toBeNull();
+    expect(funding.getCell('I4').value).toBeNull();
+    expect(funding.getCell('I5').value).toBeNull();
+    expect(funding.getCell('M4').text).toContain('Partial');
+    expect(people.getCell('M4').value).toBe(5000);
+    expect(people.getCell('N4').value).toBeNull();
+    expect(people.getCell('O4').value).toBeNull();
+    expect(people.getCell('F4').value).toBeNull();
+    expect(people.getCell('F5').value).toBeNull();
+    expect(people.getCell('Q4').text).toContain('Partial');
+    expect(cover.getCell('D17').result).toBe(5000);
+    expect(cover.getCell('G17').value).toBeNull();
+    expect(cover.getCell('J17').result).toBe(5000);
+    expect(cover.getCell('A18').text).toContain('known current amounts only');
+  });
+
+  it.each(['fte', 'monthlyRate', 'distributionPercent'] as const)(
+    'leaves uncomputable current dollars blank when %s is missing',
+    (field) => {
+      const [cover, , people, funding] = build(undefined, [
+        entry({ [field]: null }),
+        entry({ isFuture: true }),
+      ]).worksheets;
+      for (const address of ['H4', 'I4', 'J4']) {
+        expect(funding.getCell(address).value).toBeNull();
+      }
+      expect(funding.getCell('G4').value).toBe(
+        field === 'distributionPercent' ? null : 1
+      );
+      expect(funding.getCell('M4').text).toContain('not available');
+      expect(funding.getCell('J5').result).toBe(7000);
+      expect(funding.getCell('J6').formula).toBe(
+        'IF(SUBTOTAL(102,FundingLines[Project total]),SUBTOTAL(109,FundingLines[Project total]),"")'
+      );
+      expect(people.getCell('M4').value).toBe(
+        field === 'distributionPercent' ? 5000 : null
+      );
+      expect(people.getCell('G4').value).toBeNull();
+      expect(people.getCell('Q4').text).toContain('not available');
+      expect(cover.getCell('A18').text).toContain('Monthly costs are unknown');
+      for (const address of ['D17', 'G17', 'J17']) {
+        expect(cover.getCell(address).value).toBeNull();
+      }
+    }
+  );
+
+  it('keeps zero rates, pay, FTE and shares distinct from unavailable inputs', () => {
+    const [cover, , people, funding] = build(undefined, [
+      entry({ accountCode: 'A', compositeBenefitRate: 0 }),
+      entry({ accountCode: 'B', monthlyRate: 0 }),
+      entry({ accountCode: 'C', fte: 0 }),
+      entry({ accountCode: 'D', distributionPercent: 0 }),
+      entry({ accountCode: 'E', compositeBenefitRate: null, isFuture: true }),
+    ]).worksheets;
+    expect(funding.getCell('L4').value).toBe(0);
+    expect(funding.getCell('I4').result).toBe(0);
+    for (const row of [5, 6, 7]) {
+      expect(funding.getCell(`H${row}`).result).toBe(0);
+      expect(funding.getCell(`J${row}`).result).toBe(0);
+    }
+    expect(funding.getCell('M8').text).toContain('Partial');
+    expect(people.getCell('F4').result).toBe(0);
+    expect(cover.getCell('G17').result).toBe(0);
+    expect(cover.getCell('J17').result).toBe(5000);
+    expect(cover.getCell('A18').text).toContain('current funding only');
+  });
+
+  it('retains known benefits in a partial split without reporting a false blended rate', () => {
+    const [cover, , people, funding] = build(undefined, [
+      entry({ earnCodeStatus: 'Split', earnCodeShare: 0.6 }),
+      entry({
+        earnCodeStatus: 'Split',
+        earnCodeShare: 0.4,
+        compositeBenefitRate: null,
+      }),
+    ]).worksheets;
+    expect(funding.getCell('L4').value).toBeNull();
+    expect(funding.getCell('I4').value).toEqual({
+      formula: 'G4*(1200/1)',
+      result: 1200,
+    });
+    expect(funding.getCell('M4').text).toContain('Partial');
+    expect(people.getCell('G4').result).toBe(6200);
+    expect(cover.getCell('G17').result).toBe(1200);
+    expect(cover.getCell('J17').result).toBe(6200);
+  });
+
+  it('uses nonnegative budget shares while retaining signed credits and the reported overrun', () => {
+    const [cover] = build([
+      createProject({ balance: -500, commitments: -1000, expenses: -2000 }),
+    ]).worksheets;
+    expect(cover.getCell('D12').result).toBe(-2000);
+    expect(cover.getCell('G12').result).toBe(-1000);
+    expect(cover.getCell('J12').result).toBe(-500);
+    expect(cover.getCell('D13').value).toBe(0);
+    expect(cover.getCell('G13').value).toBe(0);
+    expect(cover.getCell('J13').value).toBe(0.05);
+    expect(cover.getCell('J13').numFmt).toContain('over');
   });
 
   it('handles only future funding, zero budget, and multiple awards without combining sponsors', () => {
@@ -222,7 +453,9 @@ describe('project workbook', () => {
       [first, first, second],
       [entry({ isFuture: true })]
     ).worksheets;
-    expect(cover.getCell('D13').value).toBe('—');
+    expect(cover.getCell('D13').value).toBe(0.5);
+    expect(cover.getCell('G13').value).toBe(0.1);
+    expect(cover.getCell('J13').value).toBe(0.4);
     expect(cover.getCell('A17').value).toBe(0);
     expect(cover.getCell('A18').text).toContain('Only future');
     expect(people.getCell('D4').value).toBe('Future only');

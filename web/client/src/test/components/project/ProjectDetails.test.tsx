@@ -174,6 +174,26 @@ describe('ProjectDetails', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('uses the reported components for shares when there is no budget', () => {
+    render(
+      <ProjectDetails
+        summary={createSummary({
+          totals: {
+            balance: 4000,
+            budget: 0,
+            encumbrance: 1000,
+            expense: 5000,
+          },
+        })}
+      />
+    );
+    expect(
+      screen.getByRole('img', {
+        name: 'All Expenses: $5,000.00 (50%) spent, $1,000.00 (10%) committed, $4,000.00 (40%), $0.00 budget',
+      })
+    ).toBeInTheDocument();
+  });
+
   it('keeps negative balance values red', () => {
     render(
       <ProjectDetails

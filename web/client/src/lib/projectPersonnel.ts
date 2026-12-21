@@ -1,3 +1,4 @@
+import { FUNDING_INFO_UNAVAILABLE } from '@/lib/fundingInfo.ts';
 import type { PersonnelRecord } from '@/queries/personnel.ts';
 
 function isEndingSoon(dateStr: string | null): boolean {
@@ -18,24 +19,29 @@ function safeText(value: string | null | undefined): string {
   return value ?? '';
 }
 
-/** One funding entry: a person's earn code lines on it, summed. */
-export interface AggregatedDistribution {
-  /** Share of the job charged here: sum of earn code share x distribution %. */
-  distributionPercent: number;
-  fundingEndingSoon: boolean;
-  monthlyFringe: number;
-  monthlyRate: number;
-  monthlyTotal: number;
-  /** First line of the entry; carries the project, task, and dates. */
-  record: PersonnelRecord;
-  /** Unsplit entry: amounts are 0 and must not be shown. */
-  salaryUnknown: boolean;
+interface MonthlyCosts {
+  monthlyFringe: number | null;
+  monthlyRate: number | null;
+  monthlyTotal: number | null;
 }
 
-export interface AggregatedPosition {
+/** One funding entry: a person's earn code lines on it, summed. */
+export interface AggregatedDistribution extends MonthlyCosts {
+  cbrRate: number | null;
+  /** Share of the job charged here: sum of earn code share x distribution %. */
+  distributionPercent: number | null;
+  fundingEndingSoon: boolean;
+  incomplete: boolean;
+  /** First line of the entry; carries the project, task, and dates. */
+  record: PersonnelRecord;
+  salaryAtFte: number | null;
+  task: string | null;
+}
+
+export interface AggregatedPosition extends MonthlyCosts {
   distributions: AggregatedDistribution[];
   employeeId: string;
-  fte: number;
+  fte: number | null;
   /** No current entry; shown only with future entries and excluded from totals. */
   isFutureOnly: boolean;
   jobCode: string;
@@ -43,50 +49,73 @@ export interface AggregatedPosition {
   jobEndDate: string | null;
   jobEndingSoon: boolean;
   key: string; // employeeId + positionNumber
-  monthlyFringe: number;
-  monthlyRate: number;
-  monthlyTotal: number;
   name: string;
   positionDescription: string;
   positionNumber: string;
-  /**
-   * Pay is split across earn codes but there is no UCP-310 data to split it,
-   * so no salary can be attributed to the project: amounts are 0, hidden, and
-   * left out of totals.
-   */
-  salaryUnknown: boolean;
 }
 
-function isSalaryUnknown(record: PersonnelRecord): boolean {
-  return record.earnCodeStatus === 'Unsplit';
+function attributable(record: PersonnelRecord) {
+  return (
+    record.earnCodeStatus !== 'Unsplit' &&
+    !(record.earnCodeStatus === 'Split' && record.earnCodeShare == null)
+  );
 }
 
-function sum<T>(items: T[], pick: (item: T) => number): number {
-  return items.reduce((total, item) => total + pick(item), 0);
+function salaryAtFte(line: PersonnelRecord) {
+  return attributable(line) && line.monthlyRate != null && line.fte != null
+    ? line.monthlyRate * line.fte
+    : null;
+}
+
+function sumKnown(values: (number | null)[]) {
+  let total: number | null = null;
+  for (const value of values) {
+    if (value !== null) {
+      total = (total ?? 0) + value;
+    }
+  }
+  return total;
 }
 
 function aggregateDistribution(
   lines: PersonnelRecord[]
 ): AggregatedDistribution {
   const [record] = lines;
-  const salaryUnknown = lines.some(isSalaryUnknown);
-  // Cognos lines carry their earn code's share of pay; other sources have none.
-  const share = (line: PersonnelRecord) =>
-    (line.earnCodeShare ?? 1) * (line.distributionPercent / 100);
-  const salary = (line: PersonnelRecord) =>
-    line.monthlyRate * line.fte * share(line);
-  const monthlyRate = salaryUnknown ? 0 : sum(lines, salary);
-  const monthlyFringe = salaryUnknown
-    ? 0
-    : sum(lines, (line) => salary(line) * line.compositeBenefitRate);
+  const amounts = lines.filter(attributable).map((line) => {
+    const basis = salaryAtFte(line);
+    const share =
+      line.distributionPercent == null
+        ? null
+        : ((line.earnCodeShare ?? 1) * line.distributionPercent) / 100;
+    const salary = basis === null || share === null ? null : basis * share;
+    const cbr = line.compositeBenefitRate;
+    const fringe = salary === null || cbr == null ? null : salary * cbr;
+    return { basis, cbr, fringe, salary, share };
+  });
+  const share = sumKnown(amounts.map((line) => line.share));
+  const monthlyRate = sumKnown(amounts.map((line) => line.salary));
+  const monthlyFringe = sumKnown(amounts.map((line) => line.fringe));
   return {
-    distributionPercent: salaryUnknown ? 0 : sum(lines, share) * 100,
+    cbrRate: amounts.some((line) => line.cbr == null)
+      ? null
+      : monthlyRate && monthlyFringe !== null
+        ? monthlyFringe / monthlyRate
+        : (amounts[0]?.cbr ?? null),
+    distributionPercent: share === null ? null : share * 100,
     fundingEndingSoon: isEndingSoon(record.fundingEndDate),
+    incomplete:
+      amounts.length !== lines.length ||
+      amounts.some((line) => line.fringe === null),
     monthlyFringe,
     monthlyRate,
-    monthlyTotal: monthlyRate + monthlyFringe,
+    monthlyTotal: sumKnown([monthlyRate, monthlyFringe]),
     record,
-    salaryUnknown,
+    salaryAtFte: amounts.some((line) => line.basis === null)
+      ? null
+      : share && monthlyRate !== null
+        ? monthlyRate / share
+        : (amounts[0]?.basis ?? null),
+    task: record.projectType === 'Internal' ? record.task : null,
   };
 }
 
@@ -96,13 +125,14 @@ function aggregateDistributions(
 ): AggregatedDistribution[] {
   const entries = new Map<string, PersonnelRecord[]>();
   for (const record of records) {
-    const key = [
+    const key = JSON.stringify([
       record.projectId,
+      record.accountCode ?? '',
       record.task ?? '',
       record.fundingEffectiveDate ?? '',
       record.fundingEndDate ?? '',
       record.isFuture,
-    ].join('|');
+    ]);
     const lines = entries.get(key);
     if (lines) {
       lines.push(record);
@@ -116,7 +146,6 @@ function aggregateDistributions(
 export function aggregateByPosition(
   data: PersonnelRecord[]
 ): AggregatedPosition[] {
-  const positionMap = new Map<string, AggregatedPosition>();
   const positionLines = new Map<string, PersonnelRecord[]>();
   // Current entries first so position-level figures come from the entry in effect.
   const ordered = [
@@ -132,68 +161,83 @@ export function aggregateByPosition(
       lines.push(record);
     } else {
       positionLines.set(key, [record]);
-      const salaryUnknown = isSalaryUnknown(record);
-      const monthlyRate = salaryUnknown ? 0 : record.monthlyRate * record.fte;
-      const monthlyFringe = monthlyRate * record.compositeBenefitRate;
-      positionMap.set(key, {
-        distributions: [],
-        employeeId: record.employeeId,
-        fte: record.fte,
-        isFutureOnly: record.isFuture,
-        jobCode: safeText(record.jobCode),
-        jobEffectiveDate: record.jobEffectiveDate,
-        jobEndDate: record.jobEndDate,
-        jobEndingSoon: isEndingSoon(record.jobEndDate),
-        key,
-        monthlyFringe,
-        monthlyRate,
-        monthlyTotal: monthlyRate + monthlyFringe,
-        name: safeText(record.name),
-        positionDescription: safeText(record.positionDescription),
-        positionNumber: safeText(record.positionNumber),
-        salaryUnknown,
-      });
     }
   }
 
-  for (const [key, position] of positionMap) {
-    position.distributions = aggregateDistributions(
-      positionLines.get(key) ?? []
+  return Array.from(positionLines, ([key, lines]) => {
+    const paid = lines.filter(
+      (line) =>
+        line.isFuture === lines[0].isFuture && salaryAtFte(line) !== null
     );
-  }
-
-  return Array.from(positionMap.values());
+    const record =
+      paid.find((line) => line.compositeBenefitRate != null) ??
+      paid[0] ??
+      lines[0];
+    const monthlyRate = salaryAtFte(record);
+    const monthlyFringe =
+      monthlyRate === null || record.compositeBenefitRate == null
+        ? null
+        : monthlyRate * record.compositeBenefitRate;
+    return {
+      distributions: aggregateDistributions(lines),
+      employeeId: record.employeeId,
+      fte: record.fte,
+      isFutureOnly: record.isFuture,
+      jobCode: safeText(record.jobCode),
+      jobEffectiveDate: record.jobEffectiveDate,
+      jobEndDate: record.jobEndDate,
+      jobEndingSoon: isEndingSoon(record.jobEndDate),
+      key,
+      monthlyFringe,
+      monthlyRate,
+      monthlyTotal:
+        monthlyRate === null || monthlyFringe === null
+          ? null
+          : monthlyRate + monthlyFringe,
+      name: safeText(record.name),
+      positionDescription: safeText(record.positionDescription),
+      positionNumber: safeText(record.positionNumber),
+    };
+  });
 }
 
-export function sumCurrentDistributions(
-  positions: AggregatedPosition[],
-  pick: (distribution: AggregatedDistribution) => number
-): number {
-  return sum(positions, (position) =>
-    sum(
-      position.distributions.filter(
-        (distribution) =>
-          !distribution.record.isFuture && !distribution.salaryUnknown
-      ),
-      pick
-    )
-  );
-}
-
-/** Distinct people whose current salary can't be attributed (Unsplit). */
-export function countSalaryUnknownPeople(
+export function currentFundingTotals(
   positions: AggregatedPosition[]
-): number {
+): MonthlyCosts {
+  const current = positions.flatMap((position) =>
+    position.distributions.filter((entry) => !entry.record.isFuture)
+  );
+  const sum = (field: keyof MonthlyCosts) =>
+    current.length ? sumKnown(current.map((entry) => entry[field])) : 0;
+  return {
+    monthlyFringe: sum('monthlyFringe'),
+    monthlyRate: sum('monthlyRate'),
+    monthlyTotal: sum('monthlyTotal'),
+  };
+}
+
+export function fundingStatus(entry: AggregatedDistribution) {
+  return entry.monthlyRate === null
+    ? FUNDING_INFO_UNAVAILABLE
+    : entry.incomplete
+      ? 'Partial funding'
+      : '';
+}
+
+export function countIncompletePeople(positions: AggregatedPosition[]) {
   return new Set(
     positions
       .filter((position) =>
         position.distributions.some(
-          (distribution) =>
-            distribution.salaryUnknown && !distribution.record.isFuture
+          (entry) => entry.incomplete && !entry.record.isFuture
         )
       )
       .map((p) => p.employeeId)
   ).size;
+}
+
+export function incompleteFundingNote(people: number) {
+  return `Funding information is incomplete for ${people} ${people === 1 ? 'person' : 'people'}. Totals include known current amounts only.`;
 }
 
 export function filledPositions(records: PersonnelRecord[]) {

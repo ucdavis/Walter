@@ -13,15 +13,14 @@ import {
   percent,
   sheetLink,
 } from '@/lib/excel/sheets.ts';
-import {
-  FUNDING_INFO_UNAVAILABLE,
-  fundingInfoUnavailableNote,
-} from '@/lib/fundingInfo.ts';
+import { FUNDING_INFO_UNAVAILABLE } from '@/lib/fundingInfo.ts';
 import {
   aggregateByPosition,
-  countSalaryUnknownPeople,
+  countIncompletePeople,
+  currentFundingTotals,
   filledPositions,
-  sumCurrentDistributions,
+  fundingStatus,
+  incompleteFundingNote,
   type AggregatedDistribution,
   type AggregatedPosition,
 } from '@/lib/projectPersonnel.ts';
@@ -39,7 +38,9 @@ const projectAmounts = [
   amount('Project total'),
 ];
 
-type Cost = 'monthlyRate' | 'monthlyFringe' | 'monthlyTotal';
+function calculated(formula: string, result: number | null) {
+  return result === null ? null : { formula, result };
+}
 
 function personnelRow(
   person: AggregatedPosition,
@@ -47,71 +48,76 @@ function personnelRow(
   row: number,
   project: string
 ) {
-  const current = person.distributions.filter((d) => !d.record.isFuture);
-  const available = current.some((d) => !d.salaryUnknown);
-  const missing = current.some((d) => d.salaryUnknown);
-  const currentAmount = (source: string, field: Cost) =>
-    available
-      ? {
-          formula: `SUMIFS(FundingLines[${source}],FundingLines[Position key],C${row},FundingLines[Timing],"Current")`,
-          result: sumCurrentDistributions([person], (d) => d[field]),
-        }
-      : null;
+  const totals = currentFundingTotals([person]);
+  const missing = person.distributions.some(
+    (entry) => entry.record.isFuture === person.isFutureOnly && entry.incomplete
+  );
+  const currentAmount = (source: string, result: number | null) =>
+    person.isFutureOnly
+      ? null
+      : calculated(
+          `SUMIFS(FundingLines[${source}],FundingLines[Position key],C${row},FundingLines[Timing],"Current")`,
+          result
+        );
   return [
     person.name,
     person.positionNumber,
     key,
     person.isFutureOnly ? 'Future only' : 'Current',
-    currentAmount('Project salary', 'monthlyRate'),
-    currentAmount('Project CBR', 'monthlyFringe'),
-    currentAmount('Project total', 'monthlyTotal'),
+    currentAmount('Project salary', totals.monthlyRate),
+    currentAmount('Project CBR', totals.monthlyFringe),
+    currentAmount('Project total', totals.monthlyTotal),
     person.fte,
     person.jobCode,
     person.positionDescription,
     calendarDate(person.jobEffectiveDate),
     calendarDate(person.jobEndDate),
-    person.salaryUnknown ? null : person.monthlyRate,
-    person.salaryUnknown ? null : person.monthlyFringe,
-    person.salaryUnknown
-      ? null
-      : { formula: `M${row}+N${row}`, result: person.monthlyTotal },
+    person.monthlyRate,
+    person.monthlyFringe,
+    calculated(`M${row}+N${row}`, person.monthlyTotal),
     project,
-    missing && available
-      ? 'Partial current funding'
-      : missing || person.salaryUnknown
-        ? FUNDING_INFO_UNAVAILABLE
-        : '',
+    !missing
+      ? ''
+      : person.isFutureOnly
+        ? 'Incomplete future funding'
+        : totals.monthlyRate === null
+          ? FUNDING_INFO_UNAVAILABLE
+          : 'Partial current funding',
   ];
 }
 
 function fundingRow(entry: AggregatedDistribution, key: string, row: number) {
-  const { monthlyFringe, monthlyRate, monthlyTotal, record, salaryUnknown } =
-    entry;
-  const share = entry.distributionPercent / 100;
+  const { cbrRate, distributionPercent, record, salaryAtFte } = entry;
+  const share = distributionPercent === null ? null : distributionPercent / 100;
   // Keep the combined earn-code mix when the user changes a distribution.
-  const basis = share ? monthlyRate / share : record.monthlyRate * record.fte;
-  const cbr = monthlyRate
-    ? monthlyFringe / monthlyRate
-    : record.compositeBenefitRate;
+  const distributed = (
+    formula: string,
+    rate: number | null,
+    result: number | null
+  ) =>
+    calculated(
+      rate === null && result !== null && share
+        ? `G${row}*(${result}/${share})`
+        : formula,
+      result
+    );
   return [
     record.name,
     record.positionNumber,
     record.isFuture ? 'Future' : 'Current',
-    record.task,
+    entry.task,
     calendarDate(record.fundingEffectiveDate),
     calendarDate(record.fundingEndDate),
-    // Unsplit records contain raw pay that Walter cannot attribute. Never write it, even as a formula input.
-    salaryUnknown ? null : share,
-    salaryUnknown ? null : { formula: `G${row}*K${row}`, result: monthlyRate },
-    salaryUnknown
-      ? null
-      : { formula: `H${row}*L${row}`, result: monthlyFringe },
-    salaryUnknown ? null : { formula: `H${row}+I${row}`, result: monthlyTotal },
-    salaryUnknown ? null : basis,
-    salaryUnknown ? null : cbr,
-    salaryUnknown ? FUNDING_INFO_UNAVAILABLE : '',
+    share,
+    distributed(`G${row}*K${row}`, salaryAtFte, entry.monthlyRate),
+    distributed(`H${row}*L${row}`, cbrRate, entry.monthlyFringe),
+    calculated(`H${row}+I${row}`, entry.monthlyTotal),
+    salaryAtFte,
+    cbrRate,
+    fundingStatus(entry),
     record.projectId,
     key,
+    record.accountCode ?? null,
   ];
 }
 
@@ -124,22 +130,16 @@ export function addPersonnel(
   const people = new Set(
     positions.filter((p) => !p.isFutureOnly).map((p) => p.employeeId)
   ).size;
-  const missing = countSalaryUnknownPeople(positions);
-  const currentPayUnavailable =
-    missing > 0 &&
-    !positions.some((person) =>
-      person.distributions.some(
-        (entry) => !entry.record.isFuture && !entry.salaryUnknown
-      )
-    );
+  const missing = countIncompletePeople(positions);
+  const totals = currentFundingTotals(positions);
   const note = !positions.length
     ? 'No personnel were returned for this project.'
     : !people
       ? 'Only future funding is on file. There are no current personnel costs.'
-      : currentPayUnavailable
+      : totals.monthlyRate === null
         ? 'Funding information is unavailable for all current personnel. Monthly costs are unknown.'
         : missing
-          ? fundingInfoUnavailableNote('Current monthly costs', missing)
+          ? incompleteFundingNote(missing)
           : 'Monthly costs include current funding only. Future entries are listed separately on Funding.';
 
   if (!positions.length) {
@@ -204,9 +204,10 @@ export function addPersonnel(
         info,
         projectColumn,
         positionKey,
+        { name: 'Account code', width: 27 },
       ],
       name: 'Funding',
-      note: 'Edit the gold Distribution cells to model monthly costs. Changes stay in this file.\nFilter Timing to Current to match Personnel. Blank distributions have no available funding information.',
+      note: 'Edit the gold Distribution cells to model monthly costs. Changes stay in this file.\nFilter Timing to Current to match Personnel. Blank amounts are unavailable. Partial totals include known amounts only.',
       project,
       rows: funding,
       tabColor: colors.teal,
@@ -214,21 +215,14 @@ export function addPersonnel(
     });
   }
 
-  const monthly = (column: string, field: Cost) =>
-    currentPayUnavailable
-      ? '—'
-      : positions.length
-        ? {
-            formula: `SUM(PositionCosts[${column}])`,
-            result: sumCurrentDistributions(positions, (d) => d[field]),
-          }
-        : 0;
+  const monthly = (column: string, result: number | null) =>
+    people ? calculated(`SUM(PositionCosts[${column}])`, result) : 0;
   return {
-    fringe: monthly('Project CBR', 'monthlyFringe'),
+    fringe: monthly('Project CBR', totals.monthlyFringe),
     missing,
     note,
     people,
-    salary: monthly('Project salary', 'monthlyRate'),
-    total: monthly('Project total', 'monthlyTotal'),
+    salary: monthly('Project salary', totals.monthlyRate),
+    total: monthly('Project total', totals.monthlyTotal),
   };
 }

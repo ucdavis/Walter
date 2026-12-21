@@ -30,8 +30,9 @@ export const Route = createFileRoute('/(authenticated)/projects/$iamId/')({
 
 function RouteComponent() {
   const { iamId } = Route.useParams();
+  const user = useUser();
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId)
+    projectsDetailQueryOptions(iamId, user.id)
   );
 
   const projectNumbers = useMemo(
@@ -49,7 +50,6 @@ function RouteComponent() {
     [projects]
   );
 
-  const user = useUser();
   const authorizedDiscrepancyProjectNumbers = useMemo(
     () => [
       ...new Set(

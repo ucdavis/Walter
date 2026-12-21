@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { downloadBlob } from '@/lib/downloadBlob.ts';
 import type { ProjectSummary } from '@/lib/projectSummary.ts';
 import type { PersonnelRecord } from '@/queries/personnel.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
+import { meQueryOptions, type User } from '@/queries/user.ts';
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
@@ -23,9 +27,13 @@ export function ProjectWorkbookButton({
   retryPersonnel,
   summary,
 }: ProjectWorkbookButtonProps) {
+  const user = useUser();
+  const queryClient = useQueryClient();
+  const { queryKey } = meQueryOptions();
+  const checkingViewer = useIsFetching({ queryKey }) > 0;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const disabled = busy || personnelError || !personnel;
+  const disabled = busy || checkingViewer || personnelError || !personnel;
 
   async function download() {
     if (disabled || !personnel) {
@@ -34,10 +42,25 @@ export function ProjectWorkbookButton({
     setBusy(true);
     setFailed(false);
     try {
-      const { downloadProjectWorkbook } = await import(
+      const { createProjectWorkbookFile } = await import(
         '@/lib/excel/projectWorkbook.ts'
       );
-      await downloadProjectWorkbook({ iamId, personnel, records, summary });
+      const file = await createProjectWorkbookFile({
+        iamId,
+        personnel,
+        records,
+        summary,
+      });
+      const viewer = queryClient.getQueryState<User>(queryKey);
+      if (
+        viewer?.status === 'success' &&
+        viewer.fetchStatus === 'idle' &&
+        viewer.data?.id === user.id
+      ) {
+        downloadBlob(file, file.name);
+      } else {
+        setFailed(true);
+      }
     } catch {
       setFailed(true);
     } finally {
@@ -47,7 +70,7 @@ export function ProjectWorkbookButton({
 
   const tooltip = personnelError
     ? tooltipDefinitions.projectWorkbookError
-    : !personnel
+    : checkingViewer || !personnel
       ? tooltipDefinitions.projectWorkbookLoading
       : tooltipDefinitions.projectWorkbook;
 
@@ -70,7 +93,12 @@ export function ProjectWorkbookButton({
         tooltip={busy ? undefined : tooltip}
       />
       {personnelError && (
-        <button className="btn btn-lg" onClick={retryPersonnel} type="button">
+        <button
+          className="btn btn-lg"
+          disabled={checkingViewer}
+          onClick={retryPersonnel}
+          type="button"
+        >
           Retry personnel
         </button>
       )}

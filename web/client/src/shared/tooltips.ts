@@ -48,7 +48,7 @@ export const tooltipDefinitions = {
   projectWorkbookError:
     'Personnel could not be loaded. Retry personnel to enable the workbook export.',
   projectWorkbookLoading:
-    'The Excel workbook will be available once personnel finish loading.',
+    'The Excel workbook will be available once Walter confirms your sign-in and finishes loading personnel.',
   reconciliationDiscrepancy: 'GL/PPM reconciliation discrepancy',
   selectFinancialDepartmentFirst: 'Select a financial department first',
   selectSingleDepartmentToLabel:

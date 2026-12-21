@@ -206,13 +206,19 @@ describe('aggregateByPosition', () => {
     expect(position.distributions).toHaveLength(4);
   });
 
-  it('marks unsplit positions and their lines as salary unknown', () => {
+  it('leaves unsplit pay and distribution inputs unavailable', () => {
     const [position] = aggregateByPosition([
       createRecord({ earnCodeShare: null, earnCodeStatus: 'Unsplit' }),
     ]);
 
-    expect(position.salaryUnknown).toBe(true);
-    expect(position.distributions[0].salaryUnknown).toBe(true);
+    expect(position.monthlyRate).toBeNull();
+    expect(position.distributions[0]).toMatchObject({
+      cbrRate: null,
+      distributionPercent: null,
+      incomplete: true,
+      monthlyRate: null,
+      salaryAtFte: null,
+    });
   });
 
   it('marks positions with only future entries', () => {
@@ -381,9 +387,57 @@ describe('PersonnelTable', () => {
     expect(screen.queryByText('$9,000.00')).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'Totals exclude 1 person whose funding entry info is not available.'
+        'Funding information is incomplete for 1 person. Totals include known current amounts only.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('distinguishes missing benefits from a zero rate on screen and in CSV', () => {
+    render(
+      <PersonnelTable
+        data={[
+          createRecord({
+            accountCode: '01',
+            compositeBenefitRate: null,
+            distributionPercent: 60,
+          }),
+          createRecord({
+            accountCode: '02',
+            compositeBenefitRate: 0,
+            distributionPercent: 40,
+          }),
+        ]}
+      />
+    );
+    const partial = screen.getByText('60%').closest('tr')!;
+    const complete = screen.getByText('40%').closest('tr')!;
+    expect(partial).toHaveTextContent('Partial funding');
+    expect(partial).toHaveTextContent('$3,000.00');
+    expect(partial).not.toHaveTextContent('$0.00');
+    expect(complete).toHaveTextContent('$2,000.00');
+    expect(complete).toHaveTextContent('$0.00');
+    const footer = screen
+      .getByText('Funding Distribution Totals')
+      .closest('tr')!;
+    expect(footer).toHaveTextContent('$5,000.00');
+    expect(footer).toHaveTextContent('$0.00');
+    expect(screen.getByText(/incomplete for 1 person/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const csv = vi.mocked(downloadExcelCsv).mock.calls[0][0];
+    expect(csv).toContain('"3,000.00",,"3,000.00",Partial funding');
+    expect(csv).toContain('"2,000.00",0.00,"2,000.00"');
+  });
+
+  it('leaves the footer unknown when no current amounts can be computed', () => {
+    render(<PersonnelTable data={[createRecord({ monthlyRate: null })]} />);
+    const footer = screen
+      .getByText('Funding Distribution Totals')
+      .closest('tr')!;
+    expect(
+      within(footer)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual(['—', '—', '—']);
   });
 
   it('exports no amounts for unsplit people', () => {

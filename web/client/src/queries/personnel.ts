@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchJson } from '@/lib/api.ts';
+import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export interface PersonnelRecord {
-  compositeBenefitRate: number;
-  distributionPercent: number;
+  accountCode?: string | null;
+  compositeBenefitRate: number | null;
+  distributionPercent: number | null;
   /** 391 earn code of this funding line ('' = default distribution). Cognos source only. */
   earnCode?: string | null;
   /** This earn code's share of the person's pay (1 when not split). Cognos source only. */
@@ -11,7 +13,7 @@ export interface PersonnelRecord {
   /** BaseOnly | Split | Unsplit. Cognos source only. */
   earnCodeStatus?: string | null;
   employeeId: string;
-  fte: number;
+  fte: number | null;
   fundingEffectiveDate: string | null;
   fundingEndDate: string | null;
   /** Funding entry effective after the last load (Cognos source only). */
@@ -19,7 +21,7 @@ export interface PersonnelRecord {
   jobCode: string | null;
   jobEffectiveDate: string | null;
   jobEndDate: string | null;
-  monthlyRate: number;
+  monthlyRate: number | null;
   name: string;
   positionDescription: string;
   positionNumber: string;
@@ -31,7 +33,8 @@ export interface PersonnelRecord {
 
 export const personnelQueryOptions = (
   iamId: string,
-  projectCodes: string[]
+  projectCodes: string[],
+  viewerId: string
 ) => {
   const trimmedIamId = iamId.trim();
 
@@ -45,11 +48,18 @@ export const personnelQueryOptions = (
         `/api/project/personnel?${params.toString()}`
       );
     },
-    queryKey: ['personnel', 'by-iam', trimmedIamId, projectCodes] as const,
+    queryKey: [
+      'personnel',
+      'by-iam',
+      trimmedIamId,
+      projectCodes,
+      viewerId,
+    ] as const,
     staleTime: 60 * 60 * 1000, // 1 hour
   };
 };
 
 export const usePersonnelQuery = (iamId: string, projectCodes: string[]) => {
-  return useQuery(personnelQueryOptions(iamId, projectCodes));
+  const user = useUser();
+  return useQuery(personnelQueryOptions(iamId, projectCodes, user.id));
 };

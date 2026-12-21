@@ -126,7 +126,7 @@ export function ProjectsSidebar() {
   const user = useUser();
   const { iamId, projectNumber } = useParams({ strict: false });
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId)
+    projectsDetailQueryOptions(iamId, user.id)
   );
   const { data: featureFlags } = useSuspenseQuery(
     featureFlagsQueryOptions(user.id)
