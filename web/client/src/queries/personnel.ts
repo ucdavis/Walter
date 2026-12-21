@@ -26,8 +26,8 @@ export interface PersonnelRecord {
   name: string;
   positionDescription: string;
   positionNumber: string;
-  projectId: string;
   projectDescription: string;
+  projectId: string;
   projectType: string | null;
   task: string | null;
 }

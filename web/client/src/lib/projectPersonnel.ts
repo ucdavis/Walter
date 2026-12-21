@@ -42,7 +42,7 @@ export interface AggregatedPosition extends MonthlyCosts {
   distributions: AggregatedDistribution[];
   employeeId: string;
   fte: number | null;
-  /** No current entry; shown only with future entries and excluded from totals. */
+  /** Future-only positions contribute neither headcount nor cost to current totals. */
   isFutureOnly: boolean;
   jobCode: string;
   jobEffectiveDate: string | null;

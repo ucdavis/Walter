@@ -189,11 +189,14 @@ export const summarizeProjectByNumber = (
     flowThroughFundsAmount: first.flowThroughFundsAmount,
     flowThroughFundsEndDate: first.flowThroughFundsEndDate,
     flowThroughFundsPrimarySponsor: first.flowThroughFundsPrimarySponsor,
-    flowThroughFundsReferenceAwardName: first.flowThroughFundsReferenceAwardName,
+    flowThroughFundsReferenceAwardName:
+      first.flowThroughFundsReferenceAwardName,
     flowThroughFundsStartDate: first.flowThroughFundsStartDate,
     grantAdministrator: first.grantAdministrator,
     internalFundedProject: first.projectType
-      ? first.projectType === 'Internal' ? 'Yes' : 'No'
+      ? first.projectType === 'Internal'
+        ? 'Yes'
+        : 'No'
       : null,
     isCapital:
       first.projectType === 'Capital' || first.projectType === 'Fabrication',

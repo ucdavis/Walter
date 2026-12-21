@@ -32,9 +32,7 @@ export const Route = createFileRoute('/(authenticated)/projections/$iamId/')({
   errorComponent: ProjectionsErrorBoundary,
   loader: async ({ context: { queryClient }, params: { iamId } }) => {
     const user = await queryClient.ensureQueryData(meQueryOptions());
-    const flags = await queryClient.fetchQuery(
-      featureFlagsQueryOptions(user)
-    );
+    const flags = await queryClient.fetchQuery(featureFlagsQueryOptions(user));
     if (flags.projectionsEnabled) {
       await queryClient.ensureQueryData(projectionListQueryOptions(iamId));
     }

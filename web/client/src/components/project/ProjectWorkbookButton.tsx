@@ -52,6 +52,7 @@ export function ProjectWorkbookButton({
   const { refetch } = viewer;
   const session = useRef(0);
   useLayoutEffect(() => {
+    // Sign-in can change in another tab. Invalidate pending exports even if the same viewer returns.
     function checkViewer(event?: Event) {
       session.current += 1;
       if (event?.type !== 'blur' && document.visibilityState !== 'hidden') {
@@ -83,6 +84,7 @@ export function ProjectWorkbookButton({
   }
   const disabled = busy || checkingViewer || personnelError || !personnel;
 
+  /** A refresh can invalidate the selected records while the browser builds the file. */
   function canDownload() {
     const identity = queryClient.getQueryState<User>(meQueryOptions().queryKey);
     const flags = queryClient.getQueryState<FeatureFlags>(

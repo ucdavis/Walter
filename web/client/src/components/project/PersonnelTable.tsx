@@ -716,7 +716,7 @@ export function PersonnelTable({ data }: PersonnelTableProps) {
           </table>
         </div>
         {incompletePeople > 0 && (
-          <p className="mt-2 text-sm text-warning">
+          <p className="mt-2 border-l-4 border-warning pl-2 text-sm text-base-content">
             {incompleteFundingNote(incompletePeople)}
           </p>
         )}

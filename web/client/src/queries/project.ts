@@ -19,16 +19,12 @@ export interface ProjectRecord {
   billingCycle: string | null;
   budget: number;
   commitments: number;
-  expenses: number;
-  ppmBudBal: number;
-  ppmBudget: number;
-  ppmCommitments: number;
-  ppmExpenses: number;
   contractAdministrator: string | null;
   copi: string | null;
   costShareRequiredBySponsor: string | null;
   displayName: string;
   expenditureCategoryName: string | null;
+  expenses: number;
   flowThroughFundsAmount: string | null;
   flowThroughFundsEndDate: string | null;
   flowThroughFundsPrimarySponsor: string | null;
@@ -37,12 +33,16 @@ export interface ProjectRecord {
   fundCode: string | null;
   fundDesc: string;
   grantAdministrator: string | null;
+  ownerName: string | null;
   pa: string | null;
   pi: string | null;
   pm: string | null;
   pmEmployeeId: string | null;
-  ownerName: string | null;
   postReportingPeriod: string | null;
+  ppmBudBal: number;
+  ppmBudget: number;
+  ppmCommitments: number;
+  ppmExpenses: number;
   primarySponsorName: string | null;
   programCode: string | null;
   programDesc: string;
@@ -70,63 +70,63 @@ export interface ProjectRecord {
 }
 
 export interface GLTransactionRecord {
-  entity: string | null;
-  entityDescription: string | null;
-  fund: string | null;
-  fundDescription: string | null;
-  financialDepartment: string | null;
-  financialDepartmentDescription: string | null;
   account: string | null;
   accountDescription: string | null;
-  purpose: string | null;
-  purposeDescription: string | null;
+  accountingSequenceNumber: string | null;
+  activity: string | null;
+  activityDescription: string | null;
+  actualAmount: number;
+  actualFlag: string | null;
+  batchStatus: string | null;
+  commitmentAmount: number;
+  documentType: string | null;
+  encumbranceTypeCode: string | null;
+  entity: string | null;
+  entityDescription: string | null;
+  financialDepartment: string | null;
+  financialDepartmentDescription: string | null;
+  fund: string | null;
+  fundDescription: string | null;
+  journalAcctDate: string | null;
+  journalBatchName: string | null;
+  journalCategory: string | null;
+  journalLineDescription: string | null;
+  journalName: string | null;
+  journalReference: string | null;
+  journalSource: string | null;
+  naturalAccountType: string | null;
+  obligationAmount: number;
+  periodName: string | null;
   program: string | null;
   programDescription: string | null;
   project: string | null;
   projectDescription: string | null;
-  activity: string | null;
-  activityDescription: string | null;
-  documentType: string | null;
-  accountingSequenceNumber: string | null;
-  trackingNo: string | null;
+  purpose: string | null;
+  purposeDescription: string | null;
   reference: string | null;
-  journalLineDescription: string | null;
-  journalAcctDate: string | null;
-  journalName: string | null;
-  journalReference: string | null;
-  periodName: string | null;
-  journalBatchName: string | null;
-  journalSource: string | null;
-  journalCategory: string | null;
-  batchStatus: string | null;
-  actualFlag: string | null;
-  encumbranceTypeCode: string | null;
-  actualAmount: number;
-  commitmentAmount: number;
-  obligationAmount: number;
-  naturalAccountType: string | null;
+  trackingNo: string | null;
 }
 
 export interface GLPPMReconciliationRecord {
-  financialDepartment: string | null;
-  project: string;
-  projectDescription: string | null;
-  /** Oracle's internal project id for Aggie Enterprise links; not the project number. */
-  oracleProjectId: number | null;
-  fundCode: string | null;
-  fundDescription: string | null;
-  ppmFundCode: string;
-  ppmFundDescription: string | null;
-  programCode: string | null;
-  programDescription: string | null;
   activityCode: string | null;
   activityDescription: string | null;
-  glActualAmount: number;
-  ppmBudget: number;
-  ppmItdExp: number;
-  ppmBudBal: number;
-  remainingBalance: number;
   dataSource: string;
+  financialDepartment: string | null;
+  fundCode: string | null;
+  fundDescription: string | null;
+  glActualAmount: number;
+  /** Oracle's internal project id for Aggie Enterprise links; not the project number. */
+  oracleProjectId: number | null;
+  ppmBudBal: number;
+  ppmBudget: number;
+  ppmFundCode: string;
+  ppmFundDescription: string | null;
+  ppmItdExp: number;
+  programCode: string | null;
+  programDescription: string | null;
+  project: string;
+  projectDescription: string | null;
+  remainingBalance: number;
 }
 
 export interface ManagedPiRecord {

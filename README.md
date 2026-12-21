@@ -30,6 +30,31 @@ Open **User Management** from the Admin Dashboard. Search with at least three ch
 
 See the [admin eligibility, account linking, and refresh rules](CONTEXT.md#relationships) if a person is missing or a grant cannot resolve their account.
 
+## Exporting a project workbook
+
+On a project's dashboard, choose **Export Project Workbook** to download
+`Walter_<projectNumber>_YYYY-MM-DD.xlsx` with your local date. The workbook
+covers only that project. It ignores dashboard filters and includes future
+funding even when **Show future entries** is off.
+
+The button stays disabled while Walter confirms your sign-in and loads
+personnel. If personnel fail to load, choose **Retry personnel**. If the
+project has no personnel, the workbook explains this on **Personnel** and
+omits **Funding**.
+
+Print **Overview** for a one-page summary or follow its links to expenditure
+categories, task breakdowns and award information where available. Filtering a
+table in Excel changes its **Visible total** and leaves **Overview** unchanged.
+
+**Personnel** compares each position's pay at its FTE with the monthly cost
+charged to the project. On **Funding**, filter **Timing** to **Current** to
+match those project totals. Blank amounts are unavailable. Partial totals
+include only known amounts.
+
+Edit the gold **Distribution** cells on **Funding** to model salary and benefit
+changes. Only current distributions affect the monthly totals on **Personnel**
+and **Overview**. Edits stay in the workbook and leave actuals unchanged.
+
 ## Vacation accrual reporting
 
 The department detail report includes two fields based on vacation usage history:

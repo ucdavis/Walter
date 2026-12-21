@@ -39,7 +39,7 @@ export interface ExpenditureCategoryRow {
   expenses: number;
 }
 
-// A task can span multiple chart strings. Keep each one separate even if its balance is zero.
+// Keep zero-balance chart strings. Only the workbook splits task rows by purpose.
 function groupTaskRecords(
   records: ProjectRecord[],
   { byPurpose = false } = {}

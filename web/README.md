@@ -78,6 +78,10 @@ The app checks Azure for flag updates every ten minutes while it receives reques
 
 Missing flags are off. Connection failures prevent startup; failures after startup retain cached values.
 
+`walter.ProjectWorkbookEnabled` controls the [project workbook download](../README.md#exporting-a-project-workbook).
+Only Development and Sandbox enable `FeatureFlags:ProjectWorkbookEnabled` in
+their local settings. The flag leaves project permissions and CSV exports unchanged.
+
 `walter.ProjectionsEnabled` controls the Projections link, dashboard, and saved-plan
 routes. Disabled routes do not fetch plan data. An already-open plan editor or
 setup wizard can finish saving after the flag turns off; a notice explains that
