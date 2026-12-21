@@ -14,6 +14,7 @@ const user: User = {
   kerberos: 'testuser',
   name: 'Test User',
   roles: [],
+  viewerScope: 'test-viewer',
 };
 
 describe('UserProvider RUM identity', () => {

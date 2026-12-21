@@ -69,6 +69,7 @@ describe('project workbook export', () => {
     iamId: '1000',
     id: 'user-1',
     roles: ['FinancialViewer', 'Manager'],
+    viewerScope: 'original-scope',
   };
   const initialPath = '/projects/1000/P1';
   const file = new File([], 'Walter_P1.xlsx');
@@ -129,10 +130,34 @@ describe('project workbook export', () => {
     }
   });
 
+  it('binds project and personnel requests to the sign-in that owns the cache', async () => {
+    setupHandlers(user, [createProject()]);
+    const scopes: (null | string)[] = [];
+    server.use(
+      http.get('/api/user/me', () => HttpResponse.json(profile)),
+      http.get('/api/project/by-iam/:iamId', ({ request }) => {
+        scopes.push(request.headers.get('X-Walter-Viewer'));
+        return HttpResponse.json([createProject()]);
+      }),
+      http.get('/api/project/personnel', ({ request }) => {
+        scopes.push(request.headers.get('X-Walter-Viewer'));
+        return HttpResponse.json([]);
+      })
+    );
+    const { cleanup } = renderRoute({ initialPath });
+    try {
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      expect(scopes).toEqual([profile.viewerScope, profile.viewerScope]);
+    } finally {
+      cleanup();
+    }
+  });
+
   it.each([
     ['account', { employeeId: '2000', iamId: '2000', id: 'user-2' }],
     ['employee number', { employeeId: '2000' }],
     ['financial role', { roles: ['Manager'] }],
+    ['effective session', { viewerScope: 'different-scope' }],
   ] as const)(
     'reuses the loader and personnel for stable access, then replaces both on a change of %s',
     async (_, change) => {

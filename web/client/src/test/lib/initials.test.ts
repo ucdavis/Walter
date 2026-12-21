@@ -13,6 +13,7 @@ const defaultUser: User = {
   kerberos: 'user',
   name: 'Test User',
   roles: [],
+  viewerScope: 'test-viewer',
 };
 let mockUser = defaultUser;
 

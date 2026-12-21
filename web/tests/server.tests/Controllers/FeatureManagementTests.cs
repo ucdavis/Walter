@@ -36,6 +36,31 @@ public class FeatureManagementTests
     }
 
     [Fact]
+    public async Task Project_requests_cannot_populate_another_viewers_cache_after_a_session_change()
+    {
+        await using var host = await FeatureHost.Start();
+        var user = new User { Id = Guid.NewGuid(), IamId = "111", Kerberos = "first", EmployeeId = "employee" };
+        host.Database.Users.Add(user);
+        await host.Database.SaveChangesAsync();
+        host.SignIn(user.Id, user.IamId);
+        var profile = await host.Client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/user/me");
+        var scope = profile.GetProperty("viewerScope").GetString();
+        scope.Should().NotBeNullOrWhiteSpace();
+        host.Client.DefaultRequestHeaders.Add("X-Walter-Viewer", scope);
+        (await host.Client.GetAsync("/api/system/features")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        host.Client.DefaultRequestHeaders.Add("X-Test-Role", "FinancialViewer");
+        (await host.Client.GetAsync("/api/system/features")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        host.Client.DefaultRequestHeaders.Remove("X-Test-Role");
+        host.Client.DefaultRequestHeaders.Remove("X-Test-User");
+        host.SignIn(Guid.NewGuid());
+        foreach (var path in new[] { "/api/system/features", "/api/project/by-iam/111", "/api/project/personnel?projectCodes=P1" })
+        {
+            (await host.Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+    }
+
+    [Fact]
     public async Task Ordinary_user_gets_exact_contract_and_no_store_but_cannot_emulate()
     {
         await using var host = await FeatureHost.Start(new Dictionary<string, string?>
@@ -315,6 +340,8 @@ public class FeatureManagementTests
                 builder.Services.AddScopedFeatureManagement(configuration).WithTargeting<WalterTargetingContextAccessor>();
             }
             builder.Services.AddControllers().AddApplicationPart(typeof(SystemController).Assembly).AddControllersAsServices();
+            builder.Services.AddTransient(_ => new UserController(database, null!));
+            builder.Services.AddTransient(_ => new ProjectController(null!, null!, null!, null!));
             builder.Services.AddTransient(provider => new SystemController(
                 provider.GetRequiredService<IUserService>(), null!, null!, null!, Options.Create(new RumOptions()),
                 provider.GetRequiredService<IFeatureManager>(), provider.GetRequiredService<IFeatureDefinitionProvider>(),

@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ReactNode } from 'react';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 
-const user = vi.hoisted(() => ({ iamId: 'first-iam', id: 'first-user' }));
+const user = vi.hoisted(() => ({
+  iamId: 'first-iam',
+  id: 'first-user',
+  viewerScope: 'first-scope',
+}));
 vi.mock('@/shared/auth/UserContext.tsx', () => ({ useUser: () => user }));
 
 const flags = (enabled: boolean) => ({
@@ -25,6 +29,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 beforeEach(() => {
   user.iamId = 'first-iam';
   user.id = 'first-user';
+  user.viewerScope = 'first-scope';
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
@@ -42,11 +47,18 @@ describe('authenticated feature flags', () => {
     await waitFor(() => expect(result.current.data).toEqual(flags(true)));
     expect(fetch).toHaveBeenCalledWith(
       '/api/system/features',
-      expect.objectContaining({ cache: 'no-store', credentials: 'same-origin' })
+      expect.objectContaining({
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: {
+          Accept: 'application/json',
+          'X-Walter-Viewer': 'first-scope',
+        },
+      })
     );
   });
 
-  it.each(['id', 'iamId'] as const)(
+  it.each(['id', 'iamId', 'viewerScope'] as const)(
     'does not reuse cached enabled flags when the effective %s changes',
     async (field) => {
       let completeSecondRequest!: (response: Response) => void;

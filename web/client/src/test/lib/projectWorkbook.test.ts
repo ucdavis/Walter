@@ -548,6 +548,13 @@ describe('project workbook', () => {
     }
   );
 
+  it('does not present the progress bar minimum as money on an empty project', () => {
+    const [cover] = build([
+      createProject({ balance: 0, budget: 0, commitments: 0, expenses: 0 }),
+    ]).worksheets;
+    expect(cover.getCell('A13').text).toBe('No basis for shares');
+  });
+
   it('handles only future funding, zero budget, and multiple awards without combining sponsors', () => {
     const first = createProject({
       budget: 0,

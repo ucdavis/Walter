@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchJson } from '@/lib/api.ts';
-import { financialViewerKey, type User } from '@/queries/user.ts';
+import {
+  financialViewerKey,
+  type User,
+  viewerRequest,
+} from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export interface PersonnelRecord {
@@ -46,7 +50,8 @@ export const personnelQueryOptions = (
       params.set('iamId', trimmedIamId);
       params.set('projectCodes', projectCodes.join(','));
       return await fetchJson<PersonnelRecord[]>(
-        `/api/project/personnel?${params.toString()}`
+        `/api/project/personnel?${params.toString()}`,
+        viewerRequest(viewer.viewerScope)
       );
     },
     queryKey: [

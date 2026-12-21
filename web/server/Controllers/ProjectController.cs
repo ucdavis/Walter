@@ -47,6 +47,8 @@ public sealed class ProjectController : ApiControllerBase
     }
 
     [HttpGet("by-iam/{iamId}")]
+    [ViewerScope]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetByIamIdAsync(string iamId, CancellationToken cancellationToken)
     {
         // Check if the user has financial access
@@ -156,6 +158,8 @@ public sealed class ProjectController : ApiControllerBase
     }
 
     [HttpGet("personnel")]
+    [ViewerScope]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetPersonnelForProjects(
         CancellationToken cancellationToken,
         [FromQuery] string? iamId = null,

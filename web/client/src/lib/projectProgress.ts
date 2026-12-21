@@ -45,15 +45,13 @@ export function getSummaryBudgetProgress(totals: ProjectTotals) {
   const spent = nonnegative(totals.expense);
   const overrun = nonnegative(-totals.balance);
   const remaining = nonnegative(totals.balance);
-  const total = Math.max(
-    spent + committed + remaining + overrun,
-    budget + overrun,
-    1
-  );
+  const components = spent + committed + remaining + overrun;
+  const total = Math.max(components, budget + overrun, 1);
   const basis = budget || total;
   return {
     balanceShare: overrun && !budget ? null : (overrun || remaining) / basis,
-    basis,
+    // The progress bar's minimum denominator is not a dollar amount.
+    basis: budget || components ? basis : null,
     budget,
     committed,
     committedPercent: progressPercent(committed, total),

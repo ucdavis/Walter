@@ -198,7 +198,9 @@ function overview(
     'A13:C13',
     progress.budget
       ? 'Share of budget'
-      : `Share of ${formatCurrency(progress.basis)}`,
+      : progress.basis === null
+        ? 'No basis for shares'
+        : `Share of ${formatCurrency(progress.basis)}`,
     note
   );
   block(sheet, 'D13:F13', progress.spentShare, { ...note, format: percent });

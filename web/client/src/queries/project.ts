@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { financialViewerKey, type User } from '@/queries/user.ts';
+import {
+  financialViewerKey,
+  type User,
+  viewerRequest,
+} from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { fetchJson } from '../lib/api.ts';
 
@@ -150,7 +154,8 @@ export const projectsDetailQueryOptions = (iamId: string, viewer: User) => ({
   queryFn: async () => {
     const encodedIamId = encodeURIComponent(iamId);
     return await fetchJson<ProjectRecord[]>(
-      `/api/project/by-iam/${encodedIamId}`
+      `/api/project/by-iam/${encodedIamId}`,
+      viewerRequest(viewer.viewerScope)
     );
   },
   queryKey: ['projects', 'by-iam', iamId, financialViewerKey(viewer)] as const,

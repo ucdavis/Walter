@@ -18,6 +18,7 @@ public class UserController : ApiControllerBase
     }
 
     [HttpGet("me")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
         Guid userId;
@@ -57,6 +58,7 @@ public class UserController : ApiControllerBase
             Kerberos = user.Kerberos,
             Roles = roles,
             IsEmulating = User.GetEmulatingUser() is not null,
+            ViewerScope = ViewerScopeAttribute.For(User),
         };
 
         return Ok(userInfo);

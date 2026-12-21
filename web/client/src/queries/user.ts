@@ -10,10 +10,18 @@ export type User = {
   kerberos: string;
   name: string;
   roles: string[];
+  viewerScope: string;
 };
+
+// The cookie can change between reading /me and filling a viewer's cache.
+export const viewerRequest = (viewerScope: string): RequestInit => ({
+  cache: 'no-store',
+  headers: { Accept: 'application/json', 'X-Walter-Viewer': viewerScope },
+});
 
 export const financialViewerKey = (user: User) =>
   JSON.stringify([
+    user.viewerScope,
     user.id,
     user.iamId,
     user.employeeId,
