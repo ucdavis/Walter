@@ -1,3 +1,4 @@
+import { useViewerVisible } from '@/shared/auth/ViewerBoundary.tsx';
 import type {
   CSSProperties,
   HTMLAttributes,
@@ -71,7 +72,7 @@ export function TooltipLabel({
   variant = 'default',
 }: TooltipLabelProps) {
   const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
+  const open = useViewerVisible() && (controlledOpen ?? internalOpen);
   const setOpen = (next: boolean) => {
     setInternalOpen(next);
     onOpenChange?.(next);

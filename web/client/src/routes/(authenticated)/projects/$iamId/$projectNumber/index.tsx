@@ -12,7 +12,7 @@ import { ProjectWorkbookButton } from '@/components/project/ProjectWorkbookButto
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
 import { usePersonnelQuery } from '@/queries/personnel.ts';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
-import { financialViewerKey } from '@/queries/user.ts';
+import { financialViewerKey, useViewerSuspenseQuery } from '@/queries/user.ts';
 import {
   summarizeProjectByNumber,
   type ProjectSummary,
@@ -29,7 +29,6 @@ import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { isAwardExpired } from '@/lib/date.ts';
 import { buildFinjectorUrl } from '@/lib/finjector.ts';
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   ClipboardDocumentListIcon,
@@ -350,7 +349,7 @@ function RouteComponent() {
     data: projects,
     fetchStatus,
     isSuccess,
-  } = useSuspenseQuery(projectsDetailQueryOptions(iamId, user));
+  } = useViewerSuspenseQuery(projectsDetailQueryOptions(iamId, user));
   const summary = summarizeProjectByNumber(projects, projectNumber);
 
   if (!summary) {

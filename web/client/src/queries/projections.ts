@@ -1,3 +1,4 @@
+import { createRef, type RefObject } from 'react';
 import {
   useMutation,
   useQueryClient,
@@ -8,7 +9,6 @@ import {
   fetchViewerJson,
   financialViewerKey,
   loadForViewer,
-  refreshViewer,
   type User,
   viewerQueryFn,
 } from '@/queries/user.ts';
@@ -221,17 +221,39 @@ export interface ProjectionAppointmentDefaults {
   fte: number;
 }
 
+export const projectionPrincipalKey = (user: User) =>
+  JSON.stringify([
+    user.viewerPrincipal,
+    user.id,
+    user.iamId,
+    user.employeeId,
+    user.isEmulating,
+  ]);
+
+export const projectionSessionContext = () => ({
+  projectionSession: createRef<string>(),
+});
+
 export const loadProjectionAccess = (
-  client: QueryClient,
+  {
+    projectionSession,
+    queryClient,
+  }: {
+    projectionSession?: RefObject<string | null>;
+    queryClient: QueryClient;
+  },
   load: (user: User) => Promise<void>
 ) =>
-  loadForViewer(client, async (user) => {
-    const flags = await client.fetchQuery(featureFlagsQueryOptions(user));
-    if (flags.projectionsEnabled) {
+  loadForViewer(queryClient, async (user) => {
+    const flags = await queryClient.fetchQuery(featureFlagsQueryOptions(user));
+    const admitted =
+      flags.projectionsEnabled ||
+      projectionSession?.current === projectionPrincipalKey(user);
+    if (admitted) {
       await load(user);
     }
     return {
-      enabled: flags.projectionsEnabled,
+      admitted,
       viewerKey: financialViewerKey(user),
     };
   });
@@ -280,11 +302,13 @@ export type DuplicateProjectionRequest = {
 
 /** A wizard owns this one capture; query refreshes must not replace its draft. */
 export const fetchProjectionSeed = (
+  client: QueryClient,
   iamId: string,
   historyMonths: number,
   user: User
 ) =>
   fetchViewerJson<ProjectionSeedResponse>(
+    client,
     `/api/projections/by-iam/${encodeURIComponent(iamId)}/seed?historyMonths=${historyMonths}`,
     user.viewerScope
   );
@@ -320,11 +344,13 @@ export const projectionSourceCatalogQueryOptions = (
 
 /** Imports only selected financial inputs; existing employee assumptions stay in the draft. */
 export const importProjectionSources = (
+  client: QueryClient,
   iamId: string,
   sources: Pick<ProjectionSourceSummary, 'projectNumber' | 'taskNumber'>[],
   user: User
 ) =>
   fetchViewerJson<ProjectionFundingSource[]>(
+    client,
     `/api/projections/by-iam/${encodeURIComponent(iamId)}/sources/import`,
     user.viewerScope,
     { body: JSON.stringify({ sources }), method: 'POST' }
@@ -375,32 +401,20 @@ async function cacheCreatedProjection(
   await queryClient.invalidateQueries(recentProjectionsQueryOptions(user));
 }
 
-// A stale viewer precondition rejects the write before it runs. Refresh
-// access, but leave the decision to submit the draft again to the editor.
-function projectionWriteOptions(client: QueryClient, viewerScope: string) {
-  return {
-    onError: async (error: unknown) => {
-      if (error instanceof HttpError && error.status === 412) {
-        await refreshViewer(client, viewerScope);
-      }
-    },
-    retry: false,
-  };
-}
-
 export const useCreateProjectionDraft = (iamId: string) => {
   const user = useUser();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: CreateProjectionDraftRequest) =>
       fetchViewerJson<Projection>(
+        queryClient,
         `/api/projections/by-iam/${encodeURIComponent(iamId)}`,
         user.viewerScope,
         { body: JSON.stringify(request), method: 'POST' }
       ),
     onSuccess: (saved) =>
       cacheCreatedProjection(queryClient, iamId, saved, user),
-    ...projectionWriteOptions(queryClient, user.viewerScope),
+    retry: false,
   });
 };
 
@@ -410,6 +424,7 @@ export const useDuplicateProjection = (iamId: string, id: number) => {
   return useMutation({
     mutationFn: (request: DuplicateProjectionRequest) =>
       fetchViewerJson<Projection>(
+        queryClient,
         `/api/projections/${id}/duplicate`,
         user.viewerScope,
         {
@@ -419,7 +434,7 @@ export const useDuplicateProjection = (iamId: string, id: number) => {
       ),
     onSuccess: (saved) =>
       cacheCreatedProjection(queryClient, iamId, saved, user),
-    ...projectionWriteOptions(queryClient, user.viewerScope),
+    retry: false,
   });
 };
 
@@ -443,10 +458,12 @@ export const useSaveProjection = (iamId: string, id: number) => {
   const queryKey = projectionQueryOptions(id, user).queryKey;
   return useMutation({
     mutationFn: (request: SaveProjectionRequest) =>
-      fetchViewerJson<Projection>(`/api/projections/${id}`, user.viewerScope, {
-        body: JSON.stringify(request),
-        method: 'PUT',
-      }),
+      fetchViewerJson<Projection>(
+        queryClient,
+        `/api/projections/${id}`,
+        user.viewerScope,
+        { body: JSON.stringify(request), method: 'PUT' }
+      ),
     mutationKey: [...queryKey, 'save'],
     onMutate: () => queryClient.cancelQueries({ exact: true, queryKey }),
     onSuccess: async (saved) => {
@@ -464,7 +481,7 @@ export const useSaveProjection = (iamId: string, id: number) => {
       });
       await queryClient.invalidateQueries(recentProjectionsQueryOptions(user));
     },
-    ...projectionWriteOptions(queryClient, user.viewerScope),
+    retry: false,
   });
 };
 
@@ -475,6 +492,7 @@ export const useDeleteProjection = (iamId: string, id: number) => {
     mutationFn: async (expectedUpdatedAt: string) => {
       try {
         await fetchViewerJson<void>(
+          queryClient,
           `/api/projections/${id}?expectedUpdatedAt=${encodeURIComponent(expectedUpdatedAt)}`,
           user.viewerScope,
           { method: 'DELETE' }
@@ -499,6 +517,6 @@ export const useDeleteProjection = (iamId: string, id: number) => {
       });
       await queryClient.invalidateQueries(recentProjectionsQueryOptions(user));
     },
-    ...projectionWriteOptions(queryClient, user.viewerScope),
+    retry: false,
   });
 };

@@ -344,6 +344,50 @@ function setupHandlers(
 }
 
 describe('project costs page', () => {
+  it('keeps costs on a transient error and withdraws the table and CSV on denial', async () => {
+    setupHandlers(
+      [createProject()],
+      [createProjectCost({ documentEntry: 'Private transaction' })]
+    );
+    const route = renderRoute({ initialPath: '/projectcosts/1000/P1' });
+    const refetch = () =>
+      act(async () => {
+        await route.queryClient.invalidateQueries({
+          queryKey: ['project-costs'],
+        });
+      });
+    try {
+      await screen.findByText('Private transaction');
+      let status = 503;
+      server.use(
+        http.get(
+          '/api/project/costs/:projectNumber',
+          () => new HttpResponse(null, { status })
+        )
+      );
+      await refetch();
+      expect(screen.getByText('Private transaction')).toBeInTheDocument();
+      status = 403;
+      await refetch();
+      await screen.findByText('You do not have access to this project');
+      expect(screen.queryByText('Private transaction')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Export' })
+      ).not.toBeInTheDocument();
+
+      setupHandlers(
+        [createProject()],
+        [createProjectCost({ documentEntry: 'Reauthorized transaction' })]
+      );
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Try again' }));
+      await screen.findByText('Reauthorized transaction');
+    } finally {
+      route.cleanup();
+    }
+  });
+
   it('reuses costs only for the viewer who can open the project', async () => {
     setupHandlers([createProject()]);
     const viewer = {

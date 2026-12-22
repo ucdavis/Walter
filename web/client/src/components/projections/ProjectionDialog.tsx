@@ -1,3 +1,4 @@
+import { useViewerVisible } from '@/shared/auth/ViewerBoundary.tsx';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import {
   useEffect,
@@ -27,18 +28,30 @@ export function ProjectionDialog({
   title: string;
   wide?: boolean;
 }) {
+  const visible = useViewerVisible();
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
   const titleId = useId();
-  // A modal stays in the top layer when its parent is hidden by Suspense.
-  // Close it during the access check and reopen it when the page resumes.
   useLayoutEffect(() => {
+    if (!visible) {
+      return;
+    }
     const dialog = ref.current!;
     opener.current ??= document.activeElement as HTMLElement | null;
     dialog.showModal();
-    initialFocusRef?.current?.focus();
-    return () => dialog.close();
-  }, [initialFocusRef]);
+    (lastFocus.current?.isConnected
+      ? lastFocus.current
+      : initialFocusRef?.current
+    )?.focus();
+    return () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && dialog.contains(active)) {
+        lastFocus.current = active;
+      }
+      dialog.close();
+    };
+  }, [initialFocusRef, visible]);
   useEffect(() => {
     const previous = opener.current;
     return () => {

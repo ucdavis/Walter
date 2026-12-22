@@ -3,6 +3,8 @@ import {
   type QueryClient,
   type QueryFunction,
   useQuery,
+  useSuspenseQuery,
+  type UseSuspenseQueryOptions,
 } from '@tanstack/react-query';
 
 export type User = {
@@ -18,19 +20,8 @@ export type User = {
   viewerScope: string;
 };
 
-export const fetchViewerJson = <T>(
-  url: string,
-  viewerScope: string,
-  init?: Pick<RequestInit, 'body' | 'method' | 'signal'>
-) =>
-  fetchJson<T>(url, {
-    ...init,
-    cache: 'no-store',
-    headers: { 'X-Walter-Viewer': viewerScope },
-  });
-
 /** Coalesce conflicts from a portfolio and ignore ones for an already-replaced sign-in. */
-export async function refreshViewer(client: QueryClient, viewerScope: string) {
+async function refreshViewer(client: QueryClient, viewerScope: string) {
   const { queryKey } = meQueryOptions();
   if (client.getQueryData<User>(queryKey)?.viewerScope === viewerScope) {
     await client.invalidateQueries(
@@ -45,24 +36,56 @@ export async function refreshViewer(client: QueryClient, viewerScope: string) {
  * refresh the profile and reject the request so the new viewer's data
  * cannot enter the previous viewer's cache.
  */
+export async function fetchViewerJson<T>(
+  client: QueryClient,
+  url: string,
+  viewerScope: string,
+  init?: Pick<RequestInit, 'body' | 'method' | 'signal'>
+) {
+  try {
+    return await fetchJson<T>(url, {
+      ...init,
+      cache: 'no-store',
+      headers: { 'X-Walter-Viewer': viewerScope },
+    });
+  } catch (error) {
+    const mismatch = (init?.method ?? 'GET') === 'GET' ? 409 : 412;
+    if (error instanceof HttpError && error.status === mismatch) {
+      await refreshViewer(client, viewerScope);
+    }
+    throw error;
+  }
+}
+
 export function viewerQueryFn<T>(
   url: string,
   viewerScope: string,
   cancelOnUnmount = false
 ): QueryFunction<T> {
-  return async (context) => {
-    const { client } = context;
-    try {
-      return await fetchViewerJson<T>(url, viewerScope, {
-        signal: cancelOnUnmount ? context.signal : undefined,
-      });
-    } catch (error) {
-      if (error instanceof HttpError && error.status === 409) {
-        await refreshViewer(client, viewerScope);
-      }
-      throw error;
-    }
-  };
+  return (context) =>
+    fetchViewerJson<T>(context.client, url, viewerScope, {
+      signal: cancelOnUnmount ? context.signal : undefined,
+    });
+}
+
+export function isAccessDenied(error: unknown): error is HttpError {
+  return error instanceof HttpError && [401, 403].includes(error.status);
+}
+
+export function accessDenial(result: {
+  error: unknown;
+  failureReason: unknown;
+}) {
+  return [result.error, result.failureReason].find(isAccessDenied);
+}
+
+export function useViewerSuspenseQuery<T>(options: UseSuspenseQueryOptions<T>) {
+  const result = useSuspenseQuery(options);
+  const denied = accessDenial(result);
+  if (denied) {
+    throw denied;
+  }
+  return result;
 }
 
 /** Route loaders run outside React, so they must restart once under the refreshed cache key. */

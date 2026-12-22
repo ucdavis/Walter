@@ -16,6 +16,7 @@ import {
   createAppointmentLookupsExample,
 } from '@/test/fixtures/projections.ts';
 import {
+  projectionListQueryOptions,
   projectionQueryOptions,
   type CreateProjectionDraftRequest,
   type DuplicateProjectionRequest,
@@ -215,6 +216,245 @@ describe('projection reauthorization', () => {
     viewerScope: 'new-role',
   };
 
+  it.each(['list', 'editor'])(
+    'withdraws the cached %s on a portfolio denial with an unchanged profile',
+    async (view) => {
+      const plan = createSalaryExample();
+      handleLifecycle([plan]);
+      const editor = view === 'editor';
+      const route = renderPlans(
+        false,
+        editor
+          ? `${portfolioPath}/${plan.id}?section=staffing&appointment=101`
+          : portfolioPath
+      );
+      try {
+        if (editor) {
+          await screen.findByRole('textbox', {
+            name: 'Full-time annual salary',
+          });
+        } else {
+          await screen.findByRole('article', { name: plan.name });
+        }
+        server.use(
+          http.get(
+            editor ? `/api/projections/${plan.id}` : createUrl,
+            () => new HttpResponse(null, { status: 403 })
+          )
+        );
+        const options = editor
+          ? projectionQueryOptions(plan.id, projectionViewer)
+          : projectionListQueryOptions(
+              projectionViewer.iamId,
+              projectionViewer
+            );
+        await act(async () => {
+          await route.queryClient.invalidateQueries({
+            queryKey: options.queryKey,
+          });
+        });
+        await screen.findByText(
+          editor
+            ? 'You do not have access to this plan'
+            : 'You do not have access to these projections'
+        );
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('article', { name: plan.name })
+        ).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: 'New plan' })
+        ).not.toBeInTheDocument();
+      } finally {
+        route.cleanup();
+      }
+    }
+  );
+
+  it.each(['editor', 'wizard'])(
+    'reauthorizes an open %s after rollout disablement and drops it on denial',
+    async (view) => {
+      const editor = view === 'editor';
+      const plan = createSalaryExample();
+      const api = handleLifecycle([plan]);
+      const route = renderPlans(
+        false,
+        editor ? `${portfolioPath}/${plan.id}` : portfolioPath
+      );
+      const user = userEvent.setup();
+      const scopes: (string | null)[] = [];
+      const membership = Promise.withResolvers<void>();
+      try {
+        await user.click(
+          await screen.findByRole('button', {
+            name: editor ? 'Edit plan details' : 'New plan',
+          })
+        );
+        const name = screen.getByRole('textbox', { name: 'Plan name' });
+        await user.clear(name);
+        await user.type(name, 'Unapplied edits');
+        server.use(
+          http.get('/api/system/features', () =>
+            HttpResponse.json({ projectionsEnabled: false })
+          ),
+          http.get('/api/user/me', () => HttpResponse.json(next)),
+          http.get(createUrl, async ({ request }) => {
+            const scope = request.headers.get('X-Walter-Viewer');
+            scopes.push(scope);
+            await membership.promise;
+            return scope === next.viewerScope
+              ? HttpResponse.json([plan])
+              : new HttpResponse(null, { status: 403 });
+          })
+        );
+        await act(async () => {
+          await route.queryClient.invalidateQueries({
+            queryKey: ['system', 'features'],
+          });
+        });
+        await screen.findByText(/Projections have been turned off/);
+        act(() => {
+          window.dispatchEvent(new Event('focus'));
+        });
+        await waitFor(() => expect(scopes).toEqual([next.viewerScope]));
+        expect(screen.queryByRole('textbox', { name: 'Plan name' })).toBeNull();
+        membership.resolve();
+        expect(
+          await screen.findByRole('textbox', { name: 'Plan name' })
+        ).toHaveValue('Unapplied edits');
+        if (editor) {
+          expect(name).toHaveFocus();
+        }
+        expect(api.seedReads()).toBe(editor ? 0 : 1);
+        server.use(
+          http.get('/api/user/me', () =>
+            HttpResponse.json({ ...next, roles: [], viewerScope: 'revoked' })
+          )
+        );
+        act(() => {
+          window.dispatchEvent(new Event('focus'));
+        });
+        await screen.findByText(/You do not have access to/);
+        expect(
+          screen.queryByDisplayValue('Unapplied edits')
+        ).not.toBeInTheDocument();
+        expect(scopes).toEqual([next.viewerScope, 'revoked']);
+      } finally {
+        membership.resolve();
+        route.cleanup();
+      }
+    }
+  );
+
+  it('protects unapplied typing from navigation and tab closure during a profile check', async () => {
+    const plan = createSalaryExample();
+    handleLifecycle([plan]);
+    const route = renderPlans(false, `${portfolioPath}/${plan.id}`);
+    const user = userEvent.setup();
+    const profile = Promise.withResolvers<void>();
+    try {
+      await user.click(
+        await screen.findByRole('button', { name: 'Edit plan details' })
+      );
+      const name = screen.getByRole('textbox', { name: 'Plan name' });
+      await user.clear(name);
+      await user.type(name, 'Unapplied edits');
+      server.use(
+        http.get('/api/user/me', async () => {
+          await profile.promise;
+          return HttpResponse.json(projectionViewer);
+        })
+      );
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      await screen.findByText('Checking projection access...');
+      expect(document.querySelector('dialog[open]')).toBeNull();
+      const unload = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(true);
+      await act(async () => {
+        void route.router.navigate({ to: '/help' });
+      });
+      profile.resolve();
+      const leave = await screen.findByRole('dialog', {
+        name: 'Leave this plan?',
+      });
+      await user.click(within(leave).getByRole('button', { name: 'Stay' }));
+      expect(screen.getByRole('textbox', { name: 'Plan name' })).toHaveValue(
+        'Unapplied edits'
+      );
+      expect(route.router.state.location.pathname).toBe(
+        `${portfolioPath}/${plan.id}`
+      );
+    } finally {
+      profile.resolve();
+      route.cleanup();
+    }
+  });
+
+  it('applies a conflict reload that finishes before the same viewer returns', async () => {
+    const plan = createSalaryExample();
+    handleLifecycle([plan]);
+    const route = renderPlans(false, `${portfolioPath}/${plan.id}`);
+    const user = userEvent.setup();
+    const profile = Promise.withResolvers<void>();
+    const reload = Promise.withResolvers<void>();
+    try {
+      await user.click(
+        await screen.findByRole('button', { name: 'Edit plan details' })
+      );
+      await user.type(
+        screen.getByRole('textbox', { name: 'Plan name' }),
+        ' edited'
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Apply plan details' })
+      );
+      server.use(
+        http.put(
+          '/api/projections/:id',
+          () => new HttpResponse(null, { status: 409 })
+        ),
+        http.get('/api/projections/:id', async () => {
+          await reload.promise;
+          return HttpResponse.json({
+            ...plan,
+            name: 'Saved by another editor',
+          });
+        }),
+        http.get('/api/user/me', async () => {
+          await profile.promise;
+          return HttpResponse.json(projectionViewer);
+        })
+      );
+      await user.click(screen.getByRole('button', { name: 'Save plan' }));
+      await user.click(
+        await screen.findByRole('button', { name: 'Discard and reload' })
+      );
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      await screen.findByText('Checking projection access...');
+      reload.resolve();
+      await waitFor(() =>
+        expect(
+          route.queryClient.getQueryData(
+            projectionQueryOptions(plan.id, projectionViewer).queryKey
+          )
+        ).toMatchObject({ name: 'Saved by another editor' })
+      );
+      profile.resolve();
+      await screen.findByRole('heading', { name: 'Saved by another editor' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
+    } finally {
+      profile.resolve();
+      reload.resolve();
+      route.cleanup();
+    }
+  });
+
   it('withholds setup during a role change, retains the capture and drops it on identity change', async () => {
     const api = handleLifecycle();
     const route = renderPlans();
@@ -273,6 +513,102 @@ describe('projection reauthorization', () => {
     } finally {
       profile.resolve();
       pending.resolve();
+      route.cleanup();
+    }
+  });
+
+  it('retries a stale seed only on request and keeps the setup name', async () => {
+    const api = handleLifecycle();
+    const attempts: (string | null)[] = [];
+    const first = Promise.withResolvers<void>();
+    server.use(
+      http.get(createUrl + '/seed', async ({ request }) => {
+        attempts.push(request.headers.get('X-Walter-Viewer'));
+        if (attempts.length === 1) {
+          await first.promise;
+          return new HttpResponse(null, { status: 409 });
+        }
+        return HttpResponse.json({ draft: api.seed, roster: api.roster });
+      })
+    );
+    const route = renderPlans();
+    const user = userEvent.setup();
+    try {
+      await startWizard(user, 'My setup');
+      server.use(http.get('/api/user/me', () => HttpResponse.json(next)));
+      first.resolve();
+      const retry = await screen.findByRole('button', {
+        name: 'Retry funding',
+      });
+      expect(attempts).toEqual([projectionViewer.viewerScope]);
+      await user.click(retry);
+      await screen.findByRole('checkbox', {
+        name: 'Include all sources for Project A',
+      });
+      expect(screen.getByRole('textbox', { name: 'Plan name' })).toHaveValue(
+        'My setup'
+      );
+      expect(attempts).toEqual([
+        projectionViewer.viewerScope,
+        next.viewerScope,
+      ]);
+    } finally {
+      first.resolve();
+      route.cleanup();
+    }
+  });
+
+  it('keeps a source selected and imports under the refreshed scope only on retry', async () => {
+    const plan = createSalaryExample();
+    const api = handleLifecycle([plan]);
+    const attempts: (string | null)[] = [];
+    const source = {
+      ...plan.content.fundingSources[0],
+      availableBalance: 1000,
+      name: 'Project C',
+      projectName: 'Project C',
+      projectNumber: 'SYNTHETIC-3',
+    };
+    server.use(
+      http.get(createUrl + '/sources', () => HttpResponse.json([source])),
+      http.get('/api/project/personnel', () => HttpResponse.json([])),
+      http.post(createUrl + '/sources/import', ({ request }) => {
+        attempts.push(request.headers.get('X-Walter-Viewer'));
+        return attempts.length === 1
+          ? new HttpResponse(null, { status: 412 })
+          : HttpResponse.json([source]);
+      })
+    );
+    const route = renderPlans(
+      false,
+      `${portfolioPath}/${plan.id}?section=funding`
+    );
+    const user = userEvent.setup();
+    try {
+      await user.click(
+        await screen.findByRole('button', { name: 'Add funding source' })
+      );
+      const choice = { name: 'Include all sources for Project C' };
+      await user.click(await screen.findByRole('checkbox', choice));
+      server.use(http.get('/api/user/me', () => HttpResponse.json(next)));
+      await user.click(screen.getByRole('button', { name: 'Add 1 source' }));
+      await screen.findByText(/These sources could not be added/);
+      expect(await screen.findByRole('checkbox', choice)).toBeChecked();
+      expect(attempts).toEqual([projectionViewer.viewerScope]);
+      await user.click(screen.getByRole('button', { name: 'Add 1 source' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await user.click(screen.getByRole('button', { name: 'Save plan' }));
+      await screen.findByRole('button', { name: '✓ Saved' });
+      expect(attempts).toEqual([
+        projectionViewer.viewerScope,
+        next.viewerScope,
+      ]);
+      expect(
+        api.updates[0].content.fundingSources.map(
+          ({ projectNumber }) => projectNumber
+        )
+      ).toEqual(['SYNTHETIC-1', 'SYNTHETIC-2', 'SYNTHETIC-3']);
+    } finally {
       route.cleanup();
     }
   });

@@ -1,10 +1,26 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, type RefObject, useEffect } from 'react';
 import { ViewerBoundary } from '@/shared/auth/ViewerBoundary.tsx';
+import { projectionPrincipalKey } from '@/queries/projections.ts';
 import { financialViewerKey } from '@/queries/user.ts';
 import { useVerifiedViewer } from '@/shared/auth/useVerifiedViewer.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Link, useMatch, useRouter } from '@tanstack/react-router';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
+
+export function useProjectionAdmission(
+  session: RefObject<string | null>,
+  open: boolean
+) {
+  const principal = projectionPrincipalKey(useUser());
+  useEffect(() => {
+    if (open) {
+      session.current = principal;
+      return () => {
+        session.current = null;
+      };
+    }
+  }, [open, principal, session]);
+}
 
 export function ProjectionViewer({
   children,
@@ -18,13 +34,6 @@ export function ProjectionViewer({
   const user = useUser();
   const verified = useVerifiedViewer();
   const current = financialViewerKey(user);
-  const principal = JSON.stringify([
-    user.viewerPrincipal,
-    user.id,
-    user.iamId,
-    user.employeeId,
-    user.isEmulating,
-  ]);
   useEffect(() => {
     if (verified && current !== viewerKey) {
       void router.invalidate({
@@ -38,7 +47,7 @@ export function ProjectionViewer({
   return (
     <ViewerBoundary
       authorized={verified && current === viewerKey}
-      key={principal}
+      key={projectionPrincipalKey(user)}
       message="Checking projection access..."
     >
       {children}

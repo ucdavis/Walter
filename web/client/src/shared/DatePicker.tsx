@@ -1,3 +1,4 @@
+import { useViewerVisible } from '@/shared/auth/ViewerBoundary.tsx';
 import { useId, useState, type Ref } from 'react';
 import { format } from 'date-fns';
 import {
@@ -114,7 +115,8 @@ export function DatePicker({
 }: DatePickerProps) {
   const generatedId = useId();
   const id = providedId ?? generatedId;
-  const [open, setOpen] = useState(false);
+  const [expanded, setOpen] = useState(false);
+  const open = useViewerVisible() && expanded;
   const [portalRoot, setPortalRoot] = useState<HTMLElement>();
   const selected = parseProjectDate(value) ?? undefined;
   const minDate = parseProjectDate(min ?? '');

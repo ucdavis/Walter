@@ -1,6 +1,6 @@
+import { useViewerSuspenseQuery } from '@/queries/user.ts';
 import { ArrowTrendingUpIcon } from '@heroicons/react/24/outline';
-import { useState } from 'react';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createFileRoute,
   Link,
@@ -12,6 +12,7 @@ import {
   ProjectionSessionNotice,
   ProjectionUnavailable,
   ProjectionViewer,
+  useProjectionAdmission,
 } from '@/components/projections/ProjectionAvailability.tsx';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
@@ -23,6 +24,7 @@ import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import {
   loadProjectionAccess,
   projectionListQueryOptions,
+  projectionSessionContext,
   projectionQueryOptions,
   useSaveProjection,
   type ProjectionSummary,
@@ -32,13 +34,14 @@ export const Route = createFileRoute(
   '/(authenticated)/projections/$iamId/$projectionId'
 )({
   component: RouteComponent,
+  context: projectionSessionContext,
   errorComponent: ProjectionErrorBoundary,
   // Section and stable source/appointment targets belong to the URL, not the loader identity.
   validateSearch: (search: Record<string, unknown>) => search,
   // Validate and load on entry, without letting background route errors unmount an active draft.
   gcTime: 0,
-  loader: ({ context: { queryClient }, params: { iamId, projectionId } }) =>
-    loadProjectionAccess(queryClient, async (user) => {
+  loader: ({ context, params: { iamId, projectionId } }) =>
+    loadProjectionAccess(context, async (user) => {
       if (
         !/^[1-9]\d*$/.test(projectionId) ||
         !Number.isSafeInteger(Number(projectionId))
@@ -46,8 +49,8 @@ export const Route = createFileRoute(
         throw new HttpError(404, '/api/projections');
       }
       const [list, projection] = await Promise.all([
-        queryClient.fetchQuery(projectionListQueryOptions(iamId, user)),
-        queryClient.fetchQuery(
+        context.queryClient.fetchQuery(projectionListQueryOptions(iamId, user)),
+        context.queryClient.fetchQuery(
           projectionQueryOptions(Number(projectionId), user)
         ),
       ]);
@@ -61,25 +64,16 @@ export const Route = createFileRoute(
 });
 
 function RouteComponent() {
-  const { iamId, projectionId } = Route.useParams();
-  const { enabled, viewerKey } = Route.useLoaderData();
+  const { admitted, viewerKey } = Route.useLoaderData();
   return (
     <ProjectionViewer viewerKey={viewerKey}>
-      <ProjectionPlanPage
-        initiallyEnabled={enabled}
-        key={JSON.stringify([enabled, iamId, projectionId])}
-      />
+      <ProjectionPlanPage admitted={admitted} />
     </ProjectionViewer>
   );
 }
 
-function ProjectionPlanPage({
-  initiallyEnabled,
-}: {
-  initiallyEnabled: boolean;
-}) {
-  // Admission lasts only for this mounted plan, so flag refreshes cannot discard an editor's work.
-  const [admitted] = useState(initiallyEnabled);
+function ProjectionPlanPage({ admitted }: { admitted: boolean }) {
+  useProjectionAdmission(Route.useRouteContext().projectionSession, admitted);
   const { iamId } = Route.useParams();
   const { data: flags } = useFeatureFlagsQuery();
   if (!admitted) {
@@ -95,7 +89,7 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
   const user = useUser();
   const queryClient = useQueryClient();
   const options = projectionQueryOptions(Number(projectionId), user);
-  const { data: projection } = useSuspenseQuery({
+  const { data: projection } = useViewerSuspenseQuery({
     ...options,
     refetchOnMount: false,
   });

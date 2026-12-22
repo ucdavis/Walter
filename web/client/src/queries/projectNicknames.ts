@@ -122,6 +122,7 @@ export function nicknamedSource(source: {
 
 /** A non-empty nickname sets it; an empty one reverts to the official name. */
 export const upsertProjectNickname = (
+  client: QueryClient,
   viewerScope: string,
   input: {
     nickname: string;
@@ -130,6 +131,7 @@ export const upsertProjectNickname = (
   }
 ) =>
   fetchViewerJson<ProjectNicknameDto | undefined>(
+    client,
     '/api/project/nicknames',
     viewerScope,
     {

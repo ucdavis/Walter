@@ -15,7 +15,7 @@ type UserRole =
  * React context for managing authenticated user state throughout the application.
  * We'll use it in (authenticated) routes where components can call useUser() to get the current user.
  */
-const UserContext = createContext<User | undefined>(undefined);
+export const UserContext = createContext<User | undefined>(undefined);
 
 /**
  * If a profile refresh fails, hide authenticated pages even when a cached

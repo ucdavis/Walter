@@ -1,3 +1,4 @@
+import { accessDenial } from '@/queries/user.ts';
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
@@ -562,7 +563,9 @@ export function ProjectBurndownSection({
     ),
     placeholderData: keepPreviousData,
   });
-  const result = projectionQuery.data;
+  const result = accessDenial(projectionQuery)
+    ? undefined
+    : projectionQuery.data;
   const series = useMemo(
     () => (result ? buildProjectionSeries(result) : []),
     [result]

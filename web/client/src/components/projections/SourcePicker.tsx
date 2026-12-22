@@ -1,3 +1,4 @@
+import { accessDenial } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { nicknamedSource } from '@/queries/projectNicknames.ts';
 import { PlusIcon } from '@heroicons/react/24/outline';
@@ -8,7 +9,7 @@ import {
   useState,
   type Ref,
 } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 import { SourceSelectionRows } from '@/components/projections/SourceSelectionRows.tsx';
 import type { SourceEditorHandle } from '@/components/projections/SourceEditor.tsx';
@@ -40,13 +41,14 @@ export function SourcePicker<T extends ProjectionDraft>({
   session: ProjectionSession<T>;
 }) {
   const user = useUser();
+  const queryClient = useQueryClient();
   const catalog = useQuery(projectionSourceCatalogQueryOptions(iamId, user));
+  const available = accessDenial(catalog) ? [] : (catalog.data ?? []);
   const personnel = usePersonnelQuery(
     iamId,
-    [
-      ...new Set((catalog.data ?? []).map((source) => source.projectNumber)),
-    ].sort()
+    [...new Set(available.map((source) => source.projectNumber))].sort()
   );
+  const people = accessDenial(personnel) ? undefined : personnel.data;
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const selectedKeys = new Set(selected);
@@ -67,7 +69,7 @@ export function SourcePicker<T extends ProjectionDraft>({
       validationMessage: error,
     }),
   }));
-  const choices = (catalog.data ?? []).map((source) => {
+  const choices = available.map((source) => {
     const names = nicknamedSource(source);
     return {
       balance: source.availableBalance,
@@ -86,7 +88,7 @@ export function SourcePicker<T extends ProjectionDraft>({
       ]
         .filter(Boolean)
         .join(' · '),
-      personnelIds: personnel.data
+      personnelIds: people
         ?.filter(
           (person) =>
             person.projectId === source.projectNumber && !person.isFuture
@@ -104,7 +106,7 @@ export function SourcePicker<T extends ProjectionDraft>({
     if (busy.current) {
       return;
     }
-    const sources = (catalog.data ?? [])
+    const sources = available
       .filter((source) =>
         selectedKeys.has(
           JSON.stringify([source.projectNumber, source.taskNumber])
@@ -118,7 +120,12 @@ export function SourcePicker<T extends ProjectionDraft>({
     setPending(true);
     setError(null);
     try {
-      const captured = await importProjectionSources(iamId, sources, user);
+      const captured = await importProjectionSources(
+        queryClient,
+        iamId,
+        sources,
+        user
+      );
       if (!mounted.current) {
         return;
       }
@@ -186,7 +193,7 @@ export function SourcePicker<T extends ProjectionDraft>({
         </button>
         <button
           className="btn btn-primary"
-          disabled={pending || selected.length === 0}
+          disabled={pending || !available.length || selected.length === 0}
           onClick={() => void add()}
           type="button"
         >

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useViewerSuspenseQuery } from '@/queries/user.ts';
 import { createColumnHelper } from '@tanstack/react-table';
 import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { AggieEnterpriseLink } from '@/components/project/AggieEnterpriseLink.tsx';
@@ -114,7 +114,7 @@ export function ProjectCostsTable({
   projectNumber: string;
   task?: string;
 }) {
-  const { data: projectCostRecords } = useSuspenseQuery(
+  const { data: projectCostRecords } = useViewerSuspenseQuery(
     projectCostsQueryOptions(projectNumber, useUser())
   );
   const [selectedCategories, setSelectedCategories] = useState<string[]>(() =>

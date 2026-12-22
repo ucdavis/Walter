@@ -9,7 +9,11 @@ import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { isAwardExpired, parseProjectDate } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
-import { financialViewerKey, loadForViewer } from '@/queries/user.ts';
+import {
+  financialViewerKey,
+  loadForViewer,
+  useViewerSuspenseQuery,
+} from '@/queries/user.ts';
 import { featureFlagsQueryOptions } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { projectCostsQueryOptions } from '@/queries/projectCosts.ts';
@@ -21,7 +25,6 @@ import {
   PresentationChartLineIcon,
   TableCellsIcon,
 } from '@heroicons/react/24/outline';
-import { useSuspenseQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
   type ErrorComponentProps,
@@ -100,10 +103,10 @@ function ProjectView() {
   const user = useUser();
   const { iamId, projectNumber } = Route.useParams();
   const { category, task } = Route.useSearch();
-  const { data: projects } = useSuspenseQuery(
+  const { data: projects } = useViewerSuspenseQuery(
     projectsDetailQueryOptions(iamId, user)
   );
-  const { data: featureFlags } = useSuspenseQuery(
+  const { data: featureFlags } = useViewerSuspenseQuery(
     featureFlagsQueryOptions(user)
   );
   const summary = summarizeProjectByNumber(projects, projectNumber);
@@ -186,12 +189,7 @@ function ProjectView() {
             <ProjectCostsTable
               category={category}
               isInternal={summary.isInternal || summary.isCapital}
-              key={JSON.stringify([
-                financialViewerKey(user),
-                projectNumber,
-                category,
-                task,
-              ])}
+              key={JSON.stringify([projectNumber, category, task])}
               projectNumber={projectNumber}
               task={task}
             />

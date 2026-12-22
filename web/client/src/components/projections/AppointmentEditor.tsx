@@ -1,8 +1,10 @@
+import { useViewerVisible } from '@/shared/auth/ViewerBoundary.tsx';
 import { XMarkIcon, TrashIcon } from '@heroicons/react/24/outline';
 import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type Ref,
@@ -50,6 +52,7 @@ export function AppointmentEditor({
   ref?: Ref<AppointmentEditorHandle>;
   snapshotMonth: string;
 }) {
+  const visible = useViewerVisible();
   const lookups = useQuery(projectionLookupsQueryOptions());
   const formRef = useRef<AppointmentEditorHandle>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -69,26 +72,26 @@ export function AppointmentEditor({
           : 'Loading appointment defaults...',
       },
   }));
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current!;
     const openerId =
       appointmentId !== undefined
         ? `edit-appointment-${appointmentId}`
         : 'add-hypothetical-hire';
-    if (active) {
+    if (active && visible) {
       dialog.showModal();
     }
     return () => {
       dialog.close();
       document.getElementById(openerId)?.focus();
     };
-  }, [active, appointmentId]);
+  }, [active, appointmentId, visible]);
   useEffect(() => {
-    if (active && hasInputs) {
+    if (active && visible && hasInputs) {
       inputRef.current?.focus();
       inputRef.current?.select();
     }
-  }, [active, hasInputs]);
+  }, [active, hasInputs, visible]);
   return (
     <dialog
       aria-labelledby={titleId}

@@ -2,9 +2,8 @@ import { useRef, useState } from 'react';
 import { PencilIcon } from '@heroicons/react/24/outline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
-import { financialViewerKey, refreshViewer } from '@/queries/user.ts';
+import { financialViewerKey } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
-import { HttpError } from '@/lib/api.ts';
 import {
   invalidateNicknamedQueries,
   nicknameEditInfoQueryOptions,
@@ -54,20 +53,16 @@ function EnabledNicknameEditor({
 
   const save = useMutation({
     mutationFn: (nickname: string) =>
-      upsertProjectNickname(viewer.viewerScope, {
+      upsertProjectNickname(queryClient, viewer.viewerScope, {
         nickname,
         projectNumber,
         ...(taskNumber ? { taskNumber } : {}),
       }),
-    onError: async (error) => {
-      if (error instanceof HttpError && error.status === 412) {
-        await refreshViewer(queryClient, viewer.viewerScope);
-      }
-    },
     onSuccess: async () => {
       await invalidateNicknamedQueries(queryClient);
       setOpen(false);
     },
+    retry: false,
   });
 
   return (

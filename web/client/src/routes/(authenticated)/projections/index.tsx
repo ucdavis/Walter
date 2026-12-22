@@ -24,7 +24,7 @@ import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export const Route = createFileRoute('/(authenticated)/projections/')({
   beforeLoad: ({ context }) =>
-    loadProjectionAccess(context.queryClient, async (user) => {
+    loadProjectionAccess(context, async (user) => {
       if (!canAccessPrincipalInvestigatorsNav(user.roles)) {
         const managed = await context.queryClient.ensureQueryData(
           managedPisQueryOptions(user.iamId, user)

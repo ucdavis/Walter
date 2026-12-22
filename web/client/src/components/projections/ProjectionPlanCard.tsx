@@ -1,3 +1,4 @@
+import { isAccessDenied } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -42,7 +43,8 @@ export function ProjectionPlanCard({
     retry: false,
     select: savedPreview,
   });
-  const previewVersion = preview.data?.plan.updatedAt;
+  const data = preview.isError ? undefined : preview.data;
+  const previewVersion = data?.plan.updatedAt;
   useEffect(() => {
     const { queryKey } = projectionQueryOptions(summary.id, user);
     // The list can discover another writer's saved version while this card stays mounted.
@@ -54,7 +56,9 @@ export function ProjectionPlanCard({
       void queryClient.invalidateQueries({ exact: true, queryKey });
     }
   }, [previewVersion, queryClient, summary.id, summary.updatedAt, user]);
-  const data = preview.isError ? undefined : preview.data;
+  if (isAccessDenied(preview.error)) {
+    return null;
+  }
   const plan = data?.plan ?? summary;
   const createdAt = summary.createdAt ?? data?.plan.createdAt;
   const createdDate = createdAt ? parseISO(createdAt) : null;

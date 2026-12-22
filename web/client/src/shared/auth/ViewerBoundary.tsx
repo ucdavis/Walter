@@ -1,5 +1,16 @@
-import { type ReactNode, Suspense, use, useMemo } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  Suspense,
+  useContext,
+  useState,
+} from 'react';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
+import { UserContext, useUser } from '@/shared/auth/UserContext.tsx';
+
+const ViewerVisible = createContext(true);
+
+export const useViewerVisible = () => useContext(ViewerVisible);
 
 /** Hide open dialogs and tables during a check, retaining local state for the same viewer. */
 export function ViewerBoundary({
@@ -11,28 +22,26 @@ export function ViewerBoundary({
   children: ReactNode;
   message: string;
 }) {
-  // The profile query and route loader drive resumption. Keep the promise
-  // stable for this check only, then release it and its Suspense listeners.
-  const pending = useMemo(
-    () => (authorized ? null : new Promise<never>(() => {})),
-    [authorized]
-  );
-  return (
-    <Suspense fallback={<PageLoading message={message} />}>
-      <AccessGate pending={pending}>{children}</AccessGate>
-    </Suspense>
-  );
-}
-
-function AccessGate({
-  children,
-  pending,
-}: {
-  children: ReactNode;
-  pending: Promise<never> | null;
-}) {
-  if (pending) {
-    use(pending);
+  const user = useUser();
+  const [admitted, setAdmitted] = useState(authorized ? user : null);
+  if (authorized && user !== admitted) {
+    setAdmitted(user);
   }
-  return children;
+
+  return (
+    <>
+      {!authorized && <PageLoading message={message} />}
+      {admitted && (
+        <div hidden={!authorized} inert={!authorized}>
+          <UserContext value={admitted}>
+            <ViewerVisible value={authorized}>
+              <Suspense fallback={<PageLoading message={message} />}>
+                {children}
+              </Suspense>
+            </ViewerVisible>
+          </UserContext>
+        </div>
+      )}
+    </>
+  );
 }

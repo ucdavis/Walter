@@ -1,3 +1,4 @@
+import { accessDenial } from '@/queries/user.ts';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { createColumnHelper } from '@tanstack/react-table';
 import {
@@ -243,7 +244,9 @@ export function ExpenditureCategoryBreakdown({
     progressEnabled
   );
   const progressCategories =
-    projectionQuery.isSuccess && projectionQuery.data.categories.length > 0
+    projectionQuery.isSuccess &&
+    !accessDenial(projectionQuery) &&
+    projectionQuery.data.categories.length > 0
       ? projectionQuery.data.categories
       : fallbackProgressCategories;
 

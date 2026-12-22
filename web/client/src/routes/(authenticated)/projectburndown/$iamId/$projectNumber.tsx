@@ -8,7 +8,11 @@ import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { isAwardExpired } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
-import { financialViewerKey, loadForViewer } from '@/queries/user.ts';
+import {
+  financialViewerKey,
+  loadForViewer,
+  useViewerSuspenseQuery,
+} from '@/queries/user.ts';
 import { featureFlagsQueryOptions } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
@@ -19,7 +23,6 @@ import {
   PresentationChartLineIcon,
   TableCellsIcon,
 } from '@heroicons/react/24/outline';
-import { useSuspenseQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
   type ErrorComponentProps,
@@ -74,10 +77,10 @@ function RouteComponent() {
 function ProjectView() {
   const user = useUser();
   const { iamId, projectNumber } = Route.useParams();
-  const { data: projects } = useSuspenseQuery(
+  const { data: projects } = useViewerSuspenseQuery(
     projectsDetailQueryOptions(iamId, user)
   );
-  const { data: featureFlags } = useSuspenseQuery(
+  const { data: featureFlags } = useViewerSuspenseQuery(
     featureFlagsQueryOptions(user)
   );
   const summary = summarizeProjectByNumber(projects, projectNumber);
@@ -141,7 +144,7 @@ function ProjectView() {
           <ProjectBurndownSection
             awardEndDate={summary.awardEndDate}
             awardStartDate={summary.awardStartDate}
-            key={JSON.stringify([financialViewerKey(user), projectNumber])}
+            key={projectNumber}
             projectNumber={summary.projectNumber}
           />
         ) : (

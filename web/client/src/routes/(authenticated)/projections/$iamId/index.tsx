@@ -1,6 +1,7 @@
+import { accessDenial, useViewerSuspenseQuery } from '@/queries/user.ts';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { managedPisQueryOptions } from '@/queries/project.ts';
 import {
   createFileRoute,
@@ -16,6 +17,7 @@ import {
   ProjectionSessionNotice,
   ProjectionUnavailable,
   ProjectionViewer,
+  useProjectionAdmission,
 } from '@/components/projections/ProjectionAvailability.tsx';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
@@ -23,28 +25,29 @@ import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import {
   loadProjectionAccess,
   projectionListQueryOptions,
+  projectionSessionContext,
   type Projection,
 } from '@/queries/projections.ts';
 
 export const Route = createFileRoute('/(authenticated)/projections/$iamId/')({
   component: RouteComponent,
+  context: projectionSessionContext,
   errorComponent: ProjectionsErrorBoundary,
-  loader: ({ context: { queryClient }, params: { iamId } }) =>
-    loadProjectionAccess(queryClient, async (user) => {
-      await queryClient.fetchQuery(projectionListQueryOptions(iamId, user));
+  loader: ({ context, params: { iamId } }) =>
+    loadProjectionAccess(context, async (user) => {
+      await context.queryClient.fetchQuery(
+        projectionListQueryOptions(iamId, user)
+      );
     }),
   pendingComponent: () => <PageLoading message="Fetching projections..." />,
 });
 
 function RouteComponent() {
   const { iamId } = Route.useParams();
-  const { enabled, viewerKey } = Route.useLoaderData();
+  const { viewerKey } = Route.useLoaderData();
   return (
     <ProjectionViewer viewerKey={viewerKey}>
-      <ProjectionDashboard
-        iamId={iamId}
-        key={JSON.stringify([enabled, iamId])}
-      />
+      <ProjectionDashboard iamId={iamId} key={iamId} />
     </ProjectionViewer>
   );
 }
@@ -53,6 +56,7 @@ function ProjectionDashboard({ iamId }: { iamId: string }) {
   const { data: flags } = useFeatureFlagsQuery();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
+  useProjectionAdmission(Route.useRouteContext().projectionSession, creating);
   const [savedName, setSavedName] = useState<string>();
 
   const projectionsEnabled = useRef(flags?.projectionsEnabled);
@@ -111,17 +115,19 @@ function ProjectionList({
   onCreate: () => void;
 }) {
   const user = useUser();
-  const { data: projections } = useSuspenseQuery(
+  const { data: projections } = useViewerSuspenseQuery(
     projectionListQueryOptions(iamId, user)
   );
-  const { data: managed } = useQuery({
+  const managed = useQuery({
     ...managedPisQueryOptions(user.iamId, user),
     enabled: user.iamId !== iamId,
   });
   const ownerName =
     user.iamId === iamId
       ? user.name
-      : managed?.pis.find((pi) => pi.iamId === iamId)?.name;
+      : accessDenial(managed)
+        ? undefined
+        : managed.data?.pis.find((pi) => pi.iamId === iamId)?.name;
   const ownerDisplayName = ownerName?.includes(',')
     ? `${ownerName.slice(ownerName.indexOf(',') + 1).trim()} ${ownerName.slice(0, ownerName.indexOf(',')).trim()}`
     : ownerName;

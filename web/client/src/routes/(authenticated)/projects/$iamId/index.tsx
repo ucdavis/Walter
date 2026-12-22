@@ -11,7 +11,7 @@ import { summarizeAllProjects } from '@/lib/projectSummary.ts';
 import { canViewProjectDiscrepancy } from '@/shared/auth/roleAccess.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Currency } from '@/shared/Currency.tsx';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { accessDenial, useViewerSuspenseQuery } from '@/queries/user.ts';
 import { createFileRoute } from '@tanstack/react-router';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 import {
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/(authenticated)/projects/$iamId/')({
 function RouteComponent() {
   const { iamId } = Route.useParams();
   const user = useUser();
-  const { data: projects } = useSuspenseQuery(
+  const { data: projects } = useViewerSuspenseQuery(
     projectsDetailQueryOptions(iamId, user)
   );
 
@@ -76,16 +76,17 @@ function RouteComponent() {
   );
 
   const personnelQuery = usePersonnelQuery(iamId, projectNumbers);
+  const personnel = accessDenial(personnelQuery)
+    ? undefined
+    : personnelQuery.data;
   const personnelCount = useMemo(() => {
-    if (!personnelQuery.data) {
+    if (!personnel) {
       return null;
     }
     return new Set(
-      personnelQuery.data
-        .filter((p) => p.name && !p.isFuture)
-        .map((p) => p.employeeId)
+      personnel.filter((p) => p.name && !p.isFuture).map((p) => p.employeeId)
     ).size;
-  }, [personnelQuery.data]);
+  }, [personnel]);
 
   if (!projects?.length) {
     return (
