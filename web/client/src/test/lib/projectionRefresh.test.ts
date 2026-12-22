@@ -228,6 +228,23 @@ describe('mergeRefresh', () => {
     expect(buildPlanChanges(draft).staffing[0].allocations).not.toEqual([]);
   });
 
+  it('takes a new project name unless the plan renamed the project', () => {
+    const plan = createRefreshExample();
+    const [first, second] = plan.content.fundingSources;
+    first.name = first.projectName = 'Old name';
+    Object.assign(second, { name: 'My name', projectName: 'Other old name' });
+    const seed = seedFor(plan);
+    for (const source of seed.draft.content.fundingSources) {
+      source.name = source.projectName = 'New name';
+    }
+    expect(mergeRefresh(plan, seed).draft.content.fundingSources).toMatchObject(
+      [
+        { name: 'New name', projectName: 'New name' },
+        { name: 'My name', projectName: 'New name' },
+      ]
+    );
+  });
+
   it('replaces budget adjustments and keeps edited dates', () => {
     const plan = createRefreshExample();
     const [first, second] = plan.content.fundingSources;

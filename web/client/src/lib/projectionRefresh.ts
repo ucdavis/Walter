@@ -87,13 +87,17 @@ function mergeSource(
     expenses: source.expenses,
     historicalExpenseOverrides: source.historicalExpenseOverrides,
     id: source.id,
-    name: source.name,
+    // Charts label sources by task only while the two names match.
+    name:
+      source.name === (source.projectName ?? source.projectNumber)
+        ? fresh.name
+        : source.name,
     taskName: source.taskName,
   };
 }
 
 /** Compares annual cents, as displayed, because editors divide annual pay by 12. */
-const samePay = (a: number | null, b: number | null) =>
+export const samePay = (a: number | null, b: number | null) =>
   a === b ||
   (a !== null && b !== null && Math.round(a * 1200) === Math.round(b * 1200));
 
