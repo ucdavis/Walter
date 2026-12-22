@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import {
   fundingMonthLabel,
   fundingMonthRange,
@@ -19,6 +20,7 @@ import {
   color,
   dayLabel,
   type EditDistribution,
+  periodLabel,
 } from '@/components/projections/staffing/staffing.ts';
 import type { FundingPeriod } from '@/lib/projectionAllocations.ts';
 import type { SourceFundingBalances } from '@/lib/projectionFundingBalances.ts';
@@ -146,6 +148,39 @@ export function AppointmentFundingCharts({
                   </p>
                 )}
               </div>
+              {bands.length > 0 && (
+                <div className="relative h-9">
+                  {bands.map(({ period }) => {
+                    const left = axis(period.startDate, chartMonths);
+                    const width =
+                      axis(period.endDate, chartMonths, true) - left;
+                    return (
+                      <div
+                        className="absolute top-2 flex min-w-[3px] justify-center"
+                        key={period.startDate}
+                        style={{ left: left + '%', width: width + '%' }}
+                      >
+                        <button
+                          aria-haspopup="dialog"
+                          aria-label={`Edit distribution for ${name}, ${periodLabel(period)}`}
+                          className="flex items-center gap-1 text-xs font-medium text-base-content/85 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                          id={`edit-funding-${item.id}-${period.startDate}-${period.endDate}`}
+                          onClick={() => onEditDistribution(item.id, period)}
+                          type="button"
+                        >
+                          <PencilSquareIcon
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0"
+                          />
+                          <span className="underline underline-offset-2">
+                            Edit
+                          </span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </section>
           </div>
         </div>
@@ -163,7 +198,7 @@ export function AppointmentFundingCharts({
                       aria-label={
                         fundName(sources, source.id) + ' funding source'
                       }
-                      className="grid grid-cols-2 gap-x-5 gap-y-3 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+                      className="grid grid-cols-2 gap-x-5 gap-y-3 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
                       key={source.id}
                       role="group"
                     >
@@ -216,27 +251,33 @@ export function AppointmentFundingCharts({
                           </span>
                         )}
                       </div>
-                      <dl className="text-right tabular-nums">
-                        <dt className="text-xs text-base-content/70">
-                          Project total
-                        </dt>
-                        <dd>
-                          <BalanceLabel after={sourceBalances.get(source.id)} />
-                        </dd>
-                      </dl>
-                      <dl className="text-right tabular-nums">
-                        <dt className="text-xs text-base-content/70">
-                          Personnel total
-                        </dt>
-                        <dd>
-                          <BalanceLabel
-                            after={personnelBalances.get(source.id)}
-                          />
-                          <FundWarning
-                            balance={personnelBalances.get(source.id)}
-                          />
-                        </dd>
-                      </dl>
+                      <div className="col-span-2 self-center text-center sm:col-span-1">
+                        <FundWarning
+                          balance={personnelBalances.get(source.id)}
+                        />
+                      </div>
+                      <div className="col-span-2 grid grid-cols-2 gap-x-5 text-right tabular-nums sm:col-span-1">
+                        <dl>
+                          <dt className="text-xs text-base-content/70">
+                            Project total
+                          </dt>
+                          <dd>
+                            <BalanceLabel
+                              after={sourceBalances.get(source.id)}
+                            />
+                          </dd>
+                        </dl>
+                        <dl>
+                          <dt className="text-xs text-base-content/70">
+                            Personnel total
+                          </dt>
+                          <dd>
+                            <BalanceLabel
+                              after={personnelBalances.get(source.id)}
+                            />
+                          </dd>
+                        </dl>
+                      </div>
                     </div>
                   ))}
                 </div>

@@ -125,10 +125,7 @@ export function FundingOutlookTable({
       role="region"
       tabIndex={0}
     >
-      <table className="table w-full text-sm">
-        <caption className="pb-3 text-left text-base font-semibold text-base-content">
-          Funding sources
-        </caption>
+      <table aria-label="Funding sources" className="table w-full text-sm">
         <thead className="text-base-content/85">
           <tr>
             <th className="pl-5 xl:pl-6" scope="col">

@@ -79,6 +79,9 @@ describe('staffing appointment workspace', () => {
       expect(
         await button(/^50% Project A, edit funding for Alex Example/)
       ).toBeVisible();
+      expect(
+        await button(/^Edit distribution for Alex Example,/)
+      ).toBeVisible();
     }
   );
 
@@ -128,8 +131,9 @@ describe('staffing appointment workspace', () => {
     expect(jordan).toHaveAttribute('aria-expanded', 'false');
     await user.click(overview.getByRole('button', { name: 'Expand all' }));
     const edit = overview.getByRole('button', {
-      name: /^100% Project A, edit funding for Jordan Example/,
+      name: /^Edit distribution for Jordan Example,/,
     });
+    expect(edit).toHaveAttribute('aria-haspopup', 'dialog');
     await user.click(edit);
     const dialog = within(
       screen.getByRole('dialog', { name: 'Jordan Example funding' })
@@ -146,9 +150,7 @@ describe('staffing appointment workspace', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
-    expect(
-      await button(/^100% Outside this plan, edit funding for Jordan Example/)
-    ).toHaveFocus();
+    expect(edit).toHaveFocus();
     expect(read().draft.content.appointments[0].allocations).toEqual(
       first.allocations
     );
@@ -509,7 +511,16 @@ describe('staffing appointment workspace', () => {
     expect(gaps[1]).toHaveAccessibleName(/^100% Open time.*Mar 2.*31/);
     expect(gaps[2]).toHaveAccessibleName(/^50% Open time.*Apr 1.*May 14/);
     expect(gaps[3]).toHaveAccessibleName(/^40% Open time.*May 15.*Jun 30/);
-    await user.click(gaps[0]);
+    const edits = timeline.getAllByRole('button', {
+      name: /^Edit distribution for Alex Example,/,
+    });
+    expect(edits).toHaveLength(5);
+    expect(edits[0]).toHaveAccessibleName(/Jan 1.*Feb 28/);
+    expect(edits[1]).toHaveAccessibleName(/Mar 1, 2026/);
+    expect(edits[2]).toHaveAccessibleName(/Mar 2.*31/);
+    expect(edits[3]).toHaveAccessibleName(/Apr 1.*May 14/);
+    expect(edits[4]).toHaveAccessibleName(/May 15.*Jun 30/);
+    await user.click(edits[0]);
     expect(screen.getByLabelText('Start date')).toHaveValue('2026-01-01');
     expect(screen.getByLabelText('End date')).toHaveValue('2026-02-28');
     expect(screen.queryByLabelText('Funding source 1')).not.toBeInTheDocument();
@@ -531,8 +542,10 @@ describe('staffing appointment workspace', () => {
       name: /^Funding warning for Project A,/,
     });
     expect(
-      screen.queryByRole('button', { name: /edit distribution/i })
-    ).not.toBeInTheDocument();
+      screen.getByRole('button', {
+        name: /^Edit distribution for Alex Example,/,
+      })
+    ).toHaveAttribute('aria-haspopup', 'dialog');
     await user.hover(warning);
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip).toHaveTextContent('Project A · Budget rules unknown');
@@ -724,6 +737,11 @@ describe('staffing appointment workspace', () => {
         timeline.getByText('Appointment is outside the forecast period.')
       ).toBeVisible();
       expect(timeline.queryByRole('button')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {
+          name: /^Edit distribution for Alex Example,/,
+        })
+      ).not.toBeInTheDocument();
     }
   );
 

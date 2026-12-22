@@ -742,7 +742,7 @@ describe('projection creation and copies', () => {
   });
 
   it('moves expense editing to the saved workspace', async () => {
-    const api = handleLifecycle();
+    handleLifecycle();
     const route = renderPlans();
     const user = userEvent.setup();
     try {
