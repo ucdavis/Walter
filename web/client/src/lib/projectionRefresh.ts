@@ -14,26 +14,15 @@ import type {
   ProjectionSeedResponse,
 } from '@/queries/projections.ts';
 
+/** What the plans before and after a refresh cannot show by themselves. */
 export interface RefreshSummary {
-  addedAppointmentIds: number[];
-  /** One-time expenses that were in the forecast and now fall before it. */
-  elapsedExpenses: { expenseId: number; fundingSourceId: number }[];
-  /** The old end month has passed, so the plan got the default length. */
-  endMonthReset: boolean;
   missingAppointmentIds: number[];
   /** People whose split stays because it charges a project missing from the source. */
   missingFundingIds: number[];
   missingSourceIds: number[];
   raisedSalaries: { after: number; appointmentId: number; before: number }[];
-  /** A null category is a general-pool adjustment. */
-  removedAdjustments: {
-    amount: number;
-    expenditureCategory: string | null;
-    fundingSourceId: number;
-  }[];
   /** People missing at an earlier refresh. */
   returnedAppointmentIds: number[];
-  startedPlannedSourceIds: number[];
   /** Existing people whose split or pay the source could not supply. */
   unavailableFundingIds: number[];
   unavailablePayIds: number[];
@@ -153,7 +142,6 @@ function mergeSources(plan: ProjectionDraft, seed: ProjectionSeedResponse) {
     ])
   );
   const missingSourceIds: number[] = [];
-  const removedAdjustments: RefreshSummary['removedAdjustments'] = [];
   const fundingSources = plan.content.fundingSources.map((source) => {
     if (!isImported(source)) {
       return source;
@@ -163,22 +151,9 @@ function mergeSources(plan: ProjectionDraft, seed: ProjectionSeedResponse) {
       missingSourceIds.push(source.id);
       return source;
     }
-    const adjustments = [
-      { amount: source.balanceAdjustment, expenditureCategory: null },
-      ...source.categoryAdjustments,
-    ];
-    for (const { amount, expenditureCategory } of adjustments) {
-      if (amount !== 0) {
-        removedAdjustments.push({
-          amount,
-          expenditureCategory,
-          fundingSourceId: source.id,
-        });
-      }
-    }
     return mergeSource(source, match);
   });
-  return { fundingSources, missingSourceIds, removedAdjustments };
+  return { fundingSources, missingSourceIds };
 }
 
 function mergePeople(
@@ -297,7 +272,6 @@ function mergePeople(
   const roster = new Map(
     seed.roster.map((entry) => [entry.appointmentId, entry.fundingSourceIds])
   );
-  const addedAppointmentIds: number[] = [];
   let lastAppointmentId = plan.content.lastAppointmentId;
   for (const fresh of unmatched.values()) {
     const capture = captures.get(fresh.id)!;
@@ -309,7 +283,6 @@ function mergePeople(
       const id = ++lastAppointmentId;
       captured.push({ ...capture, id });
       merged.push({ ...fresh, allocations: capture.allocations ?? [], id });
-      addedAppointmentIds.push(id);
     }
   }
   const retained = [...removed.values()];
@@ -338,7 +311,6 @@ function mergePeople(
     },
     lastAppointmentId,
     summary: {
-      addedAppointmentIds,
       missingAppointmentIds,
       missingFundingIds,
       raisedSalaries,
@@ -365,7 +337,6 @@ export function mergeRefresh<T extends ProjectionDraft>(
   const startMonth = seededAt.slice(0, 7);
   const remainingMonths =
     monthIndex(window.endMonth) - monthIndex(startMonth) + 1;
-  const endMonthReset = remainingMonths < 1;
   const sources = mergeSources(plan, seed);
   const people = mergePeople(
     plan,
@@ -380,9 +351,8 @@ export function mergeRefresh<T extends ProjectionDraft>(
         ...plan.content,
         appointments: people.appointments,
         comparison: people.comparison,
-        forecastMonths: endMonthReset
-          ? DEFAULT_FORECAST_MONTHS
-          : remainingMonths,
+        forecastMonths:
+          remainingMonths < 1 ? DEFAULT_FORECAST_MONTHS : remainingMonths,
         fundingSources: sources.fundingSources,
         lastAppointmentId: people.lastAppointmentId,
       },
@@ -390,29 +360,7 @@ export function mergeRefresh<T extends ProjectionDraft>(
     }),
     summary: {
       ...people.summary,
-      elapsedExpenses: plan.content.fundingSources.flatMap((source) =>
-        source.expenses
-          .filter(({ kind, startMonth: month }) => {
-            const expenseMonth = month.slice(0, 7);
-            return (
-              kind === 'OneTime' &&
-              expenseMonth >= window.startMonth &&
-              expenseMonth < startMonth
-            );
-          })
-          .map(({ id }) => ({ expenseId: id, fundingSourceId: source.id }))
-      ),
-      endMonthReset,
       missingSourceIds: sources.missingSourceIds,
-      removedAdjustments: sources.removedAdjustments,
-      startedPlannedSourceIds: plan.content.fundingSources
-        .filter(
-          (source) =>
-            !isImported(source) &&
-            source.startDate !== null &&
-            source.startDate < seededAt.slice(0, 10)
-        )
-        .map(({ id }) => id),
     },
   };
 }

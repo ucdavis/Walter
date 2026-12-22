@@ -23,6 +23,9 @@ import {
 const person = (plan: Pick<Projection, 'content'>, id = 101) =>
   plan.content.appointments.find((appointment) => appointment.id === id)!;
 
+const addedIds = (draft: Projection) =>
+  draft.content.appointments.map(({ id }) => id).filter((id) => id > 101);
+
 describe('mergeRefresh', () => {
   it('takes source values and leaves no changes for an untouched plan', () => {
     const plan = createRefreshExample();
@@ -54,22 +57,17 @@ describe('mergeRefresh', () => {
 
   it('keeps the end month when rolling forward', () => {
     const plan = createRefreshExample();
-    const { draft, summary } = mergeRefresh(plan, seedFor(plan));
+    const { draft } = mergeRefresh(plan, seedFor(plan));
     expect(getProjectionForecastWindow(draft)).toEqual({
       endMonth: '2026-12',
       startMonth: '2026-03',
     });
-    expect(summary.endMonthReset).toBe(false);
   });
 
   it('uses the default length when the plan has ended', () => {
     const plan = createRefreshExample();
-    const { draft, summary } = mergeRefresh(
-      plan,
-      seedFor(plan, '2027-02-01T00:00:00Z')
-    );
+    const { draft } = mergeRefresh(plan, seedFor(plan, '2027-02-01T00:00:00Z'));
     expect(draft.content.forecastMonths).toBe(DEFAULT_FORECAST_MONTHS);
-    expect(summary.endMonthReset).toBe(true);
   });
 
   it('keeps an edited salary and applies a raise crossed in between', () => {
@@ -243,21 +241,13 @@ describe('mergeRefresh', () => {
     const seed = seedFor(createRefreshExample());
     seed.draft.content.fundingSources[0].endDate = '2026-07-31';
     seed.draft.content.fundingSources[0].capturedEndDate = '2026-07-31';
-    const { draft, summary } = mergeRefresh(plan, seed);
+    const { draft } = mergeRefresh(plan, seed);
     expect(draft.content.fundingSources[0]).toMatchObject({
       balanceAdjustment: 0,
       capturedEndDate: '2026-07-31',
       endDate: '2026-09-30',
     });
     expect(draft.content.fundingSources[1].categoryAdjustments).toEqual([]);
-    expect(summary.removedAdjustments).toEqual([
-      { amount: 5000, expenditureCategory: null, fundingSourceId: 1 },
-      {
-        amount: 300,
-        expenditureCategory: SALARY_CATEGORY,
-        fundingSourceId: 2,
-      },
-    ]);
   });
 
   it('keeps planned funding and its adjustments', () => {
@@ -284,22 +274,20 @@ describe('mergeRefresh', () => {
       seedFor(createRefreshExample())
     );
     expect(draft.content.fundingSources[2]).toEqual(planned);
-    expect(summary.startedPlannedSourceIds).toEqual([3]);
     expect(summary.missingSourceIds).toEqual([]);
-    expect(summary.removedAdjustments).toEqual([]);
   });
 
   it('adds a new person on a project in the plan', () => {
     const plan = createRefreshExample();
     const seed = seedFor(plan);
     addSeedPerson(seed, { employeeId: 'E2', id: 2, sourceId: 12 });
-    const { draft, summary } = mergeRefresh(plan, seed);
+    const { draft } = mergeRefresh(plan, seed);
     expect(person(draft, 102)).toMatchObject({
       allocations: [{ fundingSourceId: 1 }],
       employeeId: 'E2',
     });
     expect(draft.content.lastAppointmentId).toBe(102);
-    expect(summary.addedAppointmentIds).toEqual([102]);
+    expect(addedIds(draft)).toEqual([102]);
     expect(buildPlanChanges(draft).staffing).toEqual([]);
   });
 
@@ -325,14 +313,14 @@ describe('mergeRefresh', () => {
     expect(
       person(ignored.draft).allocations.map((a) => a.fundingSourceId)
     ).toEqual([1, 2]);
-    expect(ignored.summary.addedAppointmentIds).toEqual([]);
+    expect(addedIds(ignored.draft)).toEqual([]);
 
     const imported = addImportedSources(createProjectionSession(plan), [added]);
     if (!imported.ok) {
       throw new Error(imported.error);
     }
-    const { draft, summary } = mergeRefresh(imported.session.draft, seed);
-    expect(summary.addedAppointmentIds).toEqual([102]);
+    const { draft } = mergeRefresh(imported.session.draft, seed);
+    expect(addedIds(draft)).toEqual([102]);
     expect(person(draft, 102).allocations[0].fundingSourceId).toBe(3);
     expect(person(draft).allocations.at(-1)).toMatchObject({
       fundingSourceId: 3,
@@ -344,9 +332,9 @@ describe('mergeRefresh', () => {
     const plan = createRefreshExample();
     const seed = seedFor(plan);
     plan.content.appointments = [];
-    const { draft, summary } = mergeRefresh(plan, seed);
+    const { draft } = mergeRefresh(plan, seed);
     expect(draft.content.appointments).toEqual([]);
-    expect(summary.addedAppointmentIds).toEqual([]);
+    expect(addedIds(draft)).toEqual([]);
     expect(draft.content.comparison.appointments).toMatchObject([{ id: 101 }]);
     expect(buildPlanChanges(draft).staffing).toMatchObject([
       { kind: 'excluded' },
@@ -430,30 +418,6 @@ describe('mergeRefresh', () => {
     const { draft, summary } = mergeRefresh(plan, seed);
     expect(person(draft, 102).monthlySalary).toBeNull();
     expect(summary.unavailablePayIds).toEqual([]);
-  });
-
-  it('lists one-time expenses that leave the forecast and keeps them in the plan', () => {
-    const plan = createRefreshExample();
-    const expense = {
-      amount: 100,
-      description: 'Equipment',
-      endMonth: null,
-      expenditureCategory: SUPPLIES_CATEGORY,
-      kind: 'OneTime' as const,
-    };
-    plan.content.fundingSources[0].expenses = [
-      { ...expense, id: 1, startMonth: '2026-02-01' },
-      { ...expense, id: 2, startMonth: '2026-04-01' },
-      { ...expense, id: 3, startMonth: '2025-12-01' },
-    ];
-    const { draft, summary } = mergeRefresh(
-      plan,
-      seedFor(createRefreshExample())
-    );
-    expect(summary.elapsedExpenses).toEqual([
-      { expenseId: 1, fundingSourceId: 1 },
-    ]);
-    expect(draft.content.fundingSources[0].expenses).toHaveLength(3);
   });
 
   it('keeps both plan dates when an edited date would cross a source date', () => {

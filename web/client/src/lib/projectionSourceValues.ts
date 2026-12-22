@@ -5,6 +5,7 @@ import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import type {
   CapturedAppointment,
   ProjectionDraft,
+  ProjectionFundingAllocation,
 } from '@/queries/projections.ts';
 
 export type SourceValueTarget =
@@ -21,6 +22,28 @@ const NO_VALUE = {
   error: 'The source has no value to use.',
   ok: false,
 } as const;
+
+export const SPLIT_OUTSIDE_PLAN =
+  'The source split uses a project that is not in this plan.';
+
+/** The source split with the plan's project IDs, or null if it needs a project outside the plan. */
+export function sourceSplit(
+  content: ProjectionDraft['content'],
+  allocations: ProjectionFundingAllocation[]
+): ProjectionFundingAllocation[] | null {
+  const ids = currentSourceIds(content);
+  const inPlan = new Set(content.fundingSources.map(({ id }) => id));
+  const split = allocations.map((allocation) => ({
+    ...allocation,
+    fundingSourceId:
+      allocation.fundingSourceId === null
+        ? null
+        : ids.get(allocation.fundingSourceId)!,
+  }));
+  return split.every(({ fundingSourceId: id }) => id === null || inPlan.has(id))
+    ? split
+    : null;
+}
 
 /** Puts one edit back to its captured source value. Changes the draft only. */
 export function restoreSourceValue<T extends ProjectionDraft>(
@@ -79,20 +102,11 @@ export function restoreSourceValue<T extends ProjectionDraft>(
   }
   let restored = person;
   if (target.kind === 'allocations') {
-    const ids = currentSourceIds(content);
-    const inPlan = new Set(content.fundingSources.map(({ id }) => id));
-    restored = {
-      ...person,
-      allocations: original.allocations!.flatMap((allocation) => {
-        const id =
-          allocation.fundingSourceId === null
-            ? null
-            : ids.get(allocation.fundingSourceId)!;
-        return id === null || inPlan.has(id)
-          ? [{ ...allocation, fundingSourceId: id }]
-          : [];
-      }),
-    };
+    const allocations = sourceSplit(content, original.allocations!);
+    if (!allocations) {
+      return { error: SPLIT_OUTSIDE_PLAN, ok: false };
+    }
+    restored = { ...person, allocations };
   } else {
     restored = { ...person, [target.field]: original[target.field] };
     const error = validateAppointmentInputs(restored, !person.isSeeded);

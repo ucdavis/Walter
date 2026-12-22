@@ -61,6 +61,57 @@ const refreshButton = () =>
   screen.getByRole('button', { name: 'Refresh from source' });
 
 describe('plan changes against source data', () => {
+  it('keeps focus on the entry while it still has differences', async () => {
+    const plan = createSalaryExample();
+    Object.assign(plan.content.appointments[0], {
+      fte: 0.75,
+      monthlySalary: 12_000,
+    });
+    const { report, user } = await openChanges(plan);
+    await user.click(
+      report.getByRole('button', { name: /^Use source: Appointment FTE/ })
+    );
+    expect(report.getByRole('heading', { name: 'Alex Example' })).toHaveFocus();
+  });
+
+  it('does not offer a split that uses a removed project', async () => {
+    const plan = createSalaryExample();
+    plan.content.fundingSources.pop();
+    plan.content.appointments[0].allocations.pop();
+    const { region, report } = await openChanges(plan);
+    expect(region).toHaveTextContent(
+      'The source split uses a project that is not in this plan.'
+    );
+    expect(report.queryByRole('button', { name: /funding split/ })).toBeNull();
+  });
+
+  it('keeps the review list after a refresh until it is dismissed', async () => {
+    const plan = createSalaryExample();
+    const { report, user } = await openChanges(plan);
+    const source = await workspace.server.loadSource(3);
+    source.draft.content.appointments = [];
+    source.draft.content.comparison.appointments = [];
+    source.roster = [];
+    workspace.server.setSource(source);
+    await user.click(refreshButton());
+    await user.click(
+      await screen.findByRole('button', { name: 'Refresh plan' })
+    );
+    expect(await report.findByRole('status')).toHaveTextContent(
+      'Plan refreshed'
+    );
+    const list = () => report.queryByRole('list', { name: 'Needs review' });
+    expect(list()).toHaveTextContent('Alex Example is not in the current');
+    await user.click(screen.getByRole('button', { name: 'Staffing' }));
+    await user.click(screen.getByRole('button', { name: 'Plan changes' }));
+    const again = await screen.findByRole('list', { name: 'Needs review' });
+    expect(again).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('list', { name: 'Needs review' })).toBeNull();
+    expect(screen.queryByText('Plan refreshed')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Plan changes' })).toHaveFocus();
+  });
+
   it('puts one value back to the source and moves focus to the heading', async () => {
     const plan = createSalaryExample();
     plan.content.appointments[0].fte = 0.75;
@@ -137,7 +188,8 @@ describe('plan changes against source data', () => {
         name: 'Use source: Appointment end date for Alex Example',
       })
     );
-    expect(report.getByRole('alert')).toHaveTextContent(
+    const row = report.getByRole('row', { name: /Appointment end date/ });
+    expect(within(row).getByRole('alert')).toHaveTextContent(
       'Choose valid dates with the end on or after the start.'
     );
     expect(read().dirty).toBe(false);

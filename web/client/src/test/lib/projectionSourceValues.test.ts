@@ -68,7 +68,7 @@ describe('restoreSourceValue', () => {
     const plan = createSalaryExample();
     plan.content.appointments[0].allocations = [];
     plan.content.fundingSources[0].id = 3;
-    plan.content.fundingSources.pop();
+    plan.content.comparison.appointments[0].allocations!.splice(1);
     plan.content.lastFundingSourceId = 3;
     const session = restore(plan, { appointmentId: 101, kind: 'allocations' });
     expect(session.draft.content.appointments[0].allocations).toEqual([
@@ -79,6 +79,21 @@ describe('restoreSourceValue', () => {
         startDate: '2026-01-01',
       },
     ]);
+  });
+
+  it('refuses a split that uses a project outside the plan', () => {
+    const plan = createSalaryExample();
+    plan.content.fundingSources.pop();
+    plan.content.appointments[0].allocations.pop();
+    expect(
+      restoreSourceValue(createProjectionSession(plan), {
+        appointmentId: 101,
+        kind: 'allocations',
+      })
+    ).toEqual({
+      error: 'The source split uses a project that is not in this plan.',
+      ok: false,
+    });
   });
 
   it('restores budget and dates separately', () => {

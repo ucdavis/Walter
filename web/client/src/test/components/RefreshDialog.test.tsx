@@ -24,9 +24,13 @@ afterEach(() => {
 
 function Host() {
   const [open, setOpen] = useState(true);
+  const [review, setReview] = useState<string[] | null>(null);
   return (
     <>
-      {open && <RefreshDialog onClose={() => setOpen(false)} />}
+      {open && (
+        <RefreshDialog onClose={() => setOpen(false)} onRefreshed={setReview} />
+      )}
+      <pre>{review?.join('\n')}</pre>
       <ProjectionSaveFeedback onNavigate={() => {}} search={{}} />
     </>
   );
@@ -155,10 +159,16 @@ describe('RefreshDialog', () => {
       name: 'Annual salary for Person E2',
     });
     expect(refresh).toBeDisabled();
+    expect(salary).not.toBeInvalid();
     await user.type(salary, '-5');
     expect(refresh).toBeDisabled();
+    expect(salary).toBeInvalid();
+    expect(salary).toHaveAccessibleDescription(
+      'Enter a salary of zero or more, with up to two decimal places.'
+    );
     await user.clear(salary);
-    await user.type(salary, '60000');
+    await user.type(salary, '60,000');
+    expect(salary).not.toBeInvalid();
     await user.click(refresh);
     await waitFor(() => expect(dialog()).toBeNull());
     expect(

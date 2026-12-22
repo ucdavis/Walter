@@ -71,7 +71,11 @@ passed; then the plan gets the default 12 months.
   the base month would drop the raise.
 - Budget adjustments on imported projects are removed, because a change made in
   AE would otherwise count twice.
-- One-time expenses dated before the new first month leave the forecast.
+- One-time expenses dated before the new first month leave the forecast. One in
+  the first month may already be in the source's spending, so the user is asked
+  to check it.
+- Planned hires stay. If people are added and a planned hire has started, the
+  user is asked whether they are the same person.
 - Planned funding keeps its full amount after it starts, because Walter has no
   record of spending against it. The preview asks the user to check it.
 - Pay that already matches the new source value takes the source value, with no

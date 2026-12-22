@@ -101,6 +101,7 @@ export function ProjectionWorkspace({
   } = useProjectionSession();
   const [duplicating, setDuplicating] = useState(false);
   const [refreshOpen, setRefreshOpen] = useState(false);
+  const [refreshReview, setRefreshReview] = useState<string[] | null>(null);
   const summaryId = useId();
   const deletionConfirmed = useRef(false);
   const duplicateDisabled =
@@ -332,7 +333,12 @@ export function ProjectionWorkspace({
           />
         )}
 
-        {refreshOpen && <RefreshDialog onClose={() => setRefreshOpen(false)} />}
+        {refreshOpen && (
+          <RefreshDialog
+            onClose={() => setRefreshOpen(false)}
+            onRefreshed={setRefreshReview}
+          />
+        )}
         <ProjectionSaveFeedback onNavigate={onNavigate} search={search} />
 
         <nav aria-label="Plan sections" className="mb-6 overflow-x-auto">
@@ -470,6 +476,7 @@ export function ProjectionWorkspace({
         ) : location.section === 'changes' ? (
           <PlanChanges
             draft={draft}
+            onDismissReview={() => setRefreshReview(null)}
             onRefresh={canRefresh ? () => setRefreshOpen(true) : undefined}
             onUseSource={(target) =>
               applySources((current) => restoreSourceValue(current, target))
@@ -483,6 +490,7 @@ export function ProjectionWorkspace({
                     ? 'Save your changes before refreshing.'
                     : null
             }
+            review={refreshReview}
           />
         ) : (
           <section>

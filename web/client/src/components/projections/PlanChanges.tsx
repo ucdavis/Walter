@@ -4,7 +4,16 @@ import {
   DocumentTextIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
-import { useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { ChangeTable } from '@/components/projections/ChangeTable.tsx';
 import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import { formatCurrency } from '@/lib/currency.ts';
@@ -19,27 +28,52 @@ import {
 } from '@/lib/projectionChanges.ts';
 import type { AllocationChangePeriod } from '@/lib/projectionAllocations.ts';
 import type { SourceOperationResult } from '@/lib/projectionSources.ts';
-import type { SourceValueTarget } from '@/lib/projectionSourceValues.ts';
+import {
+  sourceSplit,
+  SPLIT_OUTSIDE_PLAN,
+  type SourceValueTarget,
+} from '@/lib/projectionSourceValues.ts';
+import { RefreshReview } from '@/components/projections/RefreshReview.tsx';
 import type { ProjectionDraft } from '@/queries/projections.ts';
 
-type UseSource = (target: SourceValueTarget) => void;
+/** Where focus goes after a value is restored; the entry may be gone by then. */
+const entryId = (target: SourceValueTarget) =>
+  'appointmentId' in target
+    ? `plan-change-person-${target.appointmentId}`
+    : `plan-change-source-${target.fundingSourceId}`;
+
+const UseSourceContext = createContext<{
+  failure: { error: string; target: string } | null;
+  restore: (target: SourceValueTarget) => void;
+}>({ failure: null, restore: () => {} });
 
 function UseSourceButton({
-  onClick,
+  target,
   what,
 }: {
-  onClick: () => void;
+  target: SourceValueTarget;
   what: string;
 }) {
+  const { failure, restore } = useContext(UseSourceContext);
   return (
-    <button
-      aria-label={`Use source: ${what}`}
-      className="btn btn-sm"
-      onClick={onClick}
-      type="button"
-    >
-      Use source
-    </button>
+    <>
+      <button
+        aria-label={`Use source: ${what}`}
+        className="btn btn-sm"
+        onClick={() => restore(target)}
+        type="button"
+      >
+        Use source
+      </button>
+      {failure?.target === JSON.stringify(target) && (
+        <p
+          className="mt-1 ml-auto max-w-56 text-sm whitespace-normal text-error"
+          role="alert"
+        >
+          {failure.error}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -53,15 +87,15 @@ function MissingBadge() {
 
 function Assumptions({
   added,
+  appointmentId,
   label,
-  onUseSource,
   rows,
   subject,
 }: {
   added: boolean;
-  label: string;
   /** Supplied when each value can be put back on its own. */
-  onUseSource?: (field: NonNullable<AssumptionChange['field']>) => void;
+  appointmentId?: number;
+  label: string;
   rows: AssumptionChange[];
   subject?: string;
 }) {
@@ -76,11 +110,15 @@ function Assumptions({
         label={label}
         rows={rows.map((row) => ({
           // A missing salary is unknown, while a missing date is a real source value.
-          action: onUseSource &&
+          action: appointmentId !== undefined &&
             row.field &&
             !(row.field === 'monthlySalary' && row.original === null) && (
               <UseSourceButton
-                onClick={() => onUseSource(row.field!)}
+                target={{
+                  appointmentId,
+                  field: row.field,
+                  kind: 'appointment',
+                }}
                 what={`${row.label} for ${subject}`}
               />
             ),
@@ -108,11 +146,11 @@ function periodLabel({ endDate, startDate }: AllocationChangePeriod) {
 
 function StaffingEntry({
   change,
-  onUseSource,
+  content,
   sourceNames,
 }: {
   change: StaffingChange;
-  onUseSource: UseSource;
+  content: ProjectionDraft['content'];
   sourceNames: Map<number, string>;
 }) {
   const {
@@ -123,11 +161,20 @@ function StaffingEntry({
     kind,
   } = change;
   const name = appointment.name || `Appointment ${appointment.id}`;
+  const splitFits =
+    appointment.allocations !== null &&
+    sourceSplit(content, appointment.allocations) !== null;
   return (
     <article className="min-w-0 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="font-semibold wrap-anywhere">{name}</h4>
+          <h4
+            className="scroll-mt-24 font-semibold wrap-anywhere"
+            id={entryId({ appointmentId: appointment.id, kind: 'allocations' })}
+            tabIndex={-1}
+          >
+            {name}
+          </h4>
           <p className="mt-0.5 text-sm wrap-anywhere text-base-content/70">
             {[
               appointment.title,
@@ -153,17 +200,8 @@ function StaffingEntry({
       </div>
       <Assumptions
         added={kind === 'added'}
+        appointmentId={kind === 'changed' ? appointment.id : undefined}
         label="Assumption"
-        onUseSource={
-          kind === 'changed'
-            ? (field) =>
-                onUseSource({
-                  appointmentId: appointment.id,
-                  field,
-                  kind: 'appointment',
-                })
-            : undefined
-        }
         rows={assumptions}
         subject={name}
       />
@@ -206,18 +244,23 @@ function StaffingEntry({
       )}
       {kind === 'changed' &&
         allocations.length > 0 &&
-        !allocationCaptureUnavailable && (
+        appointment.allocations && (
           <div className="mt-3 flex items-center justify-between gap-3">
-            <p className="text-sm">Funding split differs from the source.</p>
-            <UseSourceButton
-              onClick={() =>
-                onUseSource({
-                  appointmentId: appointment.id,
-                  kind: 'allocations',
-                })
-              }
-              what={`funding split for ${name}`}
-            />
+            <p className="text-sm">
+              Funding split differs from the source.
+              {!splitFits && ` ${SPLIT_OUTSIDE_PLAN}`}
+            </p>
+            {splitFits && (
+              <div className="text-right">
+                <UseSourceButton
+                  target={{
+                    appointmentId: appointment.id,
+                    kind: 'allocations',
+                  }}
+                  what={`funding split for ${name}`}
+                />
+              </div>
+            )}
           </div>
         )}
     </article>
@@ -252,11 +295,9 @@ function fractionDigits(amount: number) {
 
 function FundingEntry({
   change,
-  onUseSource,
   planCaptureDate,
 }: {
   change: FundingChange;
-  onUseSource: UseSource;
   planCaptureDate: string;
 }) {
   const { categories, dates, missing, plannedSource, source, total } = change;
@@ -295,7 +336,13 @@ function FundingEntry({
     <article className="min-w-0 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="font-semibold wrap-anywhere">{source.name}</h4>
+          <h4
+            className="scroll-mt-24 font-semibold wrap-anywhere"
+            id={entryId({ fundingSourceId: source.id, kind: 'budget' })}
+            tabIndex={-1}
+          >
+            {source.name}
+          </h4>
           <p className="mt-0.5 text-sm wrap-anywhere text-base-content/70">
             {[
               source.projectNumber && 'Project ' + source.projectNumber,
@@ -396,9 +443,7 @@ function FundingEntry({
       {comparable && budgetChanged && (
         <div className="mt-2 text-right">
           <UseSourceButton
-            onClick={() =>
-              onUseSource({ fundingSourceId: source.id, kind: 'budget' })
-            }
+            target={{ fundingSourceId: source.id, kind: 'budget' }}
             what={`budget for ${source.name}`}
           />
         </div>
@@ -407,9 +452,7 @@ function FundingEntry({
       {comparable && datesChanged && (
         <div className="mt-2 text-right">
           <UseSourceButton
-            onClick={() =>
-              onUseSource({ fundingSourceId: source.id, kind: 'dates' })
-            }
+            target={{ fundingSourceId: source.id, kind: 'dates' }}
             what={`dates for ${source.name}`}
           />
         </div>
@@ -420,122 +463,163 @@ function FundingEntry({
 
 export function PlanChanges({
   draft,
+  onDismissReview,
   onRefresh,
   onUseSource,
   refreshDisabledReason,
+  review,
 }: {
   draft: ProjectionDraft;
+  onDismissReview: () => void;
   onRefresh?: () => void;
   onUseSource: (target: SourceValueTarget) => SourceOperationResult;
   refreshDisabledReason: string | null;
+  /** Set after a refresh, until dismissed. */
+  review: string[] | null;
 }) {
   const headingId = useId();
   const reasonId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  function restoreValue(target: SourceValueTarget) {
-    const result = onUseSource(target);
-    setError(result.ok ? null : result.error);
-    if (result.ok) {
-      // The button leaves with its row, so give focus a stable place to land.
-      headingRef.current?.focus();
+  const [restored, setRestored] = useState<{
+    error: string | null;
+    target: SourceValueTarget;
+  } | null>(null);
+  useEffect(() => {
+    if (restored && !restored.error) {
+      const entry = document.getElementById(entryId(restored.target));
+      if (entry) {
+        entry.focus();
+      } else {
+        headingRef.current?.focus({ preventScroll: true });
+      }
     }
-  }
+  }, [restored]);
+  const useSource = useMemo(
+    () => ({
+      failure: restored?.error
+        ? { error: restored.error, target: JSON.stringify(restored.target) }
+        : null,
+      restore: (target: SourceValueTarget) => {
+        const result = onUseSource(target);
+        setRestored({ error: result.ok ? null : result.error, target });
+      },
+    }),
+    [onUseSource, restored]
+  );
   const report = useMemo(() => buildPlanChanges(draft), [draft]);
   const planCaptureDate = changeDate(draft.seededAt);
   const count = report.staffing.length;
   const sources = report.fundingSourceCount;
   return (
-    <section aria-labelledby={headingId}>
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2
-            className="flex items-center gap-2 text-xl font-semibold"
-            id={headingId}
-            ref={headingRef}
-            tabIndex={-1}
-          >
-            <DocumentTextIcon aria-hidden="true" className="size-5 shrink-0" />
-            Plan changes
-          </h2>
-          <p className="mt-1 text-sm text-base-content/80">
-            See where this plan differs from its source data.
-          </p>
-        </div>
-        <div className="text-sm text-base-content/70">
-          <p>Source data as of {planCaptureDate}</p>
-          <p className="mt-1">
-            {count} {count === 1 ? 'appointment' : 'appointments'} and {sources}{' '}
-            funding {sources === 1 ? 'source' : 'sources'} affected
-          </p>
-          {onRefresh && (
-            <button
-              aria-describedby={refreshDisabledReason ? reasonId : undefined}
-              className="btn mt-3 gap-2 text-base text-base-content"
-              disabled={Boolean(refreshDisabledReason)}
-              onClick={onRefresh}
-              type="button"
+    <UseSourceContext value={useSource}>
+      <section aria-labelledby={headingId}>
+        <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2
+              className="flex items-center gap-2 text-xl font-semibold"
+              id={headingId}
+              ref={headingRef}
+              tabIndex={-1}
             >
-              <ArrowPathIcon aria-hidden="true" className="size-5 shrink-0" />
-              Refresh from source
-            </button>
-          )}
-          {onRefresh && refreshDisabledReason && (
-            <p className="mt-1" id={reasonId}>
-              {refreshDisabledReason}
+              <DocumentTextIcon
+                aria-hidden="true"
+                className="size-5 shrink-0"
+              />
+              Plan changes
+            </h2>
+            <p className="mt-1 text-sm text-base-content/80">
+              See where this plan differs from its source data.
             </p>
-          )}
-        </div>
-      </header>
-      {error && (
-        <p className="mb-4 text-error" role="alert">
-          {error}
-        </p>
-      )}
-      {!count && !report.funding.length && (
-        <div className="rounded-lg border border-main-border bg-base-200 px-6 py-10 text-center">
-          <h3 className="font-semibold">This plan matches its source data</h3>
-          <p className="mt-2 text-sm text-base-content/80">
-            Edits to staffing and funding will appear here.
-          </p>
-        </div>
-      )}
-      {count > 0 && (
-        <section>
-          <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-            <UserGroupIcon aria-hidden="true" className="size-5" />
-            Staffing
-          </h3>
-          <div className="divide-y divide-main-border">
-            {report.staffing.map((change) => (
-              <StaffingEntry
-                change={change}
-                key={change.appointment.id}
-                onUseSource={restoreValue}
-                sourceNames={report.sourceNames}
-              />
-            ))}
           </div>
-        </section>
-      )}
-      {report.funding.length > 0 && (
-        <section className={count ? 'mt-8' : undefined}>
-          <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-            <BanknotesIcon aria-hidden="true" className="size-5" />
-            Funding
-          </h3>
-          <div className="divide-y divide-main-border">
-            {report.funding.map((change) => (
-              <FundingEntry
-                change={change}
-                key={change.source.id}
-                onUseSource={restoreValue}
-                planCaptureDate={planCaptureDate}
-              />
-            ))}
+          <div className="text-sm text-base-content/70">
+            <p>Source data as of {planCaptureDate}</p>
+            <p className="mt-1">
+              {count} {count === 1 ? 'appointment' : 'appointments'} and{' '}
+              {sources} funding {sources === 1 ? 'source' : 'sources'} affected
+            </p>
+            {onRefresh && (
+              <button
+                aria-describedby={refreshDisabledReason ? reasonId : undefined}
+                className="btn mt-3 gap-2 text-base text-base-content"
+                disabled={Boolean(refreshDisabledReason)}
+                onClick={onRefresh}
+                type="button"
+              >
+                <ArrowPathIcon aria-hidden="true" className="size-5 shrink-0" />
+                Refresh from source
+              </button>
+            )}
+            {onRefresh && refreshDisabledReason && (
+              <p className="mt-1" id={reasonId}>
+                {refreshDisabledReason}
+              </p>
+            )}
           </div>
-        </section>
-      )}
-    </section>
+        </header>
+        {review && (
+          <div className="mb-6 grid gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-semibold" role="status">
+                Plan refreshed
+              </p>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  onDismissReview();
+                  headingRef.current?.focus({ preventScroll: true });
+                }}
+                type="button"
+              >
+                Dismiss
+              </button>
+            </div>
+            <RefreshReview items={review} />
+          </div>
+        )}
+        {!count && !report.funding.length && (
+          <div className="rounded-lg border border-main-border bg-base-200 px-6 py-10 text-center">
+            <h3 className="font-semibold">This plan matches its source data</h3>
+            <p className="mt-2 text-sm text-base-content/80">
+              Edits to staffing and funding will appear here.
+            </p>
+          </div>
+        )}
+        {count > 0 && (
+          <section>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <UserGroupIcon aria-hidden="true" className="size-5" />
+              Staffing
+            </h3>
+            <div className="divide-y divide-main-border">
+              {report.staffing.map((change) => (
+                <StaffingEntry
+                  change={change}
+                  content={draft.content}
+                  key={change.appointment.id}
+                  sourceNames={report.sourceNames}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+        {report.funding.length > 0 && (
+          <section className={count ? 'mt-8' : undefined}>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <BanknotesIcon aria-hidden="true" className="size-5" />
+              Funding
+            </h3>
+            <div className="divide-y divide-main-border">
+              {report.funding.map((change) => (
+                <FundingEntry
+                  change={change}
+                  key={change.source.id}
+                  planCaptureDate={planCaptureDate}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+      </section>
+    </UseSourceContext>
   );
 }

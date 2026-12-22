@@ -4,6 +4,7 @@ import { ChangeTable } from '@/components/projections/ChangeTable.tsx';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 import { useProjectionSession } from '@/components/projections/ProjectionSession.tsx';
+import { RefreshReview } from '@/components/projections/RefreshReview.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import {
   computePiProjection,
@@ -12,85 +13,32 @@ import {
 import { compareAllocationSchedules } from '@/lib/projectionAllocations.ts';
 import { validateProjectionAppointments } from '@/lib/projectionAppointments.ts';
 import { appointmentAssumptions, changeDate } from '@/lib/projectionChanges.ts';
-import { mergeRefresh, type RefreshSummary } from '@/lib/projectionRefresh.ts';
+import { mergeRefresh } from '@/lib/projectionRefresh.ts';
+import { refreshReviewItems } from '@/lib/projectionRefreshReview.ts';
 import { sourceLabel } from '@/lib/projectionSources.ts';
 import { getFundingSourceOutlook } from '@/lib/projectionWorkspace.ts';
-import type {
-  ProjectionDraft,
-  ProjectionSeedResponse,
-} from '@/queries/projections.ts';
+import type { ProjectionSeedResponse } from '@/queries/projections.ts';
 
 const columns = { afterHeading: 'After refresh', beforeHeading: 'Now' };
 
-function monthlySalary(annual: string | undefined) {
-  const value = annual?.trim() ?? '';
-  return /^\d+(\.\d{1,2})?$/.test(value) ? Number(value) / 12 : null;
+/** Null when blank or not a valid amount. */
+function monthlySalary(annual = '') {
+  const value = annual.trim();
+  return /^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(value)
+    ? Number(value.replaceAll(',', '')) / 12
+    : null;
 }
 
 const byId = <T extends { id: number }>(rows: T[]) =>
   new Map(rows.map((row) => [row.id, row]));
 
-/** One line for each thing a refresh cannot settle by itself. */
-function reviewItems(
-  before: ProjectionDraft,
-  after: ProjectionDraft,
-  summary: RefreshSummary
-) {
-  const people = byId(before.content.appointments);
-  const sources = byId(before.content.fundingSources);
-  const person = (id: number) => people.get(id)!;
-  const source = (id: number) => sourceLabel(sources.get(id)!);
-  const firstMonth = fundingMonthLabel(after.seededAt.slice(0, 7));
-  const missing = new Set(summary.missingAppointmentIds);
-  const unavailablePay = new Set(summary.unavailablePayIds);
-  return [
-    ...summary.missingAppointmentIds.map(
-      (id) =>
-        `${person(id).name} is not in the current source data. Their last known values stay in the plan.`
-    ),
-    ...summary.missingSourceIds.map(
-      (id) =>
-        `${source(id)} is not in the current source data. Its last known balance stays in the plan.`
-    ),
-    ...summary.returnedAppointmentIds.map(
-      (id) =>
-        `${person(id).name} is back in the source data. Any values that differ stay in the plan and are listed in Plan changes.`
-    ),
-    ...summary.missingFundingIds.map(
-      (id) =>
-        `${person(id).name} is paid from a project that is not in the current source data. The plan's split stays.`
-    ),
-    ...summary.unavailablePayIds.map(
-      (id) =>
-        `The source has no salary for ${person(id).name}. The plan's salary stays.`
-    ),
-    ...summary.unavailableFundingIds.map(
-      (id) =>
-        `The source has no funding split for ${person(id).name}. The plan's split stays.`
-    ),
-    ...summary.raisedSalaries.map((raise) => {
-      const { id, isSeeded, name } = person(raise.appointmentId);
-      const edited = isSeeded && !missing.has(id) && !unavailablePay.has(id);
-      return `${name}'s ${edited ? 'edited ' : ''}salary goes from ${formatCurrency(raise.before * 12)} to ${formatCurrency(raise.after * 12)} a year to include a raise since the last refresh.`;
-    }),
-    ...summary.elapsedExpenses.map(({ expenseId, fundingSourceId }) => {
-      const { description } = sources
-        .get(fundingSourceId)!
-        .expenses.find(({ id }) => id === expenseId)!;
-      return `${description} is dated before ${firstMonth}, so it leaves the forecast.`;
-    }),
-    ...summary.startedPlannedSourceIds.map(
-      (id) =>
-        `${source(id)} has already started. Its full planned amount still counts, so check that it is not overstated.`
-    ),
-  ];
-}
-
 function RefreshPreview({
   onClose,
+  onRefreshed,
   seed,
 }: {
   onClose: () => void;
+  onRefreshed: (review: string[]) => void;
   seed: ProjectionSeedResponse;
 }) {
   const { refresh, refreshing, session } = useProjectionSession();
@@ -131,10 +79,12 @@ function RefreshPreview({
     }));
   }, [after, before]);
 
-  const review = reviewItems(before, after, summary);
+  const review = refreshReviewItems(before, after, summary);
   const window = getProjectionForecastWindow(after);
-  const added = new Set(summary.addedAppointmentIds);
   const previous = byId(before.content.appointments);
+  const added = after.content.appointments.filter(
+    ({ id }) => !previous.has(id)
+  );
   const changedPeople = after.content.appointments.flatMap((person) => {
     const original = previous.get(person.id);
     if (!original) {
@@ -150,9 +100,16 @@ function RefreshPreview({
         .length > 0;
     return rows.length || splitChanged ? [{ person, rows, splitChanged }] : [];
   });
-  const adjusted = after.content.fundingSources.flatMap((source) => {
-    const rows = summary.removedAdjustments
-      .filter(({ fundingSourceId }) => fundingSourceId === source.id)
+  const missingSources = new Set(summary.missingSourceIds);
+  const adjusted = before.content.fundingSources.flatMap((source) => {
+    if (source.sourceKind !== 'Task' || missingSources.has(source.id)) {
+      return [];
+    }
+    const rows = [
+      { amount: source.balanceAdjustment, expenditureCategory: null },
+      ...source.categoryAdjustments,
+    ]
+      .filter(({ amount }) => amount !== 0)
       .map(({ amount, expenditureCategory }) => ({
         after: 'Source budget',
         before: (amount > 0 ? '+' : '') + formatCurrency(amount),
@@ -160,16 +117,25 @@ function RefreshPreview({
       }));
     return rows.length ? [{ label: sourceLabel(source), rows }] : [];
   });
-  const problem = validateProjectionAppointments(after);
+  const invalidPay = (personId: number) =>
+    Boolean(salaries[personId]?.trim()) &&
+    monthlySalary(salaries[personId]) === null;
+  const problem = needsPay.some(({ id: personId }) => invalidPay(personId))
+    ? 'Enter a salary of zero or more, with up to two decimal places.'
+    : validateProjectionAppointments(after);
 
   async function submit() {
     // A conflict opens its own dialog; a failed request can be retried here.
     setFailed(false);
-    if ((await refresh(after)) === 'failed') {
+    const outcome = await refresh(after);
+    if (outcome === 'failed') {
       setFailed(true);
-    } else {
-      onClose();
+      return;
     }
+    if (outcome === 'saved') {
+      onRefreshed(review);
+    }
+    onClose();
   }
 
   return (
@@ -178,24 +144,10 @@ function RefreshPreview({
         Source data as of {changeDate(after.seededAt)}. The plan will run from{' '}
         {fundingMonthLabel(window.startMonth)} through{' '}
         {fundingMonthLabel(window.endMonth)}.
-        {summary.endMonthReset &&
+        {window.endMonth !== getProjectionForecastWindow(before).endMonth &&
           ' The old end month has passed, so the plan now runs 12 months.'}
       </p>
-      {review.length > 0 && (
-        <section className="rounded-lg border border-warning p-4">
-          <h3 className="font-semibold" id={`${id}-review`}>
-            Needs review
-          </h3>
-          <ul
-            aria-labelledby={`${id}-review`}
-            className="mt-2 list-disc space-y-1 pl-5 text-sm"
-          >
-            {review.map((item, index) => (
-              <li key={index}>{item}</li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <RefreshReview items={review} />
       {adjusted.length > 0 && (
         <section>
           <h3 className="font-semibold">
@@ -213,16 +165,14 @@ function RefreshPreview({
           ))}
         </section>
       )}
-      {(added.size > 0 || changedPeople.length > 0) && (
+      {(added.length > 0 || changedPeople.length > 0) && (
         <section>
           <h3 className="font-semibold">People</h3>
-          {added.size > 0 && (
+          {added.length > 0 && (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-              {after.content.appointments
-                .filter((person) => added.has(person.id))
-                .map((person) => (
-                  <li key={person.id}>{person.name} will be added.</li>
-                ))}
+              {added.map((person) => (
+                <li key={person.id}>{person.name} will be added.</li>
+              ))}
             </ul>
           )}
           {needsPay.map((person) => (
@@ -232,7 +182,11 @@ function RefreshPreview({
             >
               Annual salary for {person.name}
               <input
-                aria-invalid={monthlySalary(salaries[person.id]) === null}
+                aria-describedby={
+                  invalidPay(person.id) ? `${id}-problem` : undefined
+                }
+                aria-invalid={invalidPay(person.id)}
+                aria-required
                 className="input input-bordered w-full"
                 inputMode="decimal"
                 onChange={({ target }) =>
@@ -241,7 +195,6 @@ function RefreshPreview({
                     [person.id]: target.value,
                   }))
                 }
-                required
                 type="text"
                 value={salaries[person.id] ?? ''}
               />
@@ -306,7 +259,14 @@ function RefreshPreview({
 }
 
 /** Loads source data once, so what is saved is exactly what was previewed. */
-export function RefreshDialog({ onClose }: { onClose: () => void }) {
+export function RefreshDialog({
+  onClose,
+  onRefreshed,
+}: {
+  onClose: () => void;
+  /** Receives the lines that still need review. */
+  onRefreshed: (review: string[]) => void;
+}) {
   const { loadSource, refreshing } = useProjectionSession();
   const id = useId();
   const source = useQuery({
@@ -328,7 +288,11 @@ export function RefreshDialog({ onClose }: { onClose: () => void }) {
       title="Refresh from source"
     >
       {source.data ? (
-        <RefreshPreview onClose={onClose} seed={source.data} />
+        <RefreshPreview
+          onClose={onClose}
+          onRefreshed={onRefreshed}
+          seed={source.data}
+        />
       ) : source.isError && !source.isFetching ? (
         <>
           <p className="text-error" role="alert">
