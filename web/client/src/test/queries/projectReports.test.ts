@@ -6,6 +6,8 @@ import { projectProjectionQueryOptions } from '@/queries/projectProjection.ts';
 import { projectionViewer } from '@/test/fixtures/projections.ts';
 import { server } from '@/test/mswUtils.ts';
 
+const deny = () => new HttpResponse(null, { status: 403 });
+
 it.each(['costs', 'burndown'])(
   'withdraws a pending sibling without refetching after a %s denial',
   async (report) => {
@@ -24,7 +26,6 @@ it.each(['costs', 'burndown'])(
         report === 'costs' ? { categories: [], periods: [] } : []
       );
     };
-    const deny = () => new HttpResponse(null, { status: 403 });
     server.use(
       http.get('/api/project/costs/P1', report === 'costs' ? deny : delayed),
       http.get(
