@@ -1,5 +1,12 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react';
+import {
+  useImperativeHandle,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Ref,
+} from 'react';
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
+import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '@/shared/DataTable.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
@@ -79,6 +86,7 @@ export function SourceCategoryWorksheet({
     rowsByCategory.set(row.expenditureCategory, rows);
   }
   const totals = new Map(outlook.months.map((month) => [month.month, month]));
+  const booked = balance.categories.reduce((sum, row) => sum + row.booked, 0);
   const columns: ColumnDef<SourceCategoryBalance>[] = [
     {
       cell: ({ row: { original: row } }) => (
@@ -107,6 +115,21 @@ export function SourceCategoryWorksheet({
           {
             cell: ({ row: { original: row } }) => (
               <Amount
+                value={
+                  row.hasBudget || row.isBalanceAdjustment
+                    ? row.revisedAvailable + row.booked
+                    : null
+                }
+              />
+            ),
+            footer: () => <Amount value={outlook.planningBalance + booked} />,
+            header: 'Budget',
+            id: 'budget',
+            size: 115,
+          } satisfies ColumnDef<SourceCategoryBalance>,
+          {
+            cell: ({ row: { original: row } }) => (
+              <Amount
                 balance
                 value={
                   row.hasBudget || row.isBalanceAdjustment
@@ -116,7 +139,7 @@ export function SourceCategoryWorksheet({
               />
             ),
             footer: () => <Amount balance value={outlook.planningBalance} />,
-            header: 'Starting available',
+            header: 'Current balance',
             id: 'starting',
             size: 135,
           } satisfies ColumnDef<SourceCategoryBalance>,
@@ -239,11 +262,20 @@ export function SourceCategoryWorksheet({
             columns={columns}
             data={balance.categories}
             footerRowClassName="totaltr"
+            getRowProps={({ original: row }) => ({
+              style: row.isBalanceAdjustment
+                ? undefined
+                : ({
+                    '--category-border-color': projectExpenditureCategoryColor(
+                      row.expenditureCategory
+                    ),
+                  } as CSSProperties),
+            })}
             globalFilter="none"
             onOverlayActiveChange={setExpanded}
             pagination="off"
             rowHeaderColumnId="category"
-            tableClassName="[&_th]:align-top [&_thead_th]:text-right [&_th:first-child]:text-left [&_tr>:first-child]:w-32! [&_tr>:first-child]:min-w-32 [&_tr>:first-child]:max-w-32 sm:[&_tr>:first-child]:w-60! sm:[&_tr>:first-child]:max-w-60 [&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-base-100"
+            tableClassName="expenditure-category-table [&_th]:align-top [&_thead_th]:text-right [&_th:first-child]:text-left [&_tr>:first-child]:w-32! [&_tr>:first-child]:min-w-32 [&_tr>:first-child]:max-w-32 sm:[&_tr>:first-child]:w-60! sm:[&_tr>:first-child]:max-w-60 [&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-base-100"
             tableLeadingActions={
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 {expanded && (
@@ -285,7 +317,7 @@ export function SourceCategoryWorksheet({
           />
           {!categorical && (
             <p className="text-sm">
-              Source overall starting available{' '}
+              Source overall current balance{' '}
               <strong>{money(outlook.planningBalance)}</strong> · Ending balance{' '}
               <strong
                 className={

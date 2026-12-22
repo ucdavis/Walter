@@ -65,6 +65,7 @@ public sealed class ProjectionPlanDetailsSerializationTests
 
         plan.Content.ForecastMonths.Should().Be(12);
         plan.Content.Notes.Should().BeNull();
-        ProjectionPlanDefaults.ForecastMonthOptions.Should().Equal(12, 18);
+        ProjectionPlanDefaults.MinimumForecastMonths.Should().Be(1);
+        ProjectionPlanDefaults.MaximumForecastMonths.Should().Be(36);
     }
 }

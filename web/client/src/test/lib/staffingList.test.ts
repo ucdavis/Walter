@@ -8,9 +8,14 @@ import {
   fundTotals,
   groupPositions,
   lineKey,
+  countsInView,
+  hiddenShare,
+  lineFilterOptions,
   lineSharePercent,
-  outsideShare,
+  matchesFilters,
+  NO_FILTERS,
   positionBalance,
+  positionsInView,
   selectedPositions,
   setFundPercent,
   setLinePercent,
@@ -386,12 +391,16 @@ describe('fundLines', () => {
     const position = sharedFund();
     const [, outsideLine] = position.lines;
 
-    expect(outsideShare(position, setLinePercent(EMPTY_WHAT_IF, outsideLine, 10))).toEqual({
+    expect(
+      hiddenShare(position, setLinePercent(EMPTY_WHAT_IF, outsideLine, 10), false, NO_FILTERS)
+    ).toEqual({
       current: 30,
       funds: 1,
       whatIf: 10,
     });
-    expect(outsideShare(groupPositions([staffingLine()])[0], EMPTY_WHAT_IF)).toBeNull();
+    expect(
+      hiddenShare(groupPositions([staffingLine()])[0], EMPTY_WHAT_IF, false, NO_FILTERS)
+    ).toBeNull();
   });
 
   it('sums current and what-if percents across the fund', () => {
@@ -449,5 +458,152 @@ describe('staffingExportRows per fund', () => {
       currentPercent: 100,
       fundCode: '13U00',
     });
+  });
+});
+
+const funds = (codes: string[]) => ({ ...NO_FILTERS, funds: codes });
+
+describe('line filters', () => {
+  it('matches any value within a filter and every filter across them', () => {
+    const line = staffingLine({ activity: '202037', projectId: 'K30ABC' });
+    const both = (fund: string) => ({ ...NO_FILTERS, activities: ['202037'], funds: [fund] });
+
+    expect(matchesFilters(line, NO_FILTERS)).toBe(true);
+    expect(matchesFilters(line, funds(['13U00', '13U02']))).toBe(true);
+    expect(matchesFilters(line, both('13U00'))).toBe(true);
+    expect(matchesFilters(line, both('13U02'))).toBe(false);
+  });
+
+  it('does not match a blank activity or project against a picked one', () => {
+    expect(
+      matchesFilters(staffingLine({ activity: null }), { ...NO_FILTERS, activities: ['202037'] })
+    ).toBe(false);
+    expect(
+      matchesFilters(staffingLine({ projectId: '' }), { ...NO_FILTERS, projects: ['K30ABC'] })
+    ).toBe(false);
+  });
+
+  it('counts a matching outside line only with includeOutside', () => {
+    const [inside, outside] = insideOutside()[0].lines;
+
+    expect(countsInView(outside, true, funds(['13U02']))).toBe(true);
+    expect(countsInView(outside, false, funds(['13U02']))).toBe(false);
+    expect(countsInView(inside, true, funds(['13U02']))).toBe(false);
+  });
+
+  it('totals only matching lines but keeps what-if added lines', () => {
+    const positions = insideOutside();
+    const state = edit({}, [
+      {
+        activity: null,
+        fundCode: '19977',
+        fundDescription: null,
+        id: 'x',
+        percent: 10,
+        positionKey: positions[0].key,
+      },
+    ]);
+    const codes = (s: WhatIfState) =>
+      fundTotals(positions, { filters: funds(['13U02']), includeOutside: true, state: s }).rows.map(
+        (r) => r.fundCode
+      );
+
+    expect(codes(EMPTY_WHAT_IF)).toEqual(['13U02']);
+    expect(codes(state)).toEqual(['13U02', '19977']);
+  });
+
+  it('sums the share of pay a filter hides', () => {
+    const [smith] = insideOutside();
+
+    expect(hiddenShare(smith, EMPTY_WHAT_IF, true, funds(['13U00']))).toEqual({
+      current: 40,
+      funds: 1,
+      whatIf: 40,
+    });
+    expect(hiddenShare(smith, EMPTY_WHAT_IF, true, NO_FILTERS)).toBeNull();
+  });
+
+  it('keeps positions with at least one line in view', () => {
+    const positions = groupPositions([
+      ...insideOutside()[0].lines,
+      staffingLine({ accountCode: 'C', employeeId: '2', name: 'Lee,Sam', positionNumber: '40000002' }),
+    ]);
+
+    expect(positionsInView(positions, false, funds(['13U02']), EMPTY_WHAT_IF)).toEqual([]);
+    expect(positionsInView(positions, true, funds(['13U02']), EMPTY_WHAT_IF).map((p) => p.name)).toEqual([
+      'Smith,Pat',
+    ]);
+  });
+
+  it('exports only matching funds unless the position is edited', () => {
+    const positions = insideOutside();
+    const [inside] = positions[0].lines;
+    const codes = (state: WhatIfState) =>
+      staffingExportRows(positions, state, true, funds(['13U02'])).map((r) => r.fundCode);
+
+    expect(codes(EMPTY_WHAT_IF)).toEqual(['13U02']);
+    expect(codes(edit({ [lineKey(inside)]: 50 }))).toEqual(['13U00', '13U02']);
+  });
+
+  it('offers distinct sorted values from the lines, plus picked values not on them', () => {
+    const lines = [
+      staffingLine({
+        activity: '202037',
+        fundCode: '13U02',
+        fundDescription: 'Other Core',
+        projectDescription: 'Corn',
+        projectId: 'K30ABC',
+      }),
+      staffingLine({ activity: null, fundCode: '13U00', projectId: '' }),
+      staffingLine({ activity: '202037', fundCode: '13U00' }),
+      staffingLine({ fundCode: null }),
+    ];
+
+    const options = lineFilterOptions(lines, funds(['99999']));
+
+    expect(options.funds).toEqual([
+      { label: '13U00 - Core', value: '13U00' },
+      { label: '13U02 - Other Core', value: '13U02' },
+      { label: '99999', value: '99999' },
+    ]);
+    expect(options.activities).toEqual([{ label: '202037', value: '202037' }]);
+    expect(options.projects).toEqual([{ label: 'K30ABC - Corn', value: 'K30ABC' }]);
+  });
+});
+
+describe('activity names', () => {
+  it('labels an activity with its name when the line has one', () => {
+    const options = lineFilterOptions(
+      [
+        staffingLine({ activity: '202037', activityDescription: 'Base Funded Staff' }),
+        staffingLine({ activity: '202038' }),
+      ],
+      NO_FILTERS
+    );
+
+    expect(options.activities).toEqual([
+      { label: '202037 - Base Funded Staff', value: '202037' },
+      { label: '202038', value: '202038' },
+    ]);
+  });
+});
+
+describe('what-if added lines under filters', () => {
+  it('keeps a position whose added line matches the filters', () => {
+    const [smith] = insideOutside();
+    const state = edit({}, [
+      {
+        activity: null,
+        fundCode: '19977',
+        fundDescription: null,
+        id: 'x',
+        percent: 10,
+        positionKey: smith.key,
+      },
+    ]);
+
+    expect(positionsInView([smith], false, funds(['19977']), state)).toEqual([smith]);
+    expect(positionsInView([smith], false, funds(['19977']), EMPTY_WHAT_IF)).toEqual([]);
+    expect(positionsInView([smith], false, funds(['19900']), state)).toEqual([]);
   });
 });

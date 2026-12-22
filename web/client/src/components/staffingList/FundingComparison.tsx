@@ -20,6 +20,7 @@ import {
 } from '@/lib/staffingFundingComparison.ts';
 import {
   fundTotals,
+  type LineFilters,
   type StaffingPosition,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
@@ -32,6 +33,7 @@ import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
 interface FundingComparisonProps {
   departments: string[];
+  filters: LineFilters;
   positions: StaffingPosition[];
   state: WhatIfState;
 }
@@ -46,6 +48,7 @@ function Balance({ value }: { value: number }) {
 
 export function FundingComparison({
   departments,
+  filters,
   positions,
   state,
 }: FundingComparisonProps) {
@@ -57,12 +60,16 @@ export function FundingComparison({
     dimensions: ['Fund'],
     financialDepartments: departments,
     periodName,
+    // Appropriations follow the same filters as the personnel side; empty ones are left off.
+    ...(Object.fromEntries(
+      Object.entries(filters).filter(([, codes]) => codes.length > 0)
+    ) as Partial<LineFilters>),
   });
 
   // Appropriations cover only the selected departments, so outside lines never count here.
   const totals = useMemo(
-    () => fundTotals(positions, { includeOutside: false, state }),
-    [positions, state]
+    () => fundTotals(positions, { filters, includeOutside: false, state }),
+    [filters, positions, state]
   );
   const comparison = useMemo(
     () => fundingComparison(totals, balances.data ?? []),

@@ -1,3 +1,4 @@
+import { chooseDate } from '@/test/helpers/datePicker.ts';
 import {
   act,
   cleanup,
@@ -80,9 +81,6 @@ async function openJuly() {
     });
   });
   return screen.findByRole('dialog', { name: 'Alex Example funding' });
-}
-function date(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
 describe('appointment allocation period editor', () => {
@@ -231,8 +229,8 @@ describe('appointment allocation period editor', () => {
         name: /^100% Project A, edit funding/,
       })
     );
-    date('Start date', '2026-02-16');
-    date('End date', '2026-08-14');
+    await chooseDate(user, 'Start date', '2026-02-16');
+    await chooseDate(user, 'End date', '2026-08-14');
     expect(
       screen.getByRole('button', { name: /Jan 2026 Open time/ })
     ).toHaveAttribute('aria-pressed', 'false');
@@ -371,11 +369,11 @@ describe('appointment allocation period editor', () => {
     const plan = fullYearPlan();
     const { user } = openWorkspace(plan);
     await openJuly();
-    date('Start date', '10000-07-15');
+    await chooseDate(user, 'Start date', '2026-08-01');
     expect(
       screen.getByRole('button', { name: 'Replace selected dates' })
     ).toBeDisabled();
-    date('Start date', '2026-07-15');
+    await chooseDate(user, 'Start date', '2026-07-15');
     expect(
       screen.getByRole('button', { name: 'Replace selected dates' })
     ).toBeEnabled();
@@ -419,7 +417,7 @@ describe('appointment allocation period editor', () => {
     expect(
       screen.getByRole('button', { name: 'Replace 1 month' })
     ).toBeEnabled();
-    date('End date', '2026-09-30');
+    await chooseDate(user, 'End date', '2026-09-30');
     expect(
       screen.getByRole('button', { name: 'Replace 3 months' })
     ).toBeEnabled();
@@ -682,13 +680,13 @@ describe('appointment allocation period editor', () => {
     expect(
       screen.getByText(/Partial coverage. This share stays unfunded/)
     ).toBeInTheDocument();
-    date('Start date', '2026-07-15');
-    date('End date', '2026-07-15');
+    await chooseDate(user, 'Start date', '2026-07-15');
+    await chooseDate(user, 'End date', '2026-07-15');
     expect(
       within(sourceSelect).getByRole('group', { name: 'Covers selected dates' })
     ).toHaveTextContent('Project B');
     expect(screen.getByText('100% allocated')).toBeInTheDocument();
-    date('End date', '2026-07-14');
+    await chooseDate(user, 'End date', '2026-07-14');
     expect(
       within(sourceSelect).getByRole('group', { name: 'Check selected dates' })
     ).toHaveTextContent('Project A');
@@ -755,12 +753,20 @@ describe('appointment allocation period editor', () => {
     expect(screen.getByText('Uses appointment end')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Funding source 1'), '2');
     await user.click(screen.getByRole('button', { name: /^Replace / }));
-    expect(read().draft.content.appointments[0].allocations).toContainEqual({
-      endDate: null,
-      fundingSourceId: 2,
-      percent: 1,
-      startDate: '2026-07-01',
-    });
+    expect(read().draft.content.appointments[0].allocations).toEqual([
+      {
+        endDate: '2026-06-30',
+        fundingSourceId: 1,
+        percent: 1,
+        startDate: '2026-01-01',
+      },
+      {
+        endDate: null,
+        fundingSourceId: 2,
+        percent: 1,
+        startDate: '2026-07-01',
+      },
+    ]);
     await openJuly();
     await user.click(
       screen.getByRole('button', { name: 'Entire appointment' })

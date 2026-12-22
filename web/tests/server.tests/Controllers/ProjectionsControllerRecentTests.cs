@@ -11,6 +11,38 @@ namespace server.tests.Controllers;
 public sealed partial class ProjectionsControllerTests
 {
     [Theory]
+    [InlineData("creator", "Original Creator")]
+    [InlineData("creator@example.edu", "Original Creator")]
+    [InlineData("former-creator", null)]
+    [InlineData(null, null)]
+    public async Task Plan_lists_include_pi_and_original_creator_metadata(string? createdBy, string? creatorName)
+    {
+        using var ctx = TestDbContextFactory.CreateInMemory();
+        var createdAt = new DateTime(2026, 12, 15, 20, 45, 0, DateTimeKind.Utc);
+        ctx.Users.Add(new User
+        {
+            Id = Guid.NewGuid(), Kerberos = "creator", Email = "creator@example.edu",
+            DisplayName = "Original Creator", IamId = "IAM-CREATOR", EmployeeId = "400",
+        });
+        ctx.Projections.Add(new Projection
+        {
+            PiEmployeeId = "100", Name = "Shared plan", CreationKey = Guid.NewGuid(),
+            CreatedBy = createdBy, CreatedAt = createdAt, UpdatedBy = "later-editor",
+            UpdatedAt = createdAt.AddDays(2), SeededAt = createdAt.AddMonths(-1),
+        });
+        await ctx.SaveChangesAsync();
+        var controller = CreateController(ctx, financialViewer: true);
+        var expected = new { CreatedAt = createdAt, CreatedBy = createdBy, CreatedByName = creatorName, PiName = "PI" };
+
+        var list = (await controller.ListByIam(PiIam, default)).Should().BeOfType<OkObjectResult>().Which.Value
+            .Should().BeOfType<List<ProjectionsController.ProjectionSummary>>().Subject;
+        list.Should().ContainSingle().Which.Should().BeEquivalentTo(expected);
+        var recent = (await controller.Recent(default)).Should().BeOfType<OkObjectResult>().Which.Value
+            .Should().BeOfType<List<ProjectionsController.RecentProjectionSummary>>().Subject;
+        recent.Should().ContainSingle().Which.Should().BeEquivalentTo(expected);
+    }
+
+    [Theory]
     [InlineData("100")]
     [InlineData("200")]
     public async Task Recent_returns_three_newest_created_plans_with_stable_ties_and_pi_identity(string employeeId)

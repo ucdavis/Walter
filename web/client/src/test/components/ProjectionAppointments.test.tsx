@@ -1,9 +1,9 @@
+import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { format } from 'date-fns';
 import { createRef } from 'react';
 import {
   act,
   cleanup,
-  fireEvent,
   render,
   screen,
   waitFor,
@@ -68,9 +68,7 @@ describe('appointment planning controls', () => {
       );
       await enter(user, 'Appointment name', 'Planned hire');
       await enter(user, 'Full-time annual salary', '120000');
-      fireEvent.change(screen.getByLabelText('Start date'), {
-        target: { value: startDate },
-      });
+      await chooseDate(user, 'Start date', startDate);
       expect(
         screen.getByText(`Salary base: ${baseMonth}.`, { exact: false })
       ).toBeInTheDocument();
@@ -114,12 +112,8 @@ describe('appointment planning controls', () => {
     await enter(user, 'Annual adjustment (%)', '-3');
     await user.selectOptions(screen.getByLabelText('Adjustment month'), '10');
     await enter(user, 'Monthly fee remission', '1500');
-    fireEvent.change(screen.getByLabelText('Start date'), {
-      target: { value: '2026-02-15' },
-    });
-    fireEvent.change(screen.getByLabelText('End date'), {
-      target: { value: '2026-05-10' },
-    });
+    await chooseDate(user, 'Start date', '2026-02-15');
+    await chooseDate(user, 'End date', '2026-05-10');
     expect(read().pendingEditor?.hasChanges).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(read().draft.content.appointments).toEqual(
@@ -133,12 +127,8 @@ describe('appointment planning controls', () => {
     await enter(user, 'Annual adjustment (%)', '-3');
     await user.selectOptions(screen.getByLabelText('Adjustment month'), '10');
     await enter(user, 'Monthly fee remission', '1500');
-    fireEvent.change(screen.getByLabelText('Start date'), {
-      target: { value: '2026-02-15' },
-    });
-    fireEvent.change(screen.getByLabelText('End date'), {
-      target: { value: '2026-05-10' },
-    });
+    await chooseDate(user, 'Start date', '2026-02-15');
+    await chooseDate(user, 'End date', '2026-05-10');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -214,9 +204,7 @@ describe('appointment planning controls', () => {
     );
     await enter(user, 'Full-time annual salary', '120000');
     expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
-    fireEvent.change(screen.getByLabelText('Start date'), {
-      target: { value: '2028-08-01' },
-    });
+    await chooseDate(user, 'Start date', '2028-08-01');
     for (const label of ['Title', 'Job code', 'Business unit']) {
       expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     }

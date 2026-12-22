@@ -231,19 +231,6 @@ export function FundingOutlook({
           worksheetRef={worksheetRef}
         />
       )}
-      <section aria-label="About this forecast" className="mt-6 space-y-3">
-        <h3 className="font-semibold">About this forecast</h3>
-        <div className="space-y-2 text-sm text-base-content">
-          <p>
-            Net forecast costs are additional expected costs, including planned
-            credits. Booked spending is already reflected in captured balances.
-          </p>
-          <p>
-            Sources keep their own capture dates. Project groups combine
-            displayed amounts, while shortfalls remain visible for each source.
-          </p>
-        </div>
-      </section>
     </section>
   );
 }

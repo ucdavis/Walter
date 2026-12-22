@@ -1,3 +1,4 @@
+import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { createRef } from 'react';
 import {
   act,
@@ -335,7 +336,7 @@ describe('projection saving through the workspace', () => {
     );
     await user.type(screen.getByLabelText('Source name'), 'Local renewal');
     await user.type(screen.getByLabelText('Planning balance'), '42000');
-    await user.type(screen.getByLabelText('Start date'), '2026-07-01');
+    await chooseDate(user, 'Start date', '2026-07-01');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     const added = read().draft.content.fundingSources.find(
       ({ name }) => name === 'Local renewal'

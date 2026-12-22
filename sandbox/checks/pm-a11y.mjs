@@ -64,6 +64,12 @@ try {
     for (const path of links) linkedPaths.add(normalizePath(path));
     report.states.push({ state, url: page.url(), viewport: page.viewportSize(), ...result });
     console.error(state + ': ' + result.violations.length + ' violated rules, ' + result.needsReview.length + ' need review');
+    for (const rule of result.violations) {
+      console.error('  ' + rule.id + ': ' + rule.help);
+      for (const node of rule.nodes) {
+        console.error('    ' + node.target.join(' > ') + '\n' + node.failureSummary);
+      }
+    }
   }
 
   async function journey(label, run) {

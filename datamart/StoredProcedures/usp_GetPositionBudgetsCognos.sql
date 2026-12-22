@@ -160,6 +160,7 @@ BEGIN
             pb.EarnCodeStatus AS EARN_CODE_STATUS,
             fs.Description AS FUND_DESCRIPTION,
             ds.Description AS FINANCIAL_DEPT_DESCRIPTION,
+            acs.Description AS ACTIVITY_DESCRIPTION,
             -- Whether the line is charged inside the requested departments; always 1 outside department mode.
             CAST(CASE WHEN @Mode <> 'Departments' OR dc.Code IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS IN_SELECTION
         FROM dbo.PositionBudgetsCognos pb
@@ -168,6 +169,8 @@ BEGIN
             ON fs.SegmentName = N'UCD Fund' AND fs.Code = pb.FundCode
         LEFT JOIN dbo.ChartStringSegment ds
             ON ds.SegmentName = N'UCD Financial Department' AND ds.Code = pb.FinancialDept
+        LEFT JOIN dbo.ChartStringSegment acs
+            ON acs.SegmentName = N'UCD Activity' AND acs.Code = pb.Activity
         LEFT JOIN #DeptCodes dc ON dc.Code = pb.FinancialDept
         -- Rate set is the row's business unit; NULL (loaded before the column was mapped) is campus.
         LEFT JOIN dbo.CompositeBenefitRates cbr

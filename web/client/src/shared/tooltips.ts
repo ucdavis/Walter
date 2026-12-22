@@ -42,7 +42,7 @@ export const tooltipDefinitions = {
   projectionCalendarSplit:
     'Select these dates to move funding. Outside shares count toward the appointment without charging this plan.',
   projectionCategoryBudgets:
-    'Salary and fringe have separate budgets. An overall source surplus does not cover a shortfall in either category. Starting available includes budget adjustments made in this plan. These changes do not update financial-system budgets.',
+    'Salary and fringe have separate budgets. An overall source surplus does not cover a shortfall in either category. Budget includes changes made in this plan. Current balance is the budget minus amounts already spent or committed. These changes do not update financial-system budgets.',
   reconciliationDiscrepancy: 'GL/PPM reconciliation discrepancy',
   selectFinancialDepartmentFirst: 'Select a financial department first',
   selectSingleDepartmentToLabel:

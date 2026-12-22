@@ -3,6 +3,7 @@ import {
   EMPTY_WHAT_IF,
   groupPositions,
   lineKey,
+  NO_FILTERS,
   type WhatIfState,
 } from '@/lib/staffingList.ts';
 import {
@@ -55,6 +56,17 @@ describe('positionFunds', () => {
     ]);
 
     expect(positionFunds(smith, EMPTY_WHAT_IF, false)).toEqual(['13U00']);
+  });
+
+  it('leaves out funds a filter hides', () => {
+    const [smith] = groupPositions([
+      staffingLine({ accountCode: 'A' }),
+      staffingLine({ accountCode: 'B', fundCode: '13U02' }),
+    ]);
+
+    expect(positionFunds(smith, EMPTY_WHAT_IF, true, { ...NO_FILTERS, funds: ['13U02'] })).toEqual([
+      '13U02',
+    ]);
   });
 });
 

@@ -9,11 +9,14 @@ import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
 
 const listUrl = '/api/projections/by-iam/IAM-PREVIEW';
+const createdAt = '2026-12-15T20:45:00Z';
 
 function example(id: number, name: string): Projection {
   const plan = createSalaryExample();
   plan.id = id;
   plan.name = name;
+  plan.createdAt = createdAt;
+  plan.createdBy = 'original-creator';
   plan.seededAt = '2026-01-16T00:00:00.1234567Z';
   plan.content.appointments = [];
   plan.content.notes = 'Saved scenario inputs';
@@ -54,13 +57,27 @@ function handleDashboard(plans: Projection[]) {
     ),
     http.get(listUrl, () =>
       HttpResponse.json(
-        plans.map(({ id, name, seededAt, updatedAt, updatedBy }) => ({
-          id,
-          name,
-          seededAt,
-          updatedAt,
-          updatedBy,
-        }))
+        plans.map(
+          ({
+            createdAt,
+            createdBy,
+            id,
+            name,
+            seededAt,
+            updatedAt,
+            updatedBy,
+          }) => ({
+            createdAt,
+            createdBy,
+            createdByName: 'Original Creator',
+            id,
+            name,
+            piName: 'Preview User',
+            seededAt,
+            updatedAt,
+            updatedBy,
+          })
+        )
       )
     ),
     http.get(listUrl + '/sources', () => HttpResponse.json([])),
@@ -225,6 +242,20 @@ describe('projection dashboard', () => {
           screen.getByRole('article', { name: 'Unavailable plan' })
         ).findByText('Preview unavailable.')
       ).toBeInTheDocument();
+      const createdDate = new Intl.DateTimeFormat('en-US', {
+        day: '2-digit',
+        month: '2-digit',
+        year: '2-digit',
+      }).format(new Date(createdAt));
+      for (const name of ['Ready plan', 'Slow plan', 'Unavailable plan']) {
+        const card = within(screen.getByRole('article', { name }));
+        expect(card.getByText('Preview User')).toBeInTheDocument();
+        expect(card.getByText('Original Creator')).toBeInTheDocument();
+        expect(card.getByText(createdDate)).toHaveAttribute(
+          'datetime',
+          createdAt
+        );
+      }
       expect(screen.getByRole('button', { name: 'New plan' })).toBeEnabled();
       expect(
         screen.getByRole('link', { name: 'Open plan Slow plan' })
@@ -346,10 +377,10 @@ describe('projection dashboard', () => {
         within(longCard).getByText('Jan 2026 to Jun 2027')
       ).toBeInTheDocument();
       expect(
-        within(shortCard).getByText(
+        within(shortCard).queryByText(
           'Based on saved funding and staffing assumptions.'
         )
-      ).toBeInTheDocument();
+      ).not.toBeInTheDocument();
       expect(
         screen.queryByRole('navigation', { name: 'Plan navigation' })
       ).not.toBeInTheDocument();

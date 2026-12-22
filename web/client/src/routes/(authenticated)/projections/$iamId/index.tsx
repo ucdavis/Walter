@@ -136,10 +136,6 @@ function ProjectionList({
                   ? `${ownerDisplayName}’s portfolio projections`
                   : 'Portfolio projections'}
               </h1>
-              <p className="mt-2 max-w-2xl text-sm text-base-content/85">
-                New plans exclude inactive internal tasks and expired awards.
-                Each task keeps its own balance and forecast.
-              </p>
             </div>
             {projections.length > 0 && (
               <button
@@ -198,10 +194,6 @@ function ProjectionList({
               </div>
             )}
           </section>
-          <p className="mt-4 text-sm leading-relaxed text-base-content/80">
-            Plans are shared with people who can access this PI’s portfolio. Use
-            Save plan to keep your changes.
-          </p>
         </div>
       </div>
     </main>

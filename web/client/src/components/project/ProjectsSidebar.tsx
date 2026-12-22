@@ -104,7 +104,7 @@ const linkClasses = (isActive: boolean, isInternal?: boolean) => {
     isInternal === undefined
       ? 'border-l-primary bg-primary/10'
       : isInternal
-        ? 'border-l-info bg-info/10'
+        ? 'border-l-info bg-info/5'
         : 'border-l-secondary bg-secondary/10';
   const hoverClasses =
     isInternal === undefined

@@ -6,7 +6,7 @@ import {
   PencilSquareIcon,
 } from '@heroicons/react/24/outline';
 import {
-  PlanDurationField,
+  PlanEndMonthField,
   PlanNotesField,
 } from '@/components/projections/PlanDetailsFields.tsx';
 import {
@@ -562,7 +562,7 @@ function PlanStep({
             value={name}
           />
         </label>
-        <PlanDurationField
+        <PlanEndMonthField
           onChange={onForecastMonthsChange}
           startMonth={startMonth}
           value={forecastMonths}

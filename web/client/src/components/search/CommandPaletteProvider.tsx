@@ -445,8 +445,12 @@ function CommandPaletteDialog({
   );
 
   return (
-    <dialog className="modal" onClose={closeAndReset} ref={dialogRef}>
-      <div className="modal-box w-full max-w-3xl p-2">
+    <dialog
+      className="modal motion-reduce:transition-none"
+      onClose={closeAndReset}
+      ref={dialogRef}
+    >
+      <div className="modal-box w-full max-w-3xl p-2 motion-reduce:transition-none">
         <Command
           className="w-full"
           key={paletteKey}

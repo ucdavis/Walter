@@ -4,7 +4,8 @@ import type {
 } from '@/queries/projections.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 export const DEFAULT_FORECAST_MONTHS = 12;
-export const FORECAST_MONTH_OPTIONS = [12, 18] as const;
+export const MIN_FORECAST_MONTHS = 1;
+export const MAX_FORECAST_MONTHS = 36;
 export const MAX_PLAN_NAME_LENGTH = 200;
 export const MAX_PLAN_NOTES_LENGTH = 2000;
 
@@ -33,9 +34,11 @@ export function validatePlanDetails(
     return `Enter a plan name of 1 to ${MAX_PLAN_NAME_LENGTH} characters.`;
   }
   if (
-    !FORECAST_MONTH_OPTIONS.some((months) => months === inputs.forecastMonths)
+    !Number.isInteger(inputs.forecastMonths) ||
+    inputs.forecastMonths < MIN_FORECAST_MONTHS ||
+    inputs.forecastMonths > MAX_FORECAST_MONTHS
   ) {
-    return 'Choose a forecast duration of 12 or 18 months.';
+    return 'Choose an end month within the first 36 forecast months.';
   }
   if (
     inputs.notes !== null &&

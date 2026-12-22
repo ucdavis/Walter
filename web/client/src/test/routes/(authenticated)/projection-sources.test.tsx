@@ -1,3 +1,4 @@
+import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -196,28 +197,39 @@ function renderPlan(path = portfolioPath + '/1?section=funding') {
   };
 }
 
+async function startFundingSelection(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string
+) {
+  await user.click(await screen.findByRole('button', { name: 'New plan' }));
+  await user.type(screen.getByLabelText('Plan name'), name);
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  return screen.findByRole('searchbox', { name: 'Search funding sources' });
+}
+
+async function createPlanAndViewStaffing(
+  user: ReturnType<typeof userEvent.setup>
+) {
+  await user.click(
+    screen.getByRole('button', { name: 'Create plan & open overview' })
+  );
+  await user.click(await screen.findByRole('button', { name: 'Staffing' }));
+  return screen.findByRole('group', { name: 'Choose appointment' });
+}
+
 describe('funding source lifecycle', () => {
   it('continues an empty selection without silently including funding or staff', async () => {
     const api = setup();
     const route = renderPlan(portfolioPath);
     const user = userEvent.setup();
     try {
-      await user.click(await screen.findByRole('button', { name: 'New plan' }));
-      await user.type(
-        screen.getByLabelText('Plan name'),
-        'Empty planning scenario'
-      );
-      await screen.findByText('0 sources across 0 projects');
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await startFundingSelection(user, 'Empty planning scenario');
       expect(
-        screen.getByText(/No one is paid from these funding sources/)
+        screen.getByText('0 sources across 0 projects')
       ).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
-      );
-      await waitFor(() => expect(api.creates).toHaveLength(1));
+      const appointments = await createPlanAndViewStaffing(user);
+      expect(appointments).toHaveTextContent('No appointments yet.');
+      expect(api.creates).toHaveLength(1);
       expect(api.creates[0].draft.content.fundingSources).toEqual([]);
       expect(api.creates[0].draft.content.appointments).toEqual([]);
     } finally {
@@ -322,14 +334,7 @@ describe('funding source lifecycle', () => {
     const route = renderPlan(portfolioPath);
     const user = userEvent.setup();
     try {
-      await user.click(await screen.findByRole('button', { name: 'New plan' }));
-      await user.type(
-        screen.getByRole('textbox', { name: 'Plan name' }),
-        'Selected task plan'
-      );
-      const search = await screen.findByRole('searchbox', {
-        name: 'Search funding sources',
-      });
+      const search = await startFundingSelection(user, 'Selected task plan');
       expect(
         screen.getByText('0 sources across 0 projects')
       ).toBeInTheDocument();
@@ -346,26 +351,11 @@ describe('funding source lifecycle', () => {
       expect(
         screen.getByRole('region', { name: 'Project A funding sources' })
       ).toHaveTextContent('1 of 2 tasks');
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await screen.findByRole('button', {
-        name: 'Edit Alex Example',
-      });
-      expect(
-        screen.queryByRole('button', {
-          name: 'Edit Blair Example',
-        })
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', {
-          name: 'Edit Casey Example',
-        })
-      ).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
-      );
-      await waitFor(() => expect(api.creates).toHaveLength(1));
+      const appointments = await createPlanAndViewStaffing(user);
+      expect(appointments).toHaveTextContent('Alex Example');
+      expect(appointments).not.toHaveTextContent('Blair Example');
+      expect(appointments).not.toHaveTextContent('Casey Example');
+      expect(api.creates).toHaveLength(1);
       expect(api.creates[0].draft.content.fundingSources).toEqual([
         api.plan.content.fundingSources[0],
       ]);
@@ -409,22 +399,20 @@ describe('funding source lifecycle', () => {
     const route = renderPlan(portfolioPath);
     const user = userEvent.setup();
     try {
-      await user.click(await screen.findByRole('button', { name: 'New plan' }));
-      await user.type(screen.getByLabelText('Plan name'), 'Revised selection');
-      const picker = await screen.findByRole('searchbox', {
-        name: 'Search funding sources',
-      });
+      const picker = await startFundingSelection(user, 'Revised selection');
       await user.type(picker, 'Task One');
       await user.click(
         within(
           screen.getByRole('region', { name: 'Project A funding sources' })
         ).getByRole('checkbox', { name: /^Include (?!all sources)/ })
       );
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await screen.findByRole('button', {
-        name: 'Edit Alex Example',
-      });
-      await user.click(screen.getByRole('button', { name: 'Funding sources' }));
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      await user.click(
+        screen.getByRole('button', { name: 'Choose your funding' })
+      );
+      expect(
+        screen.getByRole('checkbox', { name: /Include .*Task T1.*Task One/ })
+      ).toBeChecked();
       expect(
         screen.queryByRole('button', { name: 'Add funding source' })
       ).not.toBeInTheDocument();
@@ -438,23 +426,11 @@ describe('funding source lifecycle', () => {
           screen.getByRole('region', { name: 'Project A funding sources' })
         ).getByRole('checkbox', { name: /^Include (?!all sources)/ })
       );
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      expect(
-        screen.getByRole('button', {
-          name: 'Edit Blair Example',
-        })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', {
-          name: 'Edit Casey Example',
-        })
-      ).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
-      );
-      await waitFor(() => expect(api.creates).toHaveLength(1));
+      const appointments = await createPlanAndViewStaffing(user);
+      expect(appointments).toHaveTextContent('Alex Example');
+      expect(appointments).toHaveTextContent('Blair Example');
+      expect(appointments).not.toHaveTextContent('Casey Example');
+      expect(api.creates).toHaveLength(1);
       expect(
         api.creates[0].draft.content.fundingSources.map(
           ({ taskNumber }) => taskNumber
@@ -477,8 +453,7 @@ describe('funding source lifecycle', () => {
     const route = renderPlan(portfolioPath);
     const user = userEvent.setup();
     try {
-      await user.click(await screen.findByRole('button', { name: 'New plan' }));
-      await user.type(screen.getByLabelText('Plan name'), 'Renamed task plan');
+      await startFundingSelection(user, 'Renamed task plan');
       await user.click(
         await screen.findByRole('button', { name: /Edit .*Task T1.*Task One/ })
       );
@@ -509,11 +484,8 @@ describe('funding source lifecycle', () => {
         })
       ).not.toBeInTheDocument();
       await chooseInitialProjects(user, ['Project A']);
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await waitFor(() => expect(api.creates).toHaveLength(1));
       expect(api.creates[0].draft.content.fundingSources[0]).toMatchObject({
@@ -545,8 +517,7 @@ describe('funding source lifecycle', () => {
       );
       await user.clear(screen.getByLabelText('Planning balance'));
       await user.type(screen.getByLabelText('Planning balance'), '50000');
-      await user.clear(screen.getByLabelText('End date'));
-      await user.type(screen.getByLabelText('End date'), '2026-09-30');
+      await chooseDate(user, 'End date', '2026-09-30');
       await user.click(screen.getByRole('button', { name: 'Apply' }));
       await user.click(screen.getByRole('button', { name: 'Save plan' }));
       await waitFor(() => expect(api.saves).toHaveLength(1));

@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+export async function inspectDatePicker(page, label, checkpoint, state) {
+  await page.getByRole('button', { name: new RegExp('^' + label + '\\b') }).click();
+  const calendar = page.getByRole('dialog', {
+    name: 'Choose ' + label.toLowerCase() + (/\bdate\b/i.test(label) ? '' : ' date'),
+    exact: true,
+  });
+  await calendar.getByRole('grid').waitFor();
+  await calendar.locator(':focus').waitFor();
+  await checkpoint(state);
+  await page.keyboard.press('Escape');
+  await calendar.waitFor({ state: 'hidden' });
+}
+
+export async function pickMonth(page, label, value, beforeSelect = async () => {}) {
+  await page.getByRole('button', { name: new RegExp('^' + label + '\\b') }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose ' + label.toLowerCase(), exact: true });
+  await page.waitForFunction(() => document.activeElement?.matches('[role="dialog"] [role="grid"] button[tabindex="0"]'));
+  const year = picker.getByRole('spinbutton', { name: 'Calendar year' });
+  await year.fill(value.slice(0, 4));
+  await year.press('Tab');
+  const month = new Date(value + '-01T00:00:00Z').toLocaleDateString('en-US', {
+    month: 'short', timeZone: 'UTC', year: 'numeric',
+  });
+  const choice = picker.getByRole('button', { name: month, exact: true });
+  await choice.waitFor();
+  await beforeSelect();
+  await choice.click();
+}
+
 export async function signIn(page, name, iamId) {
   await page.getByRole('button', { name }).click();
   await page.waitForURL(url => url.pathname === '/');
@@ -17,7 +46,12 @@ export async function checkProjection(page, { checkpoint = async () => {}, inspe
   await page.getByRole('button', { name: 'New plan' }).click();
   await page.getByRole('textbox', { name: 'Plan name' }).fill(name);
   await page.getByRole('heading', { name: 'Plan details and timeline', exact: true }).waitFor();
+  await page.getByText(/^Choose an end month from /).waitFor();
   await checkpoint('Plan setup: plan details and timeline');
+  const forecastThrough = page.getByRole('button', { name: /^Forecast through\b/ });
+  await pickMonth(page, 'Forecast through', await forecastThrough.getAttribute('data-max-month'),
+    () => checkpoint('Plan setup: forecast month picker'));
+  await checkpoint('Plan setup: 36-month forecast');
   const next = page.getByRole('button', { name: 'Continue', exact: true });
   await next.click();
   await page.getByRole('heading', { name: 'Choose your funding', exact: true }).waitFor();
@@ -35,6 +69,7 @@ export async function checkProjection(page, { checkpoint = async () => {}, inspe
   const saved = await response.json();
   try {
     assert.equal(saved.name, name);
+    assert.equal(saved.content.forecastMonths, 36);
     await page.waitForURL(url =>
       url.pathname === '/projections/DEMO000001/' + saved.id &&
       url.searchParams.get('section') === 'overview'

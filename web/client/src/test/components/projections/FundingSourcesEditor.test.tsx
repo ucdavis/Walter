@@ -1,3 +1,4 @@
+import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { projectionLookupsQueryOptions } from '@/queries/projections.ts';
 import { useState, type Ref } from 'react';
@@ -222,8 +223,8 @@ describe('funding source selection and grouping', () => {
     );
     await user.type(screen.getByLabelText('Source name'), 'Project renewal');
     await user.type(screen.getByLabelText('Planning balance'), '42000');
-    await user.type(screen.getByLabelText('Start date'), '2026-07-01');
-    await user.type(screen.getByLabelText('End date'), '2026-12-31');
+    await chooseDate(user, 'Start date', '2026-07-01');
+    await chooseDate(user, 'End date', '2026-12-31');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     expectSelection([4]);
     const row = screen.getByRole('region', {

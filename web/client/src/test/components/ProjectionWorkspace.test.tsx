@@ -541,7 +541,7 @@ describe('projection source focus', () => {
     );
     await user.click(
       within(summary).getByRole('button', {
-        name: 'View category balances for Project A',
+        name: 'View shortfalls for Project A',
       })
     );
     const heading = await screen.findByRole('heading', {

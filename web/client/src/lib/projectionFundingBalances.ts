@@ -19,6 +19,8 @@ import type { ProjectionFundingSource } from '@/queries/projections.ts';
 
 export interface SourceCategoryBalance {
   adjustment: number;
+  /** Captured spending plus commitments; already excluded from the available amounts. */
+  booked: number;
   budgetRecorded: boolean;
   capturedAvailable: number;
   endRemaining: number | null;
@@ -118,6 +120,7 @@ export function buildSourceFundingBalance(
       ].sort((a, b) => a.month.localeCompare(b.month));
       const isBalanceAdjustment =
         expenditureCategory === BALANCE_ADJUSTMENT_CATEGORY;
+      const booked = budget ? budget.spentToDate + budget.committed : 0;
       const capturedAvailable =
         (budget ? budget.budget - budget.spentToDate - budget.committed : 0) +
         (isBalanceAdjustment ? source.initialPlannedBalance : 0);
@@ -129,6 +132,7 @@ export function buildSourceFundingBalance(
       const revisedAvailable = capturedAvailable + adjustment;
       return {
         adjustment,
+        booked,
         budgetRecorded:
           budget !== undefined ||
           (isBalanceAdjustment && source.plannedBudgetMode === 'GeneralPool'),

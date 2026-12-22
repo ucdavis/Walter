@@ -9,6 +9,7 @@ import {
 import { userEvent } from '@testing-library/user-event';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { createSalaryExample } from '@/test/fixtures/projections.ts';
 import { createProjectionWorkspaceHarness } from '@/test/helpers/projectionWorkspace.tsx';
 import { staffingPeriods } from '@/lib/projectionAllocations.ts';
@@ -641,12 +642,8 @@ describe('staffing appointment workspace', () => {
     expect(editor().getByLabelText('Appointment share 1 (%)')).toHaveValue(
       '100'
     );
-    fireEvent.change(editor().getByLabelText('Start date'), {
-      target: { value: '2026-03-01' },
-    });
-    fireEvent.change(editor().getByLabelText('End date'), {
-      target: { value: '2026-03-31' },
-    });
+    await chooseDate(user, 'Start date', '2026-03-01');
+    await chooseDate(user, 'End date', '2026-03-31');
     await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
     await user.click(editor().getByRole('button', { name: 'Replace 1 month' }));
     await waitFor(() =>

@@ -1,3 +1,4 @@
+import { chooseMonth } from '@/test/helpers/monthPicker.ts';
 import { StrictMode } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -333,10 +334,7 @@ describe('projection creation and copies', () => {
       );
       await user.clear(screen.getByLabelText('Plan name'));
       await user.type(screen.getByLabelText('Plan name'), 'Revisited plan');
-      await user.selectOptions(
-        screen.getByLabelText('How far ahead to look'),
-        '18'
-      );
+      await chooseMonth(user, 'Forecast through', '2027-06');
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(screen.getByRole('checkbox', { name: /Project A/ })).toBeChecked();
       await user.click(
@@ -412,10 +410,7 @@ describe('projection creation and copies', () => {
       expect(
         screen.getByLabelText('What are you exploring? (optional)')
       ).toHaveValue('Keep the renewal assumption.');
-      await user.selectOptions(
-        screen.getByLabelText('How far ahead to look'),
-        '18'
-      );
+      expect(screen.getByLabelText('Forecast through')).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
       release();
       await waitFor(() =>
@@ -427,9 +422,9 @@ describe('projection creation and copies', () => {
       expect(
         screen.getByLabelText('What are you exploring? (optional)')
       ).toHaveValue('Keep the renewal assumption.');
-      expect(screen.getByLabelText('How far ahead to look')).toHaveValue('18');
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await chooseInitialProjects(user, ['Project A', 'Project B']);
+      expect(screen.getByLabelText('Forecast through')).toHaveValue('2026-12');
+      await chooseMonth(user, 'Forecast through', '2027-06');
+      await reviewWizard(user);
       await user.click(
         screen.getByRole('button', { name: 'Create plan & open overview' })
       );
@@ -513,7 +508,7 @@ describe('projection creation and copies', () => {
       await user.click(
         screen.getByRole('button', { name: 'Plan details & timeline' })
       );
-      await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
+      await chooseMonth(user, 'Forecast through', '2027-06');
       await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(
         screen.queryByText(/Outside this forecast/)
@@ -530,11 +525,8 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await startWizard(user, 'Detailed plan');
-      expect(screen.getByLabelText('How far ahead to look')).toHaveValue('12');
-      await user.selectOptions(
-        screen.getByLabelText('How far ahead to look'),
-        '18'
-      );
+      expect(screen.getByLabelText('Forecast through')).toHaveValue('2026-12');
+      await chooseMonth(user, 'Forecast through', '2027-01');
       const notes = 'Assume renewal in June.\n  Keep this indentation.';
       await user.click(
         screen.getByRole('button', { name: 'Add a note (optional)' })
@@ -548,11 +540,8 @@ describe('projection creation and copies', () => {
       await user.click(
         screen.getByRole('button', { name: 'Plan details & timeline' })
       );
-      expect(screen.getByLabelText('How far ahead to look')).toHaveValue('18');
-      await user.selectOptions(
-        screen.getByLabelText('How far ahead to look'),
-        '12'
-      );
+      expect(screen.getByLabelText('Forecast through')).toHaveValue('2027-01');
+      await chooseMonth(user, 'Forecast through', '2028-12');
       expect(
         screen.getByLabelText('What are you exploring? (optional)')
       ).toHaveValue(notes);
@@ -565,7 +554,7 @@ describe('projection creation and copies', () => {
       );
       await waitFor(() => expect(api.creates).toHaveLength(1));
       expect(api.creates[0].draft).toMatchObject({
-        content: { forecastMonths: 12, notes },
+        content: { forecastMonths: 36, notes },
         name: 'Detailed plan',
         seededAt: api.seed.seededAt,
       });
@@ -573,6 +562,7 @@ describe('projection creation and copies', () => {
       await user.click(
         await screen.findByRole('button', { name: 'Edit plan details' })
       );
+      expect(screen.getByLabelText('Forecast through')).toHaveValue('2028-12');
       expect(screen.getByLabelText('Plan notes (optional)')).toHaveValue(notes);
       expect(
         screen.queryByRole('region', { name: 'Plan notes' })
@@ -757,7 +747,9 @@ describe('projection creation and copies', () => {
       await waitFor(() =>
         expect(route.router.state.location.pathname).toBe(portfolioPath + '/71')
       );
-      await user.click(screen.getByRole('button', { name: 'Expenses' }));
+      await user.click(
+        screen.getByRole('button', { name: 'Other direct costs' })
+      );
       expect(
         await screen.findAllByRole('button', { name: 'Add new expense' })
       ).not.toHaveLength(0);
