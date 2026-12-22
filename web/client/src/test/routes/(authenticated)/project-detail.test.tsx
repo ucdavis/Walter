@@ -93,6 +93,7 @@ describe('project workbook export', () => {
       pending.resolve();
       await waitFor(() => expect(workbookButton()).toBeEnabled());
       const fetch = vi.spyOn(globalThis, 'fetch');
+      const visibility = vi.spyOn(document, 'visibilityState', 'get');
       try {
         const generating = Promise.withResolvers<File>();
         createFile.mockReturnValueOnce(generating.promise);
@@ -108,6 +109,7 @@ describe('project workbook export', () => {
             summary: expect.objectContaining({ projectNumber: 'P1' }),
           })
         );
+        visibility.mockReturnValue('hidden');
         generating.resolve(file);
         await waitFor(() =>
           expect(download).toHaveBeenCalledWith(file, file.name)
@@ -115,10 +117,62 @@ describe('project workbook export', () => {
         expect(fetch).not.toHaveBeenCalled();
         await waitFor(() => expect(workbookButton()).toBeEnabled());
       } finally {
+        visibility.mockRestore();
         fetch.mockRestore();
       }
     } finally {
       pending.resolve();
+      cleanup();
+    }
+  });
+
+  it('waits for the current user refresh before enabling export', async () => {
+    setupHandlers(user, [createProject()]);
+    const { cleanup, queryClient } = renderRoute({ initialPath });
+    const pending = Promise.withResolvers<void>();
+    try {
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      server.use(
+        http.get('/api/user/me', async () => {
+          await pending.promise;
+          return HttpResponse.json({ ...user, id: 'user-1', roles: [] });
+        })
+      );
+      const refresh = queryClient.invalidateQueries({
+        queryKey: ['users', 'me'],
+      });
+      await waitFor(() => expect(workbookButton()).toBeDisabled());
+      pending.resolve();
+      await act(() => refresh);
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+    } finally {
+      pending.resolve();
+      cleanup();
+    }
+  });
+
+  it('hides export when the cached project fails to refresh', async () => {
+    setupHandlers(user, [createProject()]);
+    const { cleanup, queryClient } = renderRoute({ initialPath });
+    try {
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      server.use(
+        http.get('/api/project/by-iam/:iamId', () =>
+          HttpResponse.json({}, { status: 500 })
+        )
+      );
+      await act(() =>
+        queryClient.invalidateQueries({ queryKey: ['projects', 'by-iam'] })
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Export Project Workbook' })
+        ).not.toBeInTheDocument()
+      );
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Test Project' })
+      ).toBeInTheDocument();
+    } finally {
       cleanup();
     }
   });
@@ -141,9 +195,16 @@ describe('project workbook export', () => {
       });
       button.click();
       await waitFor(() => expect(workbookButton()).toBeDisabled());
+      expect(
+        await screen.findByText(/could not create the workbook/i)
+      ).toBeInTheDocument();
       pending.resolve();
       await act(() => refresh);
-      await waitFor(() => expect(button).not.toBeInTheDocument());
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Export Project Workbook' })
+        ).not.toBeInTheDocument()
+      );
       expect(createFile).not.toHaveBeenCalled();
     } finally {
       pending.resolve();

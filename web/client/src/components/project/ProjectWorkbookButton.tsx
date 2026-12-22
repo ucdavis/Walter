@@ -41,7 +41,11 @@ export function ProjectWorkbookButton({
   }, []);
 
   async function download() {
-    if (disabled || !personnel || !isCurrent()) {
+    if (disabled || !personnel) {
+      return;
+    }
+    if (!isCurrent()) {
+      setFailed(true);
       return;
     }
     pending.current = true;
@@ -57,11 +61,7 @@ export function ProjectWorkbookButton({
         records,
         summary,
       });
-      if (
-        pending.current &&
-        isCurrent() &&
-        document.visibilityState !== 'hidden'
-      ) {
+      if (pending.current && isCurrent()) {
         downloadBlob(file, file.name);
       } else {
         setFailed(true);

@@ -37,6 +37,7 @@ import { isAwardExpired } from '@/lib/date.ts';
 import { buildFinjectorUrl } from '@/lib/finjector.ts';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { useSyncExternalStore } from 'react';
 import {
   ClipboardDocumentListIcon,
   PresentationChartLineIcon,
@@ -88,12 +89,12 @@ const getProjectStatusDotClassName = (status: string | null) =>
 function ProjectContent({
   iamId,
   projects,
-  projectsReady,
+  projectsError,
   summary,
 }: {
   iamId: string;
   projects: ProjectRecord[];
-  projectsReady: boolean;
+  projectsError: boolean;
   summary: ProjectSummary;
 }) {
   const queryClient = useQueryClient();
@@ -129,7 +130,8 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
-  const showWorkbook = flags.isSuccess && flags.data.projectWorkbookEnabled;
+  const showWorkbook =
+    !projectsError && flags.isSuccess && flags.data.projectWorkbookEnabled;
   const showProjectCosts = featureFlags?.projectCostsEnabled;
 
   // A refresh can start before React redraws the button, or while ExcelJS builds the file.
@@ -155,6 +157,10 @@ function ProjectContent({
       )
     );
   }
+  const workbookReady = useSyncExternalStore(
+    queryClient.getQueryCache().subscribe,
+    workbookDataIsCurrent
+  );
 
   return (
     <main className="flex-1 min-w-0">
@@ -273,11 +279,7 @@ function ProjectContent({
                   iamId={iamId}
                   isCurrent={workbookDataIsCurrent}
                   key={`${user.id}/${iamId}/${summary.projectNumber}`}
-                  loading={
-                    !projectsReady ||
-                    flags.fetchStatus !== 'idle' ||
-                    personnelQuery.fetchStatus !== 'idle'
-                  }
+                  loading={!workbookReady}
                   personnel={
                     personnelQuery.isSuccess ? personnelQuery.data : undefined
                   }
@@ -376,11 +378,9 @@ function ProjectContent({
 function RouteComponent() {
   const { iamId, projectNumber } = Route.useParams();
   const user = useUser();
-  const {
-    data: projects,
-    fetchStatus,
-    isSuccess,
-  } = useSuspenseQuery(projectsDetailQueryOptions(iamId, user.id));
+  const { data: projects, isError } = useSuspenseQuery(
+    projectsDetailQueryOptions(iamId, user.id)
+  );
   const summary = summarizeProjectByNumber(projects, projectNumber);
 
   if (!summary) {
@@ -391,7 +391,7 @@ function RouteComponent() {
     <ProjectContent
       iamId={iamId}
       projects={projects}
-      projectsReady={isSuccess && fetchStatus === 'idle'}
+      projectsError={isError}
       summary={summary}
     />
   );
