@@ -35,7 +35,7 @@ export interface AssumptionChange {
   planned: string | null;
 }
 
-function appointmentAssumptions(
+export function appointmentAssumptions(
   original: CapturedAppointment | undefined,
   planned: CapturedAppointment
 ) {
