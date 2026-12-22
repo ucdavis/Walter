@@ -45,9 +45,12 @@ on the error screen. If personnel fail to load, choose **Retry personnel** on
 the dashboard. Switching tabs or windows while Walter prepares the file
 cancels the download. Return to the dashboard and export again.
 
-Print **Overview** for a one-page summary or follow its links to expenditure
-categories, task breakdowns and award information where available. Filtering a
-table in Excel changes its **Visible total** and leaves **Overview** unchanged.
+Print **Overview** for a one-page summary. Its links open **Expenditure Categories**
+and the other detail sheets. Internal, capital and fabrication projects include
+**Tasks** and **Task Categories**, even for closed or zero-balance tasks. If the
+project has awards, **Award Information** lists them on one sheet, with a page
+break between awards. Filtering an Excel table changes its **Visible total**
+and leaves **Overview** unchanged.
 
 If the budget is zero or negative, **Overview** bases percentages on the sum
 of positive expenses, commitments and available balance. If none are positive,
@@ -55,9 +58,11 @@ it shows **No basis for shares**.
 
 **Personnel** compares each position's pay at its FTE with the monthly cost
 charged to the project. If the project has no filled positions, **Personnel**
-explains this and the workbook omits **Funding**. Otherwise, filter **Timing**
-to **Current** on **Funding** to match the project totals. Blank amounts are
-unavailable. Partial totals include only known amounts.
+explains this and the workbook omits **Funding**. Future-only positions have
+blank current costs. To match the project totals, filter **Timing** to
+**Current** on **Funding**. Blank funding amounts are unavailable. Partial
+totals include only known amounts. **Funding** and the personnel CSV show
+task codes only for internal projects.
 
 Edit the gold **Distribution** cells on **Funding** to model salary and benefit
 changes. Only current distributions affect the monthly totals on **Personnel**
@@ -79,6 +84,11 @@ through Funding sources, Staffing, Other expenses, and Review, then choose
 Create plan to save the reviewed scenario and open its workspace. Canceling
 before submission leaves no saved plan. Workspace edits require Save plan;
 Apply accepts an editor's changes into the draft.
+
+When you return to the tab or window, Walter hides the plan and open dialogs
+while it checks your sign-in. If only your roles changed and you still have
+access, you can resume your draft. If Walter says **Your access changed**
+during a save or deletion, choose **Save plan** or **Retry delete** to try again.
 
 If **Save plan** reports a conflict, choose **Discard and reload** to replace
 your draft with the latest saved plan. Choose **Close** to keep your draft for

@@ -83,11 +83,11 @@ Only Development and Sandbox enable `FeatureFlags:ProjectWorkbookEnabled` in
 their local settings. The flag leaves project permissions and CSV exports unchanged.
 
 `walter.ProjectionsEnabled` controls the Projections link, dashboard, and saved-plan
-routes. Disabled routes do not fetch plan data. An already-open plan editor or
-setup wizard can finish saving after the flag turns off; a notice explains that
-the plan cannot be reopened until the flag is enabled again. Duplication is hidden
-while disabled. These are UI rollout controls, not API authorization rules, and
-turning the flag off does not delete saved plans.
+routes. When the flag is off, new visits show an unavailable message without
+fetching plan data. An open editor or setup wizard can still recheck portfolio
+access and finish saving. A notice explains that the plan cannot be reopened
+until the flag is back on. Duplication stays hidden while disabled. The flag
+leaves saved plans and API permissions unchanged.
 
 #### IAM targeting
 
@@ -194,6 +194,19 @@ The frontend uses Vite's hot module replacement (HMR). Changes to React componen
 3. Upon successful authentication, a same-site cookie is set
 4. Frontend API calls automatically include the authentication cookie
 5. Backend validates the cookie for protected endpoints
+
+The workbook button, Project Costs, Project Burndown and Projections check
+`/api/user/me` on entry and when the tab or window regains focus. The client
+keeps financial results separate by viewer and role set. For an open projection,
+`viewerPrincipal` identifies the same person and emulating operator across role
+changes.
+
+[`fetchViewerJson`](client/src/queries/user.ts) sends the profile's `viewerScope`
+as `X-Walter-Viewer` on project, nickname, projection and feature requests.
+The [viewer filter](server/Helpers/ViewerScopeAttribute.cs) rejects a mismatch
+before the action runs, returning `409` for GET and `412` for writes. The client
+refreshes a stale profile without replaying writes. Older clients can omit the
+header. Cookie authentication and server authorization apply either way.
 
 ### Local dev login
 

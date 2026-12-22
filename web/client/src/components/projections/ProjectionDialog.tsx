@@ -46,8 +46,12 @@ export function ProjectionDialog({
     )?.focus();
     return () => {
       const active = document.activeElement;
-      if (active instanceof HTMLElement && dialog.contains(active)) {
-        lastFocus.current = active;
+      if (
+        active &&
+        Object.prototype.isPrototypeOf.call(HTMLElement.prototype, active) &&
+        dialog.contains(active)
+      ) {
+        lastFocus.current = active as HTMLElement;
       }
       dialog.close();
     };

@@ -34,11 +34,11 @@ export const Route = createFileRoute(
   '/(authenticated)/projections/$iamId/$projectionId'
 )({
   component: RouteComponent,
-  context: projectionSessionContext,
   errorComponent: ProjectionErrorBoundary,
   // Section and stable source/appointment targets belong to the URL, not the loader identity.
   validateSearch: (search: Record<string, unknown>) => search,
   // Validate and load on entry, without letting background route errors unmount an active draft.
+  context: projectionSessionContext,
   gcTime: 0,
   loader: ({ context, params: { iamId, projectionId } }) =>
     loadProjectionAccess(context, async (user) => {

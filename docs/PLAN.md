@@ -35,12 +35,9 @@ dashboard and workspace plan actions are accepted and committed as `13e6aeb4`.
 Stage 5m's final isolated acceptance pass is complete; its category-picker fixes
 and closeout record await user review. No additional v1 feature work was identified.
 Saving remains available with funding gaps, overlaps, and budget shortfalls.
-The UI rollout uses `walter.ProjectionsEnabled`, shared with Walter's feature-flag
-evaluation and IAM targeting. Disabled entry points show an unavailable message
-without reading projection data. Open saved-plan editors and setup wizards retain
-their work and can save before leaving when a flag refresh disables projections;
-new plan access and duplication are hidden. Saved data and API authorization stay
-unchanged. Pilot audience configuration and deployed acceptance remain release work.
+See the [feature flag rules](../web/README.md#feature-flags) for new visits and
+open plans during rollout. Pilot audience configuration and deployed acceptance
+remain release work.
 CBR defaults to 20% when no rate is supplied. Fresh appointments default to a
 3% annual salary adjustment in July. Every retained appointment needs a salary
 before the plan can be saved; explicit zero is allowed.
@@ -383,13 +380,14 @@ These decisions were confirmed after reviewing the saving and conflict cases:
   submitted save may still complete. Leaving cannot cancel an accepted write.
 - **Save feedback** uses Saving followed by a checkmark in the Save button after
   confirmed success. Edits made after submission still appear unsaved.
-- **Failed saves** retain the draft, show simple failure feedback, log the error,
-  and allow manual retry. A save sends one write request and uses its response
-  to confirm success. If the write completed but the response was lost,
+- **Failed saves** follow the [user workflow](../README.md#projection-plans)
+  for access changes and conflicts. For other failures, the editor keeps the
+  draft, shows a retry message and logs the operation and status. Each save
+  sends one write request. If the write completed but the response was lost,
   retrying with the original version produces a save conflict.
-- **Expired login** follows Walter's existing login behavior. The user accepts
-  that this can interrupt the session and lose an in-memory draft. Do not add a
-  separate session-expired workflow, another-tab login, or a sign-in check.
+- **Expired login** can interrupt the session and lose an in-memory draft.
+  Use Walter's [shared sign-in checks](../web/README.md#authentication-flow)
+  without a separate login flow for projections.
 - **Browser draft recovery** is deferred. Do not store portfolio drafts in
   localStorage as part of Stage 1b.
 
@@ -433,10 +431,12 @@ alone do not establish the SQL Server concurrency guarantee.
 | `POST /api/projections/{id}/reset` | Body `historyMonths`, `expectedUpdatedAt`    | Resets only the loaded version and advances both timestamps. |
 | `DELETE /api/projections/{id}`     | Query `expectedUpdatedAt`                    | Deletes only the loaded version.                             |
 
-In the same snapshot, a stale save returns `409 conflict`. A replaced snapshot
-returns `409 snapshotChanged`. The client reloads the latest saved plan before
-another save. Invalid or missing tokens return `400`. Missing plans and access
-failures return `404` and `403`, respectively.
+The [viewer check](../web/README.md#authentication-flow) runs before these
+version checks. In the same snapshot, a stale save returns `409 conflict`.
+A replaced snapshot returns `409 snapshotChanged`. Both require reloading
+the latest saved plan before another save. Invalid or missing version tokens
+return `400`. Missing plans and access failures return `404` and `403`,
+respectively.
 
 Run the isolated SQL Server tests for the save and concurrency contract:
 
@@ -1672,9 +1672,10 @@ forecasts show no forecast data rather than an invented zero. New, Open, Duplica
 and the workspace's return link retain their existing behavior. The cards use saved
 inputs and never create a default plan or capture a new plan automatically.
 
-Load each saved document independently after the list appears. A slow or failed
-preview leaves other cards and plan actions usable, with retry available on that
-card. A changed version discovered by the list refreshes the corresponding preview.
+Load each saved document independently after the list appears. Hide the card
+if the preview request denies access. Other preview failures offer a retry on
+that card and leave the remaining cards usable. A changed version discovered
+by the list refreshes the corresponding preview.
 The compact SVG chart uses the shared Walter palette and preserves missing months.
 It does not add another charting dependency or duplicate financial calculations.
 

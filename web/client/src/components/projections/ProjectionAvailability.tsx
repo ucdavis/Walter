@@ -8,18 +8,18 @@ import { Link, useMatch, useRouter } from '@tanstack/react-router';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 
 export function useProjectionAdmission(
-  session: RefObject<string | null>,
+  sessionRef: RefObject<string | null>,
   open: boolean
 ) {
   const principal = projectionPrincipalKey(useUser());
   useEffect(() => {
     if (open) {
-      session.current = principal;
+      sessionRef.current = principal;
       return () => {
-        session.current = null;
+        sessionRef.current = null;
       };
     }
-  }, [open, principal, session]);
+  }, [open, principal, sessionRef]);
 }
 
 export function ProjectionViewer({
