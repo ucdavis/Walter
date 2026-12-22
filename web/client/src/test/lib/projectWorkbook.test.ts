@@ -165,7 +165,13 @@ describe('project workbook', () => {
       const book = build([
         project,
         { ...project, expenses: 2 },
-        { ...project, balance: 0, fundCode: '0002', taskStatus: 'Closed' },
+        {
+          ...project,
+          balance: 0,
+          fundCode: '0002',
+          taskNum: '002',
+          taskStatus: 'Inactive',
+        },
         { ...project, expenditureCategoryName: 'Travel' },
         {
           ...project,
@@ -174,6 +180,14 @@ describe('project workbook', () => {
           purposeDesc: 'Teaching',
         },
         { ...project, expenses: 3, purposeCode: '003' },
+        {
+          ...project,
+          balance: 0,
+          budget: 0,
+          commitments: 0,
+          expenses: 0,
+          taskNum: '003',
+        },
       ]);
       expect(book.worksheets.map((s) => s.name)).toEqual([
         'Overview',
@@ -185,7 +199,10 @@ describe('project workbook', () => {
       const [cover, tasks, categories, detail, personnel] = book.worksheets;
       expect(tasks.getCell('A4').value).toBe('001');
       expect(tasks.getCell('B4').value).toBe('Shared nickname');
-      expect(tasks.getCell('D5').value).toBe('Closed');
+      expect(tasks.getCell('D5').value).toBe('Inactive');
+      expect(detail.getCell('A6').text).toBe('002');
+      expect(tasks.getCell('A8').text).toBe('003');
+      expect(detail.getCell('A9').text).toBe('003');
       expect(tasks.getCell('H5').value).toBe(0);
       expect(tasks.getCell('K5').value).toBe('0002');
       expect(tasks.getCell('Q4').value).toBe('001');
@@ -277,15 +294,18 @@ describe('project workbook', () => {
     expect(cover.getCell('J17').result).toBe(7000);
   });
 
-  it('keeps distribution inputs editable and rolls up current costs by position and distinct person', () => {
+  it('keeps distribution inputs editable and rolls up current costs by position and distinct person', async () => {
     const split = { earnCodeStatus: 'Split', fte: 0.8 };
-    const [cover, , people, funding] = build(undefined, [
+    const original = build(undefined, [
       entry({ isFuture: true, monthlyRate: 10_000 }),
       entry({ ...split, distributionPercent: 50, earnCodeShare: 0.6 }),
       entry({ ...split, distributionPercent: 100, earnCodeShare: 0.4 }),
       entry({ distributionPercent: 0, positionNumber: '00002' }),
       entry({ employeeId: 'PRIVATE-2', isFuture: true }),
-    ]).worksheets;
+    ]);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await original.xlsx.writeBuffer());
+    const [cover, , people, funding] = book.worksheets;
     expect(funding.getCell('G4').value).toBeCloseTo(0.7);
     expect(funding.getCell('K4').value).toBeCloseTo(4000);
     expect(funding.getCell('H4').value).toMatchObject({
@@ -298,17 +318,25 @@ describe('project workbook', () => {
     expect(funding.getCell('K5').value).toBe(10_000);
     expect(funding.getCell('G6').value).toBe(0);
     expect(funding.getCell('K6').value).toBe(5000);
-    expect(people.getCell('G4').formula).toContain(
-      'FundingLines[Position key],C4,FundingLines[Timing],"Current"'
-    );
+    expect(people.getCell('C4').text).toBe('P001');
+    expect(funding.getCell('O4').text).toBe('P001');
+    for (const [source, position, overview] of [
+      ['Project salary', 'E4', 'D17'],
+      ['Project CBR', 'F4', 'G17'],
+      ['Project total', 'G4', 'J17'],
+    ]) {
+      expect(people.getCell(position).formula).toBe(
+        `SUMIFS(FundingLines[${source}],FundingLines[Position key],C4,FundingLines[Timing],"Current")`
+      );
+      expect(cover.getCell(overview).formula).toBe(
+        `SUM(PositionCosts[${source}])`
+      );
+    }
     expect(people.getCell('G4').result).toBeCloseTo(3920);
     expect(people.getCell('D6').value).toBe('Future only');
     expect(people.getCell('G6').value).toBeNull();
     expect(cover.getCell('A17').value).toBe(1);
-    expect(cover.getCell('J17').value).toMatchObject({
-      formula: 'SUM(PositionCosts[Project total])',
-      result: 3920,
-    });
+    expect(cover.getCell('J17').result).toBe(3920);
   });
 
   it('never writes unattributable salary or an empty position and calls out missing funding', () => {
@@ -635,6 +663,17 @@ describe('project workbook', () => {
     expect(awards.getCell('B4').value).toBe('First sponsor');
     expect(awards.getCell('B23').value).toBe('Next sponsor');
     expect(awards.model.rowBreaks).toHaveLength(1);
+  });
+
+  it('shortens a long single sponsor only on the cover', () => {
+    const sponsor = 'Shared sponsor '.repeat(12).trim();
+    const book = build([createProject({ primarySponsorName: sponsor })]);
+    expect(book.getWorksheet('Overview')!.getCell('I8').text).toBe(
+      `${sponsor.slice(0, 61)}…`
+    );
+    expect(book.getWorksheet('Award Information')!.getCell('B4').value).toBe(
+      sponsor
+    );
   });
 
   it('bounds the printed award summary while preserving every full sponsor on the reference sheet', async () => {

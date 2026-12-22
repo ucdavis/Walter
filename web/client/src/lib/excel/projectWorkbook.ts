@@ -42,6 +42,12 @@ const categoryTotal = (name: string, result: number) => ({
   result,
 });
 
+// Row 8 has a fixed print height. Award Information keeps the full sponsor name.
+function awardPreview(text: string) {
+  const value = text.replaceAll(/\s+/g, ' ');
+  return value.length > 62 ? `${value.slice(0, 61)}…` : value;
+}
+
 function overview(
   sheet: Worksheet,
   summary: ProjectSummary,
@@ -132,17 +138,16 @@ function overview(
       'Award',
       awards[0].awardNumber,
       'Primary sponsor',
-      awards[0].primarySponsorName
+      awardPreview(awards[0].primarySponsorName || '—')
     );
   } else if (awards.length > 1) {
-    const pairs = awards.slice(0, 2).map((award) => {
-      const pair =
-        `${award.awardNumber} · ${award.primarySponsorName || '—'}`.replaceAll(
-          /\s+/g,
-          ' '
-        );
-      return pair.length > 62 ? `${pair.slice(0, 61)}…` : pair;
-    });
+    const pairs = awards
+      .slice(0, 2)
+      .map((award) =>
+        awardPreview(
+          `${award.awardNumber} · ${award.primarySponsorName || '—'}`
+        )
+      );
     block(
       sheet,
       'A8:B8',
