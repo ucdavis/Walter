@@ -22,6 +22,7 @@ import {
   validateFundingReplacement,
   type AllocationRange,
   type AllocationShare,
+  type FundingPeriod,
 } from '@/lib/projectionAllocations.ts';
 import { isPlanningDate } from '@/lib/date.ts';
 import { sourceLabel } from '@/lib/projectionSources.ts';
@@ -36,6 +37,7 @@ import {
   fundingMonthRange,
   fundingMonths,
 } from '@/components/projections/fundingTimelineDates.ts';
+import { periodLabel } from '@/components/projections/staffing/staffing.ts';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 
 export interface AllocationEditorHandle {
@@ -61,17 +63,16 @@ const shareInput = (share: AllocationShare): EditorShare => ({
 export function AllocationEditor({
   anchorDate,
   appointment,
-  defaultRange = 'dates',
   forecastWindow,
   month,
   onApply,
   onClose,
+  period,
   plan,
   ref,
 }: {
   anchorDate?: string | null;
   appointment: ProjectionAppointment;
-  defaultRange?: 'dates' | 'entire';
   forecastWindow: { endMonth: string; startMonth: string };
   month: string;
   onApply: (
@@ -79,15 +80,21 @@ export function AllocationEditor({
     shares: AllocationShare[]
   ) => { error: string; ok: false } | { ok: true };
   onClose: () => void;
+  period?: FundingPeriod;
   plan: ProjectionDraft;
   ref?: Ref<AllocationEditorHandle>;
 }) {
   const [seed] = useState(() =>
-    getAllocationEditorSeed(appointment, month, anchorDate)
+    period
+      ? {
+          mixed: false,
+          range: { endDate: period.endDate, startDate: period.startDate },
+          shares: period.shares,
+        }
+      : getAllocationEditorSeed(appointment, month, anchorDate)
   );
   const [applyError, setApplyError] = useState<string | null>(null);
   const startRef = useRef<HTMLInputElement>(null);
-  const entireRef = useRef<HTMLButtonElement>(null);
   const errorId = useId();
   const selectedMonthRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -97,18 +104,24 @@ export function AllocationEditor({
     });
   }, []);
   const returnFocusTo = useCallback(
-    () =>
-      document.getElementById(
-        defaultRange === 'entire'
-          ? `edit-funding-${appointment.id}`
-          : `funding-${appointment.id}-${month}`
-      ) ?? document.getElementById(`edit-funding-${appointment.id}`),
-    [appointment.id, defaultRange, month]
+    (opener: HTMLElement | null) => {
+      const timeline = document.getElementById(`funding-${appointment.id}`);
+      if (opener && timeline?.contains(opener)) {
+        return opener;
+      }
+      // An edit can merge bars and remove the original trigger.
+      return (
+        timeline?.querySelector<HTMLElement>(
+          'button[aria-haspopup="dialog"]'
+        ) ?? timeline
+      );
+    },
+    [appointment.id]
   );
   // Stable row IDs prevent repeated default-value resets while the form is untouched.
   const [initialValues] = useState(() => ({
     end: seed.range.endDate ?? fundingMonthRange(month).endDate!,
-    mode: defaultRange as 'dates' | 'entire' | 'throughEnd',
+    mode: 'dates' as 'dates' | 'entire' | 'throughEnd',
     shares: seed.shares.map(shareInput),
     start: seed.range.startDate ?? fundingMonthRange(month).startDate!,
   }));
@@ -228,6 +241,16 @@ export function AllocationEditor({
       ),
     }))
     .filter(({ sources }) => sources.length > 0);
+  const selectedSourceLabel = (value: string) => {
+    const selected = plan.content.fundingSources.find(
+      (source) => String(source.id) === value
+    );
+    return selected
+      ? sourceLabel(selected)
+      : value === 'outside'
+        ? 'Outside this plan'
+        : 'Choose a source';
+  };
   const limitedSources = validCoverageRange
     ? plan.content.fundingSources.filter(
         (source) =>
@@ -307,10 +330,11 @@ export function AllocationEditor({
             </div>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-base-content/85">
-            {defaultRange === 'entire' ? (
+            {period ? (
               <>
-                Starting shares are from {fundingMonthLabel(month)}. Choose the
-                period to replace with this funding distribution.
+                Editing {periodLabel(period)}. Dates removed from this period
+                become open time. Extending it replaces funding on the added
+                dates.
               </>
             ) : (
               <>
@@ -321,7 +345,7 @@ export function AllocationEditor({
           </p>
         </header>
       )}
-      initialFocusRef={defaultRange === 'entire' ? entireRef : startRef}
+      initialFocusRef={startRef}
       onClose={onClose}
       returnFocusTo={returnFocusTo}
       title={`${appointment.name} funding`}
@@ -354,7 +378,6 @@ export function AllocationEditor({
                     aria-pressed={values.mode === 'entire'}
                     className={`btn btn-xs ${values.mode === 'entire' ? 'btn-primary' : ''}`}
                     onClick={() => form.setFieldValue('mode', 'entire')}
-                    ref={entireRef}
                     type="button"
                   >
                     Entire appointment
@@ -447,6 +470,10 @@ export function AllocationEditor({
                 const selected =
                   (!range.startDate || range.startDate <= bounds.endDate!) &&
                   (!range.endDate || range.endDate >= bounds.startDate!);
+                const inOriginalPeriod =
+                  period &&
+                  period.startDate <= bounds.endDate &&
+                  period.endDate >= bounds.startDate;
                 const intersection = {
                   endDate:
                     range.endDate && range.endDate < bounds.endDate!
@@ -457,7 +484,15 @@ export function AllocationEditor({
                       ? range.startDate
                       : bounds.startDate,
                 };
+                const losesDays =
+                  inOriginalPeriod &&
+                  period.shares.length > 0 &&
+                  ((intersection.startDate > bounds.startDate &&
+                    intersection.startDate > period.startDate) ||
+                    (intersection.endDate < bounds.endDate &&
+                      intersection.endDate < period.endDate));
                 const same =
+                  !losesDays &&
                   !validationMessage &&
                   allocationRangeMatches(
                     appointment,
@@ -479,7 +514,10 @@ export function AllocationEditor({
                       );
                       form.setFieldValue(
                         'end',
-                        value > month ? bounds.endDate! : seed.range.endDate!
+                        value < month ||
+                          value === seed.range.endDate?.slice(0, 7)
+                          ? seed.range.endDate!
+                          : bounds.endDate
                       );
                     }}
                     ref={value === month ? selectedMonthRef : undefined}
@@ -487,15 +525,17 @@ export function AllocationEditor({
                   >
                     <span className="block font-semibold">
                       {fundingMonthLabel(value)}
-                    </span>
+                    </span>{' '}
                     <span className="mt-1 block text-xs">
                       {!active
                         ? 'Not active'
-                        : same
-                          ? 'Same allocation'
-                          : selected
-                            ? 'Will change'
-                            : 'Different allocation'}
+                        : !selected && inOriginalPeriod
+                          ? 'Open time'
+                          : same
+                            ? 'Same allocation'
+                            : selected
+                              ? 'Will change'
+                              : 'Different allocation'}
                     </span>
                   </button>
                 );
@@ -570,11 +610,12 @@ export function AllocationEditor({
                             Funding source
                             <select
                               aria-label={`Funding source ${index + 1}`}
-                              className="select min-w-0 w-full"
+                              className="select block w-full min-w-0 appearance-none truncate pr-10"
                               onBlur={source.handleBlur}
                               onChange={(event) =>
                                 source.handleChange(event.target.value)
                               }
+                              title={selectedSourceLabel(source.state.value)}
                               value={source.state.value}
                             >
                               <option value="">Choose a source</option>

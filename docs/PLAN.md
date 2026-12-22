@@ -906,12 +906,13 @@ not executed against a live database; no deployment occurred.
 
 ### Stage 2b: wizard completion and copies
 
-New plan opens the setup wizard, prefilled from the seed-only read. Keep its
-working inputs in memory while the user reviews funding, staffing, and expenses.
-The final Create plan action saves those reviewed inputs and opens the existing
-saved-plan workspace only after success. The workspace's Save plan action then
-updates that saved plan. Do not add a separate unsaved workspace route or require
-another Save after finishing the wizard.
+New plan opens the setup wizard, prefilled from the seed-only read. The current
+flow has two screens: plan details and timeline, then funding selection. Keep
+those working inputs in memory. The final Create plan action saves the selected
+scenario and opens the saved-plan workspace's Overview tab only after success.
+The workspace's Save plan action then updates that saved plan. Do not add a
+separate unsaved workspace route or require another Save after finishing the
+wizard.
 
 Extend the existing Create endpoint to accept the reviewed snapshot, salary
 edits, and expense estimates without reseeding. Canceling before creation leaves
@@ -1113,12 +1114,12 @@ proceeding to the remaining staffing and allocation editors.
 
 ### Implementation and verification
 
-The wizard now uses Funding sources → Staffing → Review. Funding sources includes
-the plan name, averaging window, task selection, and shared source editors. The
-initial Continue filters staffing once. The original project-level rule was
-narrowed to selected tasks during Stage 5c. Subsequent source changes preserve the
-roster. Expenses will join the wizard when its
-editor is implemented in Stage 4.
+The current wizard uses Plan details & timeline → Choose your funding. Plan
+details includes the name, forecast duration, and optional note; funding uses
+task selection and shared source editors. Creation opens the Overview tab, where
+staffing, expenses, and subsequent editing remain available. The original
+project-level rule was narrowed to selected tasks during Stage 5c. Subsequent
+source changes preserve the roster.
 
 The saved workspace has a Funding sources section with Apply/Cancel dialogs,
 fresh authorized imports, planned funding, and confirmed removal. Source editor
@@ -1515,11 +1516,11 @@ saved name and duration. Notes have no calculation effect. Limit notes to 2,000
 characters and retain the existing 200-character name limit. Do not add notes
 per source or appointment, or discussion threads.
 
-The four-step wizard keeps name, duration, and an optional description on Funding
-sources; the same notes value remains editable on Review. The saved workspace
-provides Edit plan details for name, duration, and notes. Notes are read inside
-Plan details rather than repeated above every section. Apply changes the local
-draft, Cancel leaves it unchanged, and Save plan
+The two-screen wizard keeps name, duration, and an optional description on Plan
+details and timeline. The saved workspace provides Edit plan details for name,
+duration, and notes. Notes are read inside Plan details rather than repeated
+above every section. Apply changes the local draft, Cancel leaves it unchanged,
+and Save plan
 persists the result. Preserve pending-input guards, conflict handling, and newer
 local edits when a save response arrives. The existing reset endpoint preserves
 name, notes, and duration while replacing captured inputs; exposing reset remains

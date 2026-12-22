@@ -90,10 +90,12 @@ export function FundWarning({ balance }: { balance?: SourceFundingBalance }) {
   ) : null;
 }
 
-// Plot the same month-end balances used in the worksheet, on one scale for both versions.
+// Plot the same month-end balances used in the worksheet on one source-specific scale.
 export function BalanceTrend({
   after,
   before,
+  compact = false,
+  description,
   id,
   label,
   large = false,
@@ -102,6 +104,8 @@ export function BalanceTrend({
 }: {
   after: SourceFundingBalances;
   before: SourceFundingBalances;
+  compact?: boolean;
+  description?: string;
   id: number;
   label: string;
   large?: boolean;
@@ -138,7 +142,9 @@ export function BalanceTrend({
     <svg
       aria-label={
         label +
-        ' monthly balances. ' +
+        ' monthly balances' +
+        (description ? ' (' + description + ')' : '') +
+        '. ' +
         months
           .map((m, i) =>
             preview[i] === undefined
@@ -148,7 +154,7 @@ export function BalanceTrend({
           .filter(Boolean)
           .join(', ')
       }
-      className={large ? 'h-36 w-full' : 'h-9 w-full'}
+      className={large ? 'h-36 w-full' : compact ? 'h-7 w-full' : 'h-9 w-full'}
       preserveAspectRatio="none"
       role="img"
       viewBox="0 0 600 100"

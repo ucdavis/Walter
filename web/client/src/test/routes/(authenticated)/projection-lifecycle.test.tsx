@@ -22,7 +22,6 @@ import type {
 } from '@/queries/projections.ts';
 import { routeTree } from '@/routeTree.gen.ts';
 import { server } from '@/test/mswUtils.ts';
-import { SUPPLIES_CATEGORY } from '@/lib/piProjection.ts';
 import { chooseInitialProjects } from '@/test/helpers/projectionSourceSelection.ts';
 
 const portfolioPath = '/projections/IAM-PREVIEW';
@@ -201,54 +200,40 @@ async function startWizard(
 }
 
 async function reviewWizard(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
   await chooseInitialProjects(user, ['Project A', 'Project B']);
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
-  );
-  await screen.findByRole('button', { name: 'Continue' });
-  await user.click(screen.getByRole('button', { name: 'Continue' }));
-  await screen.findByRole('button', {
-    name: 'Edit Alex Example',
-  });
-  await user.click(screen.getByRole('button', { name: 'Continue' }));
-  await screen.findByRole('button', { name: 'Add a large expense' });
-  await user.click(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByRole('button', { name: /^Create plan/ });
 }
 
 describe('projection creation and copies', () => {
-  it('opens and cancels the setup dialogs used by the sandbox scanner', async () => {
+  it('shows only plan details and funding before creating a plan', async () => {
     const api = handleLifecycle();
     const route = renderPlans();
     const user = userEvent.setup();
     try {
       await startWizard(user);
+      expect(
+        screen.getByRole('heading', { name: 'Plan details and timeline' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Choose your funding' })
+      ).toBeDisabled();
+      expect(
+        screen.queryByRole('button', { name: 'Positions' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Large expenses' })
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await screen.findByRole('heading', { name: 'Choose your funding' });
       await chooseInitialProjects(user, ['Project A', 'Project B']);
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
       await user.click(
-        await screen.findByRole('button', { name: 'Add a planned hire' })
+        screen.getByRole('button', { name: 'Edit details for Project A' })
       );
-      const appointment = within(
-        await screen.findByRole('dialog', { name: 'Add appointment' })
+      const source = within(
+        await screen.findByRole('dialog', { name: 'Edit Project A' })
       );
-      await appointment.findByRole('textbox', {
-        name: 'Full-time annual salary',
-      });
-      expect(appointment.queryByLabelText('Job code')).not.toBeInTheDocument();
-      await user.click(appointment.getByRole('button', { name: 'Cancel' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(
-        await screen.findByRole('button', { name: 'Add a large expense' })
-      );
-      const expense = within(
-        await screen.findByRole('dialog', { name: 'Add expense' })
-      );
-      await user.selectOptions(
-        expense.getByRole('combobox', { name: /^Category\b/ }),
-        SUPPLIES_CATEGORY
-      );
-      await user.click(expense.getByRole('button', { name: 'Cancel' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await user.click(source.getByRole('button', { name: 'Cancel' }));
       expect(
         await screen.findByRole('button', { name: /^Create plan/ })
       ).toBeEnabled();
@@ -335,38 +320,35 @@ describe('projection creation and copies', () => {
     }
   });
 
-  it('revisits completed steps without skipping selection or losing unapplied edits', async () => {
+  it('returns to plan details without losing funding selection and guards open funding edits', async () => {
     const api = handleLifecycle();
     const route = renderPlans();
     const user = userEvent.setup();
     try {
       await startWizard(user);
-      expect(screen.getByRole('button', { name: 'Positions' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled();
-      await reviewWizard(user);
-      await user.click(screen.getByRole('button', { name: 'Funding sources' }));
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await chooseInitialProjects(user, ['Project A']);
+      await user.click(
+        screen.getByRole('button', { name: 'Plan details & timeline' })
+      );
       await user.clear(screen.getByLabelText('Plan name'));
-      await user.click(screen.getByRole('button', { name: 'Review' }));
-      expect(screen.getByLabelText('Plan name')).toBeInTheDocument();
       await user.type(screen.getByLabelText('Plan name'), 'Revisited plan');
       await user.selectOptions(
         screen.getByLabelText('How far ahead to look'),
         '18'
       );
-      await user.click(screen.getByRole('button', { name: 'Review' }));
-      expect(
-        await screen.findByRole('heading', { name: 'Revisited plan' })
-      ).toBeInTheDocument();
-      expect(screen.getByText('18-month plan')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Funding sources' }));
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(screen.getByRole('checkbox', { name: /Project A/ })).toBeChecked();
       await user.click(
         screen.getByRole('button', { name: 'Edit details for Project A' })
       );
       await user.type(screen.getByLabelText('Source name'), ' edited');
-      await user.click(screen.getByRole('button', { name: 'Review' }));
+      await user.click(
+        screen.getByRole('button', { name: 'Plan details & timeline' })
+      );
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Apply or cancel your open editor'
+        'Apply or cancel your open editor before changing steps.'
       );
       await user.click(screen.getByRole('button', { name: 'Cancel' }));
       await user.click(
@@ -376,7 +358,7 @@ describe('projection creation and copies', () => {
         await screen.findByRole('dialog', { name: 'Leave setup?' })
       ).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Stay' }));
-      expect(screen.getByLabelText('Plan name')).toHaveValue('Revisited plan');
+      expect(screen.getByRole('heading', { name: 'Choose your funding' })).toBeInTheDocument();
       expect(api.creates).toHaveLength(0);
       expect(api.seedReads()).toBe(1);
     } finally {
@@ -436,12 +418,9 @@ describe('projection creation and copies', () => {
       );
       expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
       release();
-      await screen.findByRole('searchbox', {
-        name: 'Search funding sources',
-      });
-      expect(
-        screen.getByText('0 sources across 0 projects')
-      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+      );
       expect(screen.getByLabelText('Plan name')).toHaveValue(
         'Typed while loading'
       );
@@ -449,47 +428,16 @@ describe('projection creation and copies', () => {
         screen.getByLabelText('What are you exploring? (optional)')
       ).toHaveValue('Keep the renewal assumption.');
       expect(screen.getByLabelText('How far ahead to look')).toHaveValue('18');
-      await reviewWizard(user);
-      for (const label of [
-        'Edit positions',
-        'Edit funding sources',
-        'Edit large expenses',
-      ]) {
-        await user.click(screen.getByRole('button', { name: label }));
-        if (label === 'Edit positions') {
-          await user.click(
-            screen.getByRole('button', {
-              name: 'Edit Alex Example',
-            })
-          );
-          await user.clear(screen.getByLabelText('Full-time annual salary'));
-          await user.type(
-            screen.getByLabelText('Full-time annual salary'),
-            '84000'
-          );
-          await user.click(screen.getByRole('button', { name: 'Apply' }));
-        }
-        await user.click(
-          screen.getByRole('button', { name: 'Return to review' })
-        );
-        await screen.findByRole('button', {
-          name: 'Create plan & open workspace',
-        });
-      }
-      expect(screen.getByLabelText('Plan notes (optional)')).toHaveValue(
-        'Keep the renewal assumption.'
-      );
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await chooseInitialProjects(user, ['Project A', 'Project B']);
       await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await waitFor(() => expect(api.creates).toHaveLength(1));
       expect(api.creates[0].draft).toMatchObject({
         content: { forecastMonths: 18, notes: 'Keep the renewal assumption.' },
         name: 'Typed while loading',
       });
-      expect(api.creates[0].draft.content.appointments[0].monthlySalary).toBe(
-        7000
-      );
       expect(captures).toBe(1);
     } finally {
       release();
@@ -539,14 +487,7 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await user.click(await screen.findByRole('button', { name: 'New plan' }));
-      await screen.findByRole('searchbox', {
-        name: 'Search funding sources',
-      });
-      expect(
-        screen.getByRole('checkbox', {
-          name: 'Include all sources for Project A',
-        })
-      ).not.toBeChecked();
+      await screen.findByText('Plan details and timeline');
       expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Cancel setup' }));
       await screen.findByRole('button', { name: 'New plan' });
@@ -566,12 +507,14 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await startWizard(user);
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
       await chooseInitialProjects(user, ['Project A']);
       expect(screen.getByText(/Outside this forecast/)).toBeVisible();
-      await user.selectOptions(
-        screen.getByLabelText('How far ahead to look'),
-        '18'
+      await user.click(
+        screen.getByRole('button', { name: 'Plan details & timeline' })
       );
+      await user.selectOptions(screen.getByLabelText('How far ahead to look'), '18');
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(
         screen.queryByText(/Outside this forecast/)
       ).not.toBeInTheDocument();
@@ -592,48 +535,33 @@ describe('projection creation and copies', () => {
         screen.getByLabelText('How far ahead to look'),
         '18'
       );
-      await reviewWizard(user);
-      expect(
-        screen.getByText('Jan 2026 through Jun 2027.')
-      ).toBeInTheDocument();
       const notes = 'Assume renewal in June.\n  Keep this indentation.';
-      await user.type(screen.getByLabelText('Plan notes (optional)'), notes);
-      expect(
-        screen.getByRole('region', { name: 'Items to review' })
-      ).toHaveTextContent("1 position isn't fully funded.");
-      await user.click(screen.getByRole('button', { name: 'Edit positions' }));
-      await screen.findByRole('button', {
-        name: 'Edit Alex Example',
-      });
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      expect(screen.getByLabelText('Plan notes (optional)')).toHaveValue(notes);
       await user.click(
-        screen.getByRole('button', { name: 'Edit large expenses' })
+        screen.getByRole('button', { name: 'Add a note (optional)' })
       );
-      await screen.findByRole('button', { name: 'Add a large expense' });
+      await user.type(
+        screen.getByLabelText('What are you exploring? (optional)'),
+        notes
+      );
       await user.click(screen.getByRole('button', { name: 'Continue' }));
-      expect(screen.getByLabelText('Plan notes (optional)')).toHaveValue(notes);
+      await chooseInitialProjects(user, ['Project A', 'Project B']);
       await user.click(
-        screen.getByRole('button', { name: 'Edit funding sources' })
+        screen.getByRole('button', { name: 'Plan details & timeline' })
       );
       expect(screen.getByLabelText('How far ahead to look')).toHaveValue('18');
       await user.selectOptions(
         screen.getByLabelText('How far ahead to look'),
         '12'
       );
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      expect(screen.getByLabelText('Plan notes (optional)')).toHaveValue(notes);
       expect(
-        screen.getByText('Jan 2026 through Dec 2026.')
-      ).toBeInTheDocument();
+        screen.getByLabelText('What are you exploring? (optional)')
+      ).toHaveValue(notes);
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       ).toBeEnabled();
       await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await waitFor(() => expect(api.creates).toHaveLength(1));
       expect(api.creates[0].draft).toMatchObject({
@@ -662,22 +590,9 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await startWizard(user);
-      await chooseInitialProjects(user, ['Project A', 'Project B']);
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
-      );
-      await user.click(await screen.findByRole('button', { name: 'Continue' }));
-      await screen.findByRole('button', { name: 'Edit Alex Example' });
-      expect(
-        screen.queryByText(/An imported funding task could not be matched/)
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: /Edit allocations/ })
-      ).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await reviewWizard(user);
       await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await waitFor(() => expect(api.creates).toHaveLength(1));
       expect(
@@ -691,7 +606,7 @@ describe('projection creation and copies', () => {
     }
   });
 
-  it('requires a retained imported salary before creating and accepts an entered zero', async () => {
+  it('leaves incomplete salary assumptions for the workspace', async () => {
     const api = handleLifecycle();
     api.seed.content.appointments[0].monthlySalary = null;
     const route = renderPlans();
@@ -699,31 +614,11 @@ describe('projection creation and copies', () => {
     try {
       await startWizard(user, 'Incomplete salary plan');
       await reviewWizard(user);
-      expect(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
-      ).toBeDisabled();
-      expect(api.creates).toHaveLength(0);
-      await user.click(screen.getByRole('button', { name: 'Back' }));
-      await user.click(screen.getByRole('button', { name: 'Back' }));
       await user.click(
-        screen.getByRole('button', {
-          name: 'Edit Alex Example',
-        })
-      );
-      await user.type(
-        await screen.findByLabelText('Full-time annual salary'),
-        '0'
-      );
-      await user.click(screen.getByRole('button', { name: 'Apply' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await waitFor(() => expect(api.creates).toHaveLength(1));
-      expect(api.creates[0].draft.content.appointments[0].monthlySalary).toBe(
-        0
-      );
+      expect(api.creates[0].draft.content.appointments[0].monthlySalary).toBeNull();
     } finally {
       route.cleanup();
     }
@@ -739,31 +634,14 @@ describe('projection creation and copies', () => {
         screen.queryByRole('combobox', { name: 'Averaging window' })
       ).not.toBeInTheDocument();
       expect(api.creates).toHaveLength(0);
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
       await chooseInitialProjects(user, ['Project A', 'Project B']);
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
-      );
-      await screen.findByRole('button', { name: 'Continue' });
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(
-        await screen.findByRole('button', {
-          name: 'Edit Alex Example',
-        })
-      );
-      const salary = screen.getByRole('textbox', {
-        name: 'Full-time annual salary',
-      });
-      await user.clear(salary);
-      await user.type(salary, '132000');
-      await user.click(screen.getByRole('button', { name: 'Apply' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
       expect(api.creates).toHaveLength(0);
       expect(
         screen.queryByRole('button', { name: 'Save plan' })
       ).not.toBeInTheDocument();
       await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await waitFor(() =>
         expect(route.router.state.location.pathname).toBe(portfolioPath + '/71')
@@ -773,7 +651,7 @@ describe('projection creation and copies', () => {
         creationKey: expect.any(String),
         draft: {
           content: {
-            appointments: [{ monthlySalary: 11_000 }],
+            appointments: [{ monthlySalary: 10_000 }],
             fundingSources: api.seed.content.fundingSources,
             historyMonths: 3,
           },
@@ -781,6 +659,12 @@ describe('projection creation and copies', () => {
           seededAt: api.seed.seededAt,
         },
       });
+      expect(route.router.state.location.search).toMatchObject({
+        section: 'overview',
+      });
+      expect(
+        screen.getByRole('button', { name: 'Overview' })
+      ).toHaveAttribute('aria-current', 'page');
       expect(api.seedReads()).toBe(1);
       expect(api.seedHistoryWindows).toEqual([3]);
       await user.click(await screen.findByRole('button', { name: 'Staffing' }));
@@ -791,7 +675,7 @@ describe('projection creation and copies', () => {
       );
       expect(
         screen.getByRole('textbox', { name: 'Full-time annual salary' })
-      ).toHaveValue('132000.00');
+      ).toHaveValue('120000.00');
       await user.clear(
         screen.getByRole('textbox', { name: 'Full-time annual salary' })
       );
@@ -843,16 +727,8 @@ describe('projection creation and copies', () => {
         'Keep my choices'
       );
       await user.click(screen.getByRole('button', { name: 'Retry funding' }));
-      await chooseInitialProjects(user, ['Project A', 'Project B']);
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
-      );
-      await user.click(await screen.findByRole('button', { name: 'Continue' }));
-      await screen.findByRole('button', {
-        name: 'Edit Alex Example',
-      });
       await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await screen.findByRole('button', { name: 'Add a large expense' });
+      await chooseInitialProjects(user, ['Project A', 'Project B']);
       expect(attempts).toBe(2);
       await user.click(screen.getByRole('button', { name: 'Cancel setup' }));
       await screen.findByRole('dialog', { name: 'Leave setup?' });
@@ -865,77 +741,26 @@ describe('projection creation and copies', () => {
     }
   });
 
-  it('adds large one-time expenses without changing projected spending', async () => {
+  it('moves expense editing to the saved workspace', async () => {
     const api = handleLifecycle();
-    const category = SUPPLIES_CATEGORY;
-    api.seed.content.fundingSources[0].runRates = [
-      { expenditureCategory: category, historyMonths: 3, monthlyAmount: 500 },
-    ];
-    const captured = structuredClone(api.seed);
     const route = renderPlans();
     const user = userEvent.setup();
     try {
-      await startWizard(user, 'Reviewed expense plan');
-      await chooseInitialProjects(user, ['Project A', 'Project B']);
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
-      );
-      await user.click(await screen.findByRole('button', { name: 'Continue' }));
-      await screen.findByRole('button', { name: 'Edit Alex Example' });
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await startWizard(user, 'Workspace expense plan');
+      await reviewWizard(user);
       expect(
-        screen.queryByRole('button', { name: 'Change history window' })
+        screen.queryByRole('button', { name: 'Add a large expense' })
       ).not.toBeInTheDocument();
       await user.click(
-        screen.getByRole('button', { name: 'Add a large expense' })
-      );
-      expect(screen.queryByLabelText('Frequency')).not.toBeInTheDocument();
-      expect(screen.getByLabelText('Charge to')).toHaveValue('');
-      await user.type(screen.getByLabelText('Expense name'), 'Sequencer');
-      await user.selectOptions(screen.getByLabelText('Category'), category);
-      await user.type(screen.getByLabelText('Amount'), '25000');
-      expect(
-        screen.getByRole('button', { name: 'Apply expense' })
-      ).toBeDisabled();
-      await user.selectOptions(screen.getByLabelText('Charge to'), '1');
-      await user.click(screen.getByRole('button', { name: 'Apply expense' }));
-      await screen.findByRole('button', { name: 'Edit Sequencer' });
-      expect(api.creates).toHaveLength(0);
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await waitFor(() =>
         expect(route.router.state.location.pathname).toBe(portfolioPath + '/71')
       );
-
-      expect(api.creates).toHaveLength(1);
-      expect(api.creates[0].draft).toEqual({
-        ...captured,
-        content: {
-          ...captured.content,
-          fundingSources: [
-            {
-              ...captured.content.fundingSources[0],
-              expenses: [
-                {
-                  amount: 25_000,
-                  description: 'Sequencer',
-                  endMonth: null,
-                  expenditureCategory: category,
-                  id: 1,
-                  kind: 'OneTime',
-                  startMonth: '2026-01-01',
-                },
-              ],
-            },
-            captured.content.fundingSources[1],
-          ],
-        },
-        name: 'Reviewed expense plan',
-      });
-      expect(api.seedReads()).toBe(1);
-      expect(api.seed).toEqual(captured);
+      await user.click(screen.getByRole('button', { name: 'Expenses' }));
+      expect(
+        await screen.findAllByRole('button', { name: 'Add new expense' })
+      ).not.toHaveLength(0);
     } finally {
       route.cleanup();
     }
@@ -959,19 +784,11 @@ describe('projection creation and copies', () => {
       await startWizard(user);
       await reviewWizard(user);
       await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await screen.findByRole('button', { name: 'Retry creation' });
       expect(route.router.state.location.pathname).toBe(portfolioPath);
       expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
-      expect(screen.getByLabelText('Plan notes (optional)')).toBeDisabled();
-      for (const name of [
-        'Edit funding sources',
-        'Edit positions',
-        'Edit large expenses',
-      ]) {
-        expect(screen.getByRole('button', { name })).toBeDisabled();
-      }
       expect(api.stored.size).toBe(1);
       await user.click(screen.getByRole('button', { name: 'Retry creation' }));
       await waitFor(() =>
@@ -1066,7 +883,7 @@ describe('projection creation and copies', () => {
       await startWizard(user);
       await reviewWizard(user);
       await user.click(
-        screen.getByRole('button', { name: 'Create plan & open workspace' })
+        screen.getByRole('button', { name: 'Create plan & open overview' })
       );
       await waitFor(() => expect(api.creates).toHaveLength(1));
       await act(async () => {

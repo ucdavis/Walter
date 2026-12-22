@@ -16,29 +16,15 @@ export async function checkProjection(page, { checkpoint = async () => {}, inspe
   await page.goto('/projections/DEMO000001');
   await page.getByRole('button', { name: 'New plan' }).click();
   await page.getByRole('textbox', { name: 'Plan name' }).fill(name);
+  await page.getByRole('heading', { name: 'Plan details and timeline', exact: true }).waitFor();
+  await checkpoint('Plan setup: plan details and timeline');
+  const next = page.getByRole('button', { name: 'Continue', exact: true });
+  await next.click();
+  await page.getByRole('heading', { name: 'Choose your funding', exact: true }).waitFor();
   await page.getByRole('checkbox', { name: /Include all sources for Sky Garden/ }).check();
   await page.getByLabel(/^1 person tied to Sky Garden/).waitFor();
-  const next = page.getByRole('button', { name: 'Continue', exact: true });
-  await checkpoint('Plan setup: funding sources');
-  await next.click();
-  await page.getByRole('button', { name: 'Add a planned hire', exact: true }).waitFor();
-  await checkpoint('Plan setup: staffing');
-  await page.getByRole('button', { name: 'Add a planned hire', exact: true }).click();
-  const appointment = page.getByRole('dialog', { name: 'Add appointment' });
-  await appointment.getByRole('textbox', { name: 'Full-time annual salary', exact: true }).waitFor();
-  await checkpoint('Plan setup: appointment editor');
-  await appointment.getByRole('button', { name: 'Cancel' }).click();
-  await next.click();
-  await page.getByRole('button', { name: 'Add a large expense', exact: true }).waitFor();
-  await checkpoint('Plan setup: expenses');
-  await page.getByRole('button', { name: 'Add a large expense', exact: true }).click();
-  const expense = page.getByRole('dialog', { name: 'Add expense' });
-  await expense.getByRole('combobox', { name: /^Category\b/ }).selectOption('07 - Travel');
-  await checkpoint('Plan setup: expense editor');
-  await expense.getByRole('button', { name: 'Cancel' }).click();
-  await next.click();
   await page.getByRole('button', { name: /^Create plan/ }).waitFor();
-  await checkpoint('Plan setup: review');
+  await checkpoint('Plan setup: choose your funding');
   const [response] = await Promise.all([
     page.waitForResponse(response =>
       response.request().method() === 'POST' &&
@@ -49,7 +35,10 @@ export async function checkProjection(page, { checkpoint = async () => {}, inspe
   const saved = await response.json();
   try {
     assert.equal(saved.name, name);
-    await page.waitForURL(url => url.pathname === '/projections/DEMO000001/' + saved.id);
+    await page.waitForURL(url =>
+      url.pathname === '/projections/DEMO000001/' + saved.id &&
+      url.searchParams.get('section') === 'overview'
+    );
     await page.reload();
     await page.getByRole('heading', { name, exact: true }).waitFor();
     const reloaded = await page.request.get('/api/projections/' + saved.id);

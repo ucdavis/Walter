@@ -79,7 +79,8 @@ export function getAppointmentAlerts({
     });
   } else if (!appointment.allocations.length) {
     alerts.push({
-      content: 'No funding assigned. Use Edit distribution to assign funding.',
+      content:
+        'No funding assigned. Select an Open time bar to assign funding.',
       key: 'unassigned',
       title: 'Not fully funded',
     });

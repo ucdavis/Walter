@@ -22,7 +22,7 @@ export function ProjectionDialog({
   header?: (titleId: string) => ReactNode;
   initialFocusRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
-  returnFocusTo?: () => HTMLElement | null;
+  returnFocusTo?: (opener: HTMLElement | null) => HTMLElement | null;
   title: string;
   wide?: boolean;
 }) {
@@ -35,7 +35,7 @@ export function ProjectionDialog({
     initialFocusRef?.current?.focus();
     return () => {
       dialog.close();
-      const target = returnFocusTo?.() ?? opener;
+      const target = returnFocusTo?.(opener) ?? opener;
       if (target?.isConnected) {
         target.focus();
       }

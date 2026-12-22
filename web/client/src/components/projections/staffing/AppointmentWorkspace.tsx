@@ -1,34 +1,21 @@
-import { useImperativeHandle, useMemo, useState, type Ref } from 'react';
-import type { AllocationEditorHandle } from '@/components/projections/AllocationEditor.tsx';
-import { AppointmentDistributionEditor } from '@/components/projections/staffing/AppointmentDistributionEditor.tsx';
-import {
-  distributionRow,
-  readDistribution,
-  type DistributionRow,
-} from '@/lib/projectionDistribution.ts';
-import type { ProjectionFundingAllocation } from '@/queries/projections.ts';
-import { computePiProjection } from '@/lib/piProjection.ts';
-import { buildSourceFundingBalances } from '@/lib/projectionFundingBalances.ts';
 import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import { fundingMonths } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as money } from '@/components/projections/projectionFormatting.ts';
 import { appointmentName } from '@/components/projections/staffing/staffing.ts';
-import type { StaffingProps } from '@/components/projections/staffing/staffing.ts';
 import {
   AppointmentAlerts,
   getAppointmentAlerts,
 } from '@/components/projections/staffing/AppointmentAlerts.tsx';
 import {
   coverageText,
+  type EditDistribution,
   eligibleShares,
   isBalanced,
   pct,
+  type StaffingProps,
   totalShare,
 } from '@/components/projections/staffing/staffing.ts';
-import {
-  replaceAppointmentAllocations,
-  staffingPeriods,
-} from '@/lib/projectionAllocations.ts';
+import { staffingPeriods } from '@/lib/projectionAllocations.ts';
 import { getAppointmentFundingShortfalls } from '@/lib/projectionFundingBalances.ts';
 import { formatDate } from '@/lib/date.ts';
 import {
@@ -39,146 +26,26 @@ import { AppointmentFundingCharts } from '@/components/projections/staffing/Appo
 import { AllAppointmentsFunding } from '@/components/projections/staffing/AllAppointmentsFunding.tsx';
 
 export function AppointmentWorkspace({
-  editorRef,
-  months: draftMonths,
+  months,
   onAdd,
-  onApply,
   onEdit,
+  onEditDistribution,
   onSelect: select,
   onViewSource,
-  plan: draftPlan,
+  plan,
   selectedId,
-  sourceBalances: draftBalances,
+  sourceBalances,
   window,
 }: Pick<
   StaffingProps,
-  | 'months'
-  | 'onApply'
-  | 'onEdit'
-  | 'onViewSource'
-  | 'plan'
-  | 'sourceBalances'
-  | 'window'
+  'months' | 'onEdit' | 'onViewSource' | 'plan' | 'sourceBalances' | 'window'
 > & {
-  editorRef: Ref<AllocationEditorHandle>;
   onAdd: () => void;
+  onEditDistribution: EditDistribution;
   onSelect: (id: AppointmentSelection) => void;
   selectedId?: AppointmentSelection;
 }) {
-  const [edits, setEdits] = useState<
-    Record<
-      number,
-      {
-        allocations: ProjectionFundingAllocation[];
-        rows: DistributionRow[];
-        visible: boolean;
-      }
-    >
-  >({});
-  const [applyError, setApplyError] = useState<string | null>(null);
-  const plan = useMemo(
-    () =>
-      Object.keys(edits).length
-        ? {
-            ...draftPlan,
-            content: {
-              ...draftPlan.content,
-              appointments: draftPlan.content.appointments.map((appointment) =>
-                edits[appointment.id]
-                  ? {
-                      ...appointment,
-                      allocations: edits[appointment.id].allocations,
-                      hasUnmatchedFunding:
-                        appointment.hasUnmatchedFunding &&
-                        JSON.stringify(appointment.allocations) ===
-                          JSON.stringify(edits[appointment.id].allocations),
-                    }
-                  : appointment
-              ),
-            },
-          }
-        : draftPlan,
-    [draftPlan, edits]
-  );
-  const preview = useMemo(
-    () => (plan === draftPlan ? null : computePiProjection(plan)),
-    [draftPlan, plan]
-  );
-  const months = preview?.appointmentFunding ?? draftMonths;
-  const sourceBalances = useMemo(
-    () =>
-      preview
-        ? buildSourceFundingBalances(plan.content.fundingSources, preview.rows)
-        : draftBalances,
-    [draftBalances, plan.content.fundingSources, preview]
-  );
   const { appointments, fundingSources: sources } = plan.content;
-  useImperativeHandle(editorRef, () => ({
-    read: () => {
-      const entries = Object.entries(edits).filter(([id]) =>
-        draftPlan.content.appointments.some(
-          (appointment) => appointment.id === Number(id)
-        )
-      );
-      if (!entries.length) {
-        return null;
-      }
-      const changed = entries.filter(([id, edit]) => {
-        const original = draftPlan.content.appointments.find(
-          (a) => a.id === Number(id)
-        );
-        const { allocations, error } = readDistribution(
-          edit.rows,
-          draftPlan,
-          Number(id)
-        );
-        return (
-          error ||
-          JSON.stringify(original?.allocations) !== JSON.stringify(allocations)
-        );
-      });
-      return {
-        appointmentId: Number(changed[0]?.[0] ?? entries[0]?.[0] ?? selectedId),
-        hasChanges: changed.length > 0,
-        kind: 'allocation',
-        validationMessage:
-          changed
-            .map(
-              ([id, edit]) =>
-                readDistribution(edit.rows, draftPlan, Number(id)).error
-            )
-            .find(Boolean) ?? null,
-      };
-    },
-  }));
-  function closeEditor(id: number) {
-    setEdits((current) => {
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
-    setApplyError(null);
-    document.getElementById('edit-funding-' + id)?.focus();
-  }
-  function openEditor(id: number) {
-    const item = appointments.find((appointment) => appointment.id === id);
-    if (!item) {
-      return;
-    }
-    select(id);
-    setEdits((current) =>
-      current[id]
-        ? { ...current, [id]: { ...current[id], visible: true } }
-        : {
-            ...current,
-            [id]: {
-              allocations: item.allocations,
-              rows: item.allocations.map(distributionRow),
-              visible: true,
-            },
-          }
-    );
-  }
   const forecastWindow = {
     endMonth: window.endDate.slice(0, 7),
     startMonth: window.startDate.slice(0, 7),
@@ -249,7 +116,7 @@ export function AppointmentWorkspace({
         <AllAppointmentsFunding
           chartMonths={chartMonths}
           endDate={window.endDate}
-          onEditDistribution={openEditor}
+          onEditDistribution={onEditDistribution}
           people={people}
           sourceBalances={sourceBalances}
           sources={sources}
@@ -274,11 +141,6 @@ export function AppointmentWorkspace({
   }
   const { item, periods } = selected;
   const name = appointmentName(plan, item);
-  const edit = edits[item.id];
-  const editingDistribution = !!edit?.visible;
-  const distribution = edit
-    ? readDistribution(edit.rows, draftPlan, item.id)
-    : null;
   return (
     <div className="flex min-w-0 flex-col overflow-clip rounded-xl border border-main-border bg-base-100 @3xl:flex-row">
       <AppointmentsSidebar
@@ -347,63 +209,9 @@ export function AppointmentWorkspace({
         <AppointmentFundingCharts
           appointment={item}
           chartMonths={chartMonths}
-          distributionEditor={
-            editingDistribution && edit && distribution ? (
-              <AppointmentDistributionEditor
-                appointment={item}
-                error={distribution.error ?? applyError}
-                name={name}
-                onCancel={() => closeEditor(item.id)}
-                onChange={(rows) => {
-                  const next = readDistribution(rows, draftPlan, item.id);
-                  setApplyError(null);
-                  setEdits((current) => ({
-                    ...current,
-                    [item.id]: {
-                      ...current[item.id],
-                      allocations: next.error
-                        ? current[item.id].allocations
-                        : next.allocations,
-                      rows,
-                    },
-                  }));
-                }}
-                onSave={() => {
-                  if (distribution.error) {
-                    return;
-                  }
-                  const result = onApply((session) =>
-                    replaceAppointmentAllocations(
-                      session,
-                      item.id,
-                      distribution.allocations
-                    )
-                  );
-                  if (result.ok) {
-                    closeEditor(item.id);
-                  } else {
-                    setApplyError(result.error);
-                  }
-                }}
-                rows={edit.rows}
-                sources={sources}
-                window={window}
-              />
-            ) : undefined
-          }
-          editingDistribution={editingDistribution}
           endDate={window.endDate}
           name={name}
-          onEditDistribution={(id) => {
-            if (editingDistribution) {
-              setEdits((current) => ({
-                ...current,
-                [id]: { ...current[id], visible: false },
-              }));
-            } else {
-              openEditor(id);
-            }
-          }}
+          onEditDistribution={onEditDistribution}
           onViewSource={onViewSource}
           periods={periods}
           sourceBalances={sourceBalances}

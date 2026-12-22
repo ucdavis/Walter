@@ -1,39 +1,100 @@
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
-import type { SourceFundingBalance } from '@/lib/projectionFundingBalances.ts';
-import type { FundingPeriod } from '@/lib/projectionAllocations.ts';
+import type {
+  SourceFundingBalance,
+  SourceFundingBalances,
+} from '@/lib/projectionFundingBalances.ts';
+import {
+  allocationPercentText,
+  type FundingPeriod,
+} from '@/lib/projectionAllocations.ts';
 import {
   eligibleShares,
   totalShare,
   isBalanced,
   sourceName,
-  pct,
   type SourceId,
   type Sources,
 } from '@/components/projections/staffing/staffing.ts';
 
 // Open time has no allocation. A null source is coverage paid outside this plan.
 export type Fund = SourceId | 'open';
-export type Piece = { amount: number; fund: Fund };
+export type FundingBalanceScope = 'personnel' | 'nonPersonnel';
+
+export function fundingBalancesForScope(
+  balances: SourceFundingBalances,
+  scope: FundingBalanceScope
+): SourceFundingBalances {
+  return new Map(
+    [...balances].map(([id, balance]) => {
+      // Shared pools cannot be divided into independent personnel and non-personnel budgets.
+      if (balance.basis !== 'categories') {
+        return [id, balance];
+      }
+      const unassigned = balance.categories
+        .filter((category) => category.isBalanceAdjustment)
+        .reduce((sum, category) => sum + category.revisedAvailable, 0);
+      return [
+        id,
+        {
+          ...balance,
+          months: new Map(
+            [...balance.months].map(([month, entry]) => {
+              const personnel = entry.salaryRemaining + entry.fringeRemaining;
+              return [
+                month,
+                {
+                  ...entry,
+                  personnelDeficits:
+                    scope === 'personnel' ? entry.personnelDeficits : [],
+                  remaining:
+                    scope === 'personnel'
+                      ? personnel
+                      : entry.remaining - personnel - unassigned,
+                },
+              ];
+            })
+          ),
+        },
+      ];
+    })
+  );
+}
+
 export const fundName = (sources: Sources, id: Fund) =>
   id === 'open' ? 'Open time' : sourceName(sources, id);
 
-export function pieces(period: FundingPeriod, sources: Sources): Piece[] {
-  const active = eligibleShares(period, sources);
-  const total = totalShare(active);
-  const parts: Piece[] = active.map((s) => ({
-    amount: s.percent,
-    fund: s.fundingSourceId,
-  }));
-  if (total < 1 && !isBalanced(total)) {
-    parts.push({ amount: 1 - total, fund: 'open' });
+/** Merge matching outside/open splits only when no in-plan source is active. */
+export function distributionBands(periods: FundingPeriod[], sources: Sources) {
+  const bands: { open: number; period: FundingPeriod }[] = [];
+  let previousOutside: string | undefined;
+  for (const period of periods) {
+    const shares = eligibleShares(period, sources);
+    const total = totalShare(shares);
+    const funded = isBalanced(total) ? 1 : total;
+    // With only outside funding, its percentage also determines the open share.
+    const outside =
+      funded <= 1 && shares.every((share) => share.fundingSourceId === null)
+        ? allocationPercentText(funded)
+        : undefined;
+    if (outside !== undefined && outside === previousOutside) {
+      bands.at(-1)!.period.endDate = period.endDate;
+      continue;
+    }
+    bands.push({
+      open: Math.max(0, 1 - funded),
+      period: {
+        ...period,
+        shares:
+          outside !== undefined && funded > 0
+            ? [{ fundingSourceId: null, percent: funded }]
+            : shares,
+      },
+    });
+    previousOutside = outside;
   }
-  return parts;
+  return bands;
 }
-export function describeSplit(period: FundingPeriod, sources: Sources) {
-  return pieces(period, sources)
-    .map((p) => pct(p.amount) + ' ' + fundName(sources, p.fund))
-    .join(', ');
-}
+
 export function assessment(balance: SourceFundingBalance) {
   const entries = [...balance.months];
   const end = entries.at(-1);

@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   BanknotesIcon,
   CalculatorIcon,
+  CurrencyDollarIcon,
   ScaleIcon,
 } from '@heroicons/react/24/outline';
 import { ExpandableAlert } from '@/components/projections/ExpandableAlert.tsx';
@@ -205,6 +206,15 @@ export function FundingOutlookTotals({
     0
   );
   const staffFees = sources.reduce((sum, source) => sum + source.staffFees, 0);
+  const indirect = sources.reduce(
+    (sum, { categories }) =>
+      sum +
+      (categories.find(
+        ({ expenditureCategory }) =>
+          expenditureCategory === '09 - Indirect Costs'
+      )?.forecast ?? 0),
+    0
+  );
   const spending = [
     { amount: salary, label: 'Salary' },
     { amount: fringe, label: 'Fringe' },
@@ -214,7 +224,7 @@ export function FundingOutlookTotals({
   return (
     <dl
       aria-label="Outlook totals"
-      className="fancy-data my-0 grid gap-4 bg-base-200 sm:grid-cols-3 sm:gap-6"
+      className="fancy-data my-0 grid gap-4 bg-base-200 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4"
     >
       <div className="flex min-w-0 flex-col">
         <dt className="stat-label-lg">
@@ -226,6 +236,18 @@ export function FundingOutlookTotals({
         </dt>
         <dd className="stat-value-lg break-words tabular-nums">
           {formatCurrency(scope.planningBalance)}
+        </dd>
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <dt className="stat-label-lg">
+          <CurrencyDollarIcon
+            aria-hidden="true"
+            className="size-4 text-base-content"
+          />
+          Total direct costs
+        </dt>
+        <dd className="stat-value-lg break-words tabular-nums">
+          {formatCurrency(scope.forecast - indirect)}
         </dd>
       </div>
       <div className="flex min-w-0 flex-col">

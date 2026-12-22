@@ -3,10 +3,6 @@ import type {
   FundingPeriod,
 } from '@/lib/projectionAllocations.ts';
 import type {
-  AppointmentOperation,
-  AppointmentOperationResult,
-} from '@/lib/projectionAppointments.ts';
-import type {
   ProjectionAppointment,
   ProjectionDraft,
   ProjectionFundingSource,
@@ -17,11 +13,11 @@ import { sourceLabel } from '@/lib/projectionSources.ts';
 import { projectionSeriesColor } from '@/components/projections/projectionFormatting.ts';
 
 export type Dates = Pick<FundingPeriod, 'startDate' | 'endDate'>;
+export type EditDistribution = (id: number, period: FundingPeriod) => void;
 export type Sources = ProjectionFundingSource[];
 export type SourceId = number | null;
 export interface StaffingProps {
   months: AppointmentFundingMonth[];
-  onApply: (operation: AppointmentOperation) => AppointmentOperationResult;
   onEdit: (id: number) => void;
   onViewSource?: (id: number) => void;
   plan: ProjectionDraft;

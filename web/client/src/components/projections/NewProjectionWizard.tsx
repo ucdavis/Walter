@@ -9,21 +9,12 @@ import {
   PlanDurationField,
   PlanNotesField,
 } from '@/components/projections/PlanDetailsFields.tsx';
-import { ProjectionReviewStep } from '@/components/projections/ProjectionReviewStep.tsx';
 import {
   DEFAULT_FORECAST_MONTHS,
   MAX_PLAN_NAME_LENGTH,
   editPlanDetails,
   validatePlanDetails,
 } from '@/lib/projectionDetails.ts';
-import {
-  SetupExpensesStep,
-  type SetupExpensesStepHandle,
-} from '@/components/projections/SetupExpensesStep.tsx';
-import {
-  validateProjectionExpenses,
-  type ExpenseOperation,
-} from '@/lib/projectionExpenses.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-form';
@@ -34,22 +25,12 @@ import {
 } from '@/components/projections/FundingSourcesEditor.tsx';
 import { type SourceOperation } from '@/lib/projectionSources.ts';
 import {
-  mergeSetupEdits,
   selectedSetupSession,
   selectComparisonScope,
   type SetupAppointmentEdits,
 } from '@/lib/projectionSetup.ts';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
-import {
-  SetupPositionsStep,
-  type SetupPositionsStepHandle,
-} from '@/components/projections/SetupPositionsStep.tsx';
-import {
-  validateProjectionAppointments,
-  type AppointmentOperation,
-} from '@/lib/projectionAppointments.ts';
 import { HttpError } from '@/lib/api.ts';
-import { computePiProjection } from '@/lib/piProjection.ts';
 import {
   createProjectionSession,
   type ProjectionSession,
@@ -63,7 +44,7 @@ import {
   type ProjectionRosterEntry,
 } from '@/queries/projections.ts';
 
-const steps = ['Funding sources', 'Positions', 'Large expenses', 'Review'];
+const steps = ['Plan details & timeline', 'Choose your funding'];
 
 export function NewProjectionWizard({
   iamId,
@@ -92,7 +73,6 @@ export function NewProjectionWizard({
   );
   const [selectedSourceIds, setSelectedSourceIds] = useState<number[]>([]);
   const [selectionTouched, setSelectionTouched] = useState(false);
-  const [returningToReview, setReturningToReview] = useState(false);
   const seedStarted = useRef(false);
   const appointmentEdits = useRef<SetupAppointmentEdits>(new Map());
   const [roster, setRoster] = useState<ProjectionRosterEntry[]>([]);
@@ -100,8 +80,6 @@ export function NewProjectionWizard({
     null
   );
   const sourceEditorRef = useRef<FundingSourcesEditorHandle>(null);
-  const expenseEditorRef = useRef<SetupExpensesStepHandle>(null);
-  const positionsRef = useRef<SetupPositionsStepHandle>(null);
   const [step, setStep] = useState(0);
   const [visitedStep, setVisitedStep] = useState(0);
   const [catalog, setSession] =
@@ -129,21 +107,11 @@ export function NewProjectionWizard({
     [catalog, selectedSourceIds, roster, forecastMonths]
   );
   const draft = session?.draft;
-  const results = useMemo(
-    () => (draft ? computePiProjection(draft) : null),
-    [draft]
-  );
   const details = { forecastMonths, name, notes: notes || null };
   const detailsValidationMessage = validatePlanDetails(
     details,
     draft?.seededAt
   );
-  const validationMessage =
-    detailsValidationMessage ??
-    (draft
-      ? (validateProjectionAppointments(draft) ??
-        validateProjectionExpenses(draft))
-      : null);
   const hasWork = () =>
     Boolean(
       name ||
@@ -152,9 +120,7 @@ export function NewProjectionWizard({
         selectionTouched ||
         (session?.revision ?? 0) > 0 ||
         submitted ||
-        sourceEditorRef.current?.read()?.hasChanges ||
-        positionsRef.current?.read()?.hasChanges ||
-        expenseEditorRef.current?.read()?.hasChanges
+        sourceEditorRef.current?.read()?.hasChanges
     );
   const blocker = useBlocker({
     enableBeforeUnload: hasWork,
@@ -200,38 +166,6 @@ export function NewProjectionWizard({
     }
     return result;
   }
-
-  function applyOperation<
-    Result extends
-      | { ok: false }
-      | { ok: true; session: ProjectionSession<ProjectionDraft> },
-  >(
-    operation: (session: ProjectionSession<ProjectionDraft>) => Result
-  ): Result {
-    const before = selectedSetupSession(
-      currentSession.current!,
-      selectedSourceIds,
-      roster,
-      appointmentEdits.current
-    );
-    const result = operation(before);
-    if (result.ok) {
-      const merged = mergeSetupEdits(
-        currentSession.current!,
-        before,
-        result.session,
-        appointmentEdits.current
-      );
-      appointmentEdits.current = merged.edits;
-      updateSession(merged.catalog);
-    }
-    return result;
-  }
-
-  const applyAppointmentOperation = (operation: AppointmentOperation) =>
-    applyOperation(operation);
-  const applyExpenseOperation = (operation: ExpenseOperation) =>
-    applyOperation(operation);
 
   async function continueSetup() {
     if (requestPending.current || detailsValidationMessage || pendingEdits()) {
@@ -292,11 +226,7 @@ export function NewProjectionWizard({
   }, [captureFunding]);
 
   function pendingEdits() {
-    return (
-      sourceEditorRef.current?.read()?.hasChanges ||
-      positionsRef.current?.read()?.hasChanges ||
-      expenseEditorRef.current?.read()?.hasChanges
-    );
+    return sourceEditorRef.current?.read()?.hasChanges;
   }
 
   function navigateStep(target: number) {
@@ -320,31 +250,8 @@ export function NewProjectionWizard({
     setStep(target);
   }
 
-  function returnToReview() {
-    if (detailsValidationMessage || !session || pendingEdits()) {
-      setError(
-        detailsValidationMessage ??
-          'Apply or cancel your open editor before returning to review.'
-      );
-      return;
-    }
-    const updated = editPlanDetails(currentSession.current!, details);
-    if (!updated.ok) {
-      setError(updated.error);
-      return;
-    }
-    updateSession(updated.session);
-    navigateStep(3);
-  }
-
   async function finish() {
-    if (
-      !draft ||
-      requestPending.current ||
-      detailsValidationMessage ||
-      validateProjectionAppointments(draft) ||
-      validateProjectionExpenses(draft)
-    ) {
+    if (!draft || requestPending.current || detailsValidationMessage) {
       return;
     }
     // An uncertain response locks this payload and key until the same creation is acknowledged.
@@ -427,20 +334,16 @@ export function NewProjectionWizard({
         <h1 className="h1 outline-none" ref={heading} tabIndex={-1}>
           {
             [
-              'Which funding will you use?',
-              'Who is paid from this funding?',
-              'Any large expenses coming up?',
-              'Ready to explore your plan.',
+              'Plan details and timeline',
+              'Choose your funding',
             ][step]
           }
         </h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-base-content/85">
           {
             [
-              'Choose one or more of your projects to start your plan.',
-              'These positions are paid from the funding you chose. Check salaries, CBR rates, and end dates, and add anyone you plan to hire. You can split positions across funding after the plan is created.',
-              'Your projection assumes day-to-day spending, like supplies and travel, continues at its recent pace. Add any large one-time costs it would miss, such as equipment or a subaward payment.',
-              'Check your assumptions, then create a plan you can explore and adjust.',
+              'Name your plan, set its timeline, and add an optional note about what you are exploring.',
+              'Choose one or more funding sources to include. You can refine staffing, expenses, and every other assumption in your plan overview.',
             ][step]
           }
         </p>
@@ -498,7 +401,7 @@ export function NewProjectionWizard({
             startMonth={catalog?.draft.seededAt.slice(0, 7)}
           />
         )}
-        {step === 0 && session && (
+        {step === 1 && session && (
           <FundingSourcesEditor
             iamId={iamId}
             initialSelection={{
@@ -514,36 +417,6 @@ export function NewProjectionWizard({
             onOperation={applySourceOperation}
             ref={sourceEditorRef}
             session={session}
-          />
-        )}
-        {step === 1 && session && (
-          <SetupPositionsStep
-            onOperation={applyAppointmentOperation}
-            ref={positionsRef}
-            session={session}
-          />
-        )}
-        {step === 2 && session && (
-          <SetupExpensesStep
-            onOperation={applyExpenseOperation}
-            ref={expenseEditorRef}
-            session={session}
-          />
-        )}
-        {step === 3 && draft && results && (
-          <ProjectionReviewStep
-            disabled={Boolean(submitted)}
-            draft={draft}
-            name={name}
-            notes={notes}
-            onEditStep={(target) => {
-              if (!submitted && !requestPending.current) {
-                setReturningToReview(true);
-                navigateStep(target);
-              }
-            }}
-            onNotesChange={(value) => form.setFieldValue('notes', value)}
-            results={results}
           />
         )}
       </div>
@@ -563,11 +436,6 @@ export function NewProjectionWizard({
         </button>
       )}
 
-      {step > 0 && validationMessage && (
-        <p className="mt-5 text-error" role="alert">
-          {validationMessage}
-        </p>
-      )}
       {error && (
         <p className="mt-5 text-error" role="alert">
           {error}
@@ -590,29 +458,12 @@ export function NewProjectionWizard({
               className="btn btn-ghost"
               disabled={Boolean(submitted)}
               onClick={() => {
-                if (step === 3) {
-                  setReturningToReview(true);
-                }
                 navigateStep(step - 1);
               }}
               type="button"
             >
               <ArrowLeftIcon aria-hidden="true" className="size-4" />
               Back
-            </button>
-          )}
-          {returningToReview && step < 3 && (
-            <button
-              className="btn"
-              disabled={
-                Boolean(detailsValidationMessage) ||
-                loading ||
-                Boolean(submitted)
-              }
-              onClick={returnToReview}
-              type="button"
-            >
-              Return to review
             </button>
           )}
           {step === 0 ? (
@@ -627,19 +478,10 @@ export function NewProjectionWizard({
               Continue
               <ArrowRightIcon aria-hidden="true" className="size-4" />
             </button>
-          ) : step < 3 ? (
-            <button
-              className="btn btn-primary h-auto min-h-12 py-3 text-center whitespace-normal"
-              onClick={() => navigateStep(step + 1)}
-              type="button"
-            >
-              Continue
-              <ArrowRightIcon aria-hidden="true" className="size-4" />
-            </button>
           ) : (
             <button
               className="btn btn-primary h-auto min-h-12 py-3 text-center whitespace-normal"
-              disabled={create.isPending || Boolean(validationMessage)}
+              disabled={create.isPending || Boolean(detailsValidationMessage)}
               onClick={() => void finish()}
               type="button"
             >
@@ -648,7 +490,7 @@ export function NewProjectionWizard({
                 : submitted
                   ? 'Retry creation'
                   : openWorkspaceAfterCreate
-                    ? 'Create plan & open workspace'
+                    ? 'Create plan & open overview'
                     : 'Create plan'}
             </button>
           )}

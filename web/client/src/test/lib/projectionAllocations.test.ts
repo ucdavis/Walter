@@ -3,7 +3,6 @@ import { createSalaryExample } from '@/test/fixtures/projections.ts';
 import {
   allocationRangeMatches,
   getAllocationEditorSeed,
-  replaceAppointmentAllocations,
   replaceAppointmentFunding,
   validateFundingReplacement,
   validateProjectionAllocations,
@@ -61,57 +60,6 @@ const summer: AllocationRange = {
 };
 const shareB: AllocationShare[] = [{ fundingSourceId: 2, percent: 1 }];
 
-describe('editing a complete appointment allocation schedule', () => {
-  it('preserves exact dates, repeated sources, imported precision, and all other appointments', () => {
-    const session = initial();
-    session.draft.content.appointments.push({
-      ...session.draft.content.appointments[0],
-      id: 102,
-    });
-    const allocations = [
-      allocation(1, 1 / 3, null, '2026-03-15'),
-      allocation(1, 0.5, '2026-03-16', null),
-      allocation(null, 0.25, '2026-02-02', '2026-02-17'),
-    ];
-    const next = applied(
-      replaceAppointmentAllocations(session, 101, allocations)
-    );
-    expect(next.draft.content.appointments[0].allocations).toEqual(allocations);
-    expect(next.draft.content.appointments[1]).toBe(
-      session.draft.content.appointments[1]
-    );
-    expect(next.draft.content.fundingSources).toBe(
-      session.draft.content.fundingSources
-    );
-    expect(next.revision).toBe(1);
-    expect(session.draft.content.appointments[0].allocations).toHaveLength(1);
-    expect(applied(replaceAppointmentAllocations(next, 101, allocations))).toBe(
-      next
-    );
-  });
-  it('rejects stale targets, invalid dates, shares, and missing funding sources', () => {
-    const session = initial();
-    for (const rows of [
-      [allocation(1, 1, '', null)],
-      [allocation(1, 1, '2026-03-16', '2026-03-15')],
-      [allocation(1, 1.25)],
-      [allocation(999, 1)],
-    ]) {
-      expect(replaceAppointmentAllocations(session, 101, rows).ok).toBe(false);
-    }
-    expect(replaceAppointmentAllocations(session, 999, []).ok).toBe(false);
-  });
-  it('allows clearing all funding and resolves unmatched imported funding on save', () => {
-    const session = initial();
-    session.draft.content.appointments[0].hasUnmatchedFunding = true;
-    const next = applied(replaceAppointmentAllocations(session, 101, []));
-    expect(next.draft.content.appointments[0]).toMatchObject({
-      allocations: [],
-      hasUnmatchedFunding: false,
-    });
-  });
-});
-
 describe('replacing an appointment funding period', () => {
   it('switches a middle period while preserving both sides and every other plan input', () => {
     const session = initial();
@@ -136,6 +84,39 @@ describe('replacing an appointment funding period', () => {
     expect(appointment.allocations).toEqual([
       allocation(1, 1, '2026-01-01', '2026-12-31'),
     ]);
+  });
+
+  it('moves a split across other funding without clearing intervening or off-chart dates', () => {
+    const middle = allocation(null, 1, '2026-02-01', '2026-02-28');
+    const session = initial([
+      allocation(1, 0.6, null, '2026-01-31'),
+      allocation(2, 0.4, null, '2026-01-31'),
+      middle,
+      allocation(1, 1, '2026-03-01', null),
+    ]);
+    const shares = [
+      { fundingSourceId: 1, percent: 0.6 },
+      { fundingSourceId: 2, percent: 0.4 },
+    ];
+    const updated = applied(
+      replaceAppointmentFunding(
+        session,
+        101,
+        { endDate: '2026-03-15', startDate: '2026-03-10' },
+        shares,
+        { endDate: '2026-01-31', shares, startDate: '2026-01-01' }
+      )
+    );
+    expect(updated.draft.content.appointments[0].allocations).toEqual([
+      allocation(1, 0.6, null, '2025-12-31'),
+      allocation(2, 0.4, null, '2025-12-31'),
+      middle,
+      allocation(1, 1, '2026-03-01', '2026-03-09'),
+      allocation(1, 1, '2026-03-16', null),
+      allocation(1, 0.6, '2026-03-10', '2026-03-15'),
+      allocation(2, 0.4, '2026-03-10', '2026-03-15'),
+    ]);
+    expect(updated.revision).toBe(1);
   });
 
   it('splits at exact inclusive day boundaries and preserves unrelated allocation objects', () => {

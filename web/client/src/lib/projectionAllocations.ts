@@ -91,49 +91,6 @@ export function validateFundingReplacement(
   return validateShares(plan, shares);
 }
 
-/** Replace an appointment's complete schedule, preserving dates and imported share precision. */
-export function replaceAppointmentAllocations<T extends ProjectionDraft>(
-  session: ProjectionSession<T>,
-  appointmentId: number,
-  allocations: ProjectionFundingAllocation[]
-): AppointmentOperationResult<T> {
-  if (
-    !session.draft.content.appointments.some(({ id }) => id === appointmentId)
-  ) {
-    return { error: 'This appointment is no longer in the plan.', ok: false };
-  }
-  const error =
-    validateShares(session.draft, allocations) ??
-    (allocations.some((allocation) => !validRange(allocation))
-      ? 'Choose valid allocation dates with the end on or after the start.'
-      : null);
-  if (error) {
-    return { error, ok: false };
-  }
-  const appointments = session.draft.content.appointments.map((appointment) =>
-    appointment.id === appointmentId
-      ? { ...appointment, allocations, hasUnmatchedFunding: false }
-      : appointment
-  );
-  if (
-    JSON.stringify(appointments) ===
-    JSON.stringify(session.draft.content.appointments)
-  ) {
-    return { ok: true, session };
-  }
-  return {
-    ok: true,
-    session: {
-      ...session,
-      draft: {
-        ...session.draft,
-        content: { ...session.draft.content, appointments },
-      },
-      revision: session.revision + 1,
-    },
-  };
-}
-
 function sharesOnDay(
   appointment: Pick<ProjectionAppointment, 'allocations'>,
   currentDay: number
@@ -226,13 +183,20 @@ export function staffingPeriods(
         shares.some((s) => s.fundingSourceId === source.id && s.percent > 0)
       );
     });
-    // Coalesce adjacent equal splits, including boundaries of unrelated sources.
+    // Ignore boundaries of unrelated sources, but keep separately dated entries editable.
     const key = JSON.stringify([shareKey(shares), eligible.map((s) => s.id)]);
+    const startDate = date(start);
     const endDate = date(boundaries[index + 1] - 1);
-    if (lastKey === key) {
+    if (
+      lastKey === key &&
+      !appointment.allocations.some(
+        (allocation) =>
+          allocation.startDate === startDate && allocation.percent > 0
+      )
+    ) {
       periods.at(-1)!.endDate = endDate;
     } else {
-      periods.push({ endDate, shares, startDate: date(start) });
+      periods.push({ endDate, shares, startDate });
       lastKey = key;
     }
   }
@@ -388,7 +352,7 @@ export function getAllocationEditorSeed(
   const shares = sharesOnDay(appointment, anchor);
   const expected = shareKey(shares);
   const mixed = !allocationRangeMatches(appointment, clipped, shares);
-  // Source shortcuts select their matching segment; timeline clicks still start at the first segment.
+  // Source shortcuts select their matching segment. Month links start at the first segment.
   // Expanding either segment remains an explicit replacement of the surrounding schedule.
   const previousChange = boundaries
     .slice(0, -1)
@@ -419,12 +383,34 @@ export function getAllocationEditorSeed(
   };
 }
 
-/** Replace only the selected inclusive period; preserve all original funding before and after it. */
+function removeFundingRange(
+  allocations: ProjectionFundingAllocation[],
+  range: AllocationRange
+) {
+  const selected = bounds(range);
+  return allocations.flatMap((allocation) => {
+    const existing = bounds(allocation);
+    if (existing.end < selected.start || existing.start > selected.end) {
+      return [allocation];
+    }
+    const retained: ProjectionFundingAllocation[] = [];
+    if (existing.start < selected.start) {
+      retained.push({ ...allocation, endDate: date(selected.start - 1) });
+    }
+    if (existing.end > selected.end) {
+      retained.push({ ...allocation, startDate: date(selected.end + 1) });
+    }
+    return retained;
+  });
+}
+
+/** A bar edit moves the selected split. A worksheet edit replaces only the requested dates. */
 export function replaceAppointmentFunding<T extends ProjectionDraft>(
   session: ProjectionSession<T>,
   appointmentId: number,
   range: AllocationRange,
-  shares: AllocationShare[]
+  shares: AllocationShare[],
+  originalPeriod?: FundingPeriod
 ): AppointmentOperationResult<T> {
   const error = validateFundingReplacement(
     session.draft,
@@ -438,34 +424,37 @@ export function replaceAppointmentFunding<T extends ProjectionDraft>(
   const appointment = session.draft.content.appointments.find(
     ({ id }) => id === appointmentId
   )!;
-  const unchanged = allocationRangeMatches(appointment, range, shares);
+  const sameDates =
+    originalPeriod &&
+    originalPeriod.startDate === range.startDate &&
+    originalPeriod.endDate === range.endDate;
+  const vacatesDays =
+    originalPeriod &&
+    originalPeriod.shares.length > 0 &&
+    ((range.startDate !== null && range.startDate > originalPeriod.startDate) ||
+      (range.endDate !== null && range.endDate < originalPeriod.endDate));
+  // The bar shows only active shares. Applying it unchanged must also keep any inactive rows.
+  const unchanged = sameDates
+    ? shareKey(originalPeriod.shares) === shareKey(shares)
+    : !vacatesDays && allocationRangeMatches(appointment, range, shares);
   if (unchanged && !appointment.hasUnmatchedFunding) {
     return { ok: true, session };
   }
-  const selected = bounds(range);
-  const allocations = unchanged
-    ? appointment.allocations
-    : [
-        ...appointment.allocations.flatMap((allocation) => {
-          const existing = bounds(allocation);
-          if (existing.end < selected.start || existing.start > selected.end) {
-            return [allocation];
-          }
-          const retained: ProjectionFundingAllocation[] = [];
-          if (existing.start < selected.start) {
-            retained.push({ ...allocation, endDate: date(selected.start - 1) });
-          }
-          if (existing.end > selected.end) {
-            retained.push({ ...allocation, startDate: date(selected.end + 1) });
-          }
-          return retained;
-        }),
-        ...shares.map(({ fundingSourceId, percent }) => ({
-          ...range,
-          fundingSourceId,
-          percent,
-        })),
-      ];
+  let allocations = appointment.allocations;
+  if (!unchanged) {
+    // Cut the two intervals separately so a move cannot erase funding between them.
+    if (vacatesDays) {
+      allocations = removeFundingRange(allocations, originalPeriod);
+    }
+    allocations = [
+      ...removeFundingRange(allocations, range),
+      ...shares.map(({ fundingSourceId, percent }) => ({
+        ...range,
+        fundingSourceId,
+        percent,
+      })),
+    ];
+  }
   return {
     ok: true,
     session: {

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import { AppointmentFundingCharts } from '@/components/projections/staffing/AppointmentFundingCharts.tsx';
+import type { EditDistribution } from '@/components/projections/staffing/staffing.ts';
 import type { FundingPeriod } from '@/lib/projectionAllocations.ts';
 import type { SourceFundingBalances } from '@/lib/projectionFundingBalances.ts';
 import type {
@@ -18,7 +19,7 @@ export function AllAppointmentsFunding({
 }: {
   chartMonths: string[];
   endDate: string;
-  onEditDistribution: (id: number) => void;
+  onEditDistribution: EditDistribution;
   people: {
     item: ProjectionAppointment;
     label: string | null;

@@ -121,14 +121,14 @@ describe('projection plan header', () => {
     const { user } = openWorkspace('?section=staffing', plan);
     const openAllocations = async () => {
       await user.click(
-        await screen.findByRole('button', {
-          name: 'Edit distribution for Alex Example',
-        })
+        (
+          await screen.findAllByRole('button', {
+            name: /Project A, edit funding for Alex Example/,
+          })
+        )[0]
       );
       return within(
-        screen.getByRole('region', {
-          name: 'Edit distribution for Alex Example',
-        })
+        screen.getByRole('dialog', { name: 'Alex Example funding' })
       );
     };
     const applyShares = async (
@@ -142,9 +142,7 @@ describe('projection plan header', () => {
         await user.clear(input);
         await user.type(input, value);
       }
-      await user.click(
-        editor.getByRole('button', { name: 'Save distribution' })
-      );
+      await user.click(editor.getByRole('button', { name: /^Replace / }));
     };
     const openReport = async () => {
       await user.click(screen.getByRole('button', { name: 'Plan changes' }));

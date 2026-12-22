@@ -68,6 +68,7 @@ function ProjectionDashboard({ iamId }: { iamId: string }) {
     await navigate({
       ignoreBlocker: true,
       params: { iamId, projectionId: String(saved.id) },
+      search: { section: 'overview' },
       to: '/projections/$iamId/$projectionId',
     });
   };

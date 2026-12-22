@@ -16,7 +16,13 @@ import {
   eligibleShares,
   totalShare,
 } from '@/components/projections/staffing/staffing.ts';
-import { computePiProjection } from '@/lib/piProjection.ts';
+import {
+  computePiProjection,
+  FEE_REMISSION_CATEGORY,
+  FRINGE_CATEGORY,
+  SALARY_CATEGORY,
+  SUPPLIES_CATEGORY,
+} from '@/lib/piProjection.ts';
 
 const histories: ReturnType<typeof createMemoryHistory>[] = [];
 afterEach(() => {
@@ -70,11 +76,13 @@ describe('staffing appointment workspace', () => {
       expect(
         screen.queryByRole('button', { name: 'Option 1' })
       ).not.toBeInTheDocument();
-      expect(await button('Edit distribution for Alex Example')).toBeVisible();
+      expect(
+        await button(/^50% Project A, edit funding for Alex Example/)
+      ).toBeVisible();
     }
   );
 
-  it('shows all distributions, collapses them independently and together, and opens the correct inline editor', async () => {
+  it('shows all distributions, collapses them independently and together, and opens the correct distribution modal', async () => {
     const plan = createSalaryExample();
     const first = plan.content.appointments[0];
     first.allocations = [{ ...first.allocations[0], percent: 1 }];
@@ -120,32 +128,33 @@ describe('staffing appointment workspace', () => {
     expect(jordan).toHaveAttribute('aria-expanded', 'false');
     await user.click(overview.getByRole('button', { name: 'Expand all' }));
     const edit = overview.getByRole('button', {
-      name: 'Edit distribution for Jordan Example',
+      name: /^100% Project A, edit funding for Jordan Example/,
     });
     await user.click(edit);
     const dialog = within(
-      screen.getByRole('region', {
-        name: 'Edit distribution for Jordan Example',
-      })
+      screen.getByRole('dialog', { name: 'Jordan Example funding' })
     );
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      dialog.getByRole('button', { name: 'Specific dates', pressed: true })
+    ).toBeVisible();
     expect(read().pendingEditor).toMatchObject({ appointmentId: 102 });
     await user.selectOptions(
       dialog.getByLabelText('Funding source 1'),
       'outside'
     );
-    await user.click(dialog.getByRole('button', { name: 'Save distribution' }));
+    await user.click(dialog.getByRole('button', { name: 'Replace 6 months' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
-    expect(await button('Edit distribution for Jordan Example')).toHaveFocus();
+    expect(
+      await button(/^100% Outside this plan, edit funding for Jordan Example/)
+    ).toHaveFocus();
     expect(read().draft.content.appointments[0].allocations).toEqual(
       first.allocations
     );
     expect(read().draft.content.appointments[1].allocations).toEqual([
       { ...first.allocations[0], fundingSourceId: null },
     ]);
-    await user.click(all);
     expect(all).toHaveAttribute('aria-pressed', 'true');
     await user.click(sidebar.getByRole('button', { name: /Alex Example/ }));
     expect(
@@ -223,7 +232,290 @@ describe('staffing appointment workspace', () => {
       screen.getByRole('img', { name: /^Project A monthly balances/ })
     ).toHaveAttribute('aria-label', balances);
   });
-  it('replaces the read-only bars with inline fields and previews source balances and alerts before saving or cancelling', async () => {
+  it('shows project and personnel totals beside each funding-source sparkline', async () => {
+    const plan = createSalaryExample();
+    const item = plan.content.appointments[0];
+    Object.assign(item, {
+      cbrRate: 0.2,
+      feeRemissionMonthly: 10,
+      fte: 1,
+      monthlySalary: 100,
+    });
+    plan.content.appointments.push({
+      ...structuredClone(item),
+      allocations: [item.allocations[0]],
+      id: 102,
+      name: 'Jordan Example',
+      positionNumber: 'EXAMPLE-102',
+    });
+    plan.content.lastAppointmentId = 102;
+    const [sponsored, internal] = plan.content.fundingSources;
+    sponsored.projectType = 'Sponsored';
+    sponsored.actuals = [];
+    sponsored.balanceAdjustment = 500;
+    sponsored.budgets = [
+      [SALARY_CATEGORY, 1000],
+      [FRINGE_CATEGORY, 200],
+      [SUPPLIES_CATEGORY, 800],
+      [FEE_REMISSION_CATEGORY, 100],
+    ].map(([expenditureCategory, budget]) => ({
+      budget: Number(budget),
+      committed: 0,
+      expenditureCategory: String(expenditureCategory),
+      spentToDate: 0,
+    }));
+    sponsored.expenses = [100, -20].map((amount, index) => ({
+      amount,
+      description: 'Supplies adjustment',
+      endMonth: null,
+      expenditureCategory: SUPPLIES_CATEGORY,
+      id: index + 1,
+      kind: 'OneTime',
+      startMonth: `2026-0${index + 2}-01`,
+    }));
+    internal.projectType = 'Internal';
+    setup(plan);
+    const graphs = within(
+      await screen.findByRole('region', { name: 'Funding source graphs' })
+    );
+    const source = within(
+      graphs.getByRole('group', { name: 'Project A funding source' })
+    );
+    const shared = within(
+      graphs.getByRole('group', { name: 'Project B funding source' })
+    );
+    expect(
+      graphs.queryByRole('group', { name: 'Funding source balance type' })
+    ).not.toBeInTheDocument();
+    expect(source.getByText('Project total')).toBeVisible();
+    expect(source.getByText('Personnel total')).toBeVisible();
+    expect(source.getByText('$480', { exact: true })).toBeVisible();
+    expect(source.getByRole('img')).toHaveAccessibleName(/Jun 2026/);
+    expect(source.queryByText('Jan')).not.toBeInTheDocument();
+    expect(shared.getByText('Project total')).toBeVisible();
+    expect(shared.getByText('Personnel total')).toBeVisible();
+    expect(shared.getAllByText('$15,610', { exact: true })).toHaveLength(2);
+  });
+
+  it('shows personnel shortfalls with the personnel total', async () => {
+    const plan = createSalaryExample();
+    const source = plan.content.fundingSources[0];
+    source.projectType = 'Sponsored';
+    source.budgets.push({
+      budget: 1000,
+      committed: 0,
+      expenditureCategory: SUPPLIES_CATEGORY,
+      spentToDate: 0,
+    });
+    source.budgets[0].budget = 2500;
+    setup(plan);
+    const graphs = within(
+      await screen.findByRole('region', { name: 'Funding source graphs' })
+    );
+    const row = within(
+      graphs.getByRole('group', { name: 'Project A funding source' })
+    );
+    expect(row.getByText('Salary short in Jan 2026')).toBeVisible();
+    expect(row.getByText('Personnel total')).toBeVisible();
+  });
+
+  it('keeps matching partial gaps separate for in-plan funding and edits only the selected split', async () => {
+    const plan = createSalaryExample();
+    const item = plan.content.appointments[0];
+    const [a, b] = item.allocations;
+    item.allocations = [
+      { ...a, endDate: '2026-01-31', percent: 0.6 },
+      { ...a, endDate: '2026-02-14', percent: 0.6, startDate: '2026-02-01' },
+      { ...a, endDate: '2026-03-31', percent: 0.2, startDate: '2026-02-15' },
+      { ...b, endDate: '2026-03-31', percent: 0.4, startDate: '2026-02-15' },
+      { ...b, percent: 0.6, startDate: '2026-04-01' },
+    ];
+    const { read, user } = setup(plan);
+    const timeline = within(
+      await screen.findByRole('region', {
+        name: 'Alex Example monthly funding',
+      })
+    );
+    const open = timeline.getAllByRole('button', { name: /^40% Open time/ });
+    expect(open).toHaveLength(4);
+    expect(open[0]).toHaveAccessibleName(/Jan 1.*31/);
+    expect(open[1]).toHaveAccessibleName(/Feb 1.*14/);
+    expect(open[2]).toHaveAccessibleName(/Feb 15.*Mar 31/);
+    expect(open[3]).toHaveAccessibleName(/Apr 1.*Jun 30/);
+    await user.click(open[2]);
+    const editor = within(
+      screen.getByRole('dialog', { name: 'Alex Example funding' })
+    );
+    expect(editor.getByLabelText('Start date')).toHaveValue('2026-02-15');
+    expect(editor.getByLabelText('End date')).toHaveValue('2026-03-31');
+    expect(editor.getByLabelText('Funding source 1')).toHaveValue('1');
+    expect(editor.getByLabelText('Funding source 2')).toHaveValue('2');
+    await user.click(editor.getByRole('button', { name: 'Add allocation' }));
+    expect(editor.getByLabelText('Appointment share 3 (%)')).toHaveValue('40');
+    await user.selectOptions(
+      editor.getByLabelText('Funding source 3'),
+      'outside'
+    );
+    await user.click(
+      editor.getByRole('button', { name: 'Replace selected dates' })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    expect(
+      timeline.getAllByRole('button', { name: /^40% Open time/ })
+    ).toHaveLength(3);
+    const updated = read().draft.content.appointments[0].allocations;
+    expect(updated).toHaveLength(item.allocations.length + 1);
+    expect(updated).toEqual(
+      expect.arrayContaining([
+        ...item.allocations,
+        {
+          ...item.allocations[3],
+          fundingSourceId: null,
+          percent: expect.closeTo(0.4, 12),
+        },
+      ])
+    );
+  });
+
+  it('merges matching outside and open splits into a single editable date range', async () => {
+    const plan = createSalaryExample();
+    const item = plan.content.appointments[0];
+    const outside = { ...item.allocations[0], fundingSourceId: null };
+    item.allocations = [
+      { ...outside, endDate: '2026-01-31', percent: 1 },
+      { ...outside, endDate: '2026-02-28', startDate: '2026-02-01' },
+      { ...outside, endDate: '2026-02-28', startDate: '2026-02-01' },
+      {
+        ...outside,
+        endDate: '2026-04-30',
+        percent: 0.65,
+        startDate: '2026-04-01',
+      },
+      {
+        ...outside,
+        endDate: '2026-05-31',
+        percent: 0.65,
+        startDate: '2026-05-01',
+      },
+      { ...outside, percent: 1, startDate: '2026-06-01' },
+    ];
+    const { read, user } = setup(plan);
+    const timeline = within(
+      await screen.findByRole('region', {
+        name: 'Alex Example monthly funding',
+      })
+    );
+    const full = timeline.getAllByRole('button', {
+      name: /^100% Outside this plan/,
+    });
+    expect(full).toHaveLength(2);
+    expect(full[0]).toHaveAccessibleName(/Jan 1.*Feb 28/);
+    expect(full[1]).toHaveAccessibleName(/Jun 1.*30/);
+    expect(
+      timeline.getByRole('button', { name: /^100% Open time/ })
+    ).toHaveAccessibleName(/Mar 1.*31/);
+    const outsideBar = timeline.getByRole('button', {
+      name: /^65% Outside this plan/,
+    });
+    const openBar = timeline.getByRole('button', { name: /^35% Open time/ });
+    for (const bar of [outsideBar, openBar]) {
+      expect(bar).toHaveAccessibleName(/Apr 1.*May 31/);
+      await user.click(bar);
+      expect(screen.getByLabelText('Start date')).toHaveValue('2026-04-01');
+      expect(screen.getByLabelText('End date')).toHaveValue('2026-05-31');
+      expect(screen.getByLabelText('Funding source 1')).toHaveValue('outside');
+      expect(screen.getByLabelText('Appointment share 1 (%)')).toHaveValue(
+        '65'
+      );
+      await user.click(await button('Add allocation'));
+      expect(screen.getByLabelText('Appointment share 2 (%)')).toHaveValue(
+        '35'
+      );
+      await user.click(await button('Cancel'));
+    }
+    await user.click(full[0]);
+    expect(screen.getByLabelText('Start date')).toHaveValue('2026-01-01');
+    expect(screen.getByLabelText('End date')).toHaveValue('2026-02-28');
+    expect(screen.getByLabelText('Funding source 1')).toHaveValue('outside');
+    expect(screen.getByLabelText('Appointment share 1 (%)')).toHaveValue('100');
+    await user.click(await button('Replace 2 months'));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    expect(read().draft.content.appointments[0].allocations).toEqual(
+      item.allocations
+    );
+    expect(read().dirty).toBe(false);
+  });
+
+  it('breaks an outside/open block when the percentage changes or an in-plan source becomes active', async () => {
+    const plan = createSalaryExample();
+    const [source] = plan.content.appointments[0].allocations;
+    const outside = { ...source, fundingSourceId: null, percent: 0.65 };
+    plan.content.appointments[0].allocations = [
+      { ...outside, endDate: '2026-01-31' },
+      {
+        ...outside,
+        endDate: '2026-02-28',
+        percent: 0.6,
+        startDate: '2026-02-01',
+      },
+      { ...outside, endDate: '2026-03-31', startDate: '2026-03-01' },
+      {
+        ...source,
+        endDate: '2026-04-30',
+        percent: 0.65,
+        startDate: '2026-04-01',
+      },
+      { ...outside, startDate: '2026-05-01' },
+    ];
+    setup(plan);
+    const timeline = within(
+      await screen.findByRole('region', {
+        name: 'Alex Example monthly funding',
+      })
+    );
+    expect(
+      timeline.getAllByRole('button', { name: /^65% Outside this plan/ })
+    ).toHaveLength(3);
+    expect(
+      timeline.getByRole('button', { name: /^40% Open time/ })
+    ).toHaveAccessibleName(/Feb 1.*28/);
+    expect(
+      timeline.getAllByRole('button', { name: /^35% Open time/ })
+    ).toHaveLength(4);
+  });
+
+  it('joins fully open periods across expired allocations but breaks the bar at funded dates and different percentages', async () => {
+    const plan = createSalaryExample();
+    const [a, b] = plan.content.appointments[0].allocations;
+    plan.content.fundingSources[0].endDate = '2025-12-31';
+    plan.content.appointments[0].allocations = [
+      { ...a, endDate: '2026-01-18' },
+      { ...b, endDate: '2026-03-01', percent: 1, startDate: '2026-03-01' },
+      { ...b, endDate: '2026-05-14', startDate: '2026-04-01' },
+      { ...b, percent: 0.6, startDate: '2026-05-15' },
+    ];
+    const { user } = setup(plan);
+    await user.click(await button('All appointments'));
+    const timeline = within(
+      screen.getByRole('region', { name: 'Alex Example monthly funding' })
+    );
+    const gaps = timeline.getAllByRole('button', { name: /% Open time/ });
+    expect(gaps).toHaveLength(4);
+    expect(gaps[0]).toHaveAccessibleName(/^100% Open time.*Jan 1.*Feb 28/);
+    expect(gaps[1]).toHaveAccessibleName(/^100% Open time.*Mar 2.*31/);
+    expect(gaps[2]).toHaveAccessibleName(/^50% Open time.*Apr 1.*May 14/);
+    expect(gaps[3]).toHaveAccessibleName(/^40% Open time.*May 15.*Jun 30/);
+    await user.click(gaps[0]);
+    expect(screen.getByLabelText('Start date')).toHaveValue('2026-01-01');
+    expect(screen.getByLabelText('End date')).toHaveValue('2026-02-28');
+    expect(screen.queryByLabelText('Funding source 1')).not.toBeInTheDocument();
+  });
+
+  it('keeps warnings independent and opens the selected period for keyboard and pointer edits', async () => {
     const plan = createSalaryExample();
     const item = plan.content.appointments[0];
     item.allocations = [{ ...item.allocations[0], percent: 1 }];
@@ -238,10 +530,9 @@ describe('staffing appointment workspace', () => {
     const warning = timeline.getByRole('button', {
       name: /^Funding warning for Project A,/,
     });
-    expect(timeline.getAllByRole('button')).toEqual([warning]);
-    await user.click(bars[0]);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(read().dirty).toBe(false);
+    expect(
+      screen.queryByRole('button', { name: /edit distribution/i })
+    ).not.toBeInTheDocument();
     await user.hover(warning);
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip).toHaveTextContent('Project A · Budget rules unknown');
@@ -251,6 +542,7 @@ describe('staffing appointment workspace', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     await user.unhover(warning);
     await user.click(warning);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Budget rules unknown'
     );
@@ -263,29 +555,32 @@ describe('staffing appointment workspace', () => {
     );
     await user.keyboard('{Escape}');
     expect(read().dirty).toBe(false);
-    const edit = await button('Edit distribution for Alex Example');
-    expect(edit).not.toHaveAttribute('aria-haspopup');
-    const originalGraph = screen
-      .getByRole('img', { name: /^Project A monthly balances/ })
-      .getAttribute('aria-label');
-    await user.click(edit);
+    const edit = timeline.getByRole('button', {
+      name: /^100% Project A, edit funding for Alex Example, Jan 1.*Jun 30.*2026/,
+    });
+    expect(edit).toHaveAttribute('aria-haspopup', 'dialog');
+    await user.hover(edit);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /100% Project A.*Jan 1.*Jun 30.*Select to edit funding/
+    );
+    await user.unhover(edit);
+    const graph = screen.getByRole('img', {
+      name: /^Project A monthly balances/,
+    });
+    const originalGraph = graph.getAttribute('aria-label');
+    edit.focus();
+    await user.keyboard('{Enter}');
     const editor = () =>
-      within(
-        screen.getByRole('region', {
-          name: 'Edit distribution for Alex Example',
-        })
-      );
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      within(screen.getByRole('dialog', { name: 'Alex Example funding' }));
     expect(
-      screen.queryByRole('region', { name: 'Alex Example monthly funding' })
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Edit appointment for Alex Example' })
+      editor().getByRole('button', {
+        name: 'Specific dates',
+        pressed: true,
+      })
     ).toBeVisible();
-    expect(
-      screen.getByRole('region', { name: 'Alex Example alerts' })
-    ).toBeVisible();
+    expect(editor().getByLabelText('Start date')).toHaveFocus();
+    expect(editor().getByLabelText('Start date')).toHaveValue('2026-01-01');
+    expect(editor().getByLabelText('End date')).toHaveValue('2026-06-30');
     await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
     expect(read().pendingEditor).toMatchObject({
       appointmentId: item.id,
@@ -293,62 +588,12 @@ describe('staffing appointment workspace', () => {
       kind: 'allocation',
     });
     expect(read().dirty).toBe(false);
-    expect(
-      screen.getByRole('img', { name: /^Project B monthly balances/ })
-    ).toBeVisible();
-    expect(
-      screen.queryByRole('img', { name: /^Project A monthly balances/ })
-    ).not.toBeInTheDocument();
-    fireEvent.change(editor().getByLabelText('Appointment share 1 (%)'), {
-      target: { value: '50' },
-    });
-    expect(
-      within(
-        screen.getByRole('region', { name: 'Alex Example alerts' })
-      ).getByRole('heading', { name: '2 alerts' })
-    ).toBeVisible();
-    const validGraph = screen
-      .getByRole('img', { name: /^Project B monthly balances/ })
-      .getAttribute('aria-label');
+    expect(graph).toHaveAttribute('aria-label', originalGraph);
     fireEvent.change(editor().getByLabelText('Appointment share 1 (%)'), {
       target: { value: '125' },
     });
-    expect(editor().getByRole('alert')).toHaveTextContent('0% to 100%');
     expect(
-      editor().getByRole('button', { name: 'Save distribution' })
-    ).toBeDisabled();
-    expect(
-      screen.getByRole('img', { name: /^Project B monthly balances/ })
-    ).toHaveAttribute('aria-label', validGraph);
-    const viewDistribution = screen.getByRole('button', {
-      name: 'View distribution for Alex Example',
-    });
-    expect(viewDistribution).toHaveTextContent('View distribution');
-    expect(viewDistribution).toHaveAttribute('aria-expanded', 'true');
-    await user.click(viewDistribution);
-    expect(
-      screen.queryByRole('region', {
-        name: 'Edit distribution for Alex Example',
-      })
-    ).not.toBeInTheDocument();
-    const previewTimeline = within(
-      screen.getByRole('region', { name: 'Alex Example monthly funding' })
-    );
-    expect(previewTimeline.getAllByRole('group')[0]).toHaveAccessibleName(
-      /50% Project B/
-    );
-    expect(read().pendingEditor).toMatchObject({ hasChanges: true });
-    const returnToEditor = screen.getByRole('button', {
-      name: 'Edit distribution for Alex Example',
-    });
-    expect(returnToEditor).toHaveAttribute('aria-expanded', 'false');
-    await user.click(returnToEditor);
-    expect(editor().getByLabelText('Funding source 1')).toHaveValue('2');
-    expect(editor().getByLabelText('Appointment share 1 (%)')).toHaveValue(
-      '125'
-    );
-    expect(
-      editor().getByRole('button', { name: 'Save distribution' })
+      editor().getByRole('button', { name: 'Replace 6 months' })
     ).toBeDisabled();
     await user.click(editor().getByRole('button', { name: 'Cancel' }));
     expect(edit).toHaveFocus();
@@ -357,179 +602,131 @@ describe('staffing appointment workspace', () => {
     );
     expect(read().dirty).toBe(false);
     expect(read().pendingEditor).toBeNull();
-    expect(
-      screen.getByRole('img', { name: /^Project A monthly balances/ })
-    ).toHaveAttribute('aria-label', originalGraph);
-    expect(
-      screen.getByRole('region', { name: 'Alex Example monthly funding' })
-    ).toBeVisible();
     await user.click(edit);
+    expect(editor().getByLabelText('Appointment share 1 (%)')).toHaveValue(
+      '100'
+    );
+    fireEvent.change(editor().getByLabelText('Start date'), {
+      target: { value: '2026-03-01' },
+    });
+    fireEvent.change(editor().getByLabelText('End date'), {
+      target: { value: '2026-03-31' },
+    });
+    await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
+    await user.click(editor().getByRole('button', { name: 'Replace 1 month' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    expect(
+      timeline.getByRole('button', { name: /^100% Open time.*Jan 1.*Feb 28/ })
+    ).toHaveFocus();
+    expect(read().dirty).toBe(true);
+    expect(
+      staffingPeriods(
+        read().draft.content.appointments[0],
+        plan.content.fundingSources,
+        forecast
+      ).map((period) => [
+        period.startDate,
+        period.endDate,
+        period.shares.map((share) => share.fundingSourceId),
+      ])
+    ).toEqual([
+      ['2026-01-01', '2026-02-28', []],
+      ['2026-03-01', '2026-03-31', [2]],
+      ['2026-04-01', '2026-06-30', []],
+    ]);
+    expect(
+      timeline.getAllByRole('button', { name: /^100% Open time/ })
+    ).toHaveLength(2);
+    expect(
+      screen.getByRole('img', { name: /^Project B monthly balances/ })
+    ).toBeVisible();
+    await user.click(timeline.getByRole('button', { name: /^100% Project B/ }));
+    await user.click(
+      editor().getByRole('button', { name: 'Entire appointment' })
+    );
     await user.selectOptions(
       editor().getByLabelText('Funding source 1'),
       'outside'
+    );
+    await user.click(
+      editor().getByRole('button', { name: 'Replace entire appointment' })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
     expect(
       screen.queryByRole('region', { name: 'Funding source graphs' })
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('region', { name: 'Alex Example alerts' })
-    ).not.toBeInTheDocument();
-    expect(
       screen.getByText(/No in-plan funding sources are assigned/)
     ).toBeVisible();
-    await user.click(
-      editor().getByRole('button', { name: 'Save distribution' })
-    );
-    expect(edit).toHaveFocus();
-    expect(read().dirty).toBe(true);
     expect(read().draft.content.appointments[0].allocations).toEqual([
-      { ...item.allocations[0], fundingSourceId: null },
+      { endDate: null, fundingSourceId: null, percent: 1, startDate: null },
     ]);
-    expect(
-      screen.getByRole('region', { name: 'Alex Example monthly funding' })
-    ).toBeVisible();
   });
 
-  it('preserves all dated rows and imported precision, requires explicit open bounds, and keeps edits when switching appointments', async () => {
-    const plan = createSalaryExample();
-    const first = plan.content.appointments[0];
-    first.allocations = [
-      {
-        endDate: '2026-03-15',
-        fundingSourceId: 1,
-        percent: 0.333_333_333_333_333_3,
-        startDate: null,
-      },
-      {
-        endDate: null,
-        fundingSourceId: 2,
-        percent: 0.5,
-        startDate: '2026-03-16',
-      },
-      {
-        endDate: '2026-02-17',
-        fundingSourceId: null,
-        percent: 0.25,
-        startDate: '2026-02-02',
-      },
-    ];
-    plan.content.appointments.push({
-      ...structuredClone(first),
-      id: 102,
-      name: 'Jordan Example',
-      positionNumber: 'SECOND',
-    });
-    plan.content.lastAppointmentId = 102;
-    const { read, user } = setup(plan);
-    await user.click(await button('Edit distribution for Alex Example'));
-    const editor = () =>
-      within(
-        screen.getByRole('region', {
-          name: 'Edit distribution for Alex Example',
+  it.each([
+    ['2026-01-15', '2026-06-14'],
+    [null, null],
+  ])(
+    'uses the visible appointment and source boundaries for dates %s to %s',
+    async (startDate, endDate) => {
+      const plan = createSalaryExample();
+      const appointment = plan.content.appointments[0];
+      appointment.startDate = startDate;
+      appointment.endDate = endDate;
+      appointment.allocations = [
+        { endDate, fundingSourceId: 1, percent: 1 / 3, startDate },
+      ];
+      const { read, user } = setup(plan);
+      const edit = await button(
+        /^33.33% Project A, edit funding for Alex Example/
+      );
+      await user.click(edit);
+      const dialog = within(
+        screen.getByRole('dialog', { name: 'Alex Example funding' })
+      );
+      expect(dialog.getByLabelText('Start date')).toHaveValue(
+        startDate ?? '2026-01-01'
+      );
+      expect(dialog.getByLabelText('End date')).toHaveValue(
+        endDate ?? '2026-06-30'
+      );
+      expect(dialog.getByLabelText('Appointment share 1 (%)')).toHaveValue(
+        '33.3333333333'
+      );
+      await user.click(dialog.getByRole('button', { name: /^Replace / }));
+      await waitFor(() => expect(edit).toHaveFocus());
+      expect(read().draft.content.appointments[0].allocations).toEqual(
+        appointment.allocations
+      );
+      expect(read().dirty).toBe(false);
+    }
+  );
+
+  it.each([
+    ['2027-07-15', '2027-12-31'],
+    ['2025-01-01', '2025-12-15'],
+  ])(
+    'shows no editable bars outside the forecast (%s to %s)',
+    async (startDate, endDate) => {
+      const plan = createSalaryExample();
+      Object.assign(plan.content.appointments[0], { endDate, startDate });
+      setup(plan);
+      const timeline = within(
+        await screen.findByRole('region', {
+          name: 'Alex Example monthly funding',
         })
       );
-    expect(
-      editor().getByRole('checkbox', {
-        name: 'Use appointment start for allocation 1',
-      })
-    ).toBeChecked();
-    expect(
-      editor().getByRole('checkbox', {
-        name: 'Use appointment end for allocation 2',
-      })
-    ).toBeChecked();
-    const secondAllocation = within(
-      editor().getByRole('group', { name: 'Allocation 2' })
-    );
-    const inheritedEnd = secondAllocation.getByRole('button', {
-      name: /^End date/,
-    });
-    expect(inheritedEnd).toBeDisabled();
-    expect(inheritedEnd).toHaveTextContent('06/30/2026');
-    await user.click(inheritedEnd);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await user.click(
-      secondAllocation.getByRole('checkbox', {
-        name: 'Use appointment end for allocation 2',
-      })
-    );
-    expect(inheritedEnd).toBeEnabled();
-    await user.click(
-      secondAllocation.getByRole('checkbox', {
-        name: 'Use appointment end for allocation 2',
-      })
-    );
-    expect(inheritedEnd).toBeDisabled();
-    await user.selectOptions(editor().getByLabelText('Funding source 1'), '2');
-    const sidebar = within(
-      screen.getByRole('group', { name: 'Choose appointment' })
-    );
-    await user.click(sidebar.getByRole('button', { name: /Jordan Example/ }));
-    await user.click(await button('Edit distribution for Jordan Example'));
-    await user.selectOptions(
-      screen.getByLabelText('Funding source 1'),
-      'outside'
-    );
-    await user.click(sidebar.getByRole('button', { name: /Alex Example/ }));
-    expect(editor().getByLabelText('Funding source 1')).toHaveValue('2');
-    const row = within(editor().getByRole('group', { name: 'Allocation 1' }));
-    await user.click(row.getByRole('button', { name: /^End date/ }));
-    await user.click(screen.getByRole('button', { name: 'Clear date' }));
-    expect(editor().getByRole('alert')).toHaveTextContent(
-      'valid replacement period'
-    );
-    expect(
-      editor().getByRole('button', { name: 'Save distribution' })
-    ).toBeDisabled();
-    expect(
-      editor().getByRole('checkbox', {
-        name: 'Use appointment end for allocation 1',
-      })
-    ).not.toBeChecked();
-    await user.click(row.getByRole('button', { name: /^End date/ }));
-    await user.selectOptions(screen.getByLabelText('Calendar month'), '2');
-    fireEvent.change(screen.getByLabelText('Calendar year'), {
-      target: { value: '2026' },
-    });
-    fireEvent.blur(screen.getByLabelText('Calendar year'));
-    await user.click(screen.getByRole('button', { name: /March 15, 2026/ }));
-    expect(editor().queryByRole('alert')).not.toBeInTheDocument();
-    await user.click(editor().getByRole('button', { name: 'Add allocation' }));
-    expect(
-      editor().getByRole('button', { name: 'Save distribution' })
-    ).toBeDisabled();
-    await user.click(
-      editor().getByRole('button', { name: 'Remove allocation 4' })
-    );
-    await user.click(
-      editor().getByRole('button', { name: 'Save distribution' })
-    );
-    expect(read().draft.content.appointments[0].allocations).toEqual([
-      { ...first.allocations[0], fundingSourceId: 2 },
-      ...first.allocations.slice(1),
-    ]);
-    expect(read().draft.content.appointments[1].allocations).toEqual(
-      first.allocations
-    );
-    expect(read().pendingEditor).toMatchObject({
-      appointmentId: 102,
-      hasChanges: true,
-    });
-    await user.click(sidebar.getByRole('button', { name: /Jordan Example/ }));
-    expect(screen.getByLabelText('Funding source 1')).toHaveValue('outside');
-    await user.click(
-      within(
-        screen.getByRole('region', {
-          name: 'Edit distribution for Jordan Example',
-        })
-      ).getByRole('button', { name: 'Save distribution' })
-    );
-    expect(read().draft.content.appointments[1].allocations[0]).toEqual({
-      ...first.allocations[0],
-      fundingSourceId: null,
-    });
-    expect(read().pendingEditor).toBeNull();
-  });
+      expect(
+        timeline.getByText('Appointment is outside the forecast period.')
+      ).toBeVisible();
+      expect(timeline.queryByRole('button')).not.toBeInTheDocument();
+    }
+  );
+
   it('keeps appointments for the same person distinct and retains selection when editing appointment details', async () => {
     const plan = createSalaryExample();
     const item = plan.content.appointments[0];

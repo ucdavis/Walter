@@ -1,16 +1,13 @@
-import { EyeIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
-import type { ReactNode } from 'react';
+import { useMemo } from 'react';
 import {
   fundingMonthLabel,
   fundingMonthRange,
 } from '@/components/projections/fundingTimelineDates.ts';
-import { BlockLayers } from '@/components/projections/staffing/FundingDistributionBars.tsx';
+import { FundingDistributionBars } from '@/components/projections/staffing/FundingDistributionBars.tsx';
 import {
-  assessment,
-  describeSplit,
+  distributionBands,
   fundName,
-  pieces,
-  type Fund,
+  fundingBalancesForScope,
 } from '@/components/projections/staffing/teamFunding.ts';
 import {
   BalanceLabel,
@@ -21,7 +18,7 @@ import {
 import {
   color,
   dayLabel,
-  periodLabel,
+  type EditDistribution,
 } from '@/components/projections/staffing/staffing.ts';
 import type { FundingPeriod } from '@/lib/projectionAllocations.ts';
 import type { SourceFundingBalances } from '@/lib/projectionFundingBalances.ts';
@@ -44,17 +41,6 @@ function axis(date: string, months: string[], inclusiveEnd = false) {
   );
 }
 
-function band(
-  dates: Pick<FundingPeriod, 'startDate' | 'endDate'>,
-  months: string[]
-) {
-  const left = axis(dates.startDate, months);
-  return {
-    left: left + '%',
-    width: axis(dates.endDate, months, true) - left + '%',
-  };
-}
-
 function MonthLabels({ months }: { months: string[] }) {
   return (
     <div className="flex text-xs font-semibold">
@@ -73,8 +59,6 @@ function MonthLabels({ months }: { months: string[] }) {
 export function AppointmentFundingCharts({
   appointment: item,
   chartMonths,
-  distributionEditor,
-  editingDistribution = false,
   endDate,
   name,
   onEditDistribution,
@@ -86,17 +70,20 @@ export function AppointmentFundingCharts({
 }: {
   appointment: ProjectionAppointment;
   chartMonths: string[];
-  distributionEditor?: ReactNode;
-  editingDistribution?: boolean;
   endDate: string;
   name: string;
-  onEditDistribution?: (id: number) => void;
+  onEditDistribution: EditDistribution;
   onViewSource?: (id: number) => void;
   periods: FundingPeriod[];
   showSources?: boolean;
   sourceBalances: SourceFundingBalances;
   sources: ProjectionFundingSource[];
 }) {
+  const personnelBalances = useMemo(
+    () => fundingBalancesForScope(sourceBalances, 'personnel'),
+    [sourceBalances]
+  );
+  const bands = distributionBands(periods, sources);
   const associatedSources = showSources
     ? sources.filter((source) =>
         item.allocations.some(
@@ -107,45 +94,16 @@ export function AppointmentFundingCharts({
     : [];
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h4 className="text-lg font-semibold">Funding distribution</h4>
-        {onEditDistribution && (
-          <button
-            aria-controls={
-              editingDistribution ? 'distribution-editor-' + item.id : undefined
-            }
-            aria-expanded={editingDistribution}
-            aria-label={
-              (editingDistribution ? 'View' : 'Edit') +
-              ' distribution for ' +
-              name
-            }
-            className="btn btn-sm"
-            id={'edit-funding-' + item.id}
-            onClick={() => onEditDistribution(item.id)}
-            type="button"
-          >
-            {editingDistribution ? (
-              <EyeIcon aria-hidden="true" className="size-4" />
-            ) : (
-              <PencilSquareIcon aria-hidden="true" className="size-4" />
-            )}
-            {editingDistribution ? 'View distribution' : 'Edit distribution'}
-          </button>
-        )}
-      </div>
-      {distributionEditor}
-      <div
-        aria-label={
-          name +
-          (showSources ? ' funding timeline and balances' : ' funding timeline')
-        }
-        className="@container -mx-4 overflow-x-auto border-b border-main-border focus-visible:outline-2 focus-visible:outline-primary sm:-mx-5"
-        role="region"
-        tabIndex={0}
-      >
-        <div style={{ minWidth: chartMonths.length * 64 }}>
-          {!distributionEditor && (
+      <h4 className="mb-3 text-lg font-semibold">Funding distribution</h4>
+      <div className="-mx-4 border-b border-main-border sm:-mx-5">
+        <div
+          aria-label={name + ' funding timeline'}
+          className="@container overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary"
+          id={'funding-' + item.id}
+          role="region"
+          tabIndex={0}
+        >
+          <div style={{ minWidth: chartMonths.length * 64 }}>
             <section aria-label={name + ' monthly funding'}>
               <div className="mb-2">
                 <MonthLabels months={chartMonths} />
@@ -155,51 +113,29 @@ export function AppointmentFundingCharts({
                 style={{
                   height: Math.max(
                     160,
-                    ...periods.map((p) => pieces(p, sources).length * 46 + 16)
+                    ...bands.map(
+                      ({ open, period }) =>
+                        (period.shares.length + Number(open > 0)) * 46 + 16
+                    )
                   ),
                 }}
               >
-                {periods.map((period) => {
-                  const warnings = new Map<Fund, string>();
-                  for (const { fund } of pieces(period, sources)) {
-                    const balance =
-                      typeof fund === 'number' && sourceBalances.get(fund);
-                    if (!balance) {
-                      continue;
-                    }
-                    const warning = assessment({
-                      ...balance,
-                      months: new Map(
-                        [...balance.months].filter(
-                          ([month]) =>
-                            month >= period.startDate.slice(0, 7) &&
-                            month <= period.endDate.slice(0, 7)
-                        )
-                      ),
-                    });
-                    if (warning) {
-                      warnings.set(fund, warning);
-                    }
-                  }
-                  const warningDescription = [...warnings]
-                    .map(
-                      ([fund, warning]) =>
-                        `${fundName(sources, fund)}: ${warning}`
-                    )
-                    .join('. ');
+                {bands.map(({ open, period }) => {
+                  const left = axis(period.startDate, chartMonths);
+                  const width = axis(period.endDate, chartMonths, true) - left;
                   return (
                     <div
-                      aria-label={`${name}, ${periodLabel(period)}: ${describeSplit(period, sources)}${warningDescription ? `. Warning. ${warningDescription}` : ''}`}
-                      className="absolute inset-y-2 flex min-w-[3px] flex-col justify-center gap-1.5 overflow-hidden px-1"
+                      className="absolute inset-y-2 min-w-[3px]"
                       key={period.startDate}
-                      role="group"
-                      style={band(period, chartMonths)}
+                      style={{ left: left + '%', width: width + '%' }}
                     >
-                      <BlockLayers
+                      <FundingDistributionBars
+                        name={name}
+                        onEdit={() => onEditDistribution(item.id, period)}
+                        open={open}
                         period={period}
-                        solid
+                        sourceBalances={sourceBalances}
                         sources={sources}
-                        warnings={warnings}
                       />
                     </div>
                   );
@@ -211,26 +147,27 @@ export function AppointmentFundingCharts({
                 )}
               </div>
             </section>
-          )}
-          {showSources && (
-            <section
-              aria-label={name + ' funding source balances'}
-              className="mt-5 min-w-0"
-            >
-              {associatedSources.length ? (
-                <div aria-label="Funding source graphs" role="region">
-                  <h4 className="sticky left-0 mb-3 w-[100cqw] px-3 text-lg font-semibold">
-                    Funding sources
-                  </h4>
-                  <div className="border-b border-main-border pb-2">
-                    <MonthLabels months={chartMonths} />
-                  </div>
+          </div>
+        </div>
+        {showSources && (
+          <section
+            aria-label={name + ' funding source balances'}
+            className="mt-5 min-w-0 px-4 sm:px-5"
+          >
+            {associatedSources.length ? (
+              <div aria-label="Funding source graphs" role="region">
+                <h4 className="mb-3 text-lg font-semibold">Funding sources</h4>
+                <div className="divide-y divide-main-border border-y border-main-border">
                   {associatedSources.map((source) => (
                     <div
-                      className="space-y-2 border-b border-main-border py-3 text-sm last:border-0"
+                      aria-label={
+                        fundName(sources, source.id) + ' funding source'
+                      }
+                      className="grid grid-cols-2 gap-x-5 gap-y-3 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto]"
                       key={source.id}
+                      role="group"
                     >
-                      <div className="sticky left-0 grid w-[100cqw] grid-cols-[minmax(0,1fr)_auto] items-start gap-4 bg-base-100 px-3">
+                      <div className="col-span-2 min-w-0 sm:col-span-1">
                         <div className="min-w-0 font-semibold">
                           <TooltipLabel
                             asChild
@@ -261,49 +198,58 @@ export function AppointmentFundingCharts({
                               fundName(sources, source.id)
                             )}
                           />
-                          {source.endDate && source.endDate < endDate && (
-                            <span className="block text-xs font-normal">
-                              Ends {dayLabel(source.endDate)}
-                            </span>
-                          )}
                         </div>
-                        <div className="max-w-48 text-right">
-                          <span className="block text-xs text-base-content/70">
-                            Ending balance
-                          </span>
-                          <BalanceLabel after={sourceBalances.get(source.id)} />
-                          <FundWarning
-                            balance={sourceBalances.get(source.id)}
+                        <div className="max-w-xs">
+                          <BalanceTrend
+                            after={sourceBalances}
+                            before={sourceBalances}
+                            compact
+                            id={source.id}
+                            label={source.name}
+                            months={chartMonths}
+                            stroke={color(sources, source.id)}
                           />
                         </div>
+                        {source.endDate && source.endDate < endDate && (
+                          <span className="block text-xs text-base-content/70">
+                            Ends {dayLabel(source.endDate)}
+                          </span>
+                        )}
                       </div>
-                      <BalanceTrend
-                        after={sourceBalances}
-                        before={sourceBalances}
-                        id={source.id}
-                        label={source.name}
-                        months={chartMonths}
-                        stroke={color(sources, source.id)}
-                      />
+                      <dl className="text-right tabular-nums">
+                        <dt className="text-xs text-base-content/70">
+                          Project total
+                        </dt>
+                        <dd>
+                          <BalanceLabel after={sourceBalances.get(source.id)} />
+                        </dd>
+                      </dl>
+                      <dl className="text-right tabular-nums">
+                        <dt className="text-xs text-base-content/70">
+                          Personnel total
+                        </dt>
+                        <dd>
+                          <BalanceLabel
+                            after={personnelBalances.get(source.id)}
+                          />
+                          <FundWarning
+                            balance={personnelBalances.get(source.id)}
+                          />
+                        </dd>
+                      </dl>
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="sticky left-0 w-[100cqw] rounded-md bg-base-200 p-4 text-sm">
-                  No in-plan funding sources are assigned to this appointment.
-                  Outside funding adds no cost to this plan.
-                </p>
-              )}
-            </section>
-          )}
-        </div>
+              </div>
+            ) : (
+              <p className="rounded-md bg-base-200 p-4 text-sm">
+                No in-plan funding sources are assigned to this appointment.
+                Outside funding adds no cost to this plan.
+              </p>
+            )}
+          </section>
+        )}
       </div>
-      {showSources && !!associatedSources.length && (
-        <p className="mt-2 text-xs text-base-content/70">
-          Balances include all plan costs for each source. Each chart uses its
-          own scale.
-        </p>
-      )}
     </div>
   );
 }

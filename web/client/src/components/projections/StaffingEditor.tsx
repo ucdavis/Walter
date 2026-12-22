@@ -9,7 +9,10 @@ import {
 } from '@/components/projections/AllocationEditor.tsx';
 import { AppointmentWorkspace } from '@/components/projections/staffing/AppointmentWorkspace.tsx';
 import type { AppointmentSelection } from '@/components/projections/staffing/AppointmentsSidebar.tsx';
-import { replaceAppointmentFunding } from '@/lib/projectionAllocations.ts';
+import {
+  replaceAppointmentFunding,
+  type FundingPeriod,
+} from '@/lib/projectionAllocations.ts';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 import { fundingMonthRange } from '@/components/projections/fundingTimelineDates.ts';
 import type {
@@ -66,20 +69,29 @@ export function StaffingEditor<T extends ProjectionDraft>({
   const [selectedId, select] = useState<AppointmentSelection | undefined>(
     target?.id ?? draft.content.appointments[0]?.id
   );
+  const [funding, setFunding] = useState<{
+    id: number;
+    period: FundingPeriod;
+  } | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const editorRef = useRef<AppointmentEditorHandle>(null);
   const allocationRef = useRef<AllocationEditorHandle>(null);
-  const inlineRef = useRef<AllocationEditorHandle>(null);
   const sourceBalances = buildSourceFundingBalances(
     draft.content.fundingSources,
     results.rows
   );
   const appointment = draft.content.appointments.find(
-    ({ id }) => id === (target?.fundingMonth ? null : (target?.id ?? editing))
+    ({ id }) =>
+      id === (funding || target?.fundingMonth ? null : (target?.id ?? editing))
   );
-  const fundingTarget =
-    target && target.id !== null && target.fundingMonth
+  const fundingTarget = funding
+    ? {
+        anchorDate: undefined,
+        id: funding.id,
+        month: funding.period.startDate.slice(0, 7),
+      }
+    : target && target.id !== null && target.fundingMonth
       ? {
           anchorDate: target.fundingDate,
           id: target.id,
@@ -92,10 +104,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
   const removed = draft.content.appointments.find(({ id }) => id === removing);
   useImperativeHandle(ref, () => ({
     read: () =>
-      editorRef.current?.read() ??
-      allocationRef.current?.read() ??
-      inlineRef.current?.read() ??
-      null,
+      editorRef.current?.read() ?? allocationRef.current?.read() ?? null,
   }));
   function apply(operation: AppointmentOperation) {
     const result = onOperation(operation);
@@ -105,10 +114,8 @@ export function StaffingEditor<T extends ProjectionDraft>({
   return (
     <div className="@container">
       <AppointmentWorkspace
-        editorRef={inlineRef}
         months={appointmentFunding}
         onAdd={() => setEditing('new')}
-        onApply={apply}
         onEdit={(id) => {
           select(id);
           if (target) {
@@ -117,6 +124,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
             setEditing(id);
           }
         }}
+        onEditDistribution={(id, period) => setFunding({ id, period })}
         onSelect={select}
         onViewSource={onViewSource}
         plan={draft}
@@ -169,11 +177,13 @@ export function StaffingEditor<T extends ProjectionDraft>({
                 current,
                 fundingAppointment.id,
                 range,
-                shares
+                shares,
+                funding?.period
               )
             )
           }
-          onClose={() => target?.onChange(null)}
+          onClose={() => (funding ? setFunding(null) : target?.onChange(null))}
+          period={funding?.period}
           plan={draft}
           ref={allocationRef}
         />
