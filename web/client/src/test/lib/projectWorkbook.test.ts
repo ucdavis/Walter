@@ -188,6 +188,7 @@ describe('project workbook', () => {
           expenses: 0,
           taskNum: '003',
         },
+        { ...project, expenses: 11, fundCode: '0002' },
       ]);
       expect(book.worksheets.map((s) => s.name)).toEqual([
         'Overview',
@@ -205,6 +206,7 @@ describe('project workbook', () => {
       expect(detail.getCell('A9').text).toBe('003');
       expect(tasks.getCell('H5').value).toBe(0);
       expect(tasks.getCell('K5').value).toBe('0002');
+      expect(tasks.getCell('K4').value).toBe('0001');
       expect(tasks.getCell('Q4').value).toBe('001');
       expect(tasks.getCell('R4').value).toBe('Research');
       expect(tasks.getCell('F4').value).toBe(10_002);
@@ -213,7 +215,12 @@ describe('project workbook', () => {
       expect(tasks.getCell('F6').value).toBe(7);
       expect(tasks.getCell('Q7').value).toBe('003');
       expect(tasks.getCell('F7').value).toBe(3);
-      expect(categories.getCell('C4').value).toBe(10_012);
+      expect(tasks.getCell('A9').value).toBe('001');
+      expect(tasks.getCell('K9').value).toBe('0002');
+      expect(tasks.getCell('F9').value).toBe(11);
+      expect(categories.getCell('C4').value).toBe(10_023);
+      expect(detail.getCell('A4').value).toBe('001');
+      expect(detail.getCell('L4').value).toBe('0001');
       expect(detail.getCell('R4').value).toBe('001');
       expect(detail.getCell('S4').value).toBe('Research');
       expect(detail.getCell('G4').value).toBe(5002);
@@ -224,6 +231,9 @@ describe('project workbook', () => {
       expect(detail.getCell('G7').value).toBe(7);
       expect(detail.getCell('R8').value).toBe('003');
       expect(detail.getCell('G8').value).toBe(3);
+      expect(detail.getCell('A10').value).toBe('001');
+      expect(detail.getCell('L10').value).toBe('0002');
+      expect(detail.getCell('G10').value).toBe(11);
       expect(
         detail.getCell('B2').text.includes('Internal project budgets')
       ).toBe(projectType === 'Internal');
