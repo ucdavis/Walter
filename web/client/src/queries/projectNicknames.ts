@@ -44,10 +44,15 @@ function withdrawNicknameAccess(
   const project = normalize(projectNumber);
   if (project) {
     // A late editable-project list cannot restore a just-denied project.
-    void client.cancelQueries({ exact: true, queryKey: key });
-    client.setQueryData<string[]>(key, (previous) =>
-      previous?.filter((number) => normalize(number) !== project)
-    );
+    const editable = client.getQueryCache().find<string[]>({ queryKey: key });
+    if (editable) {
+      const { data, fetchStatus, isInvalidated } = editable.state;
+      void editable.cancel({ revert: true });
+      editable.setState({
+        data: data?.filter((number) => normalize(number) !== project),
+        isInvalidated: isInvalidated || fetchStatus !== 'idle',
+      });
+    }
   } else {
     withdrawQueries(client, { exact: true, queryKey: key }, error, failedKey);
   }

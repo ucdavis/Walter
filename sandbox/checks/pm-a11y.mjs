@@ -25,12 +25,18 @@ try {
   page.setDefaultTimeout(15_000);
 
   let currentJourney = 'Sign-in';
+  const expectedDenials = new WeakSet();
+  const denyAccess = route => {
+    expectedDenials.add(route.request());
+    return route.fulfill({ status: 403 });
+  };
   page.on('pageerror', error => {
     report.errors.push({ journey: currentJourney, url: page.url(), message: error.message });
   });
   page.on('response', response => {
     const url = new URL(response.url());
     if (url.origin !== new URL(baseURL).origin) return;
+    if (response.status() === 403 && expectedDenials.has(response.request())) return;
     const apiFailure = currentJourney !== 'Sign-in' && url.pathname.startsWith('/api/') &&
       ['fetch', 'xhr'].includes(response.request().resourceType()) && response.status() >= 400;
     if (apiFailure || response.status() >= 500) {
@@ -87,7 +93,7 @@ try {
   await scan('Local sign-in chooser');
   const me = await signIn(page, /Pat Demo/, 'DEMO000002');
   assert.ok(me.roles.includes('ProjectManager'));
-  await scanPmStates(page, journey, scan);
+  await scanPmStates(page, journey, scan, denyAccess);
 } catch (error) {
   report.errors.push({ journey: 'Scanner setup or sign-in', message: error.message });
 } finally {
