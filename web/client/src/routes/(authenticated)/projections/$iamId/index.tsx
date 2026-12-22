@@ -16,10 +16,9 @@ import {
   ProjectionUnavailable,
 } from '@/components/projections/ProjectionAvailability.tsx';
 import {
-  featureFlagsQueryOptions,
+  loadViewerFlags,
   useFeatureFlagsQuery,
 } from '@/queries/featureFlags.ts';
-import { meQueryOptions } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import {
@@ -31,8 +30,7 @@ export const Route = createFileRoute('/(authenticated)/projections/$iamId/')({
   component: RouteComponent,
   errorComponent: ProjectionsErrorBoundary,
   loader: async ({ context: { queryClient }, params: { iamId } }) => {
-    const user = await queryClient.ensureQueryData(meQueryOptions());
-    const flags = await queryClient.fetchQuery(featureFlagsQueryOptions(user));
+    const { flags } = await loadViewerFlags(queryClient);
     if (flags.projectionsEnabled) {
       await queryClient.ensureQueryData(projectionListQueryOptions(iamId));
     }

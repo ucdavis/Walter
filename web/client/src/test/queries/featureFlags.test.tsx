@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ReactNode } from 'react';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
+import { meQueryOptions, viewerQueryFn } from '@/queries/user.ts';
 
 const user = vi.hoisted(() => ({
   iamId: 'first-iam',
@@ -40,6 +41,38 @@ afterEach(() => {
 });
 
 describe('authenticated feature flags', () => {
+  it('shares one profile refresh for simultaneous conflicts and ignores late responses from the old session', async () => {
+    const pending = Promise.withResolvers<Response>();
+    const loadProfile = vi
+      .fn(() => pending.promise)
+      .mockResolvedValueOnce(Response.json(user));
+    vi.stubGlobal('fetch', (url: string) =>
+      url === '/api/user/me'
+        ? loadProfile()
+        : Promise.resolve(new Response(null, { status: 409 }))
+    );
+    const me = meQueryOptions();
+    await client.fetchQuery(me);
+    loadProfile.mockClear();
+    const request = (id: string) =>
+      client.fetchQuery({
+        queryFn: viewerQueryFn('/api/project/by-iam/' + id, user.viewerScope),
+        queryKey: ['projects', id, user.viewerScope],
+      });
+    const conflicts = Promise.allSettled([request('first'), request('second')]);
+    await waitFor(() => expect(loadProfile).toHaveBeenCalledOnce());
+    pending.resolve(Response.json({ ...user, viewerScope: 'new-scope' }));
+    expect((await conflicts).map((result) => result.status)).toEqual([
+      'rejected',
+      'rejected',
+    ]);
+    await expect(request('late')).rejects.toMatchObject({ status: 409 });
+    expect(loadProfile).toHaveBeenCalledOnce();
+    expect(client.getQueryData(me.queryKey)).toMatchObject({
+      viewerScope: 'new-scope',
+    });
+  });
+
   it('uses the existing API and cookie without sending a user identifier', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json(flags(true)));
     vi.stubGlobal('fetch', fetch);

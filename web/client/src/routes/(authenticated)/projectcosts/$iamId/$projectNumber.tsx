@@ -8,7 +8,7 @@ import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { isAwardExpired, parseProjectDate } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
-import { meQueryOptions } from '@/queries/user.ts';
+import { loadForViewer } from '@/queries/user.ts';
 import { featureFlagsQueryOptions } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { projectCostsQueryOptions } from '@/queries/projectCosts.ts';
@@ -51,11 +51,12 @@ export const Route = createFileRoute(
     context: { queryClient },
     params: { iamId, projectNumber },
   }) => {
-    const user = await queryClient.ensureQueryData(meQueryOptions());
-    const [, featureFlags] = await Promise.all([
-      queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user)),
-      queryClient.ensureQueryData(featureFlagsQueryOptions(user)),
-    ]);
+    const [, featureFlags] = await loadForViewer(queryClient, (user) =>
+      Promise.all([
+        queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user)),
+        queryClient.ensureQueryData(featureFlagsQueryOptions(user)),
+      ])
+    );
 
     if (featureFlags.projectCostsEnabled) {
       await queryClient.ensureQueryData(

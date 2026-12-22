@@ -13,10 +13,9 @@ import {
   ProjectionUnavailable,
 } from '@/components/projections/ProjectionAvailability.tsx';
 import {
-  featureFlagsQueryOptions,
+  loadViewerFlags,
   useFeatureFlagsQuery,
 } from '@/queries/featureFlags.ts';
-import { meQueryOptions } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
@@ -42,8 +41,7 @@ export const Route = createFileRoute(
     context: { queryClient },
     params: { iamId, projectionId },
   }) => {
-    const user = await queryClient.ensureQueryData(meQueryOptions());
-    const flags = await queryClient.fetchQuery(featureFlagsQueryOptions(user));
+    const { flags } = await loadViewerFlags(queryClient);
     if (!flags.projectionsEnabled) {
       return { enabled: false };
     }

@@ -23,7 +23,7 @@ const UserContext = createContext<User | undefined>(undefined);
  * ensures user data is loaded before rendering any authenticated routes.
  */
 export const UserProvider = ({ children }: { children: React.ReactNode }) => {
-  const { data, error, isLoading } = useMeQuery();
+  const { data, error, isFetching, isLoading, refetch } = useMeQuery();
   const iamId = error ? undefined : data?.iamId;
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="alert alert-error max-w-md">
+        <div className="alert alert-error max-w-md" role="alert">
           <svg
             className="h-6 w-6 shrink-0 stroke-current"
             fill="none"
@@ -56,7 +56,15 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
               strokeWidth="2"
             />
           </svg>
-          <span>Failed to load user data. Please try again later.</span>
+          <span>Walter could not confirm your sign-in.</span>
+          <button
+            className="btn"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+            type="button"
+          >
+            Retry sign-in check
+          </button>
         </div>
       </div>
     );

@@ -46,14 +46,16 @@ function groupTaskRecords(
 ) {
   const groups = new Map<string, ProjectRecord[]>();
   for (const r of records) {
-    const key = [
-      r.taskNum,
-      r.projectOwningOrgCode,
-      r.fundCode,
-      r.programCode,
-      r.activityCode,
-      byPurpose ? r.purposeCode : '',
-    ].join('|');
+    const purpose = byPurpose ? (r.purposeCode?.trim() ?? '') : '';
+    const key = JSON.stringify([
+      r.taskNum ?? '',
+      r.projectOwningOrgCode ?? '',
+      r.fundCode ?? '',
+      r.programCode ?? '',
+      r.activityCode ?? '',
+      purpose,
+      byPurpose && !purpose ? (r.purposeDesc ?? '') : '',
+    ]);
     const group = groups.get(key);
     if (group) {
       group.push(r);

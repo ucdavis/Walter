@@ -1,5 +1,9 @@
 import { fetchJson, HttpError } from '../lib/api.ts';
-import { type QueryFunction, useQuery } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  type QueryFunction,
+  useQuery,
+} from '@tanstack/react-query';
 
 export type User = {
   email: string;
@@ -29,16 +33,45 @@ export function viewerQueryFn<T>(
         headers: { Accept: 'application/json', 'X-Walter-Viewer': viewerScope },
       });
     } catch (error) {
-      if (error instanceof HttpError && error.status === 409) {
-        void client.invalidateQueries({
-          exact: true,
-          queryKey: meQueryOptions().queryKey,
-          refetchType: 'all',
-        });
+      const { queryKey } = meQueryOptions();
+      if (
+        error instanceof HttpError &&
+        error.status === 409 &&
+        client.getQueryData<User>(queryKey)?.viewerScope === viewerScope
+      ) {
+        // Several portfolio requests can discover the same sign-in change at once.
+        await client.invalidateQueries(
+          { exact: true, queryKey, refetchType: 'all' },
+          { cancelRefetch: false }
+        );
       }
       throw error;
     }
   };
+}
+
+/** Route loaders run outside React, so they must restart once under the refreshed cache key. */
+export async function loadForViewer<T>(
+  client: QueryClient,
+  load: (user: User) => Promise<T>
+) {
+  const options = meQueryOptions();
+  const original = await client.ensureQueryData(options);
+  try {
+    return await load(original);
+  } catch (error) {
+    const current = client.getQueryState<User>(options.queryKey);
+    if (
+      error instanceof HttpError &&
+      error.status === 409 &&
+      current?.status === 'success' &&
+      current.data &&
+      current.data.viewerScope !== original.viewerScope
+    ) {
+      return load(current.data);
+    }
+    throw error;
+  }
 }
 
 export const financialViewerKey = (user: User) =>

@@ -81,13 +81,13 @@ const getProjectStatusDotClassName = (status: string | null) =>
 
 function ProjectContent({
   iamId,
-  projectReady,
   projectRecords,
+  projectState,
   summary,
 }: {
   iamId: string;
-  projectReady: boolean;
   projectRecords: ProjectRecord[];
+  projectState: 'error' | 'loading' | 'ready';
   summary: ProjectSummary;
 }) {
   const personnelQuery = usePersonnelQuery(iamId, [summary.projectNumber]);
@@ -122,7 +122,10 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
-  const showWorkbook = flagsLoaded && featureFlags.projectWorkbookEnabled;
+  const showWorkbook =
+    projectState !== 'error' &&
+    flagsLoaded &&
+    featureFlags.projectWorkbookEnabled;
   const personnelSettled = personnelQuery.fetchStatus === 'idle';
   const showProjectCosts = featureFlags?.projectCostsEnabled;
 
@@ -240,7 +243,9 @@ function ProjectContent({
               ) : null}
               {showWorkbook && (
                 <ProjectWorkbookButton
-                  accessReady={projectReady && flagsFetchStatus === 'idle'}
+                  accessReady={
+                    projectState === 'ready' && flagsFetchStatus === 'idle'
+                  }
                   iamId={iamId}
                   key={`${financialViewerKey(user)}:${iamId}:${summary.projectNumber}`}
                   personnel={
@@ -359,8 +364,10 @@ function RouteComponent() {
   return (
     <ProjectContent
       iamId={iamId}
-      projectReady={isSuccess && fetchStatus === 'idle'}
       projectRecords={projectRecords}
+      projectState={
+        !isSuccess ? 'error' : fetchStatus === 'idle' ? 'ready' : 'loading'
+      }
       summary={summary}
     />
   );

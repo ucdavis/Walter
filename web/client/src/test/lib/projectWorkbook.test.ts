@@ -123,6 +123,30 @@ describe('project workbook', () => {
     }
   });
 
+  it('keeps distinct task purposes when their codes are missing', () => {
+    const project = createProject({
+      awardNumber: null,
+      expenditureCategoryName: 'Supplies',
+      projectType: 'Internal',
+      purposeCode: null,
+      purposeDesc: 'Teaching',
+      taskNum: '0002',
+    });
+    const [, tasks, , categories] = build([
+      project,
+      { ...project, expenses: 500, purposeDesc: 'Research' },
+      { ...project, expenses: 250 },
+    ]).worksheets;
+    expect(tasks.getCell('R4').text).toBe('Teaching');
+    expect(tasks.getCell('F4').value).toBe(5250);
+    expect(tasks.getCell('R5').text).toBe('Research');
+    expect(tasks.getCell('F5').value).toBe(500);
+    expect(categories.getCell('S4').text).toBe('Teaching');
+    expect(categories.getCell('G4').value).toBe(5250);
+    expect(categories.getCell('S5').text).toBe('Research');
+    expect(categories.getCell('G5').value).toBe(500);
+  });
+
   it.each(['Internal', 'Fabrication', 'Capital'])(
     'retains every chart string, task and category for %s projects',
     (projectType) => {
@@ -547,6 +571,21 @@ describe('project workbook', () => {
       expect(cover.getCell('J13').value).toBe(0.4);
     }
   );
+
+  it('counts zero-budget expenses once even when they cause an overrun', () => {
+    const [cover] = build([
+      createProject({
+        balance: -100,
+        budget: 0,
+        commitments: 0,
+        expenses: 100,
+      }),
+    ]).worksheets;
+    expect(cover.getCell('A13').text).toBe('Share of $100.00');
+    expect(cover.getCell('D13').value).toBe(1);
+    expect(cover.getCell('G13').value).toBe(0);
+    expect(cover.getCell('J13').value).toBeNull();
+  });
 
   it('does not present the progress bar minimum as money on an empty project', () => {
     const [cover] = build([

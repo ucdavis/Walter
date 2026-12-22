@@ -7,7 +7,7 @@ import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { isAwardExpired } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
-import { meQueryOptions } from '@/queries/user.ts';
+import { loadForViewer } from '@/queries/user.ts';
 import { featureFlagsQueryOptions } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
@@ -29,11 +29,12 @@ export const Route = createFileRoute(
   component: RouteComponent,
   errorComponent: ProjectBurndownErrorBoundary,
   loader: async ({ context: { queryClient }, params: { iamId } }) => {
-    const user = await queryClient.ensureQueryData(meQueryOptions());
-    await Promise.all([
-      queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user)),
-      queryClient.ensureQueryData(featureFlagsQueryOptions(user)),
-    ]);
+    await loadForViewer(queryClient, (user) =>
+      Promise.all([
+        queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user)),
+        queryClient.ensureQueryData(featureFlagsQueryOptions(user)),
+      ])
+    );
   },
   pendingComponent: () => (
     <PageLoading message="Fetching project burndown chart..." />

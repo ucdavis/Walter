@@ -130,6 +130,35 @@ describe('project workbook export', () => {
     }
   });
 
+  it('restarts an uncached portfolio load when the sign-in changes before navigation', async () => {
+    setupHandlers(user, [createProject()]);
+    const next = { ...profile, viewerScope: 'updated-scope' };
+    const seen: (null | string)[] = [];
+    server.use(
+      http.get('/api/user/me', () =>
+        HttpResponse.json(seen.length ? next : profile)
+      ),
+      http.get('/api/project/by-iam/:iamId', ({ request }) => {
+        const scope = request.headers.get('X-Walter-Viewer');
+        seen.push(scope);
+        return scope === next.viewerScope
+          ? HttpResponse.json([createProject({ displayName: 'New portfolio' })])
+          : new HttpResponse(null, { status: 409 });
+      })
+    );
+    const { cleanup } = renderRoute({ initialPath });
+    try {
+      await screen.findByRole('heading', { name: 'New portfolio' });
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      expect(seen).toEqual([profile.viewerScope, next.viewerScope]);
+      expect(
+        screen.queryByRole('button', { name: 'Try again' })
+      ).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
   it('binds project and personnel requests to the sign-in that owns the cache', async () => {
     setupHandlers(user, [createProject()]);
     const scopes: (null | string)[] = [];
@@ -539,7 +568,7 @@ describe('project workbook export', () => {
           await generating.promise;
         });
         expect(download).not.toHaveBeenCalled();
-        if (source !== 'personnel') {
+        if (source !== 'personnel' && status === 403) {
           await waitFor(() =>
             expect(
               screen.queryByRole('button', { name: /workbook/i })
@@ -559,6 +588,35 @@ describe('project workbook export', () => {
       }
     }
   );
+
+  it('offers a sign-in retry after a failed viewer check and recovers without a reload', async () => {
+    setupHandlers(user, [createProject()]);
+    const { cleanup, queryClient } = renderRoute({ initialPath });
+    try {
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      server.use(
+        http.get(
+          '/api/user/me',
+          () => new HttpResponse(null, { status: 503 }),
+          { once: true }
+        )
+      );
+      await act(() =>
+        queryClient.invalidateQueries({ queryKey: ['users', 'me'] })
+      );
+      const retry = await screen.findByRole('button', {
+        name: 'Retry sign-in check',
+      });
+      expect(
+        screen.queryByRole('button', { name: /export project workbook/i })
+      ).not.toBeInTheDocument();
+      await userEvent.setup().click(retry);
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      expect(download).not.toHaveBeenCalled();
+    } finally {
+      cleanup();
+    }
+  });
 
   it('blocks export while flags refresh and resumes without refetching the viewer or finances', async () => {
     setupHandlers(user, [createProject()]);
@@ -584,10 +642,10 @@ describe('project workbook export', () => {
           queryKey: ['system', 'features'],
         });
         button.click();
-        await waitFor(() =>
-          expect(
-            screen.queryByRole('button', { name: /workbook/i })
-          ).not.toBeInTheDocument()
+        await waitFor(() => expect(workbookButton()).toBeDisabled());
+        await userEvent.setup().hover(workbookButton().closest('[tabindex]')!);
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(
+          tooltipDefinitions.projectWorkbookLoading
         );
         expect(createFile).not.toHaveBeenCalled();
         pending.resolve();

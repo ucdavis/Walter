@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { ProjectPortfolioLayout } from '@/components/project/ProjectPortfolioLayout.tsx';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
-import { meQueryOptions } from '@/queries/user.ts';
+import { loadForViewer } from '@/queries/user.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
@@ -15,10 +15,10 @@ import { useUser } from '@/shared/auth/UserContext.tsx';
 export const Route = createFileRoute('/(authenticated)/projects/$iamId')({
   component: RouteComponent,
   errorComponent: ProjectsErrorBoundary,
-  loader: async ({ context: { queryClient }, params: { iamId } }) => {
-    const user = await queryClient.ensureQueryData(meQueryOptions());
-    return queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user));
-  },
+  loader: ({ context: { queryClient }, params: { iamId } }) =>
+    loadForViewer(queryClient, (user) =>
+      queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user))
+    ),
   pendingComponent: () => <PageLoading message="Fetching projects..." />,
 });
 

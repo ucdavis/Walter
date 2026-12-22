@@ -79,10 +79,8 @@ export function ProjectWorkbookButton({
     financialViewerKey(viewer.data) !== viewerKey;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (!accessReady) {
-    return null;
-  }
-  const disabled = busy || checkingViewer || personnelError || !personnel;
+  const loading = !accessReady || checkingViewer || !personnel;
+  const disabled = busy || loading || personnelError;
 
   /** A refresh can invalidate the selected records while the browser builds the file. */
   function canDownload() {
@@ -144,7 +142,7 @@ export function ProjectWorkbookButton({
 
   const tooltip = personnelError
     ? tooltipDefinitions.projectWorkbookError
-    : checkingViewer || !personnel
+    : loading
       ? tooltipDefinitions.projectWorkbookLoading
       : tooltipDefinitions.projectWorkbook;
 

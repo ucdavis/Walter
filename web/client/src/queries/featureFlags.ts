@@ -1,6 +1,6 @@
-import { type User, viewerQueryFn } from '@/queries/user.ts';
+import { loadForViewer, type User, viewerQueryFn } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
-import { useQuery } from '@tanstack/react-query';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
 
 export type FeatureFlags = {
   burndownEnabled: boolean;
@@ -27,6 +27,12 @@ export const featureFlagsQueryOptions = (user: User) => ({
   refetchInterval: 2 * 60_000,
   staleTime: 60_000,
 });
+
+export const loadViewerFlags = (client: QueryClient) =>
+  loadForViewer(client, async (user) => ({
+    flags: await client.fetchQuery(featureFlagsQueryOptions(user)),
+    user,
+  }));
 
 export const useFeatureFlagsQuery = () => {
   const user = useUser();

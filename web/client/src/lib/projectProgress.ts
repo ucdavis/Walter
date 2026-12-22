@@ -45,24 +45,25 @@ export function getSummaryBudgetProgress(totals: ProjectTotals) {
   const spent = nonnegative(totals.expense);
   const overrun = nonnegative(-totals.balance);
   const remaining = nonnegative(totals.balance);
-  const components = spent + committed + remaining + overrun;
-  const total = Math.max(components, budget + overrun, 1);
-  const basis = budget || total;
+  // The red overrun segment needs space in the bar, but it is already part of the costs.
+  const components = spent + committed + remaining;
+  const total = Math.max(components + overrun, budget + overrun, 1);
+  const basis = budget || components;
+  const share = (amount: number) => (basis ? amount / basis : 0);
   return {
-    balanceShare: overrun && !budget ? null : (overrun || remaining) / basis,
-    // The progress bar's minimum denominator is not a dollar amount.
-    basis: budget || components ? basis : null,
+    balanceShare: overrun && !budget ? null : share(overrun || remaining),
+    basis: basis || null,
     budget,
     committed,
     committedPercent: progressPercent(committed, total),
-    committedShare: committed / basis,
+    committedShare: share(committed),
     overrun,
     overrunPercent: progressPercent(overrun, total),
     remaining,
     remainingPercent: progressPercent(remaining, total),
     spent,
     spentPercent: progressPercent(spent, total),
-    spentShare: spent / basis,
+    spentShare: share(spent),
   };
 }
 

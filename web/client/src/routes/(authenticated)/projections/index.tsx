@@ -12,20 +12,16 @@ import {
 } from '@/queries/project.ts';
 import { ProjectionUnavailable } from '@/components/projections/ProjectionAvailability.tsx';
 import {
-  featureFlagsQueryOptions,
+  loadViewerFlags,
   useFeatureFlagsQuery,
 } from '@/queries/featureFlags.ts';
-import { meQueryOptions } from '@/queries/user.ts';
 import { recentProjectionsQueryOptions } from '@/queries/projections.ts';
 import { canAccessPrincipalInvestigatorsNav } from '@/shared/auth/roleAccess.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export const Route = createFileRoute('/(authenticated)/projections/')({
   beforeLoad: async ({ context }) => {
-    const user = await context.queryClient.ensureQueryData(meQueryOptions());
-    const flags = await context.queryClient.fetchQuery(
-      featureFlagsQueryOptions(user)
-    );
+    const { flags, user } = await loadViewerFlags(context.queryClient);
     if (!flags.projectionsEnabled) {
       return;
     }
