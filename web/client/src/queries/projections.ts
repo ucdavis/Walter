@@ -358,6 +358,13 @@ export type SaveProjectionRequest = Omit<ProjectionDraft, 'seededAt'> & {
   expectedUpdatedAt: string;
 };
 
+/** A reviewed merge of the saved plan with later source data. */
+export type RefreshProjectionRequest = {
+  content: ProjectionContent;
+  expectedUpdatedAt: string;
+  seededAt: string;
+};
+
 /** Compare UTC tokens only for cache ordering; transmit the original strings unchanged. */
 export function orderedTimestamp(timestamp: string) {
   return timestamp.replace(
@@ -366,16 +373,17 @@ export function orderedTimestamp(timestamp: string) {
   );
 }
 
-export const useSaveProjection = (id: number) => {
+/** Save and Refresh both replace the saved plan, so they share its cache rules. */
+const usePlanWrite = <Request>(
+  id: number,
+  operation: 'refresh' | 'save',
+  send: (request: Request) => Promise<Projection>
+) => {
   const queryClient = useQueryClient();
   const queryKey = projectionQueryOptions(id).queryKey;
   return useMutation({
-    mutationFn: (request: SaveProjectionRequest) =>
-      fetchJson<Projection>(`/api/projections/${id}`, {
-        body: JSON.stringify(request),
-        method: 'PUT',
-      }),
-    mutationKey: ['projections', id, 'save'],
+    mutationFn: send,
+    mutationKey: ['projections', id, operation],
     onMutate: () => queryClient.cancelQueries({ exact: true, queryKey }),
     onSuccess: async (saved) => {
       await queryClient.cancelQueries({ exact: true, queryKey });
@@ -395,6 +403,19 @@ export const useSaveProjection = (id: number) => {
     retry: false,
   });
 };
+
+export const useSaveProjection = (id: number) =>
+  usePlanWrite(id, 'save', (request: SaveProjectionRequest) =>
+    fetchJson<Projection>(`/api/projections/${id}`, {
+      body: JSON.stringify(request),
+      method: 'PUT',
+    })
+  );
+
+export const useRefreshProjection = (id: number) =>
+  usePlanWrite(id, 'refresh', (request: RefreshProjectionRequest) =>
+    postJson<Projection>(`/api/projections/${id}/refresh`, request)
+  );
 
 export const useDeleteProjection = (iamId: string, id: number) => {
   const queryClient = useQueryClient();
