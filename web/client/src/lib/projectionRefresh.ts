@@ -21,6 +21,8 @@ export interface RefreshSummary {
   /** The old end month has passed, so the plan got the default length. */
   endMonthReset: boolean;
   missingAppointmentIds: number[];
+  /** People whose split stays because it charges a project missing from the source. */
+  missingFundingIds: number[];
   missingSourceIds: number[];
   raisedSalaries: { after: number; appointmentId: number; before: number }[];
   /** A null category is a general-pool adjustment. */
@@ -29,6 +31,8 @@ export interface RefreshSummary {
     expenditureCategory: string | null;
     fundingSourceId: number;
   }[];
+  /** People missing at an earlier refresh. */
+  returnedAppointmentIds: number[];
   startedPlannedSourceIds: number[];
   /** Existing people whose split or pay the source could not supply. */
   unavailableFundingIds: number[];
@@ -99,23 +103,32 @@ function mergeSource(
   };
 }
 
+/** Compares annual cents, as displayed, because editors divide annual pay by 12. */
+const samePay = (a: number | null, b: number | null) =>
+  a === b ||
+  (a !== null && b !== null && Math.round(a * 1200) === Math.round(b * 1200));
+
+const keepsPay = (
+  person: ProjectionAppointment,
+  original: CapturedAppointment,
+  captured: CapturedAppointment
+) =>
+  captured.monthlySalary === null ||
+  (person.monthlySalary !== original.monthlySalary &&
+    !samePay(person.monthlySalary, captured.monthlySalary));
+
 function mergePerson(
   person: ProjectionAppointment,
-  original: CapturedAppointment | undefined,
+  original: CapturedAppointment,
   fresh: ProjectionAppointment,
   captured: CapturedAppointment,
-  originalAllocations: Allocations
+  keepSplit: boolean
 ): ProjectionAppointment {
-  const pick = <K extends 'cbrRate' | 'fte' | 'monthlySalary'>(key: K) =>
-    !original || person[key] === original[key] ? captured[key] : person[key];
-  const editedSplit =
-    original !== undefined &&
-    compareAllocationSchedules(originalAllocations, person.allocations).length >
-      0;
-  const keepSplit = editedSplit || captured.allocations === null;
+  const pick = <K extends 'cbrRate' | 'fte'>(key: K) =>
+    person[key] === original[key] ? captured[key] : person[key];
   return {
     ...fresh,
-    ...mergeDates(person, original ?? person, captured),
+    ...mergeDates(person, original, captured),
     allocations: keepSplit ? person.allocations : captured.allocations!,
     cbrRate: pick('cbrRate'),
     colaMonth: person.colaMonth,
@@ -126,7 +139,9 @@ function mergePerson(
       ? person.hasUnmatchedFunding
       : fresh.hasUnmatchedFunding,
     id: person.id,
-    monthlySalary: pick('monthlySalary') ?? person.monthlySalary,
+    monthlySalary: keepsPay(person, original, captured)
+      ? person.monthlySalary
+      : captured.monthlySalary,
   };
 }
 
@@ -169,7 +184,8 @@ function mergeSources(plan: ProjectionDraft, seed: ProjectionSeedResponse) {
 function mergePeople(
   plan: ProjectionDraft,
   seed: ProjectionSeedResponse,
-  fundingSources: ProjectionFundingSource[]
+  fundingSources: ProjectionFundingSource[],
+  missingSourceIds: number[]
 ) {
   const { appointments, comparison } = plan.content;
   const planIds = new Map(
@@ -201,6 +217,8 @@ function mergePeople(
   const originals = new Map(comparison.appointments.map((a) => [a.id, a]));
   const captured: CapturedAppointment[] = [];
   const missingAppointmentIds: number[] = [];
+  const missingFundingIds: number[] = [];
+  const returnedAppointmentIds: number[] = [];
   const raisedSalaries: RefreshSummary['raisedSalaries'] = [];
   const unavailableFundingIds: number[] = [];
   const unavailablePayIds: number[] = [];
@@ -225,7 +243,7 @@ function mergePeople(
     if (!person.isSeeded) {
       return carryRaises(person);
     }
-    const original = originals.get(person.id);
+    const stored = originals.get(person.id);
     originals.delete(person.id);
     const fresh = unmatched.get(personKey(person));
     if (!fresh) {
@@ -241,18 +259,35 @@ function mergePeople(
     if (capture.allocations === null) {
       unavailableFundingIds.push(person.id);
     }
+    if (!stored) {
+      returnedAppointmentIds.push(person.id);
+    }
+    // Without a stored original, any difference from the source counts as an edit.
+    const original = stored
+      ? {
+          ...stored,
+          allocations: mapAllocations(stored.allocations, originalIds),
+        }
+      : capture;
+    const editedSplit =
+      compareAllocationSchedules(original.allocations, person.allocations)
+        .length > 0;
+    // The source reports these shares as outside funding, which would drop their cost.
+    const chargesMissing = person.allocations.some(
+      ({ fundingSourceId }) =>
+        fundingSourceId !== null && missingSourceIds.includes(fundingSourceId)
+    );
+    if (chargesMissing && capture.allocations !== null) {
+      missingFundingIds.push(person.id);
+    }
     const next = mergePerson(
       person,
       original,
       fresh,
       capture,
-      mapAllocations(original?.allocations ?? null, originalIds)
+      editedSplit || chargesMissing || capture.allocations === null
     );
-    const keptPay =
-      capture.monthlySalary === null ||
-      (original !== undefined &&
-        person.monthlySalary !== original.monthlySalary);
-    return keptPay ? carryRaises(next) : next;
+    return keepsPay(person, original, capture) ? carryRaises(next) : next;
   });
 
   // Whatever is left in the originals was removed from the plan on purpose.
@@ -305,7 +340,9 @@ function mergePeople(
     summary: {
       addedAppointmentIds,
       missingAppointmentIds,
+      missingFundingIds,
       raisedSalaries,
+      returnedAppointmentIds,
       unavailableFundingIds,
       unavailablePayIds,
     },
@@ -330,7 +367,12 @@ export function mergeRefresh<T extends ProjectionDraft>(
     monthIndex(window.endMonth) - monthIndex(startMonth) + 1;
   const endMonthReset = remainingMonths < 1;
   const sources = mergeSources(plan, seed);
-  const people = mergePeople(plan, seed, sources.fundingSources);
+  const people = mergePeople(
+    plan,
+    seed,
+    sources.fundingSources,
+    sources.missingSourceIds
+  );
   return {
     draft: structuredClone({
       ...plan,

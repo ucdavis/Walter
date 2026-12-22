@@ -146,6 +146,90 @@ describe('mergeRefresh', () => {
     );
   });
 
+  it('does not raise edited pay that the source already matches', () => {
+    const plan = createRefreshExample();
+    Object.assign(person(plan), {
+      colaRate: 0.03,
+      monthlySalary: 100_000 / 12,
+    });
+    const seed = seedFor(plan, '2026-08-15T00:00:00Z');
+    // The same annual pay, stored to the cent by the source.
+    seed.draft.content.comparison.appointments[0].monthlySalary = 8333.3333;
+    const { draft, summary } = mergeRefresh(plan, seed);
+    expect(person(draft).monthlySalary).toBe(8333.3333);
+    expect(summary.raisedSalaries).toEqual([]);
+    expect(buildPlanChanges(draft).staffing[0].assumptions).not.toContainEqual(
+      expect.objectContaining({ field: 'monthlySalary' })
+    );
+  });
+
+  it('keeps edits when a missing person returns to the source', () => {
+    const original = createRefreshExample();
+    const plan = createRefreshExample();
+    Object.assign(person(plan), {
+      endDate: '2026-11-30',
+      fte: 0.75,
+      monthlySalary: 12_000,
+    });
+    person(plan).allocations[0].percent = 0.3;
+    const gone = seedFor(original);
+    gone.draft.content.appointments = [];
+    gone.draft.content.comparison.appointments = [];
+    gone.roster = [];
+    const away = mergeRefresh(plan, gone).draft;
+    const { draft, summary } = mergeRefresh(
+      away,
+      seedFor(original, '2026-04-10T00:00:00Z')
+    );
+    expect(person(draft)).toMatchObject({
+      allocations: person(plan).allocations,
+      endDate: '2026-11-30',
+      fte: 0.75,
+      monthlySalary: 12_000,
+    });
+    expect(summary.returnedAppointmentIds).toEqual([101]);
+    const [change] = buildPlanChanges(draft).staffing;
+    expect(change.kind).toBe('changed');
+    expect(change.assumptions.map(({ field }) => field)).toEqual([
+      'endDate',
+      'monthlySalary',
+      'fte',
+    ]);
+    expect(change.allocations).not.toEqual([]);
+  });
+
+  it('keeps charging a project that is missing from the source', () => {
+    const plan = createRefreshExample();
+    const seed = seedFor(plan);
+    const { content } = seed.draft;
+    content.fundingSources = content.fundingSources.filter(
+      ({ id }) => id !== 11
+    );
+    content.comparison.fundingSources =
+      content.comparison.fundingSources.filter(({ id }) => id !== 11);
+    for (const row of [
+      content.appointments[0],
+      content.comparison.appointments[0],
+    ]) {
+      row.allocations = [
+        { endDate: null, fundingSourceId: 12, percent: 0.5, startDate: null },
+        { endDate: null, fundingSourceId: null, percent: 0.5, startDate: null },
+      ];
+    }
+    person(plan).allocations = [
+      { endDate: null, fundingSourceId: 1, percent: 0.5, startDate: null },
+      { endDate: null, fundingSourceId: 2, percent: 0.5, startDate: null },
+    ];
+    plan.content.comparison.appointments[0].allocations = structuredClone(
+      person(plan).allocations
+    );
+    const { draft, summary } = mergeRefresh(plan, seed);
+    expect(person(draft).allocations).toEqual(person(plan).allocations);
+    expect(summary.missingSourceIds).toEqual([2]);
+    expect(summary.missingFundingIds).toEqual([101]);
+    expect(buildPlanChanges(draft).staffing[0].allocations).not.toEqual([]);
+  });
+
   it('replaces budget adjustments and keeps edited dates', () => {
     const plan = createRefreshExample();
     const [first, second] = plan.content.fundingSources;

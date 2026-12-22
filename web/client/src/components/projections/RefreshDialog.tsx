@@ -52,6 +52,14 @@ function reviewItems(
       (id) =>
         `${source(id)} is not in the current source data. Its last known balance stays in the plan.`
     ),
+    ...summary.returnedAppointmentIds.map(
+      (id) =>
+        `${person(id).name} is back in the source data. Any values that differ stay in the plan and are listed in Plan changes.`
+    ),
+    ...summary.missingFundingIds.map(
+      (id) =>
+        `${person(id).name} is paid from a project that is not in the current source data. The plan's split stays.`
+    ),
     ...summary.unavailablePayIds.map(
       (id) =>
         `The source has no salary for ${person(id).name}. The plan's salary stays.`
@@ -161,7 +169,7 @@ function RefreshPreview({
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <p>
         Source data as of {changeDate(after.seededAt)}. The plan will run from{' '}
         {fundingMonthLabel(window.startMonth)} through{' '}

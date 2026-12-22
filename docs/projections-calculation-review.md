@@ -60,7 +60,6 @@ outside funding. Adding the source again captures fresh financial inputs and
 expense estimates without restoring old edits or importing staffing. Opening or
 saving an existing plan preserves its captured inputs without refreshing them.
 
-
 ## Refreshing a saved plan
 
 Refresh moves the plan's snapshot to the current capture. The first forecast
@@ -75,7 +74,12 @@ passed; then the plan gets the default 12 months.
 - One-time expenses dated before the new first month leave the forecast.
 - Planned funding keeps its full amount after it starts, because Walter has no
   record of spending against it. The preview asks the user to check it.
-- People and projects missing from the source keep their last captured values.
+- Pay that already matches the new source value takes the source value, with no
+  raise added.
+- People and projects missing from the source keep their last captured values. A
+  person paid from a missing project keeps the plan's split, so its cost stays in
+  the forecast. If a missing person returns, values that differ from the source
+  stay in the plan.
 
 ## Salary and benefits
 

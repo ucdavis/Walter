@@ -120,6 +120,27 @@ describe('RefreshDialog', () => {
     );
   });
 
+  it('explains a kept split and a returning person', async () => {
+    const plan = createRefreshExample();
+    const [person] = plan.content.appointments;
+    person.allocations = [
+      { endDate: null, fundingSourceId: 2, percent: 1, startDate: null },
+    ];
+    plan.content.comparison.appointments = [];
+    const seed = seedFor(createRefreshExample());
+    seed.draft.content.fundingSources =
+      seed.draft.content.fundingSources.filter(({ id }) => id !== 11);
+    openDialog(plan, seed);
+    await refreshButton();
+    const review = screen.getByRole('list', { name: 'Needs review' });
+    expect(review).toHaveTextContent(
+      'Alex Example is back in the source data. Any values that differ stay in the plan and are listed in Plan changes.'
+    );
+    expect(review).toHaveTextContent(
+      "Alex Example is paid from a project that is not in the current source data. The plan's split stays."
+    );
+  });
+
   it('requires pay for a new person without a salary', async () => {
     const seed = seedFor(createRefreshExample());
     addSeedPerson(seed, {
