@@ -212,7 +212,9 @@ describe('saved projection route', () => {
       await screen.findByRole('button', { name: '✓ Saved' });
       expect(requests).toHaveLength(1);
       expect(headers[0].get('Content-Type')).toBe('application/json');
-      expect(headers[0].get('X-Walter-Viewer')).toBe(projectionViewer.viewerScope);
+      expect(headers[0].get('X-Walter-Viewer')).toBe(
+        projectionViewer.viewerScope
+      );
       expect(requests[0]).toMatchObject({
         content: { appointments: [{ monthlySalary: 11_000 }] },
       });
