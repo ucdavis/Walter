@@ -86,6 +86,7 @@ export function SourceCategoryWorksheet({
     rowsByCategory.set(row.expenditureCategory, rows);
   }
   const totals = new Map(outlook.months.map((month) => [month.month, month]));
+  const booked = balance.categories.reduce((sum, row) => sum + row.booked, 0);
   const columns: ColumnDef<SourceCategoryBalance>[] = [
     {
       cell: ({ row: { original: row } }) => (
@@ -114,6 +115,21 @@ export function SourceCategoryWorksheet({
           {
             cell: ({ row: { original: row } }) => (
               <Amount
+                value={
+                  row.hasBudget || row.isBalanceAdjustment
+                    ? row.revisedAvailable + row.booked
+                    : null
+                }
+              />
+            ),
+            footer: () => <Amount value={outlook.planningBalance + booked} />,
+            header: 'Budget',
+            id: 'budget',
+            size: 115,
+          } satisfies ColumnDef<SourceCategoryBalance>,
+          {
+            cell: ({ row: { original: row } }) => (
+              <Amount
                 balance
                 value={
                   row.hasBudget || row.isBalanceAdjustment
@@ -123,7 +139,7 @@ export function SourceCategoryWorksheet({
               />
             ),
             footer: () => <Amount balance value={outlook.planningBalance} />,
-            header: 'Starting available',
+            header: 'Current balance',
             id: 'starting',
             size: 135,
           } satisfies ColumnDef<SourceCategoryBalance>,
@@ -301,7 +317,7 @@ export function SourceCategoryWorksheet({
           />
           {!categorical && (
             <p className="text-sm">
-              Source overall starting available{' '}
+              Source overall current balance{' '}
               <strong>{money(outlook.planningBalance)}</strong> · Ending balance{' '}
               <strong
                 className={
