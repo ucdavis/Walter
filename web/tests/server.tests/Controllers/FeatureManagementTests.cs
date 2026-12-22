@@ -228,10 +228,13 @@ public class FeatureManagementTests
         host.SignIn();
         (await host.Flags()).Should().BeEquivalentTo(new Dictionary<string, bool>
         {
-            ["burndownEnabled"] = true, ["expenditureProgressEnabled"] = false,
-            ["projectCostsEnabled"] = false, ["projectWorkbookEnabled"] = false,
+            ["burndownEnabled"] = true,
+            ["expenditureProgressEnabled"] = false,
+            ["projectCostsEnabled"] = false,
+            ["projectWorkbookEnabled"] = false,
             ["projectionsEnabled"] = true,
-            ["nicknamesEnabled"] = true, ["staffingListEnabled"] = false,
+            ["nicknamesEnabled"] = true,
+            ["staffingListEnabled"] = false,
         });
     }
 
