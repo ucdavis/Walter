@@ -1,10 +1,15 @@
-import { type ReactNode, type RefObject, useEffect } from 'react';
+import { type ReactNode, type RefObject, useCallback, useEffect } from 'react';
 import { ViewerBoundary } from '@/shared/auth/ViewerBoundary.tsx';
-import { projectionPrincipalKey } from '@/queries/projections.ts';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import {
+  projectionDenialKey,
+  projectionPrincipalKey,
+} from '@/queries/projections.ts';
 import { financialViewerKey } from '@/queries/user.ts';
 import { useVerifiedViewer } from '@/shared/auth/useVerifiedViewer.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Link, useMatch, useRouter } from '@tanstack/react-router';
+import { PageError } from '@/components/states/PageError.tsx';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 
 export function useProjectionAdmission(
@@ -24,24 +29,48 @@ export function useProjectionAdmission(
 
 export function ProjectionViewer({
   children,
+  iamId,
   viewerKey,
 }: {
   children: ReactNode;
+  iamId?: string;
   viewerKey: string;
 }) {
   const router = useRouter();
   const routeId = useMatch({ select: (match) => match.routeId, strict: false });
   const user = useUser();
   const verified = useVerifiedViewer();
+  const { data: denial } = useQuery({
+    queryFn: skipToken,
+    queryKey: projectionDenialKey(iamId, viewerKey),
+  });
   const current = financialViewerKey(user);
+  const recheck = useCallback(() => {
+    void router.invalidate({
+      filter: (match) => match.routeId === routeId,
+      sync: true,
+    });
+  }, [routeId, router]);
   useEffect(() => {
     if (verified && current !== viewerKey) {
-      void router.invalidate({
-        filter: (match) => match.routeId === routeId,
-        sync: true,
-      });
+      recheck();
     }
-  }, [current, routeId, router, verified, viewerKey]);
+  }, [current, recheck, verified, viewerKey]);
+  if (denial && current === viewerKey) {
+    return (
+      <main className="container">
+        <PageError
+          actions={
+            <button className="btn btn-primary" onClick={recheck} type="button">
+              Try again
+            </button>
+          }
+          message="Walter can only show projections for portfolios you can open."
+          title="You do not have access to these projections"
+        />
+      </main>
+    );
+  }
   // Reauthorize role changes without losing the draft. A different sign-in,
   // including a different emulating user, must start a new session.
   return (

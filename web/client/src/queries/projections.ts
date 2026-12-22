@@ -8,6 +8,7 @@ import { fetchJson, HttpError } from '@/lib/api.ts';
 import {
   fetchViewerJson,
   financialViewerKey,
+  isAccessDenied,
   loadForViewer,
   type User,
   viewerQueryFn,
@@ -234,11 +235,39 @@ export const projectionSessionContext = () => ({
   projectionSession: createRef<string>(),
 });
 
+export const projectionDenialKey = (
+  iamId: string | undefined,
+  viewerKey: string
+) => ['projections', 'denied', iamId, viewerKey] as const;
+
+/** Every PI-scoped request enforces the same portfolio rule, even outside the route loader. */
+async function fetchPortfolio<T>(
+  client: QueryClient,
+  iamId: string,
+  user: User,
+  url: string,
+  init?: Pick<RequestInit, 'body' | 'method' | 'signal'>
+) {
+  try {
+    return await fetchViewerJson<T>(client, url, user.viewerScope, init);
+  } catch (error) {
+    if (isAccessDenied(error)) {
+      client.setQueryData(
+        projectionDenialKey(iamId, financialViewerKey(user)),
+        error
+      );
+    }
+    throw error;
+  }
+}
+
 export const loadProjectionAccess = (
   {
+    iamId,
     projectionSession,
     queryClient,
   }: {
+    iamId?: string;
     projectionSession?: RefObject<string | null>;
     queryClient: QueryClient;
   },
@@ -250,7 +279,13 @@ export const loadProjectionAccess = (
       flags.projectionsEnabled ||
       projectionSession?.current === projectionPrincipalKey(user);
     if (admitted) {
+      const key = projectionDenialKey(iamId, financialViewerKey(user));
+      const denial = queryClient.getQueryData(key);
       await load(user);
+      // Only a successful admission can clear the denial it started with.
+      if (iamId && denial && queryClient.getQueryData(key) === denial) {
+        queryClient.setQueryData(key, null);
+      }
     }
     return {
       admitted,
@@ -259,10 +294,13 @@ export const loadProjectionAccess = (
   });
 
 export const projectionListQueryOptions = (iamId: string, user: User) => ({
-  queryFn: viewerQueryFn<ProjectionSummary[]>(
-    `/api/projections/by-iam/${encodeURIComponent(iamId)}`,
-    user.viewerScope
-  ),
+  queryFn: ({ client }: { client: QueryClient }) =>
+    fetchPortfolio<ProjectionSummary[]>(
+      client,
+      iamId,
+      user,
+      `/api/projections/by-iam/${encodeURIComponent(iamId)}`
+    ),
   queryKey: ['projections', 'by-iam', iamId, financialViewerKey(user)] as const,
 });
 
@@ -307,10 +345,11 @@ export const fetchProjectionSeed = (
   historyMonths: number,
   user: User
 ) =>
-  fetchViewerJson<ProjectionSeedResponse>(
+  fetchPortfolio<ProjectionSeedResponse>(
     client,
-    `/api/projections/by-iam/${encodeURIComponent(iamId)}/seed?historyMonths=${historyMonths}`,
-    user.viewerScope
+    iamId,
+    user,
+    `/api/projections/by-iam/${encodeURIComponent(iamId)}/seed?historyMonths=${historyMonths}`
   );
 
 export interface ProjectionSourceSummary {
@@ -329,11 +368,14 @@ export const projectionSourceCatalogQueryOptions = (
   iamId: string,
   user: User
 ) => ({
-  queryFn: viewerQueryFn<ProjectionSourceSummary[]>(
-    `/api/projections/by-iam/${encodeURIComponent(iamId)}/sources`,
-    user.viewerScope,
-    true
-  ),
+  queryFn: ({ client, signal }: { client: QueryClient; signal: AbortSignal }) =>
+    fetchPortfolio<ProjectionSourceSummary[]>(
+      client,
+      iamId,
+      user,
+      `/api/projections/by-iam/${encodeURIComponent(iamId)}/sources`,
+      { signal }
+    ),
   queryKey: [
     'projections',
     'sources',
@@ -349,10 +391,11 @@ export const importProjectionSources = (
   sources: Pick<ProjectionSourceSummary, 'projectNumber' | 'taskNumber'>[],
   user: User
 ) =>
-  fetchViewerJson<ProjectionFundingSource[]>(
+  fetchPortfolio<ProjectionFundingSource[]>(
     client,
+    iamId,
+    user,
     `/api/projections/by-iam/${encodeURIComponent(iamId)}/sources/import`,
-    user.viewerScope,
     { body: JSON.stringify({ sources }), method: 'POST' }
   );
 
@@ -406,10 +449,11 @@ export const useCreateProjectionDraft = (iamId: string) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: CreateProjectionDraftRequest) =>
-      fetchViewerJson<Projection>(
+      fetchPortfolio<Projection>(
         queryClient,
+        iamId,
+        user,
         `/api/projections/by-iam/${encodeURIComponent(iamId)}`,
-        user.viewerScope,
         { body: JSON.stringify(request), method: 'POST' }
       ),
     onSuccess: (saved) =>
@@ -423,10 +467,11 @@ export const useDuplicateProjection = (iamId: string, id: number) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: DuplicateProjectionRequest) =>
-      fetchViewerJson<Projection>(
+      fetchPortfolio<Projection>(
         queryClient,
+        iamId,
+        user,
         `/api/projections/${id}/duplicate`,
-        user.viewerScope,
         {
           body: JSON.stringify(request),
           method: 'POST',
@@ -458,10 +503,11 @@ export const useSaveProjection = (iamId: string, id: number) => {
   const queryKey = projectionQueryOptions(id, user).queryKey;
   return useMutation({
     mutationFn: (request: SaveProjectionRequest) =>
-      fetchViewerJson<Projection>(
+      fetchPortfolio<Projection>(
         queryClient,
+        iamId,
+        user,
         `/api/projections/${id}`,
-        user.viewerScope,
         { body: JSON.stringify(request), method: 'PUT' }
       ),
     mutationKey: [...queryKey, 'save'],
@@ -491,10 +537,11 @@ export const useDeleteProjection = (iamId: string, id: number) => {
   return useMutation({
     mutationFn: async (expectedUpdatedAt: string) => {
       try {
-        await fetchViewerJson<void>(
+        await fetchPortfolio<void>(
           queryClient,
+          iamId,
+          user,
           `/api/projections/${id}?expectedUpdatedAt=${encodeURIComponent(expectedUpdatedAt)}`,
-          user.viewerScope,
           { method: 'DELETE' }
         );
       } catch (error) {

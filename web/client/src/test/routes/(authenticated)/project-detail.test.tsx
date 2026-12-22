@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -550,6 +551,41 @@ describe('project workbook export', () => {
       }
     }
   );
+
+  it('withdraws cached payroll before the first denied request retries', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: 1, retryDelay: 10_000 } },
+    });
+    setupHandlers(user, [createProject()]);
+    server.use(
+      http.get('/api/project/personnel', () =>
+        HttpResponse.json([
+          createPersonnel({ name: 'Private staff', projectId: 'P1' }),
+        ])
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath, queryClient });
+    try {
+      await screen.findByText(/Private staff/);
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      server.use(
+        http.get(
+          '/api/project/personnel',
+          () => new HttpResponse(null, { status: 403 })
+        )
+      );
+      void queryClient.invalidateQueries({ queryKey: ['personnel', 'by-iam'] });
+      await waitFor(() =>
+        expect(screen.queryByText(/Private staff/)).not.toBeInTheDocument()
+      );
+      expect(workbookButton()).toBeDisabled();
+      expect(
+        queryClient.isFetching({ queryKey: ['personnel', 'by-iam'] })
+      ).toBe(1);
+    } finally {
+      cleanup();
+    }
+  });
 
   it.each([
     ['projects', 403],

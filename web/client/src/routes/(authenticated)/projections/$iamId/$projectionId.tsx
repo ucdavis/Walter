@@ -41,7 +41,7 @@ export const Route = createFileRoute(
   context: projectionSessionContext,
   gcTime: 0,
   loader: ({ context, params: { iamId, projectionId } }) =>
-    loadProjectionAccess(context, async (user) => {
+    loadProjectionAccess({ ...context, iamId }, async (user) => {
       if (
         !/^[1-9]\d*$/.test(projectionId) ||
         !Number.isSafeInteger(Number(projectionId))
@@ -64,9 +64,10 @@ export const Route = createFileRoute(
 });
 
 function RouteComponent() {
+  const { iamId } = Route.useParams();
   const { admitted, viewerKey } = Route.useLoaderData();
   return (
-    <ProjectionViewer viewerKey={viewerKey}>
+    <ProjectionViewer iamId={iamId} viewerKey={viewerKey}>
       <ProjectionPlanPage admitted={admitted} />
     </ProjectionViewer>
   );

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { PencilIcon } from '@heroicons/react/24/outline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
-import { financialViewerKey } from '@/queries/user.ts';
+import { accessDenial, financialViewerKey } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import {
   invalidateNicknamedQueries,
@@ -46,10 +46,13 @@ function EnabledNicknameEditor({
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const title = taskNumber ? 'Edit Task Name' : 'Edit Display Name';
-  const { data: editInfo, isSuccess } = useQuery({
+  const history = useQuery({
     ...nicknameEditInfoQueryOptions(viewer, projectNumber, taskNumber),
     enabled: open && Boolean(current),
   });
+
+  const editInfo =
+    history.isSuccess && !accessDenial(history) ? history.data : null;
 
   const save = useMutation({
     mutationFn: (nickname: string) =>
@@ -112,7 +115,7 @@ function EnabledNicknameEditor({
                 value={draft}
               />
             </label>
-            {current && isSuccess && editInfo?.updatedAt && (
+            {current && editInfo?.updatedAt && (
               <p className="text-sm text-base-content/70">
                 Last updated{' '}
                 <time dateTime={editInfo.updatedAt}>

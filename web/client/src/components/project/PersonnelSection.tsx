@@ -1,3 +1,4 @@
+import { accessDenial } from '@/queries/user.ts';
 import {
   FundingColumnGroup,
   FundingColumnHeaders,
@@ -50,6 +51,7 @@ export function PersonnelSection({
   projectNumbers,
 }: PersonnelSectionProps) {
   const personnelQuery = usePersonnelQuery(iamId, projectNumbers);
+  const denied = accessDenial(personnelQuery);
 
   if (projectNumbers.length === 0) {
     return null;
@@ -68,10 +70,10 @@ export function PersonnelSection({
         employee to see job details and full job amounts.
       </p>
       {personnelQuery.isPending && <PersonnelTableSkeleton />}
-      {personnelQuery.isError && (
+      {(personnelQuery.isError || denied) && (
         <p className="text-error mt-4">Error loading personnel.</p>
       )}
-      {personnelQuery.isSuccess && (
+      {personnelQuery.isSuccess && !denied && (
         <PersonnelTable data={personnelQuery.data ?? []} />
       )}
     </section>

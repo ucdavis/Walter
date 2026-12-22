@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { type QueryFunctionContext, useQuery } from '@tanstack/react-query';
 import {
+  fetchViewerJson,
   financialViewerKey,
+  isAccessDenied,
   type User,
   viewerQueryFn,
 } from '@/queries/user.ts';
@@ -147,6 +149,39 @@ export interface ManagedPisEnvelope {
     name: string | null;
   } | null;
 }
+
+/** Costs and every burndown window use the same project-level access check. */
+export const projectReportOptions = <T>(
+  projectNumber: string,
+  user: User,
+  url: string
+) => {
+  const projectReport = JSON.stringify([
+    projectNumber.trim().toUpperCase(),
+    financialViewerKey(user),
+  ]);
+  return {
+    meta: { projectReport },
+    queryFn: async ({ client, queryKey }: QueryFunctionContext) => {
+      try {
+        return await fetchViewerJson<T>(client, url, user.viewerScope);
+      } catch (error) {
+        if (isAccessDenied(error)) {
+          // The failing query reports its own error. Withdraw cached sibling
+          // reports for this viewer, even if their one-hour cache is fresh.
+          void client.resetQueries({
+            predicate: (query) =>
+              query.meta?.projectReport === projectReport &&
+              query.queryKey !== queryKey &&
+              query.state.data !== undefined,
+          });
+        }
+        throw error;
+      }
+    },
+    staleTime: 60 * 60 * 1000,
+  };
+};
 
 export const projectsDetailQueryOptions = (iamId: string, viewer: User) => ({
   enabled: Boolean(iamId),

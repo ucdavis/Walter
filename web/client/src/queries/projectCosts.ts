@@ -1,8 +1,5 @@
-import {
-  financialViewerKey,
-  type User,
-  viewerQueryFn,
-} from '@/queries/user.ts';
+import { projectReportOptions } from '@/queries/project.ts';
+import { financialViewerKey, type User } from '@/queries/user.ts';
 
 /** One PPM expenditure item; expenditure category and type are 'CODE - Name'. */
 export interface ProjectCostRecord {
@@ -66,10 +63,10 @@ export const projectCostsQueryOptions = (
   projectNumber: string,
   user: User
 ) => ({
-  queryFn: viewerQueryFn<ProjectCostRecord[]>(
-    `/api/project/costs/${encodeURIComponent(projectNumber)}`,
-    user.viewerScope
+  ...projectReportOptions<ProjectCostRecord[]>(
+    projectNumber,
+    user,
+    `/api/project/costs/${encodeURIComponent(projectNumber)}`
   ),
   queryKey: ['project-costs', projectNumber, financialViewerKey(user)] as const,
-  staleTime: 60 * 60 * 1000, // 1 hour
 });

@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
 import {
+  accessDenial,
   fetchViewerJson,
   financialViewerKey,
   type User,
@@ -70,13 +71,14 @@ const normalize = (value: string | null | undefined) =>
 /** True only when the feature is on and the signed-in user is a PI or PM on the project. */
 export function useCanEditNickname(projectNumber: string) {
   const enabled = useFeatureFlagsQuery().data?.nicknamesEnabled ?? false;
-  const { data, isSuccess } = useQuery(
+  const editable = useQuery(
     editableNicknameProjectsQueryOptions(enabled, useUser())
   );
   return (
     enabled &&
-    isSuccess &&
-    (data ?? []).some((n) => normalize(n) === normalize(projectNumber))
+    editable.isSuccess &&
+    !accessDenial(editable) &&
+    editable.data.some((n) => normalize(n) === normalize(projectNumber))
   );
 }
 

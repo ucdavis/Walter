@@ -157,6 +157,39 @@ it('keeps the official name when saving without changes', async () => {
   expect(bodies[0]).toEqual({ nickname: '', projectNumber: 'SP001' });
 });
 
+it('hides a cached editor name on the first denial while a retry is pending', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: 1, retryDelay: 10_000 } },
+  });
+  const url = '/api/project/nicknames/SP001/edit-info';
+  server.use(
+    http.get(url, () =>
+      HttpResponse.json({
+        updatedAt: '2026-12-01',
+        updatedBy: 'Previous editor',
+      })
+    )
+  );
+  const view = renderEditor({ client, current: existing.nickname });
+  try {
+    await openEditor(userEvent.setup());
+    await screen.findByText(/Previous editor/);
+    server.use(http.get(url, () => new HttpResponse(null, { status: 403 })));
+    void client.invalidateQueries({
+      queryKey: ['project-nicknames', 'edit-info'],
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/Previous editor/)).not.toBeInTheDocument()
+    );
+    expect(
+      client.isFetching({ queryKey: ['project-nicknames', 'edit-info'] })
+    ).toBe(1);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
 it('loads the saved name change details only when the modal opens', async () => {
   const user = userEvent.setup();
   const updatedAt = '2026-12-01T19:30:00Z';

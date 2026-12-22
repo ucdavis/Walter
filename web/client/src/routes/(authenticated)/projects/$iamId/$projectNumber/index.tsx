@@ -12,7 +12,11 @@ import { ProjectWorkbookButton } from '@/components/project/ProjectWorkbookButto
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
 import { usePersonnelQuery } from '@/queries/personnel.ts';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
-import { financialViewerKey, useViewerSuspenseQuery } from '@/queries/user.ts';
+import {
+  accessDenial,
+  financialViewerKey,
+  useViewerSuspenseQuery,
+} from '@/queries/user.ts';
 import {
   summarizeProjectByNumber,
   type ProjectSummary,
@@ -90,6 +94,7 @@ function ProjectContent({
   summary: ProjectSummary;
 }) {
   const personnelQuery = usePersonnelQuery(iamId, [summary.projectNumber]);
+  const denied = accessDenial(personnelQuery);
   const {
     data: featureFlags,
     fetchStatus: flagsFetchStatus,
@@ -248,7 +253,7 @@ function ProjectContent({
                   iamId={iamId}
                   key={`${financialViewerKey(user)}:${iamId}:${summary.projectNumber}`}
                   personnel={
-                    personnelQuery.isSuccess && personnelSettled
+                    personnelQuery.isSuccess && !denied && personnelSettled
                       ? personnelQuery.data
                       : undefined
                   }
@@ -329,10 +334,10 @@ function ProjectContent({
         {personnelQuery.isPending && (
           <p className="text-base-content/70 mt-4">Loading personnel...</p>
         )}
-        {personnelQuery.isError && (
+        {(personnelQuery.isError || denied) && (
           <p className="text-error mt-4">Error loading personnel.</p>
         )}
-        {personnelQuery.isSuccess && (
+        {personnelQuery.isSuccess && !denied && (
           <PersonnelTable data={personnelQuery.data ?? []} />
         )}
       </section>

@@ -34,7 +34,7 @@ export const Route = createFileRoute('/(authenticated)/projections/$iamId/')({
   context: projectionSessionContext,
   errorComponent: ProjectionsErrorBoundary,
   loader: ({ context, params: { iamId } }) =>
-    loadProjectionAccess(context, async (user) => {
+    loadProjectionAccess({ ...context, iamId }, async (user) => {
       await context.queryClient.fetchQuery(
         projectionListQueryOptions(iamId, user)
       );
@@ -46,7 +46,7 @@ function RouteComponent() {
   const { iamId } = Route.useParams();
   const { viewerKey } = Route.useLoaderData();
   return (
-    <ProjectionViewer viewerKey={viewerKey}>
+    <ProjectionViewer iamId={iamId} viewerKey={viewerKey}>
       <ProjectionDashboard iamId={iamId} key={iamId} />
     </ProjectionViewer>
   );

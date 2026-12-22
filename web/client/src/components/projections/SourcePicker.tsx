@@ -102,8 +102,17 @@ export function SourcePicker<T extends ProjectionDraft>({
       taskNumber: source.taskNumber,
     };
   });
+  const eligible = new Set(
+    choices.filter((choice) => !choice.disabled).map((choice) => choice.key)
+  );
+  const missing = selected.filter((key) => !eligible.has(key));
+  const canAdd =
+    catalog.isSuccess &&
+    !catalog.isFetching &&
+    selected.length > 0 &&
+    !missing.length;
   async function add() {
-    if (busy.current) {
+    if (busy.current || !canAdd) {
       return;
     }
     const sources = available
@@ -113,9 +122,6 @@ export function SourcePicker<T extends ProjectionDraft>({
         )
       )
       .map(({ projectNumber, taskNumber }) => ({ projectNumber, taskNumber }));
-    if (sources.length === 0) {
-      return;
-    }
     busy.current = true;
     setPending(true);
     setError(null);
@@ -182,10 +188,29 @@ export function SourcePicker<T extends ProjectionDraft>({
           </div>
         )}
       </div>
-      {error && (
-        <p className="mt-4 text-error" role="alert">
-          {error}
-        </p>
+      {catalog.isSuccess && !catalog.isFetching && missing.length > 0 ? (
+        <div className="mt-4">
+          <p role="alert">
+            Some selected sources are no longer available. Remove them and
+            review your selection before adding sources.
+          </p>
+          <button
+            className="btn mt-2"
+            onClick={() => {
+              setSelected(selected.filter((key) => eligible.has(key)));
+              setError(null);
+            }}
+            type="button"
+          >
+            Remove unavailable selections
+          </button>
+        </div>
+      ) : (
+        error && (
+          <p className="mt-4 text-error" role="alert">
+            {error}
+          </p>
+        )
       )}
       <div className="modal-action">
         <button className="btn btn-ghost" onClick={onClose} type="button">
@@ -193,7 +218,7 @@ export function SourcePicker<T extends ProjectionDraft>({
         </button>
         <button
           className="btn btn-primary"
-          disabled={pending || !available.length || selected.length === 0}
+          disabled={pending || !canAdd}
           onClick={() => void add()}
           type="button"
         >

@@ -57,6 +57,7 @@ export function AppointmentEditor({
   const formRef = useRef<AppointmentEditorHandle>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const restoreFocus = useRef<(() => void) | null>(null);
   const titleId = useId();
   const appointmentId = appointment?.id;
   const initialDefaults = appointment ?? lookups.data?.appointmentDefaults;
@@ -73,23 +74,50 @@ export function AppointmentEditor({
       },
   }));
   useLayoutEffect(() => {
+    if (!active || !visible) {
+      return;
+    }
     const dialog = dialogRef.current!;
+    dialog.showModal();
+    return () => {
+      // A viewer check closes the native modal without ending the edit.
+      const field = dialog.querySelector<HTMLElement>(':focus');
+      if (field) {
+        const input = dialog.querySelector<HTMLInputElement>('input:focus');
+        const start = input?.selectionStart;
+        const end = input?.selectionEnd;
+        const direction = input?.selectionDirection;
+        restoreFocus.current = () => {
+          field.focus();
+          if (start != null && end != null) {
+            input?.setSelectionRange(start, end, direction ?? undefined);
+          }
+        };
+      }
+      dialog.close();
+    };
+  }, [active, visible]);
+  useEffect(() => {
     const openerId =
       appointmentId !== undefined
         ? `edit-appointment-${appointmentId}`
         : 'add-hypothetical-hire';
-    if (active && visible) {
-      dialog.showModal();
-    }
+    // Wait for the table to recreate the opener on a true unmount.
     return () => {
-      dialog.close();
-      document.getElementById(openerId)?.focus();
+      if (!document.activeElement?.closest('dialog[open]')) {
+        document.getElementById(openerId)?.focus();
+      }
     };
-  }, [active, appointmentId, visible]);
+  }, [appointmentId]);
   useEffect(() => {
     if (active && visible && hasInputs) {
-      inputRef.current?.focus();
-      inputRef.current?.select();
+      if (restoreFocus.current) {
+        restoreFocus.current();
+        restoreFocus.current = null;
+      } else {
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
     }
   }, [active, hasInputs, visible]);
   return (
