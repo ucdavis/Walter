@@ -9,7 +9,6 @@ using Server.Services;
 
 namespace Server.Controllers;
 
-[ViewerScope]
 public sealed class ProjectController : ApiControllerBase
 {
     private readonly IDatamartService _datamartService;
@@ -48,7 +47,6 @@ public sealed class ProjectController : ApiControllerBase
     }
 
     [HttpGet("by-iam/{iamId}")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetByIamIdAsync(string iamId, CancellationToken cancellationToken)
     {
         // Check if the user has financial access
@@ -158,7 +156,6 @@ public sealed class ProjectController : ApiControllerBase
     }
 
     [HttpGet("personnel")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetPersonnelForProjects(
         CancellationToken cancellationToken,
         [FromQuery] string? iamId = null,

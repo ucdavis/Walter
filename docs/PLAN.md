@@ -35,9 +35,12 @@ dashboard and workspace plan actions are accepted and committed as `13e6aeb4`.
 Stage 5m's final isolated acceptance pass is complete; its category-picker fixes
 and closeout record await user review. No additional v1 feature work was identified.
 Saving remains available with funding gaps, overlaps, and budget shortfalls.
-See the [feature flag rules](../web/README.md#feature-flags) for new visits and
-open plans during rollout. Pilot audience configuration and deployed acceptance
-remain release work.
+The UI rollout uses `walter.ProjectionsEnabled`, shared with Walter's feature-flag
+evaluation and IAM targeting. Disabled entry points show an unavailable message
+without reading projection data. Open saved-plan editors and setup wizards retain
+their work and can save before leaving when a flag refresh disables projections;
+new plan access and duplication are hidden. Saved data and API authorization stay
+unchanged. Pilot audience configuration and deployed acceptance remain release work.
 CBR defaults to 20% when no rate is supplied. Fresh appointments default to a
 3% annual salary adjustment in July. Every retained appointment needs a salary
 before the plan can be saved; explicit zero is allowed.
@@ -66,8 +69,9 @@ as each decision is settled and each stage is reviewed.
   Plan name, optional description, and forecast duration belong within Funding
   sources. Description uses the plan notes value, also editable on Review. The
   plan-wide spending-history selector belongs within Other expenses, with a
-  three-month default. See [creation and retry](#stage-2b-wizard-completion-and-copies)
-  for what happens if a request fails or the user leaves during submission.
+  three-month default. A failed create preserves the wizard inputs for retry;
+  leaving after submission may still leave a saved plan if the server completed
+  the request.
 - Work in stages. Exercise the result and review its code before moving to the
   next stage. Prefer small, understandable changes and shared rules.
 - The deliverable is production code. Temporary previews and review scripts
@@ -198,8 +202,10 @@ Within a plan, navigation preserves the draft. Leaving or switching plans must
 account for unsaved changes. A copied URL opens the saved document at the selected
 location; it does not transfer another browser's unsaved state.
 
-See the [save and conflict rules](#stage-1b-confirmed-decisions) for how the
-editor handles failed saves and edits made during a save.
+The confirmed persistence behavior is explicit Save plan. Failed saves retain
+the draft. A response acknowledges the version submitted and must not replace
+edits made while the save was in flight. Background refresh cannot replace the
+editor's document. See the [save and conflict rules](#stage-1b-confirmed-decisions).
 
 Reuse business rules from the first editor onward. Share presentation components
 where actual reuse supports it. The guided setup should compose the established
@@ -252,7 +258,7 @@ source omission from existing outside funding, as specified below.
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0. Behavior agreement          | Agreed salary calculation, edit timing, draft behavior, and navigation expectations for a small synthetic portfolio                                                              | Product decisions confirmed. Keep later questions assigned to their owning stages.                                                              |
 | 1a. One local salary edit      | Open a representative plan; link to a job; edit and cancel salary; recalculate a useful project outlook; navigate without losing edits; invoke the same operation without the UI | State ownership, calculation clarity, component boundaries, keyboard behavior, and responsiveness.                                              |
-| 1b. Save that edit             | Real saved-plan loading, conditional save, reload, failure recovery, and unsaved-change handling                                                                                 | Check [save and conflict handling](#stage-1b-confirmed-decisions) and edits made during a save.                                                 |
+| 1b. Save that edit             | Real saved-plan loading, conditional save, reload, failure recovery, and unsaved-change handling                                                                                 | Failed and conflicting saves preserve work; an in-flight response does not erase subsequent edits.                                              |
 | 2. Plan lifecycle              | Wizard snapshot loading, creation on completion, duplicate, plan selection, and dashboard eligibility                                                                            | Wizard completion saves before opening the workspace; reopened and duplicated plans retain captured inputs even when fresh data is unavailable. |
 | 3. Funding and staffing        | Project balances/dates, employee/job assumptions including fee remission, hypothetical hires, and funding schedules                                                              | Review project editing, job editing, and allocation editing separately. Check FTE, date ranges, outside funding, and funding proportions.       |
 | 4. Expenses and details        | Monthly/one-time expenses, generated estimates, history windows, notes, and horizon                                                                                              | Explicit expenses survive regeneration; save/reload preserves the preview.                                                                      |
@@ -377,14 +383,13 @@ These decisions were confirmed after reviewing the saving and conflict cases:
   submitted save may still complete. Leaving cannot cancel an accepted write.
 - **Save feedback** uses Saving followed by a checkmark in the Save button after
   confirmed success. Edits made after submission still appear unsaved.
-- **Failed saves** follow the [user workflow](../README.md#projection-plans)
-  for access changes and conflicts. For other failures, the editor keeps the
-  draft, shows a retry message and logs the operation and status. Each save
-  sends one write request. If the write completed but the response was lost,
+- **Failed saves** retain the draft, show simple failure feedback, log the error,
+  and allow manual retry. A save sends one write request and uses its response
+  to confirm success. If the write completed but the response was lost,
   retrying with the original version produces a save conflict.
-- **Expired login** can interrupt the session and lose an in-memory draft.
-  Use Walter's [shared sign-in checks](../web/README.md#authentication-flow)
-  without a separate login flow for projections.
+- **Expired login** follows Walter's existing login behavior. The user accepts
+  that this can interrupt the session and lose an in-memory draft. Do not add a
+  separate session-expired workflow, another-tab login, or a sign-in check.
 - **Browser draft recovery** is deferred. Do not store portfolio drafts in
   localStorage as part of Stage 1b.
 
@@ -428,12 +433,10 @@ alone do not establish the SQL Server concurrency guarantee.
 | `POST /api/projections/{id}/reset` | Body `historyMonths`, `expectedUpdatedAt`    | Resets only the loaded version and advances both timestamps. |
 | `DELETE /api/projections/{id}`     | Query `expectedUpdatedAt`                    | Deletes only the loaded version.                             |
 
-The [viewer check](../web/README.md#authentication-flow) runs before these
-version checks. In the same snapshot, a stale save returns `409 conflict`.
-A replaced snapshot returns `409 snapshotChanged`. Both require reloading
-the latest saved plan before another save. Invalid or missing version tokens
-return `400`. Missing plans and access failures return `404` and `403`,
-respectively.
+In the same snapshot, a stale save returns `409 conflict`. A replaced snapshot
+returns `409 snapshotChanged`. The client reloads the latest saved plan before
+another save. Invalid or missing tokens return `400`. Missing plans and access
+failures return `404` and `403`, respectively.
 
 Run the isolated SQL Server tests for the save and concurrency contract:
 
@@ -454,10 +457,10 @@ next review covers calculation behavior.
 ### Frontend saving review
 
 The saved-plan route now opens the reusable workspace. It verifies the plan is
-in the requested PI's saved-plan list and loads a fresh copy on entry. Section
-changes and background refreshes cannot overwrite an active draft. Each plan
-has its own save mutation, so a response finishing after departure cannot
-update another plan's cache or draft.
+in the requested PI's saved-plan list and loads a fresh copy on entry. The editor
+session survives section changes and query refreshes. Each plan has its own
+save mutation, so a response finishing after departure cannot update another
+plan's cache or draft.
 
 Save acknowledges the submitted document, preserves later edits, and shows a
 checkmark only after confirmation.
@@ -912,10 +915,9 @@ another Save after finishing the wizard.
 
 Extend the existing Create endpoint to accept the reviewed snapshot, salary
 edits, and expense estimates without reseeding. Canceling before creation leaves
-no saved row. Pause setup edits during the final save. While the user retains
-[portfolio access](../README.md#projection-plans), keep the wizard's inputs
-after a failed create and allow retry without duplicate rows after a lost
-response. A late completion after departure must not navigate the user back.
+no saved row. Keep the wizard's inputs on creation failure, pause setup edits during the
+final save, and allow retry without duplicate rows after a lost response. A late
+completion after departure must not navigate the user back.
 
 Copying creates a separate saved plan with the source snapshot, assumptions,
 and projection-local IDs. Reopening and copying must work from captured inputs
@@ -1670,10 +1672,9 @@ forecasts show no forecast data rather than an invented zero. New, Open, Duplica
 and the workspace's return link retain their existing behavior. The cards use saved
 inputs and never create a default plan or capture a new plan automatically.
 
-Load each saved document independently after the list appears. For access
-denials, follow the [portfolio access rules](../README.md#projection-plans).
-For other failures, offer **Retry preview** on the affected card and leave
-the others usable. Refresh the preview when the list shows a newer version.
+Load each saved document independently after the list appears. A slow or failed
+preview leaves other cards and plan actions usable, with retry available on that
+card. A changed version discovered by the list refreshes the corresponding preview.
 The compact SVG chart uses the shared Walter palette and preserves missing months.
 It does not add another charting dependency or duplicate financial calculations.
 
@@ -2305,8 +2306,8 @@ icon, and Your plans shows the saved-plan count. Each card opens the plan, keeps
 the dashed zero line, and places a prominent ending balance below its graph.
 The footer shows forecast duration and appointment count; appointments are not
 relabeled as distinct people. Long notes remain abbreviated. Per-source shortfall
-warnings stay inside the plan rather than crowding the dashboard. See the
-[preview loading rules](#stage-5b-saved-plan-dashboard-and-minimal-review).
+warnings stay inside the plan rather than crowding the dashboard. Each preview
+retains independent loading, failure, and retry behavior.
 
 Duplicate moves beside Plan details in the workspace and retains its existing
 saved-plan copy behavior. Pending changes must be saved first; a late duplicate
@@ -2315,9 +2316,8 @@ response must not silently discard edits or replace a subsequently chosen page.
 Delete belongs inside Plan details, separate from its ordinary Apply/Cancel
 actions. A confirmation names the saved plan and explains that deletion is
 permanent. The existing API checks the exact loaded version and portfolio access.
-Cancel and retryable failures retain the draft. A stale version requires
-reloading before a new deletion attempt. Retries never silently acquire a
-newer version token.
+Cancel and failure retain the draft. A stale version requires reloading before a
+new deletion attempt; retries never silently acquire a newer version token.
 Only confirmed deletion or a response confirming that the plan is already absent
 bypasses the departure warning and returns to the dashboard. A lost response can
 therefore be retried without creating a new deletion intent. Full-plan

@@ -10,52 +10,47 @@ import {
   managedPisQueryOptions,
   useManagedPisQuery,
 } from '@/queries/project.ts';
+import { ProjectionUnavailable } from '@/components/projections/ProjectionAvailability.tsx';
 import {
-  ProjectionUnavailable,
-  ProjectionViewer,
-  useProjectionDenial,
-} from '@/components/projections/ProjectionAvailability.tsx';
-import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
-import {
-  loadProjectionAccess,
-  type RecentProjectionSummary,
-  recentProjectionsQueryOptions,
-} from '@/queries/projections.ts';
-import { financialViewerKey } from '@/queries/user.ts';
+  featureFlagsQueryOptions,
+  useFeatureFlagsQuery,
+} from '@/queries/featureFlags.ts';
+import { meQueryOptions } from '@/queries/user.ts';
+import { recentProjectionsQueryOptions } from '@/queries/projections.ts';
 import { canAccessPrincipalInvestigatorsNav } from '@/shared/auth/roleAccess.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export const Route = createFileRoute('/(authenticated)/projections/')({
-  beforeLoad: ({ context }) =>
-    loadProjectionAccess(context, async (user) => {
-      if (!canAccessPrincipalInvestigatorsNav(user.roles)) {
-        const managed = await context.queryClient.ensureQueryData(
-          managedPisQueryOptions(user.iamId, user)
-        );
-        if (managed.pis.length === 0) {
-          throw redirect({
-            params: { iamId: user.iamId },
-            to: '/projections/$iamId',
-          });
-        }
+  beforeLoad: async ({ context }) => {
+    const user = await context.queryClient.ensureQueryData(meQueryOptions());
+    const flags = await context.queryClient.fetchQuery(
+      featureFlagsQueryOptions(user.id)
+    );
+    if (!flags.projectionsEnabled) {
+      return;
+    }
+    if (!canAccessPrincipalInvestigatorsNav(user.roles)) {
+      const managed = await context.queryClient.ensureQueryData(
+        managedPisQueryOptions(user.iamId)
+      );
+      if (managed.pis.length === 0) {
+        throw redirect({
+          params: { iamId: user.iamId },
+          to: '/projections/$iamId',
+        });
       }
-    }),
+    }
+  },
   component: ProjectionsEntry,
 });
 
 function ProjectionsEntry() {
   const user = useUser();
   const { data: flags } = useFeatureFlagsQuery();
-  const { viewerKey } = Route.useRouteContext();
-  return (
-    <ProjectionViewer viewerKey={viewerKey}>
-      {flags?.projectionsEnabled ? (
-        <PrincipalInvestigatorChooser />
-      ) : (
-        <ProjectionUnavailable iamId={user.iamId} />
-      )}
-    </ProjectionViewer>
-  );
+  if (!flags?.projectionsEnabled) {
+    return <ProjectionUnavailable iamId={user.iamId} />;
+  }
+  return <PrincipalInvestigatorChooser />;
 }
 
 function PrincipalInvestigatorChooser() {
@@ -99,7 +94,7 @@ function PrincipalInvestigatorChooser() {
 }
 
 function RecentProjections() {
-  const recent = useQuery(recentProjectionsQueryOptions(useUser()));
+  const recent = useQuery(recentProjectionsQueryOptions());
   return (
     <section aria-labelledby="recent-projections" className="mt-6">
       <h2 className="h2" id="recent-projections">
@@ -129,28 +124,15 @@ function RecentProjections() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {recent.data.map((projection) => (
-            <RecentProjectionCard key={projection.id} summary={projection} />
+            <ProjectionPlanCard
+              iamId={projection.piIamId}
+              key={projection.id}
+              piName={projection.piName}
+              summary={projection}
+            />
           ))}
         </div>
       )}
     </section>
-  );
-}
-
-function RecentProjectionCard({
-  summary,
-}: {
-  summary: RecentProjectionSummary;
-}) {
-  const denial = useProjectionDenial(
-    summary.piIamId,
-    financialViewerKey(useUser())
-  );
-  return denial ? null : (
-    <ProjectionPlanCard
-      iamId={summary.piIamId}
-      piName={summary.piName}
-      summary={summary}
-    />
   );
 }

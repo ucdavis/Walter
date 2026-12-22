@@ -1,4 +1,3 @@
-import { useViewerVisible } from '@/shared/auth/ViewerBoundary.tsx';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import {
@@ -64,8 +63,7 @@ export function MonthPicker({
   const maxDate = parseMonth(max ?? '') ?? parseMonth('9999-12')!;
   const clamp = (date: Date) =>
     date < minDate ? minDate : date > maxDate ? maxDate : date;
-  const [expanded, setOpen] = useState(false);
-  const open = useViewerVisible() && expanded;
+  const [open, setOpen] = useState(false);
   const [portalRoot, setPortalRoot] = useState<HTMLElement>();
   const [activeMonth, setActiveMonth] = useState(() =>
     clamp(selected ?? new Date())

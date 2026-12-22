@@ -1,7 +1,7 @@
 import { checkProjection, inspectDatePicker, pickMonth } from './journeys.mjs';
 
 // Each journey starts at a known route. Wait for the state-specific content before scanning.
-export async function scanPmStates(page, journey, scan, denyAccess) {
+export async function scanPmStates(page, journey, scan) {
   const role = (type, name) => page.getByRole(type, { name, exact: true });
   const button = name => role('button', name);
   const heading = name => role('heading', name);
@@ -18,16 +18,6 @@ export async function scanPmStates(page, journey, scan, denyAccess) {
       await scan(label);
       if (explore) await explore();
     });
-  }
-
-  async function withSourceCatalog(handler, run) {
-    const path = '/api/projections/by-iam/DEMO000001/sources';
-    await page.route(path, handler);
-    try {
-      await run();
-    } finally {
-      await page.unroute(path, handler);
-    }
   }
 
   await visit('PM dashboard', '/', piList, async () => {
@@ -183,9 +173,8 @@ export async function scanPmStates(page, journey, scan, denyAccess) {
           await button(trigger).first().click();
           const dialog = role('dialog', title);
           await dialog.waitFor();
-          const rainbow = dialog.getByRole('checkbox', { name: /Include all sources for Rainbow Soil/ });
           if (title === 'Add funding sources') {
-            await rainbow.waitFor();
+            await dialog.getByRole('checkbox', { name: /Include all sources for Rainbow Soil/ }).waitFor();
             await dialog.getByLabel(/^1 person tied to Rainbow Soil/).waitFor();
           }
           if (name === 'Other direct costs' && trigger instanceof RegExp) {
@@ -193,17 +182,6 @@ export async function scanPmStates(page, journey, scan, denyAccess) {
             await dialog.getByLabel('Category', { exact: true }).waitFor();
           }
           await scan('Projection editor: ' + await dialog.getByRole('heading').first().innerText());
-          if (title === 'Add funding sources') {
-            await rainbow.check();
-            const remove = dialog.getByRole('button', { name: 'Remove unavailable selections', exact: true });
-            await withSourceCatalog(route => route.fulfill({ json: [] }), async () => {
-              await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-              await remove.waitFor();
-            });
-            await scan('Projection editor: unavailable funding selections');
-            await remove.click();
-            await dialog.getByRole('button', { name: 'Add 0 sources', exact: true, disabled: true }).waitFor();
-          }
           if (title === 'Add planned funding' || name === 'Staffing') {
             await inspectDatePicker(page, 'Start date', scan, 'Projection editor: ' + name + ' start date picker');
             await inspectDatePicker(page, 'End date', scan, 'Projection editor: ' + name + ' end date picker');
@@ -219,16 +197,6 @@ export async function scanPmStates(page, journey, scan, denyAccess) {
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
         if (name === 'Funding') {
-          await withSourceCatalog(denyAccess, async () => {
-            await button('Add funding source').click();
-            await heading('You do not have access to these projections').waitFor();
-          });
-          const retry = button('Try again');
-          await retry.waitFor();
-          await scan('Projection access denied');
-          await retry.click();
-          await heading(saved.name).waitFor();
-          await button('Add funding source').waitFor();
           const skySource = page.getByRole('region', { name: /Sky Garden.* funding sources$/ });
           await skySource.getByText('SP0DEMO101', { exact: true }).waitFor();
           const editSource = skySource.getByRole('button', { name: /^Edit details for / });

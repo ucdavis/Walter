@@ -1,11 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  financialViewerKey,
-  retryViewerRead,
-  type User,
-  viewerQueryFn,
-  withdrawQueries,
-} from '@/queries/user.ts';
+import { fetchJson } from '@/lib/api.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export interface PersonnelRecord {
@@ -40,54 +34,32 @@ export interface PersonnelRecord {
 export const personnelQueryOptions = (
   iamId: string,
   projectCodes: string[],
-  viewer: User
+  userId: string
 ) => {
   const trimmedIamId = iamId.trim();
-  const viewerKey = financialViewerKey(viewer);
-  const params = new URLSearchParams({
-    iamId: trimmedIamId,
-    projectCodes: projectCodes.join(','),
-  });
 
   return {
     enabled: Boolean(trimmedIamId) && projectCodes.length > 0,
-    queryFn: viewerQueryFn<PersonnelRecord[]>(
-      `/api/project/personnel?${params.toString()}`,
-      viewer.viewerScope,
-      {
-        onDenied: ({ client, queryKey }, error) => {
-          // The portfolio and individual projects can contain the same payroll rows.
-          const denied = new Set(
-            projectCodes.map((code) => code.trim().toUpperCase())
-          );
-          withdrawQueries(
-            client,
-            {
-              predicate: ({ queryKey: [, , , codes, key] }) =>
-                key === viewerKey &&
-                Array.isArray(codes) &&
-                codes.some((code) => denied.has(code.trim().toUpperCase())),
-              queryKey: ['personnel', 'by-iam', trimmedIamId],
-            },
-            error,
-            queryKey
-          );
-        },
-      }
-    ),
+    queryFn: async (): Promise<PersonnelRecord[]> => {
+      const params = new URLSearchParams();
+      params.set('iamId', trimmedIamId);
+      params.set('projectCodes', projectCodes.join(','));
+      return await fetchJson<PersonnelRecord[]>(
+        `/api/project/personnel?${params.toString()}`
+      );
+    },
     queryKey: [
       'personnel',
       'by-iam',
       trimmedIamId,
       projectCodes,
-      viewerKey,
+      userId,
     ] as const,
-    retry: retryViewerRead,
     staleTime: 60 * 60 * 1000, // 1 hour
   };
 };
 
 export const usePersonnelQuery = (iamId: string, projectCodes: string[]) => {
   const user = useUser();
-  return useQuery(personnelQueryOptions(iamId, projectCodes, user));
+  return useQuery(personnelQueryOptions(iamId, projectCodes, user.id));
 };

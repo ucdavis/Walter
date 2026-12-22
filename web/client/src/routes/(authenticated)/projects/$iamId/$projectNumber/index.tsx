@@ -10,9 +10,14 @@ import { Nickname } from '@/components/project/Nickname.tsx';
 import { ProjectDetails } from '@/components/project/ProjectDetails.tsx';
 import { ProjectWorkbookButton } from '@/components/project/ProjectWorkbookButton.tsx';
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
-import { usePersonnelQuery } from '@/queries/personnel.ts';
-import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
-import { financialViewerKey, useViewerSuspenseQuery } from '@/queries/user.ts';
+import {
+  personnelQueryOptions,
+  usePersonnelQuery,
+} from '@/queries/personnel.ts';
+import {
+  featureFlagsQueryOptions,
+  useFeatureFlagsQuery,
+} from '@/queries/featureFlags.ts';
 import {
   summarizeProjectByNumber,
   type ProjectSummary,
@@ -24,11 +29,13 @@ import {
 } from '@/queries/project.ts';
 
 import { canViewProjectDiscrepancy } from '@/shared/auth/roleAccess.ts';
+import { meQueryOptions } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { isAwardExpired } from '@/lib/date.ts';
 import { buildFinjectorUrl } from '@/lib/finjector.ts';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   ClipboardDocumentListIcon,
@@ -80,21 +87,22 @@ const getProjectStatusDotClassName = (status: string | null) =>
 
 function ProjectContent({
   iamId,
-  projectRecords,
-  projectState,
+  projects,
+  projectsReady,
   summary,
 }: {
   iamId: string;
-  projectRecords: ProjectRecord[];
-  projectState: 'error' | 'loading' | 'ready';
+  projects: ProjectRecord[];
+  projectsReady: boolean;
   summary: ProjectSummary;
 }) {
+  const queryClient = useQueryClient();
+  const projectRecords = projects.filter(
+    (p) => p.projectNumber === summary.projectNumber
+  );
   const personnelQuery = usePersonnelQuery(iamId, [summary.projectNumber]);
-  const {
-    data: featureFlags,
-    fetchStatus: flagsFetchStatus,
-    isSuccess: flagsLoaded,
-  } = useFeatureFlagsQuery();
+  const flags = useFeatureFlagsQuery();
+  const featureFlags = flags.data;
   const user = useUser();
   const canSeeDiscrepancy = canViewProjectDiscrepancy(
     user.roles,
@@ -121,12 +129,32 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
-  const showWorkbook =
-    projectState !== 'error' &&
-    flagsLoaded &&
-    featureFlags.projectWorkbookEnabled;
-  const personnelSettled = personnelQuery.fetchStatus === 'idle';
+  const showWorkbook = flags.isSuccess && flags.data.projectWorkbookEnabled;
   const showProjectCosts = featureFlags?.projectCostsEnabled;
+
+  // A refresh can start before React redraws the button, or while ExcelJS builds the file.
+  function current(
+    { queryKey }: { queryKey: readonly unknown[] },
+    data: unknown
+  ) {
+    const state = queryClient.getQueryState(queryKey);
+    return (
+      state?.status === 'success' &&
+      state.fetchStatus === 'idle' &&
+      state.data === data
+    );
+  }
+  function workbookDataIsCurrent() {
+    return (
+      current(meQueryOptions(), user) &&
+      current(featureFlagsQueryOptions(user.id), featureFlags) &&
+      current(projectsDetailQueryOptions(iamId, user.id), projects) &&
+      current(
+        personnelQueryOptions(iamId, [summary.projectNumber], user.id),
+        personnelQuery.data
+      )
+    );
+  }
 
   return (
     <main className="flex-1 min-w-0">
@@ -138,10 +166,8 @@ function ProjectContent({
               nickname={summary.projectNickname}
             />
           </h1>
-          {/* Remount the membership observer so a project switch rechecks a stale list. */}
           <NicknameEditor
             current={summary.projectNickname}
-            key={summary.projectNumber}
             officialName={summary.displayName}
             projectNumber={summary.projectNumber}
           />
@@ -244,17 +270,20 @@ function ProjectContent({
               ) : null}
               {showWorkbook && (
                 <ProjectWorkbookButton
-                  accessReady={
-                    projectState === 'ready' && flagsFetchStatus === 'idle'
-                  }
                   iamId={iamId}
-                  key={`${financialViewerKey(user)}:${iamId}:${summary.projectNumber}`}
-                  personnel={
-                    personnelQuery.isSuccess && personnelSettled
-                      ? personnelQuery.data
-                      : undefined
+                  isCurrent={workbookDataIsCurrent}
+                  key={`${user.id}/${iamId}/${summary.projectNumber}`}
+                  loading={
+                    !projectsReady ||
+                    flags.fetchStatus !== 'idle' ||
+                    personnelQuery.fetchStatus !== 'idle'
                   }
-                  personnelError={personnelQuery.isError && personnelSettled}
+                  personnel={
+                    personnelQuery.isSuccess ? personnelQuery.data : undefined
+                  }
+                  personnelError={
+                    personnelQuery.isError && !personnelQuery.isFetching
+                  }
                   records={projectRecords}
                   retryPersonnel={() => void personnelQuery.refetch()}
                   summary={summary}
@@ -351,24 +380,18 @@ function RouteComponent() {
     data: projects,
     fetchStatus,
     isSuccess,
-  } = useViewerSuspenseQuery(projectsDetailQueryOptions(iamId, user));
+  } = useSuspenseQuery(projectsDetailQueryOptions(iamId, user.id));
   const summary = summarizeProjectByNumber(projects, projectNumber);
 
   if (!summary) {
     return <ProjectNotFound projectNumber={projectNumber} />;
   }
 
-  const projectRecords = projects.filter(
-    (p) => p.projectNumber === projectNumber
-  );
-
   return (
     <ProjectContent
       iamId={iamId}
-      projectRecords={projectRecords}
-      projectState={
-        !isSuccess ? 'error' : fetchStatus === 'idle' ? 'ready' : 'loading'
-      }
+      projects={projects}
+      projectsReady={isSuccess && fetchStatus === 'idle'}
       summary={summary}
     />
   );

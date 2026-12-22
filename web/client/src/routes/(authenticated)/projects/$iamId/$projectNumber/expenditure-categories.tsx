@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useViewerSuspenseQuery } from '@/queries/user.ts';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import {
   ChevronDownIcon,
   ClipboardDocumentListIcon,
@@ -56,8 +56,8 @@ function RouteComponent() {
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const user = useUser();
-  const { data: projects } = useViewerSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user)
+  const { data: projects } = useSuspenseQuery(
+    projectsDetailQueryOptions(iamId, user.id)
   );
   const { data: featureFlags } = useFeatureFlagsQuery();
 

@@ -5,8 +5,9 @@ import { TaskBreakdown } from '@/components/project/TaskBreakdown.tsx';
 import type { ProjectRecord } from '@/queries/project.ts';
 
 // The nickname editor has its own tests; keep it hidden here.
-vi.mock('@/components/project/NicknameEditor.tsx', () => ({
-  NicknameEditor: () => null,
+vi.mock('@/queries/projectNicknames.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/queries/projectNicknames.ts')>()),
+  useCanEditNickname: () => false,
 }));
 
 afterEach(() => {

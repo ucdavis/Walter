@@ -1,7 +1,6 @@
-import { accessDenial, useViewerSuspenseQuery } from '@/queries/user.ts';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { managedPisQueryOptions } from '@/queries/project.ts';
 import {
   createFileRoute,
@@ -9,54 +8,50 @@ import {
   useNavigate,
 } from '@tanstack/react-router';
 import { PageError } from '@/components/states/PageError.tsx';
-import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { ProjectionPlanCard } from '@/components/projections/ProjectionPlanCard.tsx';
 import { NewProjectionWizard } from '@/components/projections/NewProjectionWizard.tsx';
 import {
   ProjectionSessionNotice,
   ProjectionUnavailable,
-  ProjectionViewer,
-  useProjectionAdmission,
 } from '@/components/projections/ProjectionAvailability.tsx';
-import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
+import {
+  featureFlagsQueryOptions,
+  useFeatureFlagsQuery,
+} from '@/queries/featureFlags.ts';
+import { meQueryOptions } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import {
-  loadProjectionAccess,
   projectionListQueryOptions,
-  projectionSessionContext,
   type Projection,
 } from '@/queries/projections.ts';
 
 export const Route = createFileRoute('/(authenticated)/projections/$iamId/')({
   component: RouteComponent,
-  context: projectionSessionContext,
   errorComponent: ProjectionsErrorBoundary,
-  loader: ({ context, params: { iamId } }) =>
-    loadProjectionAccess({ ...context, iamId }, async (user) => {
-      await context.queryClient.fetchQuery(
-        projectionListQueryOptions(iamId, user)
-      );
-    }),
+  loader: async ({ context: { queryClient }, params: { iamId } }) => {
+    const user = await queryClient.ensureQueryData(meQueryOptions());
+    const flags = await queryClient.fetchQuery(
+      featureFlagsQueryOptions(user.id)
+    );
+    if (flags.projectionsEnabled) {
+      await queryClient.ensureQueryData(projectionListQueryOptions(iamId));
+    }
+  },
   pendingComponent: () => <PageLoading message="Fetching projections..." />,
 });
 
 function RouteComponent() {
   const { iamId } = Route.useParams();
-  const { viewerKey } = Route.useLoaderData();
-  return (
-    <ProjectionViewer iamId={iamId} viewerKey={viewerKey}>
-      <ProjectionDashboard iamId={iamId} key={iamId} />
-    </ProjectionViewer>
-  );
+  const user = useUser();
+  return <ProjectionDashboard iamId={iamId} key={`${user.id}:${iamId}`} />;
 }
 
 function ProjectionDashboard({ iamId }: { iamId: string }) {
   const { data: flags } = useFeatureFlagsQuery();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  useProjectionAdmission(Route.useRouteContext().projectionSession, creating);
   const [savedName, setSavedName] = useState<string>();
 
   const projectionsEnabled = useRef(flags?.projectionsEnabled);
@@ -114,20 +109,18 @@ function ProjectionList({
   iamId: string;
   onCreate: () => void;
 }) {
-  const user = useUser();
-  const { data: projections } = useViewerSuspenseQuery(
-    projectionListQueryOptions(iamId, user)
+  const { data: projections } = useSuspenseQuery(
+    projectionListQueryOptions(iamId)
   );
-  const managed = useQuery({
-    ...managedPisQueryOptions(user.iamId, user),
+  const user = useUser();
+  const { data: managed } = useQuery({
+    ...managedPisQueryOptions(user.iamId),
     enabled: user.iamId !== iamId,
   });
   const ownerName =
     user.iamId === iamId
       ? user.name
-      : accessDenial(managed)
-        ? undefined
-        : managed.data?.pis.find((pi) => pi.iamId === iamId)?.name;
+      : managed?.pis.find((pi) => pi.iamId === iamId)?.name;
   const ownerDisplayName = ownerName?.includes(',')
     ? `${ownerName.slice(ownerName.indexOf(',') + 1).trim()} ${ownerName.slice(0, ownerName.indexOf(',')).trim()}`
     : ownerName;
@@ -207,7 +200,6 @@ function ProjectionList({
 }
 
 function ProjectionsErrorBoundary({ error, reset }: ErrorComponentProps) {
-  const retry = useRouteRetry(error, reset);
   const presentation = getErrorPresentation(error, {
     403: {
       message: 'Walter can only show projections for portfolios you can open.',
@@ -219,7 +211,11 @@ function ProjectionsErrorBoundary({ error, reset }: ErrorComponentProps) {
     <main className="container">
       <PageError
         actions={
-          <button className="btn btn-primary" onClick={retry} type="button">
+          <button
+            className="btn btn-primary"
+            onClick={() => reset()}
+            type="button"
+          >
             Try again
           </button>
         }

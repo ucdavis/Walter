@@ -12,17 +12,14 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
   createSalaryExample,
-  projectionViewer,
   createAppointmentLookupsExample,
 } from '@/test/fixtures/projections.ts';
-import {
-  projectionListQueryOptions,
-  projectionQueryOptions,
-  type CreateProjectionDraftRequest,
-  type DuplicateProjectionRequest,
-  type Projection,
-  type ProjectionDraft,
-  type SaveProjectionRequest,
+import type {
+  CreateProjectionDraftRequest,
+  DuplicateProjectionRequest,
+  Projection,
+  ProjectionDraft,
+  SaveProjectionRequest,
 } from '@/queries/projections.ts';
 import { routeTree } from '@/routeTree.gen.ts';
 import { server } from '@/test/mswUtils.ts';
@@ -123,7 +120,18 @@ function handleLifecycle(plans: Projection[] = []) {
     http.get('/api/projections/lookups', () =>
       HttpResponse.json(createAppointmentLookupsExample())
     ),
-    http.get('/api/user/me', () => HttpResponse.json(projectionViewer)),
+    http.get('/api/user/me', () =>
+      HttpResponse.json({
+        email: 'preview@example.com',
+        employeeId: example.piEmployeeId,
+        iamId: 'IAM-PREVIEW',
+        id: 'preview-user',
+        isEmulating: false,
+        kerberos: 'preview',
+        name: 'Preview User',
+        roles: [],
+      })
+    ),
     http.get(createUrl, () => HttpResponse.json([...stored.values()])),
     http.get(createUrl + '/sources', () => HttpResponse.json([])),
     http.get(createUrl + '/seed', ({ request }) => {
@@ -208,704 +216,6 @@ async function reviewWizard(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByRole('button', { name: /^Create plan/ });
 }
-
-describe('projection reauthorization', () => {
-  const next = {
-    ...projectionViewer,
-    roles: ['Manager'],
-    viewerScope: 'new-role',
-  };
-
-  it.each(['catalog', 'editor', 'preview'])(
-    'hides recent plans for the denied PI after a %s denial until readmission',
-    async (source) => {
-      const plan = createSalaryExample();
-      const sibling = { ...createSalaryExample(), id: 3, name: 'Sibling plan' };
-      sibling.content.notes = 'Private forecast notes';
-      const viewer = { ...projectionViewer, roles: ['ProjectManager'] };
-      const other = {
-        ...createSalaryExample(),
-        id: 2,
-        name: 'Other PI plan',
-        piEmployeeId: 'OTHER-EMPLOYEE',
-      };
-      const recent = [
-        { ...plan, piIamId: projectionViewer.iamId, piName: 'First PI' },
-        { ...sibling, piIamId: projectionViewer.iamId, piName: 'First PI' },
-        { ...other, piIamId: 'OTHER', piName: 'Second PI' },
-      ];
-      handleLifecycle([plan, sibling]);
-      server.use(
-        http.get('/api/user/me', () => HttpResponse.json(viewer)),
-        http.get('/api/projections/recent', () => HttpResponse.json(recent)),
-        http.get(`/api/projections/${other.id}`, () => HttpResponse.json(other))
-      );
-      const route = renderPlans(false, '/projections');
-      const pending = Promise.withResolvers<void>();
-      try {
-        await screen.findByText('Private forecast notes');
-        if (source !== 'preview') {
-          await act(() =>
-            route.router.navigate({
-              params: {
-                iamId: projectionViewer.iamId,
-                projectionId: String(plan.id),
-              },
-              search: { section: 'funding' },
-              to: '/projections/$iamId/$projectionId',
-            })
-          );
-          await screen.findByRole('button', { name: 'Add funding source' });
-        }
-        server.use(
-          http.get(
-            source === 'catalog'
-              ? createUrl + '/sources'
-              : `/api/projections/${plan.id}`,
-            () => new HttpResponse(null, { status: 403 }),
-            { once: true }
-          )
-        );
-        await (source === 'catalog'
-          ? userEvent
-              .setup()
-              .click(screen.getByRole('button', { name: 'Add funding source' }))
-          : act(() =>
-              route.queryClient.invalidateQueries({
-                queryKey: projectionQueryOptions(
-                  plan.id,
-                  viewer,
-                  projectionViewer.iamId
-                ).queryKey,
-              })
-            ));
-        await (source === 'preview'
-          ? waitFor(() =>
-              expect(screen.queryByText('Private forecast notes')).toBeNull()
-            )
-          : screen.findByText(/You do not have access to/));
-        server.use(
-          http.get('/api/projections/recent', async () => {
-            await pending.promise;
-            return HttpResponse.json(recent);
-          })
-        );
-        await act(() => route.router.navigate({ to: '/projections' }));
-        await screen.findByRole('article', { name: other.name });
-        expect(screen.queryByRole('article', { name: plan.name })).toBeNull();
-        expect(screen.queryByText('Private forecast notes')).toBeNull();
-        expect(
-          screen.queryByRole('article', { name: sibling.name })
-        ).toBeNull();
-        pending.resolve();
-        await waitFor(() => expect(route.queryClient.isFetching()).toBe(0));
-        expect(screen.queryByRole('article', { name: plan.name })).toBeNull();
-        await act(() =>
-          route.router.navigate({
-            params: { iamId: projectionViewer.iamId },
-            to: '/projections/$iamId',
-          })
-        );
-        await screen.findByRole('article', { name: plan.name });
-        await act(() => route.router.navigate({ to: '/projections' }));
-        await screen.findByRole('article', { name: other.name });
-        await screen.findByText('Private forecast notes');
-      } finally {
-        pending.resolve();
-        route.cleanup();
-      }
-    }
-  );
-
-  it.each(['seed', 'catalog', 'delete'])(
-    'withdraws the entire session after a %s denial until readmission',
-    async (operation) => {
-      const plan = createSalaryExample();
-      handleLifecycle([plan]);
-      const setup = operation === 'seed';
-      const route = renderPlans(
-        false,
-        setup ? portfolioPath : `${portfolioPath}/${plan.id}?section=funding`
-      );
-      const user = userEvent.setup();
-      try {
-        const button = await screen.findByRole('button', {
-          name: setup
-            ? 'New plan'
-            : operation === 'delete'
-              ? 'Edit plan details'
-              : 'Add funding source',
-        });
-        const deny = () => new HttpResponse(null, { status: 403 });
-        server.use(
-          http.get(createUrl + '/seed', deny),
-          http.get(createUrl + '/sources', deny),
-          http.delete('/api/projections/:id', deny)
-        );
-        await user.click(button);
-        if (operation === 'delete') {
-          await user.click(screen.getByRole('button', { name: 'Delete plan' }));
-          await user.click(
-            screen.getByRole('button', { name: 'Permanently delete plan' })
-          );
-        }
-        await screen.findByText(/You do not have access to/);
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(screen.queryByRole('textbox', { name: 'Plan name' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Save plan' })).toBeNull();
-        server.use(
-          http.get(createUrl + '/sources', () => HttpResponse.json([]))
-        );
-        await user.click(screen.getByRole('button', { name: 'Try again' }));
-        await screen.findByRole('button', {
-          name: setup ? 'New plan' : 'Edit plan details',
-        });
-      } finally {
-        route.cleanup();
-      }
-    }
-  );
-
-  it('restores appointment focus and selection after a temporary profile check', async () => {
-    const plan = createSalaryExample();
-    handleLifecycle([plan]);
-    const route = renderPlans(
-      false,
-      `${portfolioPath}/${plan.id}?section=staffing&appointment=101`
-    );
-    const profile = Promise.withResolvers<void>();
-    try {
-      const field = await screen.findByRole<HTMLInputElement>('textbox', {
-        name: 'FTE (%)',
-      });
-      field.focus();
-      field.setSelectionRange(0, 1);
-      server.use(
-        http.get('/api/user/me', async () => {
-          await profile.promise;
-          return HttpResponse.json(projectionViewer);
-        })
-      );
-      act(() => {
-        window.dispatchEvent(new Event('focus'));
-      });
-      await screen.findByText('Checking projection access...');
-      expect(document.querySelector('dialog[open]')).toBeNull();
-      profile.resolve();
-      await waitFor(() => expect(field).toHaveFocus());
-      expect([field.selectionStart, field.selectionEnd]).toEqual([0, 1]);
-    } finally {
-      profile.resolve();
-      route.cleanup();
-    }
-  });
-
-  it.each(['list', 'editor'])(
-    'withdraws the cached %s on a portfolio denial with an unchanged profile',
-    async (view) => {
-      const plan = createSalaryExample();
-      handleLifecycle([plan]);
-      const editor = view === 'editor';
-      const route = renderPlans(
-        false,
-        editor
-          ? `${portfolioPath}/${plan.id}?section=staffing&appointment=101`
-          : portfolioPath
-      );
-      try {
-        await (editor
-          ? screen.findByRole('textbox', { name: 'Full-time annual salary' })
-          : screen.findByRole('article', { name: plan.name }));
-        server.use(
-          http.get(
-            editor ? `/api/projections/${plan.id}` : createUrl,
-            () => new HttpResponse(null, { status: 403 })
-          )
-        );
-        const options = editor
-          ? projectionQueryOptions(
-              plan.id,
-              projectionViewer,
-              projectionViewer.iamId
-            )
-          : projectionListQueryOptions(
-              projectionViewer.iamId,
-              projectionViewer
-            );
-        await act(async () => {
-          await route.queryClient.invalidateQueries({
-            queryKey: options.queryKey,
-          });
-        });
-        await screen.findByText('You do not have access to these projections');
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(
-          screen.queryByRole('article', { name: plan.name })
-        ).not.toBeInTheDocument();
-        expect(
-          screen.queryByRole('button', { name: 'New plan' })
-        ).not.toBeInTheDocument();
-      } finally {
-        route.cleanup();
-      }
-    }
-  );
-
-  it.each(['editor', 'wizard'])(
-    'reauthorizes an open %s after rollout disablement and drops it on denial',
-    async (view) => {
-      const editor = view === 'editor';
-      const plan = createSalaryExample();
-      const api = handleLifecycle([plan]);
-      const route = renderPlans(
-        false,
-        editor ? `${portfolioPath}/${plan.id}` : portfolioPath
-      );
-      const user = userEvent.setup();
-      const scopes: (string | null)[] = [];
-      const membership = Promise.withResolvers<void>();
-      try {
-        await user.click(
-          await screen.findByRole('button', {
-            name: editor ? 'Edit plan details' : 'New plan',
-          })
-        );
-        const name = screen.getByRole('textbox', { name: 'Plan name' });
-        await user.clear(name);
-        await user.type(name, 'Unapplied edits');
-        server.use(
-          http.get('/api/system/features', () =>
-            HttpResponse.json({ projectionsEnabled: false })
-          ),
-          http.get('/api/user/me', () => HttpResponse.json(next)),
-          http.get(createUrl, async ({ request }) => {
-            const scope = request.headers.get('X-Walter-Viewer');
-            scopes.push(scope);
-            await membership.promise;
-            return scope === next.viewerScope
-              ? HttpResponse.json([plan])
-              : new HttpResponse(null, { status: 403 });
-          })
-        );
-        await act(async () => {
-          await route.queryClient.invalidateQueries({
-            queryKey: ['system', 'features'],
-          });
-        });
-        await screen.findByText(/Projections have been turned off/);
-        act(() => {
-          window.dispatchEvent(new Event('focus'));
-        });
-        await waitFor(() => expect(scopes).toEqual([next.viewerScope]));
-        expect(screen.queryByRole('textbox', { name: 'Plan name' })).toBeNull();
-        membership.resolve();
-        expect(
-          await screen.findByRole('textbox', { name: 'Plan name' })
-        ).toHaveValue('Unapplied edits');
-        if (editor) {
-          expect(name).toHaveFocus();
-        }
-        expect(api.seedReads()).toBe(editor ? 0 : 1);
-        server.use(
-          http.get('/api/user/me', () =>
-            HttpResponse.json({ ...next, roles: [], viewerScope: 'revoked' })
-          )
-        );
-        act(() => {
-          window.dispatchEvent(new Event('focus'));
-        });
-        await screen.findByText(/You do not have access to/);
-        expect(
-          screen.queryByDisplayValue('Unapplied edits')
-        ).not.toBeInTheDocument();
-        expect(scopes).toEqual([next.viewerScope, 'revoked']);
-      } finally {
-        membership.resolve();
-        route.cleanup();
-      }
-    }
-  );
-
-  it('protects unapplied typing from navigation and tab closure during a profile check', async () => {
-    const plan = createSalaryExample();
-    handleLifecycle([plan]);
-    const route = renderPlans(false, `${portfolioPath}/${plan.id}`);
-    const user = userEvent.setup();
-    const profile = Promise.withResolvers<void>();
-    try {
-      await user.click(
-        await screen.findByRole('button', { name: 'Edit plan details' })
-      );
-      const name = screen.getByRole('textbox', { name: 'Plan name' });
-      await user.clear(name);
-      await user.type(name, 'Unapplied edits');
-      server.use(
-        http.get('/api/user/me', async () => {
-          await profile.promise;
-          return HttpResponse.json(projectionViewer);
-        })
-      );
-      act(() => {
-        window.dispatchEvent(new Event('focus'));
-      });
-      await screen.findByText('Checking projection access...');
-      expect(document.querySelector('dialog[open]')).toBeNull();
-      const unload = new Event('beforeunload', { cancelable: true });
-      window.dispatchEvent(unload);
-      expect(unload.defaultPrevented).toBe(true);
-      await act(async () => {
-        void route.router.navigate({ to: '/help' });
-      });
-      profile.resolve();
-      const leave = await screen.findByRole('dialog', {
-        name: 'Leave this plan?',
-      });
-      await user.click(within(leave).getByRole('button', { name: 'Stay' }));
-      expect(screen.getByRole('textbox', { name: 'Plan name' })).toHaveValue(
-        'Unapplied edits'
-      );
-      expect(route.router.state.location.pathname).toBe(
-        `${portfolioPath}/${plan.id}`
-      );
-    } finally {
-      profile.resolve();
-      route.cleanup();
-    }
-  });
-
-  it('applies a conflict reload that finishes before the same viewer returns', async () => {
-    const plan = createSalaryExample();
-    handleLifecycle([plan]);
-    const route = renderPlans(false, `${portfolioPath}/${plan.id}`);
-    const user = userEvent.setup();
-    const profile = Promise.withResolvers<void>();
-    const reload = Promise.withResolvers<void>();
-    try {
-      await user.click(
-        await screen.findByRole('button', { name: 'Edit plan details' })
-      );
-      await user.type(
-        screen.getByRole('textbox', { name: 'Plan name' }),
-        ' edited'
-      );
-      await user.click(
-        screen.getByRole('button', { name: 'Apply plan details' })
-      );
-      server.use(
-        http.put(
-          '/api/projections/:id',
-          () => new HttpResponse(null, { status: 409 })
-        ),
-        http.get('/api/projections/:id', async () => {
-          await reload.promise;
-          return HttpResponse.json({
-            ...plan,
-            name: 'Saved by another editor',
-          });
-        }),
-        http.get('/api/user/me', async () => {
-          await profile.promise;
-          return HttpResponse.json(projectionViewer);
-        })
-      );
-      await user.click(screen.getByRole('button', { name: 'Save plan' }));
-      await user.click(
-        await screen.findByRole('button', { name: 'Discard and reload' })
-      );
-      act(() => {
-        window.dispatchEvent(new Event('focus'));
-      });
-      await screen.findByText('Checking projection access...');
-      reload.resolve();
-      await waitFor(() =>
-        expect(
-          route.queryClient.getQueryData(
-            projectionQueryOptions(
-              plan.id,
-              projectionViewer,
-              projectionViewer.iamId
-            ).queryKey
-          )
-        ).toMatchObject({ name: 'Saved by another editor' })
-      );
-      profile.resolve();
-      await screen.findByRole('heading', { name: 'Saved by another editor' });
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
-    } finally {
-      profile.resolve();
-      reload.resolve();
-      route.cleanup();
-    }
-  });
-
-  it('withholds setup during a role change, retains the capture and drops it on identity change', async () => {
-    const api = handleLifecycle();
-    const route = renderPlans();
-    const profile = Promise.withResolvers<void>();
-    const pending = Promise.withResolvers<void>();
-    try {
-      await startWizard(userEvent.setup(), 'Private setup');
-      await waitFor(() => expect(api.seedReads()).toBe(1));
-      server.use(
-        http.get('/api/user/me', async () => {
-          await profile.promise;
-          return HttpResponse.json(next);
-        }),
-        http.get(createUrl, async () => {
-          await pending.promise;
-          return HttpResponse.json([]);
-        })
-      );
-      const refresh = () =>
-        act(() => {
-          window.dispatchEvent(new Event('focus'));
-        });
-      refresh();
-      await screen.findByText('Checking projection access...');
-      expect(
-        screen.queryByRole('textbox', { name: 'Plan name' })
-      ).not.toBeInTheDocument();
-      profile.resolve();
-      await waitFor(() =>
-        expect(
-          route.queryClient.isFetching({ queryKey: ['projections', 'by-iam'] })
-        ).toBe(1)
-      );
-      expect(
-        screen.queryByRole('textbox', { name: 'Plan name' })
-      ).not.toBeInTheDocument();
-      pending.resolve();
-      expect(
-        await screen.findByRole('textbox', { name: 'Plan name' })
-      ).toHaveValue('Private setup');
-      expect(api.seedReads()).toBe(1);
-      server.use(
-        http.get('/api/user/me', () =>
-          HttpResponse.json({
-            ...next,
-            viewerPrincipal: 'other',
-            viewerScope: 'other',
-          })
-        )
-      );
-      refresh();
-      await screen.findByRole('button', { name: 'New plan' });
-      expect(
-        screen.queryByDisplayValue('Private setup')
-      ).not.toBeInTheDocument();
-    } finally {
-      profile.resolve();
-      pending.resolve();
-      route.cleanup();
-    }
-  });
-
-  it('retries a stale seed only on request and keeps the setup name', async () => {
-    const api = handleLifecycle();
-    const attempts: (string | null)[] = [];
-    const first = Promise.withResolvers<void>();
-    server.use(
-      http.get(createUrl + '/seed', async ({ request }) => {
-        attempts.push(request.headers.get('X-Walter-Viewer'));
-        if (attempts.length === 1) {
-          await first.promise;
-          return new HttpResponse(null, { status: 409 });
-        }
-        return HttpResponse.json({ draft: api.seed, roster: api.roster });
-      })
-    );
-    const route = renderPlans();
-    const user = userEvent.setup();
-    try {
-      await startWizard(user, 'My setup');
-      server.use(http.get('/api/user/me', () => HttpResponse.json(next)));
-      first.resolve();
-      const retry = await screen.findByRole('button', {
-        name: 'Retry funding',
-      });
-      expect(attempts).toEqual([projectionViewer.viewerScope]);
-      await user.click(retry);
-      await screen.findByRole('checkbox', {
-        name: 'Include all sources for Project A',
-      });
-      expect(screen.getByRole('textbox', { name: 'Plan name' })).toHaveValue(
-        'My setup'
-      );
-      expect(attempts).toEqual([
-        projectionViewer.viewerScope,
-        next.viewerScope,
-      ]);
-    } finally {
-      first.resolve();
-      route.cleanup();
-    }
-  });
-
-  it.each([false, true])(
-    'requires a complete selection before retrying a source import (lost choice: %s)',
-    async (lostChoice) => {
-      const plan = createSalaryExample();
-      const api = handleLifecycle([plan]);
-      const attempts: (string | null)[] = [];
-      const source = {
-        ...plan.content.fundingSources[0],
-        availableBalance: 1000,
-        name: 'Project C',
-        projectName: 'Project C',
-        projectNumber: 'SYNTHETIC-3',
-      };
-      server.use(
-        http.get(createUrl + '/sources', ({ request }) =>
-          HttpResponse.json(
-            lostChoice &&
-              request.headers.get('X-Walter-Viewer') ===
-                projectionViewer.viewerScope
-              ? [
-                  source,
-                  {
-                    ...source,
-                    projectName: 'Project D',
-                    projectNumber: 'SYNTHETIC-4',
-                  },
-                ]
-              : [source]
-          )
-        ),
-        http.get('/api/project/personnel', () => HttpResponse.json([])),
-        http.post(createUrl + '/sources/import', ({ request }) => {
-          attempts.push(request.headers.get('X-Walter-Viewer'));
-          return attempts.length === 1
-            ? new HttpResponse(null, { status: 412 })
-            : HttpResponse.json([source]);
-        })
-      );
-      const route = renderPlans(
-        false,
-        `${portfolioPath}/${plan.id}?section=funding`
-      );
-      const user = userEvent.setup();
-      try {
-        await user.click(
-          await screen.findByRole('button', { name: 'Add funding source' })
-        );
-        const choice = { name: 'Include all sources for Project C' };
-        await user.click(await screen.findByRole('checkbox', choice));
-        if (lostChoice) {
-          await user.click(
-            screen.getByRole('checkbox', {
-              name: 'Include all sources for Project D',
-            })
-          );
-        }
-        server.use(http.get('/api/user/me', () => HttpResponse.json(next)));
-        await user.click(
-          screen.getByRole('button', {
-            name: lostChoice ? 'Add 2 sources' : 'Add 1 source',
-          })
-        );
-        if (lostChoice) {
-          const remove = await screen.findByRole('button', {
-            name: 'Remove unavailable selections',
-          });
-          expect(
-            screen.getByRole('button', { name: 'Add 2 sources' })
-          ).toBeDisabled();
-          await user.click(remove);
-        } else {
-          await screen.findByText(/These sources could not be added/);
-        }
-        expect(await screen.findByRole('checkbox', choice)).toBeChecked();
-        expect(attempts).toEqual([projectionViewer.viewerScope]);
-        await user.click(screen.getByRole('button', { name: 'Add 1 source' }));
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        await user.click(screen.getByRole('button', { name: 'Save plan' }));
-        await screen.findByRole('button', { name: '✓ Saved' });
-        expect(attempts).toEqual([
-          projectionViewer.viewerScope,
-          next.viewerScope,
-        ]);
-        expect(
-          api.updates[0].content.fundingSources.map(
-            ({ projectNumber }) => projectNumber
-          )
-        ).toEqual(['SYNTHETIC-1', 'SYNTHETIC-2', 'SYNTHETIC-3']);
-      } finally {
-        route.cleanup();
-      }
-    }
-  );
-
-  it.each(['save', 'delete'])(
-    'keeps edits on stale %s and waits for explicit retry under the refreshed scope',
-    async (action) => {
-      const plan = createSalaryExample();
-      handleLifecycle([plan]);
-      const route = renderPlans(false, `${portfolioPath}/${plan.id}`);
-      const user = userEvent.setup();
-      const attempts: (string | null)[] = [];
-      try {
-        await user.click(
-          await screen.findByRole('button', { name: 'Edit plan details' })
-        );
-        const name = screen.getByRole('textbox', { name: 'Plan name' });
-        await user.clear(name);
-        await user.type(name, 'Local edits');
-        const deleting = action === 'delete';
-        await user.click(
-          screen.getByRole('button', {
-            name: deleting ? 'Delete plan' : 'Apply plan details',
-          })
-        );
-        const write = deleting ? http.delete : http.put;
-        server.use(
-          http.get('/api/user/me', () => HttpResponse.json(next)),
-          write('/api/projections/:id', async ({ request }) => {
-            attempts.push(request.headers.get('X-Walter-Viewer'));
-            if (attempts.length === 1) {
-              return new HttpResponse(null, { status: 412 });
-            }
-            if (deleting) {
-              return new HttpResponse(null, { status: 409 });
-            }
-            const body = (await request.json()) as SaveProjectionRequest;
-            return HttpResponse.json({ ...plan, name: body.name });
-          })
-        );
-        await user.click(
-          screen.getByRole('button', {
-            name: deleting ? 'Permanently delete plan' : 'Save plan',
-          })
-        );
-        await screen.findByText(/Your access changed/);
-        expect(attempts).toEqual([projectionViewer.viewerScope]);
-        await user.click(
-          screen.getByRole('button', {
-            name: deleting ? 'Retry delete' : 'Save plan',
-          })
-        );
-        if (deleting) {
-          await screen.findByText(/This plan changed since you opened it/);
-          await user.click(screen.getByRole('button', { name: 'Cancel' }));
-          expect(
-            screen.getByRole('textbox', { name: 'Plan name' })
-          ).toHaveValue('Local edits');
-        } else {
-          await screen.findByRole('button', { name: '✓ Saved' });
-          await screen.findByRole('button', {
-            name: 'Duplicate plan Local edits',
-          });
-        }
-        expect(attempts).toEqual([
-          projectionViewer.viewerScope,
-          next.viewerScope,
-        ]);
-      } finally {
-        route.cleanup();
-      }
-    }
-  );
-});
 
 describe('projection creation and copies', () => {
   it('opens and cancels the setup dialogs used by the sandbox scanner', async () => {
@@ -1758,10 +1068,7 @@ describe('projection creation and copies', () => {
       await act(async () => finish());
       await waitFor(() =>
         expect(
-          route.queryClient.getQueryData<Projection>(
-            projectionQueryOptions(71, projectionViewer, projectionViewer.iamId)
-              .queryKey
-          )?.id
+          route.queryClient.getQueryData<Projection>(['projections', 71])?.id
         ).toBe(71)
       );
       expect(route.router.state.location.pathname).toBe('/help');
@@ -1835,10 +1142,7 @@ describe('projection creation and copies', () => {
       await act(async () => finishDuplicate());
       await waitFor(() =>
         expect(
-          route.queryClient.getQueryData<Projection>(
-            projectionQueryOptions(71, projectionViewer, projectionViewer.iamId)
-              .queryKey
-          )?.id
+          route.queryClient.getQueryData<Projection>(['projections', 71])?.id
         ).toBe(71)
       );
       expect(route.router.state.location.pathname).toBe(portfolioPath + '/2');
@@ -1894,13 +1198,7 @@ describe('projection creation and copies', () => {
       );
       expect(tokens).toEqual([original.updatedAt]);
       expect(
-        route.queryClient.getQueryData(
-          projectionQueryOptions(
-            original.id,
-            projectionViewer,
-            projectionViewer.iamId
-          ).queryKey
-        )
+        route.queryClient.getQueryData(['projections', original.id])
       ).toBeUndefined();
       expect(
         screen.queryByRole('dialog', { name: 'Leave this plan?' })
@@ -2030,7 +1328,7 @@ describe('projection creation and copies', () => {
       route.cleanup();
     }
   });
-  it('recovers a lost deletion response when retry confirms absence, but preserves work on transient failure', async () => {
+  it('recovers a lost deletion response when retry confirms absence, but preserves work on access failure', async () => {
     const original = createSalaryExample();
     const api = handleLifecycle([original]);
     let attempts = 0;
@@ -2042,7 +1340,7 @@ describe('projection creation and copies', () => {
           new URL(request.url).searchParams.get('expectedUpdatedAt')!
         );
         if (attempts === 1) {
-          return new HttpResponse(null, { status: 503 });
+          return new HttpResponse(null, { status: 403 });
         }
         if (attempts === 2) {
           api.stored.delete(original.id);
@@ -2083,13 +1381,7 @@ describe('projection creation and copies', () => {
         original.updatedAt,
       ]);
       expect(
-        route.queryClient.getQueryData(
-          projectionQueryOptions(
-            original.id,
-            projectionViewer,
-            projectionViewer.iamId
-          ).queryKey
-        )
+        route.queryClient.getQueryData(['projections', original.id])
       ).toBeUndefined();
     } finally {
       route.cleanup();

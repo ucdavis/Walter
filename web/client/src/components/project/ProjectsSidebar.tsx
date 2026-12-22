@@ -6,7 +6,6 @@ import {
   ProjectRecord,
 } from '@/queries/project.ts';
 import { featureFlagsQueryOptions } from '@/queries/featureFlags.ts';
-import { accessDenial } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Currency } from '@/shared/Currency.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
@@ -126,10 +125,12 @@ const projectNumberClasses = (isInternal: boolean) =>
 export function ProjectsSidebar() {
   const user = useUser();
   const { iamId, projectNumber } = useParams({ strict: false });
-  const portfolio = useSuspenseQuery(projectsDetailQueryOptions(iamId, user));
-  const flags = useSuspenseQuery(featureFlagsQueryOptions(user));
-  const projects = portfolio.data;
-  const featureFlags = flags.data;
+  const { data: projects } = useSuspenseQuery(
+    projectsDetailQueryOptions(iamId, user.id)
+  );
+  const { data: featureFlags } = useSuspenseQuery(
+    featureFlagsQueryOptions(user.id)
+  );
   const currentPathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -181,7 +182,7 @@ export function ProjectsSidebar() {
   const getProjectRoute = (project: ProjectSummary) =>
     getProjectSidebarRoute(currentPathname, featureFlags, project);
 
-  if (!projects?.length || accessDenial(portfolio) || accessDenial(flags)) {
+  if (!projects?.length) {
     return null;
   }
 

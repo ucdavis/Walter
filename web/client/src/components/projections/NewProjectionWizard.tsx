@@ -1,4 +1,3 @@
-import { useUser } from '@/shared/auth/UserContext.tsx';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -26,7 +25,6 @@ import {
   type ExpenseOperation,
 } from '@/lib/projectionExpenses.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@/shared/forms/formContext.tsx';
@@ -116,8 +114,6 @@ export function NewProjectionWizard({
   const mounted = useRef(true);
   const requestPending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const user = useUser();
-  const queryClient = useQueryClient();
   const create = useCreateProjectionDraft(iamId);
   const session = useMemo(
     () =>
@@ -263,7 +259,7 @@ export function NewProjectionWizard({
     setLoading(true);
     setError(null);
     try {
-      const seed = await fetchProjectionSeed(queryClient, iamId, 3, user);
+      const seed = await fetchProjectionSeed(iamId, 3);
       if (!mounted.current) {
         return;
       }
@@ -285,7 +281,7 @@ export function NewProjectionWizard({
         setLoading(false);
       }
     }
-  }, [iamId, queryClient, user]);
+  }, [iamId]);
 
   useEffect(() => {
     // StrictMode replays effects. Capture once for this setup, then retry only on request.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { act, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { ProjectRecord } from '@/queries/project.ts';
 import type { ProjectProjectionResult } from '@/queries/projectProjection.ts';
@@ -110,60 +110,6 @@ const setupHandlers = (
 };
 
 describe('project burndown page', () => {
-  it('hides the previous chart while the next viewer awaits project authorization', async () => {
-    setupHandlers({ employeeId: '1000', name: 'PI User' }, [createProject()]);
-    const pending = Promise.withResolvers<void>();
-    const viewer = {
-      iamId: '1000',
-      id: 'user-1',
-      name: 'PI User',
-      roles: [],
-      viewerScope: 'first',
-    };
-    server.use(
-      http.get('/api/user/me', () => HttpResponse.json(viewer)),
-      http.get(
-        '/api/project/projection/:projectNumber',
-        async ({ request }) => {
-          if (request.headers.get('X-Walter-Viewer') !== 'first') {
-            await pending.promise;
-            return new HttpResponse(null, { status: 403 });
-          }
-          return HttpResponse.json({
-            categories: [],
-            periods: [
-              {
-                actualAmount: 100,
-                displayPeriod: 'May-26',
-                expenditureCategory: 'Personnel',
-                isPersonnel: 1,
-                kind: 'actual',
-                month: '2026-05',
-                projectedAmount: 0,
-                remaining: 800,
-              },
-            ],
-          });
-        }
-      )
-    );
-    const route = renderRoute({ initialPath: '/projectburndown/1000/P1' });
-    try {
-      await screen.findByText('Current Balance');
-      viewer.viewerScope = 'second';
-      await act(async () => {
-        window.dispatchEvent(new Event('focus'));
-      });
-      await screen.findByText('Loading project burndown...');
-      expect(screen.queryByText('Current Balance')).not.toBeInTheDocument();
-      pending.resolve();
-      await screen.findByText('Error loading project burndown.');
-    } finally {
-      pending.resolve();
-      route.cleanup();
-    }
-  });
-
   it('shows the expired message instead of the chart for expired projects', async () => {
     const projects = [createProject({ awardEndDate: '2000-01-01' })];
     setupHandlers({ employeeId: '1000', name: 'PI User' }, projects);

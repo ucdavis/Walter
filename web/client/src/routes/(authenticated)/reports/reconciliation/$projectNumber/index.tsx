@@ -1,4 +1,3 @@
-import { useUser } from '@/shared/auth/UserContext.tsx';
 import { useMemo } from 'react';
 import {
   ArrowsRightLeftIcon,
@@ -65,13 +64,12 @@ const columnHelper = createColumnHelper<GLPPMReconciliationRecord>();
 
 function RouteComponent() {
   const { projectNumber } = Route.useParams();
-  const user = useUser();
 
   const {
     data: records,
     isError: isReconciliationError,
     isPending: isReconciliationPending,
-  } = useQuery(glPpmReconciliationQueryOptions([projectNumber], user));
+  } = useQuery(glPpmReconciliationQueryOptions([projectNumber]));
 
   // Sort by fund, then program, then activity
   const sorted = useMemo(
@@ -299,8 +297,8 @@ function RouteComponent() {
               different.
             </li>
             <li>
-              Certain transactions involving natural account 300001 are excluded
-              in WALTER.
+              Certain transactions involving natural account 300001 are
+              excluded in WALTER.
             </li>
           </ol>
           <p className="font-normal">

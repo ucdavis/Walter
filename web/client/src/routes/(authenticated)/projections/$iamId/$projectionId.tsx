@@ -1,6 +1,6 @@
-import { useViewerSuspenseQuery } from '@/queries/user.ts';
 import { ArrowTrendingUpIcon } from '@heroicons/react/24/outline';
-import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
   Link,
@@ -11,20 +11,19 @@ import { ProjectionWorkspace } from '@/components/projections/ProjectionWorkspac
 import {
   ProjectionSessionNotice,
   ProjectionUnavailable,
-  ProjectionViewer,
-  useProjectionAdmission,
 } from '@/components/projections/ProjectionAvailability.tsx';
-import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
+import {
+  featureFlagsQueryOptions,
+  useFeatureFlagsQuery,
+} from '@/queries/featureFlags.ts';
+import { meQueryOptions } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
-import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { HttpError } from '@/lib/api.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import {
-  loadProjectionAccess,
   projectionListQueryOptions,
-  projectionSessionContext,
   projectionQueryOptions,
   useSaveProjection,
   type ProjectionSummary,
@@ -38,44 +37,57 @@ export const Route = createFileRoute(
   // Section and stable source/appointment targets belong to the URL, not the loader identity.
   validateSearch: (search: Record<string, unknown>) => search,
   // Validate and load on entry, without letting background route errors unmount an active draft.
-  context: projectionSessionContext,
   gcTime: 0,
-  loader: ({ context, params: { iamId, projectionId } }) =>
-    loadProjectionAccess({ ...context, iamId }, async (user) => {
-      if (
-        !/^[1-9]\d*$/.test(projectionId) ||
-        !Number.isSafeInteger(Number(projectionId))
-      ) {
-        throw new HttpError(404, '/api/projections');
-      }
-      const id = Number(projectionId);
-      // A URL alone cannot associate a plan denial with this PI.
-      const list = await context.queryClient.fetchQuery(
-        projectionListQueryOptions(iamId, user)
-      );
-      if (!list.some((summary: ProjectionSummary) => summary.id === id)) {
-        throw new HttpError(404, '/api/projections');
-      }
-      await context.queryClient.fetchQuery(
-        projectionQueryOptions(id, user, iamId)
-      );
-    }),
+  loader: async ({
+    context: { queryClient },
+    params: { iamId, projectionId },
+  }) => {
+    const user = await queryClient.ensureQueryData(meQueryOptions());
+    const flags = await queryClient.fetchQuery(
+      featureFlagsQueryOptions(user.id)
+    );
+    if (!flags.projectionsEnabled) {
+      return { enabled: false };
+    }
+    if (
+      !/^[1-9]\d*$/.test(projectionId) ||
+      !Number.isSafeInteger(Number(projectionId))
+    ) {
+      throw new HttpError(404, '/api/projections');
+    }
+    const [list, projection] = await Promise.all([
+      queryClient.fetchQuery(projectionListQueryOptions(iamId)),
+      queryClient.fetchQuery(projectionQueryOptions(Number(projectionId))),
+    ]);
+    // The PI-scoped endpoint resolves IAM to Employee ID using the server's portfolio access rule.
+    if (!list.some(({ id }: ProjectionSummary) => id === projection.id)) {
+      throw new HttpError(404, '/api/projections');
+    }
+    return { enabled: true };
+  },
   pendingComponent: () => <PageLoading message="Fetching projection..." />,
   staleTime: Infinity,
 });
 
 function RouteComponent() {
-  const { iamId } = Route.useParams();
-  const { admitted, viewerKey } = Route.useLoaderData();
+  const { iamId, projectionId } = Route.useParams();
+  const user = useUser();
+  const { enabled } = Route.useLoaderData();
   return (
-    <ProjectionViewer iamId={iamId} viewerKey={viewerKey}>
-      <ProjectionPlanPage admitted={admitted} />
-    </ProjectionViewer>
+    <ProjectionPlanPage
+      initiallyEnabled={enabled}
+      key={`${user.id}:${iamId}:${projectionId}`}
+    />
   );
 }
 
-function ProjectionPlanPage({ admitted }: { admitted: boolean }) {
-  useProjectionAdmission(Route.useRouteContext().projectionSession, admitted);
+function ProjectionPlanPage({
+  initiallyEnabled,
+}: {
+  initiallyEnabled: boolean;
+}) {
+  // Admission lasts only for this mounted plan, so flag refreshes cannot discard an editor's work.
+  const [admitted] = useState(initiallyEnabled);
   const { iamId } = Route.useParams();
   const { data: flags } = useFeatureFlagsQuery();
   if (!admitted) {
@@ -88,14 +100,13 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
   const { iamId, projectionId } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const user = useUser();
   const queryClient = useQueryClient();
-  const options = projectionQueryOptions(Number(projectionId), user, iamId);
-  const { data: projection } = useViewerSuspenseQuery({
+  const options = projectionQueryOptions(Number(projectionId));
+  const { data: projection } = useSuspenseQuery({
     ...options,
     refetchOnMount: false,
   });
-  const save = useSaveProjection(iamId, Number(projectionId));
+  const save = useSaveProjection(Number(projectionId));
 
   return (
     <ProjectionSessionProvider
@@ -175,7 +186,6 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
 }
 
 function ProjectionErrorBoundary({ error, reset }: ErrorComponentProps) {
-  const retry = useRouteRetry(error, reset);
   const presentation = getErrorPresentation(error, {
     403: {
       message: 'Walter can only open plans for portfolios you can access.',
@@ -191,7 +201,7 @@ function ProjectionErrorBoundary({ error, reset }: ErrorComponentProps) {
       <PageError
         {...presentation}
         actions={
-          <button className="btn btn-primary" onClick={retry} type="button">
+          <button className="btn btn-primary" onClick={reset} type="button">
             Try again
           </button>
         }

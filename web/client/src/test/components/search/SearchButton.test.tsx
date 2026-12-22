@@ -13,8 +13,6 @@ const defaultUser: User = {
   kerberos: 'user',
   name: 'Test User',
   roles: [],
-  viewerPrincipal: 'test-principal',
-  viewerScope: 'test-viewer',
 };
 let mockUser: User = defaultUser;
 
@@ -40,7 +38,7 @@ describe('SearchButton', () => {
 
     expect(
       screen.getByRole('button', {
-        name: /search projects, people, reports\.{3}/i,
+        name: /Search projects, people, reports\.\.\./i,
       })
     ).toBeInTheDocument();
   });
@@ -52,7 +50,7 @@ describe('SearchButton', () => {
 
     expect(
       screen.getByRole('button', {
-        name: /search projects and reports\.{3}/i,
+        name: /Search projects and reports\.\.\./i,
       })
     ).toBeInTheDocument();
   });
@@ -63,7 +61,7 @@ describe('SearchButton', () => {
 
     render(<SearchButton placeholder="Search things…" />);
 
-    const button = screen.getByRole('button', { name: /search things…/i });
+    const button = screen.getByRole('button', { name: /Search things…/i });
     await user.click(button);
 
     expect(openMock).toHaveBeenCalledTimes(1);
@@ -76,7 +74,7 @@ describe('SearchButton', () => {
       <SearchButton placeholder="Search…" showShortcut={false} />
     );
 
-    const button = screen.getByRole('button', { name: /search…/i });
+    const button = screen.getByRole('button', { name: /Search…/i });
     expect(button.querySelectorAll('kbd')).toHaveLength(0);
     expect(container.querySelectorAll('kbd')).toHaveLength(0);
   });

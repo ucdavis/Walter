@@ -58,7 +58,6 @@ public class SystemController : ApiControllerBase
     /// Evaluates optional UI features for the authenticated effective user. These flags do not authorize backend APIs.
     /// </summary>
     [HttpGet("features")]
-    [ViewerScope]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<ClientFeatures>> GetFeatures()
     {

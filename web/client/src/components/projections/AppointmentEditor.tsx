@@ -1,10 +1,8 @@
-import { useViewerVisible } from '@/shared/auth/ViewerBoundary.tsx';
 import { XMarkIcon, TrashIcon } from '@heroicons/react/24/outline';
 import {
   useEffect,
   useId,
   useImperativeHandle,
-  useLayoutEffect,
   useRef,
   useState,
   type Ref,
@@ -52,12 +50,10 @@ export function AppointmentEditor({
   ref?: Ref<AppointmentEditorHandle>;
   snapshotMonth: string;
 }) {
-  const visible = useViewerVisible();
   const lookups = useQuery(projectionLookupsQueryOptions());
   const formRef = useRef<AppointmentEditorHandle>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const restoreFocus = useRef<(() => void) | null>(null);
   const titleId = useId();
   const appointmentId = appointment?.id;
   const initialDefaults = appointment ?? lookups.data?.appointmentDefaults;
@@ -73,53 +69,26 @@ export function AppointmentEditor({
           : 'Loading appointment defaults...',
       },
   }));
-  useLayoutEffect(() => {
-    if (!active || !visible) {
-      return;
-    }
-    const dialog = dialogRef.current!;
-    dialog.showModal();
-    return () => {
-      // A viewer check closes the native modal without ending the edit.
-      const field = dialog.querySelector<HTMLElement>(':focus');
-      if (field) {
-        const input = dialog.querySelector<HTMLInputElement>('input:focus');
-        const start = input?.selectionStart;
-        const end = input?.selectionEnd;
-        const direction = input?.selectionDirection;
-        restoreFocus.current = () => {
-          field.focus();
-          if (start != null && end != null) {
-            input?.setSelectionRange(start, end, direction ?? undefined);
-          }
-        };
-      }
-      dialog.close();
-    };
-  }, [active, visible]);
   useEffect(() => {
+    const dialog = dialogRef.current!;
     const openerId =
       appointmentId !== undefined
         ? `edit-appointment-${appointmentId}`
         : 'add-hypothetical-hire';
-    // Wait for the table to recreate the opener on a true unmount.
-    return () => {
-      if (!document.activeElement?.closest('dialog[open]')) {
-        document.getElementById(openerId)?.focus();
-      }
-    };
-  }, [appointmentId]);
-  useEffect(() => {
-    if (active && visible && hasInputs) {
-      if (restoreFocus.current) {
-        restoreFocus.current();
-        restoreFocus.current = null;
-      } else {
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      }
+    if (active) {
+      dialog.showModal();
     }
-  }, [active, hasInputs, visible]);
+    return () => {
+      dialog.close();
+      document.getElementById(openerId)?.focus();
+    };
+  }, [active, appointmentId]);
+  useEffect(() => {
+    if (active && hasInputs) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [active, hasInputs]);
   return (
     <dialog
       aria-labelledby={titleId}

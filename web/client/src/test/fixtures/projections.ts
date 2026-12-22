@@ -12,21 +12,6 @@ import type {
   ProjectionLookups,
 } from '@/queries/projections.ts';
 import { DEFAULT_FORECAST_MONTHS } from '@/lib/projectionDetails.ts';
-import type { User } from '@/queries/user.ts';
-
-export const projectionViewer: User = {
-  email: 'preview@example.com',
-  employeeId: 'SYNTHETIC',
-  iamId: 'IAM-PREVIEW',
-  id: 'preview-user',
-  isEmulating: false,
-  kerberos: 'preview',
-  name: 'Preview User',
-  roles: [],
-  viewerPrincipal: 'preview-principal',
-  viewerScope: 'preview-scope',
-};
-
 export function createAppointmentLookupsExample(): ProjectionLookups {
   return {
     appointmentDefaults: { cbrRate: 0.2, colaMonth: 7, colaRate: 0.03, fte: 1 },

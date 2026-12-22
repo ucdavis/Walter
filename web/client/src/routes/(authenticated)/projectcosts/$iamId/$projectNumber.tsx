@@ -4,27 +4,21 @@ import { ProjectCostsTable } from '@/components/project/ProjectCostsTable.tsx';
 import { ProjectPortfolioLayout } from '@/components/project/ProjectPortfolioLayout.tsx';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
-import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { isAwardExpired, parseProjectDate } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
-import {
-  financialViewerKey,
-  loadForViewer,
-  useViewerSuspenseQuery,
-} from '@/queries/user.ts';
+import { meQueryOptions } from '@/queries/user.ts';
 import { featureFlagsQueryOptions } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { projectCostsQueryOptions } from '@/queries/projectCosts.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
-import { ViewerBoundary } from '@/shared/auth/ViewerBoundary.tsx';
-import { useVerifiedViewer } from '@/shared/auth/useVerifiedViewer.ts';
 import {
   ClipboardDocumentListIcon,
   PresentationChartLineIcon,
   TableCellsIcon,
 } from '@heroicons/react/24/outline';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
   type ErrorComponentProps,
@@ -57,18 +51,17 @@ export const Route = createFileRoute(
     context: { queryClient },
     params: { iamId, projectNumber },
   }) => {
-    await loadForViewer(queryClient, async (user) => {
-      const [, featureFlags] = await Promise.all([
-        queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user)),
-        queryClient.ensureQueryData(featureFlagsQueryOptions(user)),
-      ]);
-      if (featureFlags.projectCostsEnabled) {
-        await queryClient.ensureQueryData({
-          ...projectCostsQueryOptions(projectNumber, user),
-          retry: false,
-        });
-      }
-    });
+    const user = await queryClient.ensureQueryData(meQueryOptions());
+    const [, featureFlags] = await Promise.all([
+      queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user.id)),
+      queryClient.ensureQueryData(featureFlagsQueryOptions(user.id)),
+    ]);
+
+    if (featureFlags.projectCostsEnabled) {
+      await queryClient.ensureQueryData(
+        projectCostsQueryOptions(projectNumber)
+      );
+    }
   },
   pendingComponent: () => <PageLoading message="Fetching project costs..." />,
 });
@@ -88,27 +81,13 @@ const ProjectNotFound = ({ projectNumber }: { projectNumber: string }) => (
 
 function RouteComponent() {
   const user = useUser();
-  const verified = useVerifiedViewer();
-  return (
-    <ViewerBoundary
-      authorized={verified}
-      key={financialViewerKey(user)}
-      message="Checking project access..."
-    >
-      <ProjectView />
-    </ViewerBoundary>
-  );
-}
-
-function ProjectView() {
-  const user = useUser();
   const { iamId, projectNumber } = Route.useParams();
   const { category, task } = Route.useSearch();
-  const { data: projects } = useViewerSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user)
+  const { data: projects } = useSuspenseQuery(
+    projectsDetailQueryOptions(iamId, user.id)
   );
-  const { data: featureFlags } = useViewerSuspenseQuery(
-    featureFlagsQueryOptions(user)
+  const { data: featureFlags } = useSuspenseQuery(
+    featureFlagsQueryOptions(user.id)
   );
   const summary = summarizeProjectByNumber(projects, projectNumber);
 
@@ -190,7 +169,7 @@ function ProjectView() {
             <ProjectCostsTable
               category={category}
               isInternal={summary.isInternal || summary.isCapital}
-              key={JSON.stringify([projectNumber, category, task])}
+              key={`${category ?? 'all'}|${task ?? 'all'}`}
               projectNumber={projectNumber}
               task={task}
             />
@@ -204,7 +183,6 @@ function ProjectView() {
 }
 
 function ProjectCostsErrorBoundary({ error, reset }: ErrorComponentProps) {
-  const retry = useRouteRetry(error, reset);
   const user = useUser();
   const presentation = getErrorPresentation(error, {
     403: {
@@ -219,7 +197,11 @@ function ProjectCostsErrorBoundary({ error, reset }: ErrorComponentProps) {
         <PageError
           actions={
             <>
-              <button className="btn btn-primary" onClick={retry} type="button">
+              <button
+                className="btn btn-primary"
+                onClick={() => reset()}
+                type="button"
+              >
                 Try again
               </button>
               <Link

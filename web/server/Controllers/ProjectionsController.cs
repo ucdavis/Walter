@@ -16,7 +16,6 @@ using Server.Services;
 namespace Server.Controllers;
 
 /// <summary>Per-PI budget projections. Anyone who can view the PI's portfolio can read and edit them.</summary>
-[ViewerScope]
 public sealed class ProjectionsController(
     AppDbContext db,
     IDatamartService datamart,
@@ -103,14 +102,7 @@ public sealed class ProjectionsController(
                 .Take(batchSize)
                 .Select(p => new
                 {
-                    p.Id,
-                    p.Name,
-                    p.SeededAt,
-                    p.UpdatedBy,
-                    p.UpdatedAt,
-                    p.CreatedAt,
-                    p.CreatedBy,
-                    p.PiEmployeeId,
+                    p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt, p.CreatedAt, p.CreatedBy, p.PiEmployeeId,
                     CreatedByName = db.Users
                         .Where(u => p.CreatedBy != null && (u.Kerberos == p.CreatedBy || u.Email == p.CreatedBy))
                         .Select(u => u.DisplayName).FirstOrDefault(),

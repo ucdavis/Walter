@@ -1,9 +1,7 @@
-import { useViewerVisible } from '@/shared/auth/ViewerBoundary.tsx';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   type ReactNode,
   type RefObject,
@@ -28,48 +26,21 @@ export function ProjectionDialog({
   title: string;
   wide?: boolean;
 }) {
-  const visible = useViewerVisible();
   const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  const lastFocus = useRef<HTMLElement | null>(null);
   const titleId = useId();
-  useLayoutEffect(() => {
-    if (!visible) {
-      return;
-    }
-    const dialog = ref.current!;
-    opener.current ??= document.activeElement as HTMLElement | null;
-    dialog.showModal();
-    (lastFocus.current?.isConnected
-      ? lastFocus.current
-      : initialFocusRef?.current
-    )?.focus();
-    return () => {
-      const active = document.activeElement;
-      if (
-        active &&
-        Object.prototype.isPrototypeOf.call(HTMLElement.prototype, active) &&
-        dialog.contains(active)
-      ) {
-        lastFocus.current = active as HTMLElement;
-      }
-      dialog.close();
-    };
-  }, [initialFocusRef, visible]);
   useEffect(() => {
-    const previous = opener.current;
+    const dialog = ref.current!;
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    initialFocusRef?.current?.focus();
     return () => {
-      // The table cell may be replaced in the same render that removes the dialog.
-      const target = returnFocusTo?.() ?? previous;
-      // A replacement dialog (for example, delete confirmation) owns focus.
-      if (
-        target?.isConnected &&
-        !document.activeElement?.closest('dialog[open]')
-      ) {
+      dialog.close();
+      const target = returnFocusTo?.() ?? opener;
+      if (target?.isConnected) {
         target.focus();
       }
     };
-  }, [returnFocusTo]);
+  }, [initialFocusRef, returnFocusTo]);
   return (
     <dialog
       aria-labelledby={titleId}

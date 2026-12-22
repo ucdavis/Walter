@@ -36,9 +36,7 @@ The scanner writes both reports to `sandbox/checks/a11y-results/` by default, ov
 | 1 | Axe found violations and the scan finished without errors. |
 | 2 | The scanner recorded an error, even if axe also found violations. See `errors` in the JSON report. |
 
-Setup failures, interrupted journeys, axe rule exceptions and report write failures count as scan errors. The scanner also records uncaught page errors and same-origin HTTP 5xx responses. After sign-in, it records HTTP 4xx responses to same-origin fetch or XHR requests under `/api/`. It ignores only the 403 it simulates for the funding source request during the **Projection access denied** scan.
-
-An interrupted journey may omit later states. A failed rule stays in that state's manual-review items. If the output path is an existing file or either report write fails, read the error in the redirected JSON. The report directory may still contain files from an earlier run.
+Setup failures, interrupted journeys, axe rule exceptions and report write failures count as scan errors. The scanner also records uncaught page errors and same-origin HTTP 5xx responses. After sign-in, it also records HTTP 4xx responses to same-origin fetch or XHR requests under `/api/`. An interrupted journey may omit later states. A failed rule stays in that state's manual-review items. If the output path is an existing file or either report write fails, read the error in the redirected JSON. The report directory may still contain files from an earlier run.
 
 ### Pull request check
 

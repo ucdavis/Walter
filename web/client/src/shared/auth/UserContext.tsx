@@ -15,14 +15,15 @@ type UserRole =
  * React context for managing authenticated user state throughout the application.
  * We'll use it in (authenticated) routes where components can call useUser() to get the current user.
  */
-export const UserContext = createContext<User | undefined>(undefined);
+const UserContext = createContext<User | undefined>(undefined);
 
 /**
- * If a profile refresh fails, hide authenticated pages even when a cached
- * profile exists. The retry belongs here because those pages unmount.
+ * Provider component that wraps the application and provides user context to all child components.
+ * Shows loading and error states while fetching user data, but we should never see these states since our auth route
+ * ensures user data is loaded before rendering any authenticated routes.
  */
 export const UserProvider = ({ children }: { children: React.ReactNode }) => {
-  const { data, error, isFetching, isLoading, refetch } = useMeQuery();
+  const { data, error, isLoading } = useMeQuery();
   const iamId = error ? undefined : data?.iamId;
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="alert alert-error max-w-md" role="alert">
+        <div className="alert alert-error max-w-md">
           <svg
             className="h-6 w-6 shrink-0 stroke-current"
             fill="none"
@@ -55,15 +56,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
               strokeWidth="2"
             />
           </svg>
-          <span>Walter could not confirm your sign-in.</span>
-          <button
-            className="btn"
-            disabled={isFetching}
-            onClick={() => void refetch()}
-            type="button"
-          >
-            Retry sign-in check
-          </button>
+          <span>Failed to load user data. Please try again later.</span>
         </div>
       </div>
     );

@@ -2,8 +2,6 @@ import { useRef, useState } from 'react';
 import { PencilIcon } from '@heroicons/react/24/outline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
-import { financialViewerKey } from '@/queries/user.ts';
-import { useUser } from '@/shared/auth/UserContext.tsx';
 import {
   invalidateNicknamedQueries,
   nicknameEditInfoQueryOptions,
@@ -22,12 +20,12 @@ interface NicknameEditorProps {
   taskNumber?: string;
 }
 
+/** Renders nothing unless the signed-in user is a PI or PM on the project. */
 export function NicknameEditor(props: NicknameEditorProps) {
-  // The draft and edit history belong to a single viewer and project or task.
-  const viewer = useUser();
+  // Keyed so open/draft state never carries over to a different project or task.
   return useCanEditNickname(props.projectNumber) ? (
     <EnabledNicknameEditor
-      key={`${financialViewerKey(viewer)}|${props.projectNumber}|${props.taskNumber ?? ''}`}
+      key={`${props.projectNumber}|${props.taskNumber ?? ''}`}
       {...props}
     />
   ) : null;
@@ -40,23 +38,18 @@ function EnabledNicknameEditor({
   taskNumber,
 }: NicknameEditorProps) {
   const queryClient = useQueryClient();
-  const viewer = useUser();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const title = taskNumber ? 'Edit Task Name' : 'Edit Display Name';
-  const history = useQuery({
-    ...nicknameEditInfoQueryOptions(viewer, projectNumber, taskNumber),
+  const { data: editInfo } = useQuery({
+    ...nicknameEditInfoQueryOptions(projectNumber, taskNumber),
     enabled: open && Boolean(current),
   });
 
-  // A cached editor identity can outlive permission to read this project's history.
-  const editInfo =
-    history.isSuccess && history.fetchStatus === 'idle' ? history.data : null;
-
   const save = useMutation({
     mutationFn: (nickname: string) =>
-      upsertProjectNickname(queryClient, viewer, {
+      upsertProjectNickname({
         nickname,
         projectNumber,
         ...(taskNumber ? { taskNumber } : {}),
@@ -65,7 +58,6 @@ function EnabledNicknameEditor({
       await invalidateNicknamedQueries(queryClient);
       setOpen(false);
     },
-    retry: false,
   });
 
   return (

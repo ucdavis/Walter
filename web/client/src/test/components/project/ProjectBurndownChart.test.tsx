@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
@@ -21,10 +21,6 @@ import {
 import type { ProjectionSeries } from '@/lib/projectProjection.ts';
 import type { ProjectProjectionResult } from '@/queries/projectProjection.ts';
 import { server } from '@/test/mswUtils.ts';
-
-vi.mock('@/shared/auth/UserContext.tsx', () => ({
-  useUser: () => ({ id: 'viewer', roles: [], viewerScope: 'test-scope' }),
-}));
 
 afterEach(cleanup);
 

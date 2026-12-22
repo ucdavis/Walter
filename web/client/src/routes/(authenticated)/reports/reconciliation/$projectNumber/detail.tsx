@@ -1,10 +1,6 @@
-import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Nickname } from '@/components/project/Nickname.tsx';
 import { useState } from 'react';
-import {
-  ArrowLeftIcon,
-  ArrowsRightLeftIcon,
-} from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { createColumnHelper } from '@tanstack/react-table';
@@ -298,23 +294,22 @@ function buildChartString(t: GLTransactionRecord): string {
 
 function RouteComponent() {
   const { projectNumber } = Route.useParams();
-  const user = useUser();
   const search = Route.useSearch();
 
   const { data: projects } = useQuery(
-    projectsByNumberQueryOptions([projectNumber], user)
+    projectsByNumberQueryOptions([projectNumber])
   );
   const {
     data: reconciliation,
     isError: isReconciliationError,
     isPending: isReconciliationPending,
-  } = useQuery(glPpmReconciliationQueryOptions([projectNumber], user));
+  } = useQuery(glPpmReconciliationQueryOptions([projectNumber]));
 
   const {
     data: transactions,
     isError: isTransactionsError,
     isPending: isTransactionsPending,
-  } = useQuery(glTransactionsQueryOptions([projectNumber], user));
+  } = useQuery(glTransactionsQueryOptions([projectNumber]));
 
   const isPending = isReconciliationPending || isTransactionsPending;
   const isError = isReconciliationError || isTransactionsError;
@@ -387,9 +382,7 @@ function RouteComponent() {
     reconciliation
       ?.find((record) => record.projectDescription?.trim())
       ?.projectDescription?.trim() ||
-    projects
-      ?.find((project) => project.displayName?.trim())
-      ?.displayName.trim() ||
+    projects?.find((project) => project.displayName?.trim())?.displayName.trim() ||
     projectNumber;
   const chartSegments = [
     { label: 'Department', value: search.dept },

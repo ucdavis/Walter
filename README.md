@@ -30,48 +30,6 @@ Open **User Management** from the Admin Dashboard. Search with at least three ch
 
 See the [admin eligibility, account linking, and refresh rules](CONTEXT.md#relationships) if a person is missing or a grant cannot resolve their account.
 
-## Exporting a project workbook
-
-When [workbook exports are enabled](web/README.md#feature-flags), choose
-**Export Project Workbook** on a project's dashboard to download
-`Walter_<projectNumber>_YYYY-MM-DD.xlsx` with your local date. The workbook
-covers only that project and uses the data Walter has already loaded.
-It ignores dashboard filters and includes future funding even when
-**Show future entries** is off.
-
-The button stays disabled while Walter checks access or loads project and
-personnel data. If Walter can't confirm your sign-in, choose **Retry sign-in check**
-on the error screen. If personnel fail to load, choose **Retry personnel** on
-the dashboard. If Walter denies access to a project's personnel, it hides
-the personnel lists and CSV exports that include that project for the same
-investigator. Each list returns after a successful reload.
-
-Switching tabs or windows while Walter prepares the file cancels the download.
-Return to the dashboard and export again.
-
-Print **Overview** for a one-page summary. Its links open **Expenditure Categories**
-and the other detail sheets. Internal, capital and fabrication projects include
-**Tasks** and **Task Categories**, even for closed or zero-balance tasks. If the
-project has awards, **Award Information** lists them on one sheet, with a page
-break between awards. Filtering an Excel table changes its **Visible total**
-and leaves **Overview** unchanged.
-
-If the budget is zero or negative, **Overview** bases percentages on the sum
-of positive expenses, commitments and available balance. If none are positive,
-it shows **No basis for shares**.
-
-**Personnel** compares each position's pay at its FTE with the monthly cost
-charged to the project. If the project has no filled positions, **Personnel**
-explains this and the workbook omits **Funding**. Future-only positions have
-blank current costs. To match the project totals, filter **Timing** to
-**Current** on **Funding**. Blank funding amounts are unavailable. Partial
-totals include only known amounts. **Funding** and the personnel CSV show
-task codes only for internal projects.
-
-Edit the gold **Distribution** cells on **Funding** to model salary and benefit
-changes. Only current distributions affect the monthly totals on **Personnel**
-and **Overview**. Edits stay in the workbook and leave actuals unchanged.
-
 ## Vacation accrual reporting
 
 The department detail report includes two fields based on vacation usage history:
@@ -89,19 +47,6 @@ Create plan to save the reviewed scenario and open its workspace. Canceling
 before submission leaves no saved plan. Workspace edits require Save plan;
 Apply accepts an editor's changes into the draft.
 
-When you return to the tab or window, Walter hides the plan and open dialogs
-while it checks your sign-in. If only your roles changed and you still have
-access, you can resume your draft. If Walter says **Your access changed**
-during a save or deletion, choose **Save plan** or **Retry delete** to try again.
-
-If Walter denies access to a portfolio, even while loading a single preview,
-it hides that investigator's plans from **Latest projections** until you
-reopen the portfolio successfully. Other investigators' plans remain visible.
-
-If Walter says **You do not have access to these projections**, it closes the
-editor or setup wizard. **Try again** rechecks access but cannot recover
-unsaved edits.
-
 If **Save plan** reports a conflict, choose **Discard and reload** to replace
 your draft with the latest saved plan. Choose **Close** to keep your draft for
 reference.
@@ -109,10 +54,6 @@ reference.
 Open a saved plan from Your plans. Duplicate copies its saved version after
 pending changes are saved. Plan details contains the permanent Delete action,
 which requires confirmation. Scenario edits do not change upstream accounting.
-
-If a selected project or task becomes unavailable in **Add funding sources**,
-Walter disables the Add button. Choose **Remove unavailable selections**,
-then review the remaining choices before adding them.
 
 Open the **Plan changes** tab after **Expenses** for a read-only comparison with
 the captured inputs. The report shows the capture date and counts affected

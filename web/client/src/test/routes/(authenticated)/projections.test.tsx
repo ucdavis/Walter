@@ -1,20 +1,12 @@
-import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
   createSalaryExample,
-  projectionViewer,
   createAppointmentLookupsExample,
 } from '@/test/fixtures/projections.ts';
-import {
-  projectionListQueryOptions,
-  projectionQueryOptions,
-  projectionSourceCatalogQueryOptions,
-  recentProjectionsQueryOptions,
-  type Projection,
-} from '@/queries/projections.ts';
+import type { Projection } from '@/queries/projections.ts';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
 
@@ -23,7 +15,18 @@ function handlePlan(plan: Projection, listed = true) {
     http.get('/api/projections/lookups', () =>
       HttpResponse.json(createAppointmentLookupsExample())
     ),
-    http.get('/api/user/me', () => HttpResponse.json(projectionViewer)),
+    http.get('/api/user/me', () =>
+      HttpResponse.json({
+        email: 'preview@example.com',
+        employeeId: plan.piEmployeeId,
+        iamId: 'IAM-PREVIEW',
+        id: 'preview-user',
+        isEmulating: false,
+        kerberos: 'preview',
+        name: 'Preview User',
+        roles: [],
+      })
+    ),
     http.get('/api/projections/by-iam/:iamId', () =>
       HttpResponse.json(listed ? [plan] : [])
     ),
@@ -35,107 +38,6 @@ const salaryInput = () =>
   screen.getByRole('textbox', { name: 'Full-time annual salary' });
 
 describe('saved projection route', () => {
-  it('keeps cached lists, recent plans, previews and sources private to their viewer', async () => {
-    const plan = createSalaryExample();
-    const client = new QueryClient();
-    const read = (viewer: typeof projectionViewer) => [
-      client.ensureQueryData(projectionListQueryOptions('IAM-PREVIEW', viewer)),
-      client.ensureQueryData(recentProjectionsQueryOptions(viewer)),
-      client.ensureQueryData(
-        projectionQueryOptions(plan.id, viewer, projectionViewer.iamId)
-      ),
-      client.ensureQueryData(
-        projectionSourceCatalogQueryOptions('IAM-PREVIEW', viewer)
-      ),
-    ];
-    handlePlan(plan);
-    server.use(
-      http.get('/api/projections/recent', () => HttpResponse.json([plan])),
-      http.get('/api/projections/by-iam/:iamId/sources', () =>
-        HttpResponse.json([{ projectNumber: 'P1' }])
-      )
-    );
-    try {
-      await Promise.all(read(projectionViewer));
-      server.use(
-        http.get(
-          '/api/projections/*',
-          ({ request }) =>
-            new HttpResponse(null, {
-              status:
-                request.headers.get('X-Walter-Viewer') === 'restricted'
-                  ? 403
-                  : 409,
-            })
-        )
-      );
-      const restricted = { ...projectionViewer, viewerScope: 'restricted' };
-      await Promise.all(
-        read(restricted).map((result) =>
-          expect(result).rejects.toMatchObject({ status: 403 })
-        )
-      );
-      const [list, recent, preview, sources] = await Promise.all(
-        read(projectionViewer)
-      );
-      expect(list).toMatchObject([{ id: plan.id }]);
-      expect(recent).toMatchObject([{ id: plan.id }]);
-      expect(preview).toMatchObject({ id: plan.id });
-      expect(sources).toMatchObject([{ projectNumber: 'P1' }]);
-    } finally {
-      client.clear();
-    }
-  });
-
-  it('withdraws the salary editor and rechecks portfolio membership when the feature poll discovers a new viewer', async () => {
-    const plan = createSalaryExample();
-    handlePlan(plan);
-    const route = renderRoute({
-      initialPath: `/projections/IAM-PREVIEW/${plan.id}?section=staffing&appointment=101`,
-    });
-    const pending = Promise.withResolvers<void>();
-    const scopes: (string | null)[] = [];
-    try {
-      await screen.findByRole('textbox', { name: 'Full-time annual salary' });
-      const next = { ...projectionViewer, viewerScope: 'restricted' };
-      server.use(
-        http.get('/api/user/me', () => HttpResponse.json(next)),
-        http.get('/api/system/features', ({ request }) =>
-          request.headers.get('X-Walter-Viewer') === next.viewerScope
-            ? HttpResponse.json({ projectionsEnabled: true })
-            : new HttpResponse(null, { status: 409 })
-        ),
-        http.get('/api/projections/by-iam/:iamId', async ({ request }) => {
-          scopes.push(request.headers.get('X-Walter-Viewer'));
-          await pending.promise;
-          return HttpResponse.json([]);
-        }),
-        http.get('/api/projections/:id', ({ request }) => {
-          scopes.push(request.headers.get('X-Walter-Viewer'));
-          return HttpResponse.json(plan);
-        })
-      );
-      await act(async () => {
-        await route.queryClient.invalidateQueries({
-          queryKey: ['system', 'features'],
-        });
-      });
-      await waitFor(() => expect(scopes).toEqual(['restricted']));
-      expect(
-        screen.queryByRole('textbox', { name: 'Full-time annual salary' })
-      ).not.toBeInTheDocument();
-      pending.resolve();
-      await screen.findByText('This plan could not be found');
-      expect(scopes).toEqual(['restricted']);
-      expect(
-        screen.queryByRole('button', { name: /^Save plan/ })
-      ).not.toBeInTheDocument();
-    } finally {
-      pending.resolve();
-      route.cleanup();
-    }
-  });
-
   it.each(['/projections/IAM-PREVIEW', '/projections/IAM-PREVIEW/1'])(
     'does not load projection data when disabled at %s',
     async (initialPath) => {
@@ -170,10 +72,8 @@ describe('saved projection route', () => {
     const plan = createSalaryExample();
     handlePlan(plan);
     const requests: Record<string, unknown>[] = [];
-    const headers: Headers[] = [];
     server.use(
       http.put('/api/projections/:id', async ({ request }) => {
-        headers.push(request.headers);
         const body = (await request.json()) as Record<string, unknown>;
         requests.push(body);
         return HttpResponse.json({
@@ -214,10 +114,6 @@ describe('saved projection route', () => {
       await user.click(screen.getByRole('button', { name: /^Save plan/ }));
       await screen.findByRole('button', { name: '✓ Saved' });
       expect(requests).toHaveLength(1);
-      expect(headers[0].get('Content-Type')).toBe('application/json');
-      expect(headers[0].get('X-Walter-Viewer')).toBe(
-        projectionViewer.viewerScope
-      );
       expect(requests[0]).toMatchObject({
         content: { appointments: [{ monthlySalary: 11_000 }] },
       });
@@ -233,7 +129,7 @@ describe('saved projection route', () => {
         });
       });
       expect(
-        await screen.findByText('Projections are not available.')
+        screen.getByText('Projections are not available.')
       ).toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: /^Save plan/ })
@@ -286,22 +182,14 @@ describe('saved projection route', () => {
         })
       );
       route.queryClient.removeQueries({
-        queryKey: projectionListQueryOptions('IAM-PREVIEW', projectionViewer)
-          .queryKey,
+        queryKey: ['projections', 'by-iam', 'IAM-PREVIEW'],
       });
 
       const refreshed = structuredClone(plan);
       refreshed.content.appointments[0].monthlySalary = 12_000;
       refreshed.updatedAt = '2026-01-02T18:00:00.0000001Z';
       await act(async () => {
-        route.queryClient.setQueryData(
-          projectionQueryOptions(
-            plan.id,
-            projectionViewer,
-            projectionViewer.iamId
-          ).queryKey,
-          refreshed
-        );
+        route.queryClient.setQueryData(['projections', plan.id], refreshed);
       });
       await user.click(screen.getByRole('button', { name: 'Overview' }));
       await user.click(screen.getByRole('button', { name: 'Staffing' }));
@@ -328,13 +216,8 @@ describe('saved projection route', () => {
       });
       await waitFor(() =>
         expect(
-          route.queryClient.getQueryData<Projection>(
-            projectionQueryOptions(
-              plan.id,
-              projectionViewer,
-              projectionViewer.iamId
-            ).queryKey
-          )?.updatedAt
+          route.queryClient.getQueryData<Projection>(['projections', plan.id])
+            ?.updatedAt
         ).toBe(savedVersion)
       );
 

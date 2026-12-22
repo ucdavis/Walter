@@ -1,5 +1,3 @@
-import { accessDenial } from '@/queries/user.ts';
-import { useUser } from '@/shared/auth/UserContext.tsx';
 import { nicknamedSource } from '@/queries/projectNicknames.ts';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import {
@@ -9,7 +7,7 @@ import {
   useState,
   type Ref,
 } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 import { SourceSelectionRows } from '@/components/projections/SourceSelectionRows.tsx';
 import type { SourceEditorHandle } from '@/components/projections/SourceEditor.tsx';
@@ -40,15 +38,13 @@ export function SourcePicker<T extends ProjectionDraft>({
   ref?: Ref<SourceEditorHandle>;
   session: ProjectionSession<T>;
 }) {
-  const user = useUser();
-  const queryClient = useQueryClient();
-  const catalog = useQuery(projectionSourceCatalogQueryOptions(iamId, user));
-  const available = accessDenial(catalog) ? [] : (catalog.data ?? []);
+  const catalog = useQuery(projectionSourceCatalogQueryOptions(iamId));
   const personnel = usePersonnelQuery(
     iamId,
-    [...new Set(available.map((source) => source.projectNumber))].sort()
+    [
+      ...new Set((catalog.data ?? []).map((source) => source.projectNumber)),
+    ].sort()
   );
-  const people = personnel.isSuccess ? personnel.data : undefined;
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const selectedKeys = new Set(selected);
@@ -69,7 +65,7 @@ export function SourcePicker<T extends ProjectionDraft>({
       validationMessage: error,
     }),
   }));
-  const choices = available.map((source) => {
+  const choices = (catalog.data ?? []).map((source) => {
     const names = nicknamedSource(source);
     return {
       balance: source.availableBalance,
@@ -88,7 +84,7 @@ export function SourcePicker<T extends ProjectionDraft>({
       ]
         .filter(Boolean)
         .join(' · '),
-      personnelIds: people
+      personnelIds: personnel.data
         ?.filter(
           (person) =>
             person.projectId === source.projectNumber && !person.isFuture
@@ -102,36 +98,25 @@ export function SourcePicker<T extends ProjectionDraft>({
       taskNumber: source.taskNumber,
     };
   });
-  const eligible = new Set(
-    choices.filter((choice) => !choice.disabled).map((choice) => choice.key)
-  );
-  const missing = selected.filter((key) => !eligible.has(key));
-  const canAdd =
-    catalog.isSuccess &&
-    !catalog.isFetching &&
-    selected.length > 0 &&
-    !missing.length;
   async function add() {
-    if (busy.current || !canAdd) {
+    if (busy.current) {
       return;
     }
-    const sources = available
+    const sources = (catalog.data ?? [])
       .filter((source) =>
         selectedKeys.has(
           JSON.stringify([source.projectNumber, source.taskNumber])
         )
       )
       .map(({ projectNumber, taskNumber }) => ({ projectNumber, taskNumber }));
+    if (sources.length === 0) {
+      return;
+    }
     busy.current = true;
     setPending(true);
     setError(null);
     try {
-      const captured = await importProjectionSources(
-        queryClient,
-        iamId,
-        sources,
-        user
-      );
+      const captured = await importProjectionSources(iamId, sources);
       if (!mounted.current) {
         return;
       }
@@ -188,29 +173,10 @@ export function SourcePicker<T extends ProjectionDraft>({
           </div>
         )}
       </div>
-      {catalog.isSuccess && !catalog.isFetching && missing.length > 0 ? (
-        <div className="mt-4">
-          <p role="alert">
-            Some selected sources are no longer available. Remove them and
-            review your selection before adding sources.
-          </p>
-          <button
-            className="btn mt-2"
-            onClick={() => {
-              setSelected(selected.filter((key) => eligible.has(key)));
-              setError(null);
-            }}
-            type="button"
-          >
-            Remove unavailable selections
-          </button>
-        </div>
-      ) : (
-        error && (
-          <p className="mt-4 text-error" role="alert">
-            {error}
-          </p>
-        )
+      {error && (
+        <p className="mt-4 text-error" role="alert">
+          {error}
+        </p>
       )}
       <div className="modal-action">
         <button className="btn btn-ghost" onClick={onClose} type="button">
@@ -218,7 +184,7 @@ export function SourcePicker<T extends ProjectionDraft>({
         </button>
         <button
           className="btn btn-primary"
-          disabled={pending || !canAdd}
+          disabled={pending || selected.length === 0}
           onClick={() => void add()}
           type="button"
         >

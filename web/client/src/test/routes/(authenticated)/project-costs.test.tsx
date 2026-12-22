@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { downloadExcelCsv } from '@/lib/csv.ts';
@@ -344,133 +344,6 @@ function setupHandlers(
 }
 
 describe('project costs page', () => {
-  it('keeps costs on a transient error and withdraws the table and CSV on denial', async () => {
-    setupHandlers(
-      [createProject()],
-      [createProjectCost({ documentEntry: 'Private transaction' })]
-    );
-    const route = renderRoute({ initialPath: '/projectcosts/1000/P1' });
-    const refetch = () =>
-      act(async () => {
-        await route.queryClient.invalidateQueries({
-          queryKey: ['project-costs'],
-        });
-      });
-    try {
-      await screen.findByText('Private transaction');
-      let status = 503;
-      server.use(
-        http.get(
-          '/api/project/costs/:projectNumber',
-          () => new HttpResponse(null, { status })
-        )
-      );
-      await refetch();
-      expect(screen.getByText('Private transaction')).toBeInTheDocument();
-      status = 403;
-      await refetch();
-      await screen.findByText('You do not have access to this project');
-      expect(screen.queryByText('Private transaction')).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'Export' })
-      ).not.toBeInTheDocument();
-
-      setupHandlers(
-        [createProject()],
-        [createProjectCost({ documentEntry: 'Reauthorized transaction' })]
-      );
-      await userEvent
-        .setup()
-        .click(screen.getByRole('button', { name: 'Try again' }));
-      await screen.findByText('Reauthorized transaction');
-    } finally {
-      route.cleanup();
-    }
-  });
-
-  it('reuses costs only for the viewer who can open the project', async () => {
-    setupHandlers([createProject()]);
-    const viewer = {
-      employeeId: '2000',
-      iamId: 'manager',
-      id: 'manager',
-      name: 'Project Manager',
-      roles: [],
-      viewerScope: 'first',
-    };
-    const scopes: (string | null)[] = [];
-    server.use(
-      http.get('/api/user/me', () => HttpResponse.json(viewer)),
-      http.get('/api/project/costs/:projectNumber', ({ request }) => {
-        const scope = request.headers.get('X-Walter-Viewer');
-        scopes.push(scope);
-        return scope === 'first'
-          ? HttpResponse.json([
-              createProjectCost({ documentEntry: 'Private transaction' }),
-            ])
-          : new HttpResponse(null, { status: 403 });
-      })
-    );
-    const route = renderRoute({ initialPath: '/projectcosts/1000/P1' });
-    try {
-      await screen.findByText('Private transaction');
-      await act(async () => {
-        await route.router.invalidate({ sync: true });
-      });
-      expect(scopes).toEqual(['first']);
-      viewer.viewerScope = 'second';
-      await act(async () => {
-        window.dispatchEvent(new Event('focus'));
-      });
-      await screen.findByText('You do not have access to this project');
-      expect(scopes).toEqual(['first', 'second']);
-      expect(screen.queryByText('Private transaction')).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'Export' })
-      ).not.toBeInTheDocument();
-    } finally {
-      route.cleanup();
-    }
-  });
-
-  it('rechecks the feature before retrying a conflicting costs request', async () => {
-    setupHandlers([createProject()]);
-    const requests: (string | null)[] = [];
-    server.use(
-      http.get('/api/user/me', () =>
-        HttpResponse.json({
-          iamId: '1000',
-          id: 'user-1',
-          name: 'Viewer',
-          roles: [],
-          viewerScope: requests.length ? 'second' : 'first',
-        })
-      ),
-      http.get('/api/system/features', ({ request }) =>
-        HttpResponse.json({
-          projectCostsEnabled:
-            request.headers.get('X-Walter-Viewer') === 'first',
-        })
-      ),
-      http.get('/api/project/costs/:projectNumber', ({ request }) => {
-        requests.push(request.headers.get('X-Walter-Viewer'));
-        return new HttpResponse(null, { status: 409 });
-      })
-    );
-    const route = renderRoute({ initialPath: '/projectcosts/1000/P1' });
-    try {
-      await screen.findByText(
-        'Project costs are not available in this environment.'
-      );
-      expect(requests).toEqual(['first']);
-      expect(
-        screen.queryByRole('button', { name: 'Export' })
-      ).not.toBeInTheDocument();
-    } finally {
-      route.cleanup();
-    }
-  });
-
   it('shows the project-costs table for a project', async () => {
     setupHandlers([createProject()]);
 
@@ -977,25 +850,6 @@ describe('project costs page', () => {
         within(toCalendar).getByRole('button', { name: /June 15, 2026/ })
       );
       expect(screen.getByText('June Entry')).toBeInTheDocument();
-      expect(screen.queryByText('September Entry')).not.toBeInTheDocument();
-
-      const pending = Promise.withResolvers<void>();
-      server.use(
-        http.get('/api/user/me', async () => {
-          await pending.promise;
-        })
-      );
-      try {
-        await act(async () => {
-          window.dispatchEvent(new Event('focus'));
-        });
-        await screen.findByText('Checking project access...');
-        expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
-      } finally {
-        pending.resolve();
-      }
-      await screen.findByRole('button', { name: 'Clear dates' });
-      expect(screen.queryByText('March Entry')).not.toBeInTheDocument();
       expect(screen.queryByText('September Entry')).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Clear dates' }));

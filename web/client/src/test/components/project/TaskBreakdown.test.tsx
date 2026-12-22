@@ -7,8 +7,9 @@ import type { ProjectRecord } from '@/queries/project.ts';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
 // The nickname editor has its own tests; keep it hidden here.
-vi.mock('@/components/project/NicknameEditor.tsx', () => ({
-  NicknameEditor: () => null,
+vi.mock('@/queries/projectNicknames.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/queries/projectNicknames.ts')>()),
+  useCanEditNickname: () => false,
 }));
 
 vi.mock('@/lib/csv.ts', async (importOriginal) => {
@@ -206,27 +207,6 @@ describe('TaskBreakdown', () => {
     for (const header of ['Dept', 'Fund', 'Program', 'Activity']) {
       expect(screen.getByRole('columnheader', { name: header })).toBeVisible();
     }
-  });
-
-  it('keeps purposes together in the dashboard task row and CSV', () => {
-    render(
-      <TaskBreakdown
-        isInternal={true}
-        projectNumber="P1"
-        records={[
-          createProject({ expenses: 10, purposeCode: '001' }),
-          createProject({ expenses: 20, purposeCode: '002' }),
-        ]}
-      />
-    );
-    expect(screen.getByText('T001').closest('tr')).toHaveTextContent('$30.00');
-    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    const [header, ...rows] = vi
-      .mocked(downloadExcelCsv)
-      .mock.calls[0][0].split('\r\n');
-    expect(header).not.toContain('Purpose');
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toContain(',30.00,');
   });
 
   it('shows chartfield details when hovering their table cells', async () => {
