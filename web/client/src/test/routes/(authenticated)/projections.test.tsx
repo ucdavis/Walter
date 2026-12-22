@@ -41,7 +41,9 @@ describe('saved projection route', () => {
     const read = (viewer: typeof projectionViewer) => [
       client.ensureQueryData(projectionListQueryOptions('IAM-PREVIEW', viewer)),
       client.ensureQueryData(recentProjectionsQueryOptions(viewer)),
-      client.ensureQueryData(projectionQueryOptions(plan.id, viewer)),
+      client.ensureQueryData(
+        projectionQueryOptions(plan.id, viewer, projectionViewer.iamId)
+      ),
       client.ensureQueryData(
         projectionSourceCatalogQueryOptions('IAM-PREVIEW', viewer)
       ),
@@ -118,12 +120,13 @@ describe('saved projection route', () => {
           queryKey: ['system', 'features'],
         });
       });
-      await waitFor(() => expect(scopes).toEqual(['restricted', 'restricted']));
+      await waitFor(() => expect(scopes).toEqual(['restricted']));
       expect(
         screen.queryByRole('textbox', { name: 'Full-time annual salary' })
       ).not.toBeInTheDocument();
       pending.resolve();
       await screen.findByText('This plan could not be found');
+      expect(scopes).toEqual(['restricted']);
       expect(
         screen.queryByRole('button', { name: /^Save plan/ })
       ).not.toBeInTheDocument();
@@ -292,7 +295,11 @@ describe('saved projection route', () => {
       refreshed.updatedAt = '2026-01-02T18:00:00.0000001Z';
       await act(async () => {
         route.queryClient.setQueryData(
-          projectionQueryOptions(plan.id, projectionViewer).queryKey,
+          projectionQueryOptions(
+            plan.id,
+            projectionViewer,
+            projectionViewer.iamId
+          ).queryKey,
           refreshed
         );
       });
@@ -322,7 +329,11 @@ describe('saved projection route', () => {
       await waitFor(() =>
         expect(
           route.queryClient.getQueryData<Projection>(
-            projectionQueryOptions(plan.id, projectionViewer).queryKey
+            projectionQueryOptions(
+              plan.id,
+              projectionViewer,
+              projectionViewer.iamId
+            ).queryKey
           )?.updatedAt
         ).toBe(savedVersion)
       );

@@ -39,14 +39,14 @@ export function ProjectionPlanCard({
   const queryClient = useQueryClient();
   // Each saved document loads independently. A current-data outage cannot block its preview.
   const preview = useQuery({
-    ...projectionQueryOptions(summary.id, user),
+    ...projectionQueryOptions(summary.id, user, iamId),
     retry: false,
     select: savedPreview,
   });
   const data = preview.isError ? undefined : preview.data;
   const previewVersion = data?.plan.updatedAt;
   useEffect(() => {
-    const { queryKey } = projectionQueryOptions(summary.id, user);
+    const { queryKey } = projectionQueryOptions(summary.id, user, iamId);
     // The list can discover another writer's saved version while this card stays mounted.
     // Recheck a completed read too: it may have started before the list's newer version.
     if (
@@ -55,7 +55,7 @@ export function ProjectionPlanCard({
     ) {
       void queryClient.invalidateQueries({ exact: true, queryKey });
     }
-  }, [previewVersion, queryClient, summary.id, summary.updatedAt, user]);
+  }, [iamId, previewVersion, queryClient, summary.id, summary.updatedAt, user]);
   if (isAccessDenied(preview.error)) {
     return null;
   }

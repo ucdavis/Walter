@@ -158,6 +158,85 @@ it('keeps the official name when saving without changes', async () => {
   expect(bodies[0]).toEqual({ nickname: '', projectNumber: 'SP001' });
 });
 
+it('keeps an unsaved name across a temporary membership outage and closes on a denial', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retryDelay: 0 } },
+  });
+  const view = renderEditor({ client });
+  const user = userEvent.setup();
+  const refresh = () =>
+    client.invalidateQueries({ queryKey: ['project-nicknames', 'editable'] });
+  let status = 503;
+  try {
+    await openEditor(user);
+    const input = screen.getByLabelText('Display name');
+    await user.clear(input);
+    await user.type(input, 'Unsaved nickname');
+    server.use(
+      http.get(
+        '/api/project/nicknames/editable',
+        () => new HttpResponse(null, { status })
+      )
+    );
+    await act(refresh);
+    await settle();
+    expect(screen.getByLabelText('Display name')).toHaveValue(
+      'Unsaved nickname'
+    );
+    status = 403;
+    await act(refresh);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    status = 503;
+    await act(refresh);
+    expect(
+      screen.queryByRole('button', { name: /Edit Display Name/ })
+    ).not.toBeInTheDocument();
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
+it('withdraws project and task editor history when saving is forbidden', async () => {
+  const client = new QueryClient();
+  const view = renderEditor({ client, current: existing.nickname });
+  const user = userEvent.setup();
+  const url = '/api/project/nicknames/SP001/edit-info';
+  capturePuts(403);
+  server.use(
+    http.get(url, () =>
+      HttpResponse.json({
+        updatedAt: '2026-02-01',
+        updatedBy: 'Restricted editor',
+      })
+    )
+  );
+  try {
+    await openEditor(user);
+    await screen.findByText(/Restricted editor/);
+    const [history] = client.getQueriesData({
+      queryKey: ['project-nicknames', 'edit-info'],
+    });
+    const task = [...history[0]];
+    task[3] = 'T1';
+    client.setQueryData(task, history[1]);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    expect(client.getQueryData(task)).toBeUndefined();
+    expect(client.getQueryData(history[0])).toBeUndefined();
+    expect(
+      screen.queryByRole('button', { name: /Edit Display Name/ })
+    ).not.toBeInTheDocument();
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
 it('keeps editor history hidden through an outage after a denial', async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retryDelay: 0 } },
@@ -189,8 +268,12 @@ it('keeps editor history hidden through an outage after a denial', async () => {
     await waitFor(() =>
       expect(screen.queryByText(/Previous editor/)).not.toBeInTheDocument()
     );
-    await act(refresh);
-    expect(outage.mock.calls.length).toBeGreaterThan(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await act(() =>
+      client.invalidateQueries({ queryKey: ['project-nicknames', 'editable'] })
+    );
+    await openEditor(userEvent.setup());
+    await waitFor(() => expect(outage.mock.calls.length).toBeGreaterThan(1));
     expect(screen.queryByText(/Previous editor/)).not.toBeInTheDocument();
     server.use(
       http.get(url, () =>
@@ -294,7 +377,7 @@ it('cancels without saving', async () => {
 
 it('keeps the editor open and shows an error when the save fails', async () => {
   const user = userEvent.setup();
-  capturePuts(403);
+  capturePuts(503);
   renderEditor();
   await openEditor(user);
   await user.clear(screen.getByLabelText('Display name'));

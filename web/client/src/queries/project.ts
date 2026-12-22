@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
-import { type QueryFunctionContext, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
-  fetchViewerJson,
   financialViewerKey,
-  isAccessDenied,
   retryViewerRead,
   type User,
   viewerQueryFn,
+  withdrawQueries,
 } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
@@ -166,33 +165,17 @@ export const projectReportOptions = <T>(
   ]);
   return {
     meta: { projectReport },
-    queryFn: async ({ client, queryKey, signal }: QueryFunctionContext) => {
-      try {
-        return await fetchViewerJson<T>(client, url, user.viewerScope, {
-          rejectOn401: true,
-          signal,
-        });
-      } catch (error) {
-        if (!signal.aborted && isAccessDenied(error)) {
-          const siblings = client.getQueryCache().findAll({
-            predicate: (query) =>
-              query.meta?.projectReport === projectReport &&
-              query.queryKey !== queryKey,
-          });
-          for (const sibling of siblings) {
-            void sibling.cancel({ silent: true });
-            sibling.setState({
-              data: undefined,
-              dataUpdatedAt: 0,
-              error,
-              fetchStatus: 'idle',
-              status: 'error',
-            });
-          }
-        }
-        throw error;
-      }
-    },
+    queryFn: viewerQueryFn<T>(url, user.viewerScope, {
+      onDenied: ({ client, queryKey }, error) =>
+        withdrawQueries(
+          client,
+          {
+            predicate: (query) => query.meta?.projectReport === projectReport,
+          },
+          error,
+          queryKey
+        ),
+    }),
     retry: retryViewerRead,
     staleTime: 60 * 60 * 1000,
   };

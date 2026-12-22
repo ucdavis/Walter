@@ -1,4 +1,3 @@
-import { accessDenial } from '@/queries/user.ts';
 import { useMemo } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
@@ -22,7 +21,6 @@ function RouteComponent() {
     return [...new Set(projects.map((p) => p.projectNumber))];
   }, [userProjectsQuery.data]);
   const personnelQuery = usePersonnelQuery(user.iamId, projectCodes);
-  const denied = accessDenial(personnelQuery);
 
   const isLoading =
     userProjectsQuery.isPending ||
@@ -44,8 +42,8 @@ function RouteComponent() {
     );
   }
 
-  if (personnelQuery.isError || denied) {
-    const presentation = getErrorPresentation(denied ?? personnelQuery.error);
+  if (personnelQuery.isError) {
+    const presentation = getErrorPresentation(personnelQuery.error);
     return (
       <PageError
         detail={presentation.detail}

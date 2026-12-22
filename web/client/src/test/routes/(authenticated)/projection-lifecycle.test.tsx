@@ -216,83 +216,106 @@ describe('projection reauthorization', () => {
     viewerScope: 'new-role',
   };
 
-  it('hides recent plans for the denied PI until readmission', async () => {
-    const plan = createSalaryExample();
-    plan.content.notes = 'Private forecast notes';
-    const other = {
-      ...createSalaryExample(),
-      id: 2,
-      name: 'Other PI plan',
-      piEmployeeId: 'OTHER-EMPLOYEE',
-    };
-    const recent = [
-      { ...plan, piIamId: projectionViewer.iamId, piName: 'First PI' },
-      { ...other, piIamId: 'OTHER', piName: 'Second PI' },
-    ];
-    handleLifecycle([plan]);
-    server.use(
-      http.get('/api/user/me', () =>
-        HttpResponse.json({ ...projectionViewer, roles: ['ProjectManager'] })
-      ),
-      http.get('/api/projections/recent', () => HttpResponse.json(recent)),
-      http.get(`/api/projections/${other.id}`, () => HttpResponse.json(other))
-    );
-    const route = renderPlans(false, '/projections');
-    const pending = Promise.withResolvers<void>();
-    try {
-      await screen.findByText('Private forecast notes');
-      await act(() =>
-        route.router.navigate({
-          params: {
-            iamId: projectionViewer.iamId,
-            projectionId: String(plan.id),
-          },
-          search: { section: 'funding' },
-          to: '/projections/$iamId/$projectionId',
-        })
-      );
-      const add = await screen.findByRole('button', {
-        name: 'Add funding source',
-      });
+  it.each(['catalog', 'editor', 'preview'])(
+    'hides recent plans for the denied PI after a %s denial until readmission',
+    async (source) => {
+      const plan = createSalaryExample();
+      const sibling = { ...createSalaryExample(), id: 3, name: 'Sibling plan' };
+      sibling.content.notes = 'Private forecast notes';
+      const viewer = { ...projectionViewer, roles: ['ProjectManager'] };
+      const other = {
+        ...createSalaryExample(),
+        id: 2,
+        name: 'Other PI plan',
+        piEmployeeId: 'OTHER-EMPLOYEE',
+      };
+      const recent = [
+        { ...plan, piIamId: projectionViewer.iamId, piName: 'First PI' },
+        { ...sibling, piIamId: projectionViewer.iamId, piName: 'First PI' },
+        { ...other, piIamId: 'OTHER', piName: 'Second PI' },
+      ];
+      handleLifecycle([plan, sibling]);
       server.use(
-        http.get(
-          createUrl + '/sources',
-          () => new HttpResponse(null, { status: 403 }),
-          {
-            once: true,
-          }
-        )
+        http.get('/api/user/me', () => HttpResponse.json(viewer)),
+        http.get('/api/projections/recent', () => HttpResponse.json(recent)),
+        http.get(`/api/projections/${other.id}`, () => HttpResponse.json(other))
       );
-      await userEvent.setup().click(add);
-      await screen.findByText('You do not have access to these projections');
-      server.use(
-        http.get('/api/projections/recent', async () => {
-          await pending.promise;
-          return HttpResponse.json(recent);
-        })
-      );
-      await act(() => route.router.navigate({ to: '/projections' }));
-      await screen.findByRole('article', { name: other.name });
-      expect(screen.queryByRole('article', { name: plan.name })).toBeNull();
-      expect(screen.queryByText('Private forecast notes')).toBeNull();
-      pending.resolve();
-      await waitFor(() => expect(route.queryClient.isFetching()).toBe(0));
-      expect(screen.queryByRole('article', { name: plan.name })).toBeNull();
-      await act(() =>
-        route.router.navigate({
-          params: { iamId: projectionViewer.iamId },
-          to: '/projections/$iamId',
-        })
-      );
-      await screen.findByRole('article', { name: plan.name });
-      await act(() => route.router.navigate({ to: '/projections' }));
-      await screen.findByRole('article', { name: other.name });
-      await screen.findByText('Private forecast notes');
-    } finally {
-      pending.resolve();
-      route.cleanup();
+      const route = renderPlans(false, '/projections');
+      const pending = Promise.withResolvers<void>();
+      try {
+        await screen.findByText('Private forecast notes');
+        if (source !== 'preview') {
+          await act(() =>
+            route.router.navigate({
+              params: {
+                iamId: projectionViewer.iamId,
+                projectionId: String(plan.id),
+              },
+              search: { section: 'funding' },
+              to: '/projections/$iamId/$projectionId',
+            })
+          );
+          await screen.findByRole('button', { name: 'Add funding source' });
+        }
+        server.use(
+          http.get(
+            source === 'catalog'
+              ? createUrl + '/sources'
+              : `/api/projections/${plan.id}`,
+            () => new HttpResponse(null, { status: 403 }),
+            { once: true }
+          )
+        );
+        await (source === 'catalog'
+          ? userEvent
+              .setup()
+              .click(screen.getByRole('button', { name: 'Add funding source' }))
+          : act(() =>
+              route.queryClient.invalidateQueries({
+                queryKey: projectionQueryOptions(
+                  plan.id,
+                  viewer,
+                  projectionViewer.iamId
+                ).queryKey,
+              })
+            ));
+        await (source === 'preview'
+          ? waitFor(() =>
+              expect(screen.queryByText('Private forecast notes')).toBeNull()
+            )
+          : screen.findByText(/You do not have access to/));
+        server.use(
+          http.get('/api/projections/recent', async () => {
+            await pending.promise;
+            return HttpResponse.json(recent);
+          })
+        );
+        await act(() => route.router.navigate({ to: '/projections' }));
+        await screen.findByRole('article', { name: other.name });
+        expect(screen.queryByRole('article', { name: plan.name })).toBeNull();
+        expect(screen.queryByText('Private forecast notes')).toBeNull();
+        expect(
+          screen.queryByRole('article', { name: sibling.name })
+        ).toBeNull();
+        pending.resolve();
+        await waitFor(() => expect(route.queryClient.isFetching()).toBe(0));
+        expect(screen.queryByRole('article', { name: plan.name })).toBeNull();
+        await act(() =>
+          route.router.navigate({
+            params: { iamId: projectionViewer.iamId },
+            to: '/projections/$iamId',
+          })
+        );
+        await screen.findByRole('article', { name: plan.name });
+        await act(() => route.router.navigate({ to: '/projections' }));
+        await screen.findByRole('article', { name: other.name });
+        await screen.findByText('Private forecast notes');
+      } finally {
+        pending.resolve();
+        route.cleanup();
+      }
     }
-  });
+  );
 
   it.each(['seed', 'catalog', 'delete'])(
     'withdraws the entire session after a %s denial until readmission',
@@ -400,7 +423,11 @@ describe('projection reauthorization', () => {
           )
         );
         const options = editor
-          ? projectionQueryOptions(plan.id, projectionViewer)
+          ? projectionQueryOptions(
+              plan.id,
+              projectionViewer,
+              projectionViewer.iamId
+            )
           : projectionListQueryOptions(
               projectionViewer.iamId,
               projectionViewer
@@ -410,11 +437,7 @@ describe('projection reauthorization', () => {
             queryKey: options.queryKey,
           });
         });
-        await screen.findByText(
-          editor
-            ? 'You do not have access to this plan'
-            : 'You do not have access to these projections'
-        );
+        await screen.findByText('You do not have access to these projections');
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(
           screen.queryByRole('article', { name: plan.name })
@@ -597,7 +620,11 @@ describe('projection reauthorization', () => {
       await waitFor(() =>
         expect(
           route.queryClient.getQueryData(
-            projectionQueryOptions(plan.id, projectionViewer).queryKey
+            projectionQueryOptions(
+              plan.id,
+              projectionViewer,
+              projectionViewer.iamId
+            ).queryKey
           )
         ).toMatchObject({ name: 'Saved by another editor' })
       );
@@ -1732,7 +1759,8 @@ describe('projection creation and copies', () => {
       await waitFor(() =>
         expect(
           route.queryClient.getQueryData<Projection>(
-            projectionQueryOptions(71, projectionViewer).queryKey
+            projectionQueryOptions(71, projectionViewer, projectionViewer.iamId)
+              .queryKey
           )?.id
         ).toBe(71)
       );
@@ -1808,7 +1836,8 @@ describe('projection creation and copies', () => {
       await waitFor(() =>
         expect(
           route.queryClient.getQueryData<Projection>(
-            projectionQueryOptions(71, projectionViewer).queryKey
+            projectionQueryOptions(71, projectionViewer, projectionViewer.iamId)
+              .queryKey
           )?.id
         ).toBe(71)
       );
@@ -1866,7 +1895,11 @@ describe('projection creation and copies', () => {
       expect(tokens).toEqual([original.updatedAt]);
       expect(
         route.queryClient.getQueryData(
-          projectionQueryOptions(original.id, projectionViewer).queryKey
+          projectionQueryOptions(
+            original.id,
+            projectionViewer,
+            projectionViewer.iamId
+          ).queryKey
         )
       ).toBeUndefined();
       expect(
@@ -2051,7 +2084,11 @@ describe('projection creation and copies', () => {
       ]);
       expect(
         route.queryClient.getQueryData(
-          projectionQueryOptions(original.id, projectionViewer).queryKey
+          projectionQueryOptions(
+            original.id,
+            projectionViewer,
+            projectionViewer.iamId
+          ).queryKey
         )
       ).toBeUndefined();
     } finally {

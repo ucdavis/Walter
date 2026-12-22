@@ -4,6 +4,7 @@ import {
   retryViewerRead,
   type User,
   viewerQueryFn,
+  withdrawQueries,
 } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
@@ -42,6 +43,7 @@ export const personnelQueryOptions = (
   viewer: User
 ) => {
   const trimmedIamId = iamId.trim();
+  const viewerKey = financialViewerKey(viewer);
   const params = new URLSearchParams({
     iamId: trimmedIamId,
     projectCodes: projectCodes.join(','),
@@ -52,14 +54,33 @@ export const personnelQueryOptions = (
     queryFn: viewerQueryFn<PersonnelRecord[]>(
       `/api/project/personnel?${params.toString()}`,
       viewer.viewerScope,
-      { rejectOn401: true }
+      {
+        onDenied: ({ client, queryKey }, error) => {
+          // The portfolio and individual projects can contain the same payroll rows.
+          const denied = new Set(
+            projectCodes.map((code) => code.trim().toUpperCase())
+          );
+          withdrawQueries(
+            client,
+            {
+              predicate: ({ queryKey: [, , , codes, key] }) =>
+                key === viewerKey &&
+                Array.isArray(codes) &&
+                codes.some((code) => denied.has(code.trim().toUpperCase())),
+              queryKey: ['personnel', 'by-iam', trimmedIamId],
+            },
+            error,
+            queryKey
+          );
+        },
+      }
     ),
     queryKey: [
       'personnel',
       'by-iam',
       trimmedIamId,
       projectCodes,
-      financialViewerKey(viewer),
+      viewerKey,
     ] as const,
     retry: retryViewerRead,
     staleTime: 60 * 60 * 1000, // 1 hour

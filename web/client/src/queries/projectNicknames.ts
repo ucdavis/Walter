@@ -1,12 +1,14 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { HttpError } from '@/lib/api.ts';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
 import {
-  accessDenial,
+  isAccessDenied,
   fetchViewerJson,
   financialViewerKey,
   retryViewerRead,
   type User,
   viewerQueryFn,
+  withdrawQueries,
 } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
@@ -24,6 +26,45 @@ export interface NicknameEditInfo {
   updatedBy: string | null;
 }
 
+const normalize = (value: string | null | undefined) =>
+  (value ?? '').trim().toUpperCase();
+
+const editableKey = (viewer: User) =>
+  ['project-nicknames', 'editable', financialViewerKey(viewer)] as const;
+
+/** Editing rights and last-editor names share a project-level permission across tasks. */
+function withdrawNicknameAccess(
+  client: QueryClient,
+  viewer: User,
+  error: HttpError,
+  projectNumber?: string,
+  failedKey?: QueryKey
+) {
+  const key = editableKey(viewer);
+  const project = normalize(projectNumber);
+  if (project) {
+    // A late editable-project list cannot restore a just-denied project.
+    void client.cancelQueries({ exact: true, queryKey: key });
+    client.setQueryData<string[]>(key, (previous) =>
+      previous?.filter((number) => normalize(number) !== project)
+    );
+  } else {
+    withdrawQueries(client, { exact: true, queryKey: key }, error, failedKey);
+  }
+  withdrawQueries(
+    client,
+    {
+      predicate: ({ queryKey: [, , number, , scope] }) =>
+        scope === key[2] &&
+        (!project ||
+          (typeof number === 'string' && normalize(number) === project)),
+      queryKey: ['project-nicknames', 'edit-info'],
+    },
+    error,
+    failedKey
+  );
+}
+
 export const nicknameEditInfoQueryOptions = (
   viewer: User,
   projectNumber: string,
@@ -36,7 +77,17 @@ export const nicknameEditInfoQueryOptions = (
     queryFn: viewerQueryFn<NicknameEditInfo>(
       `/api/project/nicknames/${encodeURIComponent(projectNumber)}/edit-info${task}`,
       viewer.viewerScope,
-      { cancelOnUnmount: true, rejectOn401: true }
+      {
+        cancelOnUnmount: true,
+        onDenied: ({ client, queryKey }, error) =>
+          withdrawNicknameAccess(
+            client,
+            viewer,
+            error,
+            projectNumber,
+            queryKey
+          ),
+      }
     ),
     queryKey: [
       'project-nicknames',
@@ -58,19 +109,15 @@ export const editableNicknameProjectsQueryOptions = (
   queryFn: viewerQueryFn<string[]>(
     '/api/project/nicknames/editable',
     viewer.viewerScope,
-    { rejectOn401: true }
+    {
+      onDenied: ({ client, queryKey }, error) =>
+        withdrawNicknameAccess(client, viewer, error, undefined, queryKey),
+    }
   ),
-  queryKey: [
-    'project-nicknames',
-    'editable',
-    financialViewerKey(viewer),
-  ] as const,
+  queryKey: editableKey(viewer),
   retry: retryViewerRead,
   staleTime: 5 * 60_000,
 });
-
-const normalize = (value: string | null | undefined) =>
-  (value ?? '').trim().toUpperCase();
 
 /** True only when the feature is on and the signed-in user is a PI or PM on the project. */
 export function useCanEditNickname(projectNumber: string) {
@@ -80,9 +127,7 @@ export function useCanEditNickname(projectNumber: string) {
   );
   return (
     enabled &&
-    editable.isSuccess &&
-    !accessDenial(editable) &&
-    editable.data.some((n) => normalize(n) === normalize(projectNumber))
+    (editable.data ?? []).some((n) => normalize(n) === normalize(projectNumber))
   );
 }
 
@@ -127,21 +172,26 @@ export function nicknamedSource(source: {
 }
 
 /** A non-empty nickname sets it; an empty one reverts to the official name. */
-export const upsertProjectNickname = (
+export const upsertProjectNickname = async (
   client: QueryClient,
-  viewerScope: string,
+  viewer: User,
   input: {
     nickname: string;
     projectNumber: string;
     taskNumber?: string;
   }
-) =>
-  fetchViewerJson<ProjectNicknameDto | undefined>(
-    client,
-    '/api/project/nicknames',
-    viewerScope,
-    {
-      body: JSON.stringify(input),
-      method: 'PUT',
+) => {
+  try {
+    return await fetchViewerJson<ProjectNicknameDto | undefined>(
+      client,
+      '/api/project/nicknames',
+      viewer.viewerScope,
+      { body: JSON.stringify(input), method: 'PUT', rejectOn401: true }
+    );
+  } catch (error) {
+    if (isAccessDenied(error)) {
+      withdrawNicknameAccess(client, viewer, error, input.projectNumber);
     }
-  );
+    throw error;
+  }
+};

@@ -1,3 +1,4 @@
+import { personnelQueryOptions } from '@/queries/personnel.ts';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
@@ -110,6 +111,92 @@ it.each(['costs', 'burndown'])(
         status: 403,
       });
     } finally {
+      client.clear();
+    }
+  }
+);
+
+it('reuses a pending burndown after navigating away and back without a denial', async () => {
+  const client = new QueryClient();
+  const options = projectProjectionQueryOptions('P1', projectionViewer);
+  const observer = new QueryObserver(client, options);
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const read = vi.fn(async () => {
+    started.resolve();
+    await release.promise;
+    return HttpResponse.json({ categories: [], periods: [] });
+  });
+  server.use(http.get('/api/project/projection/P1', read));
+  const unsubscribe = observer.subscribe(vi.fn());
+  try {
+    await started.promise;
+    unsubscribe();
+    const second = client.fetchQuery(options);
+    release.resolve();
+    await second;
+    expect(read).toHaveBeenCalledOnce();
+  } finally {
+    release.resolve();
+    client.clear();
+  }
+});
+
+it.each(['cached', 'pending'])(
+  'withdraws %s payroll reports overlapping a denied project for the same viewer and PI',
+  async (state) => {
+    const client = new QueryClient();
+    const options = (
+      codes: string[],
+      iamId = 'PI',
+      viewer = projectionViewer
+    ) => personnelQueryOptions(iamId, codes, viewer);
+    const portfolio = options(['p1', 'P2']);
+    const unrelated = [
+      options(['P2']),
+      options(['P1'], 'Other'),
+      options(['P1'], 'PI', { ...projectionViewer, viewerScope: 'other' }),
+    ];
+    const release = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const staff = [{ name: 'Restricted employee' }];
+    server.use(
+      http.get('/api/project/personnel', async ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.get('projectCodes') === 'p1,P2') {
+          started.resolve();
+          await release.promise;
+          return HttpResponse.json(staff);
+        }
+        return deny();
+      })
+    );
+    const observer = new QueryObserver(client, portfolio);
+    const unsubscribe = observer.subscribe(vi.fn());
+    try {
+      unrelated.forEach(({ queryKey }) => client.setQueryData(queryKey, staff));
+      await started.promise;
+      const result = observer.refetch({ cancelRefetch: false });
+      if (state === 'cached') {
+        release.resolve();
+        await result;
+        expect(observer.getCurrentResult().data).toEqual(staff);
+      }
+      await expect(client.fetchQuery(options(['P1']))).rejects.toMatchObject({
+        status: 403,
+      });
+      release.resolve();
+      await result;
+      expect(observer.getCurrentResult()).toMatchObject({
+        data: undefined,
+        error: { status: 403 },
+      });
+      for (const item of unrelated) {
+        expect(client.getQueryData(item.queryKey)).toEqual(staff);
+      }
+    } finally {
+      release.resolve();
+      unsubscribe();
       client.clear();
     }
   }

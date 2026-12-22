@@ -138,13 +138,21 @@ describe('switching saved projection plans', () => {
       await waitFor(() =>
         expect(
           route.queryClient.getQueryData<Projection>(
-            projectionQueryOptions(first.id, projectionViewer).queryKey
+            projectionQueryOptions(
+              first.id,
+              projectionViewer,
+              projectionViewer.iamId
+            ).queryKey
           )?.updatedAt
         ).toBe(firstSavedAt)
       );
       expect(
         route.queryClient.getQueryData<Projection>(
-          projectionQueryOptions(second.id, projectionViewer).queryKey
+          projectionQueryOptions(
+            second.id,
+            projectionViewer,
+            projectionViewer.iamId
+          ).queryKey
         )
       ).toMatchObject({
         content: {

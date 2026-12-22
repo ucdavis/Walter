@@ -313,13 +313,17 @@ export const recentProjectionsQueryOptions = (user: User) => ({
   queryKey: ['projections', 'recent', financialViewerKey(user)] as const,
 });
 
-export const projectionQueryOptions = (id: number, user: User) => ({
-  queryFn: viewerQueryFn<Projection>(
-    `/api/projections/${id}`,
-    user.viewerScope,
-    { cancelOnUnmount: true }
-  ),
-  queryKey: ['projections', id, financialViewerKey(user)] as const,
+/** Use the PI established by the portfolio list or the server's recent-plan summary. */
+export const projectionQueryOptions = (
+  id: number,
+  user: User,
+  iamId: string
+) => ({
+  queryFn: ({ client, signal }: { client: QueryClient; signal: AbortSignal }) =>
+    fetchPortfolio<Projection>(client, iamId, user, `/api/projections/${id}`, {
+      signal,
+    }),
+  queryKey: ['projections', id, financialViewerKey(user), iamId] as const,
 });
 
 export const projectionLookupsQueryOptions = () => ({
@@ -405,7 +409,7 @@ async function cacheCreatedProjection(
   saved: Projection,
   user: User
 ) {
-  const detailKey = projectionQueryOptions(saved.id, user).queryKey;
+  const detailKey = projectionQueryOptions(saved.id, user, iamId).queryKey;
   const listKey = projectionListQueryOptions(iamId, user).queryKey;
   await Promise.all([
     queryClient.cancelQueries({ exact: true, queryKey: detailKey }),
@@ -500,7 +504,7 @@ export function orderedTimestamp(timestamp: string) {
 export const useSaveProjection = (iamId: string, id: number) => {
   const user = useUser();
   const queryClient = useQueryClient();
-  const queryKey = projectionQueryOptions(id, user).queryKey;
+  const queryKey = projectionQueryOptions(id, user, iamId).queryKey;
   return useMutation({
     mutationFn: (request: SaveProjectionRequest) =>
       fetchPortfolio<Projection>(

@@ -1,6 +1,9 @@
 import { fetchJson, HttpError } from '../lib/api.ts';
 import {
   type QueryClient,
+  type QueryFilters,
+  type QueryFunctionContext,
+  type QueryKey,
   type QueryFunction,
   useQuery,
   useSuspenseQuery,
@@ -64,17 +67,49 @@ export function viewerQueryFn<T>(
   viewerScope: string,
   {
     cancelOnUnmount,
-    rejectOn401,
+    onDenied,
   }: {
     cancelOnUnmount?: boolean;
-    rejectOn401?: boolean;
+    onDenied?: (context: QueryFunctionContext, error: HttpError) => void;
   } = {}
 ): QueryFunction<T> {
-  return (context) =>
-    fetchViewerJson<T>(context.client, url, viewerScope, {
-      rejectOn401,
-      signal: cancelOnUnmount ? context.signal : undefined,
+  return async (context) => {
+    try {
+      return await fetchViewerJson<T>(context.client, url, viewerScope, {
+        rejectOn401: Boolean(onDenied),
+        signal: cancelOnUnmount ? context.signal : undefined,
+      });
+    } catch (error) {
+      // Read the signal only on denial. Ordinary navigation must leave shared reads in flight.
+      if (onDenied && isAccessDenied(error) && !context.signal.aborted) {
+        onDenied(context, error);
+      }
+      throw error;
+    }
+  };
+}
+
+/** A denied read must also withdraw earlier and still-pending results covered by the same permission. */
+export function withdrawQueries(
+  client: QueryClient,
+  filters: QueryFilters,
+  error: HttpError,
+  failedKey?: QueryKey
+) {
+  for (const query of client.getQueryCache().findAll(filters)) {
+    // Let the original request reject normally. Cancel siblings before clearing
+    // their data so a response that started before the denial cannot refill it.
+    if (query.queryKey !== failedKey) {
+      void query.cancel({ silent: true });
+    }
+    query.setState({
+      data: undefined,
+      dataUpdatedAt: 0,
+      error,
+      fetchStatus: 'idle',
+      status: 'error',
     });
+  }
 }
 
 export function isAccessDenied(error: unknown): error is HttpError {

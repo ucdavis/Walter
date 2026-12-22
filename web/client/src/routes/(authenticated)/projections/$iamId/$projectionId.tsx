@@ -48,16 +48,17 @@ export const Route = createFileRoute(
       ) {
         throw new HttpError(404, '/api/projections');
       }
-      const [list, projection] = await Promise.all([
-        context.queryClient.fetchQuery(projectionListQueryOptions(iamId, user)),
-        context.queryClient.fetchQuery(
-          projectionQueryOptions(Number(projectionId), user)
-        ),
-      ]);
-      // The PI-scoped endpoint resolves IAM to Employee ID using the server's portfolio access rule.
-      if (!list.some(({ id }: ProjectionSummary) => id === projection.id)) {
+      const id = Number(projectionId);
+      // A URL alone cannot associate a plan denial with this PI.
+      const list = await context.queryClient.fetchQuery(
+        projectionListQueryOptions(iamId, user)
+      );
+      if (!list.some((summary: ProjectionSummary) => summary.id === id)) {
         throw new HttpError(404, '/api/projections');
       }
+      await context.queryClient.fetchQuery(
+        projectionQueryOptions(id, user, iamId)
+      );
     }),
   pendingComponent: () => <PageLoading message="Fetching projection..." />,
   staleTime: Infinity,
@@ -89,7 +90,7 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
   const navigate = Route.useNavigate();
   const user = useUser();
   const queryClient = useQueryClient();
-  const options = projectionQueryOptions(Number(projectionId), user);
+  const options = projectionQueryOptions(Number(projectionId), user, iamId);
   const { data: projection } = useViewerSuspenseQuery({
     ...options,
     refetchOnMount: false,

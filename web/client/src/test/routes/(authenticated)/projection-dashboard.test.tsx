@@ -159,7 +159,11 @@ describe('projection dashboard', () => {
       expect(reads).toBe(2);
       expect(
         route.queryClient.getQueryState(
-          projectionQueryOptions(original.id, projectionViewer).queryKey
+          projectionQueryOptions(
+            original.id,
+            projectionViewer,
+            projectionViewer.iamId
+          ).queryKey
         )?.isInvalidated
       ).toBe(false);
     } finally {

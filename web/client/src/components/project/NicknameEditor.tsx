@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { PencilIcon } from '@heroicons/react/24/outline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
-import { accessDenial, financialViewerKey } from '@/queries/user.ts';
+import { financialViewerKey } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import {
   invalidateNicknamedQueries,
@@ -51,12 +51,11 @@ function EnabledNicknameEditor({
     enabled: open && Boolean(current),
   });
 
-  const editInfo =
-    history.isSuccess && !accessDenial(history) ? history.data : null;
+  const editInfo = history.isSuccess ? history.data : null;
 
   const save = useMutation({
     mutationFn: (nickname: string) =>
-      upsertProjectNickname(queryClient, viewer.viewerScope, {
+      upsertProjectNickname(queryClient, viewer, {
         nickname,
         projectNumber,
         ...(taskNumber ? { taskNumber } : {}),
