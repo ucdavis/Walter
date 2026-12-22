@@ -564,31 +564,31 @@ describe('projection saving through the workspace', () => {
   });
 });
 
-describe('refreshing through the plan session', () => {
-  function openSession() {
-    const server = createProjectionPersistenceDouble(example());
-    const { result } = renderHook(() => useProjectionSession(), {
-      wrapper: ({ children }) => (
-        <ProjectionSessionProvider initialPlan={example()} persistence={server}>
-          {children}
-        </ProjectionSessionProvider>
-      ),
-    });
-    const refresh = async () => {
-      const { draft } = await result.current.loadSource();
-      draft.content.appointments[0].fte = 0.75;
-      const saved = await act(() => result.current.refresh(draft));
-      return { draft, saved };
-    };
-    return { read: () => result.current, refresh, server };
-  }
+function openSession() {
+  const server = createProjectionPersistenceDouble(example());
+  const { result } = renderHook(() => useProjectionSession(), {
+    wrapper: ({ children }) => (
+      <ProjectionSessionProvider initialPlan={example()} persistence={server}>
+        {children}
+      </ProjectionSessionProvider>
+    ),
+  });
+  const refresh = async () => {
+    const { draft } = await result.current.loadSource();
+    draft.content.appointments[0].fte = 0.75;
+    const saved = await act(() => result.current.refresh(draft));
+    return { draft, saved };
+  };
+  return { read: () => result.current, refresh, server };
+}
 
+describe('refreshing through the plan session', () => {
   it('saves the merged plan and replaces the session', async () => {
     const { read, refresh, server } = openSession();
     const { updatedAt } = read().session.baseline;
     expect(read().canRefresh).toBe(true);
     const { draft, saved } = await refresh();
-    expect(saved).toBe(true);
+    expect(saved).toBe('saved');
     expect(server.read().refreshes).toEqual([
       {
         content: draft.content,
@@ -605,7 +605,7 @@ describe('refreshing through the plan session', () => {
     const { read, refresh, server } = openSession();
     server.editRemotely();
     const before = read().session.draft;
-    expect((await refresh()).saved).toBe(false);
+    expect((await refresh()).saved).toBe('conflict');
     expect(read()).toMatchObject({ conflict: 'conflict', conflictOpen: true });
     expect(read().session.draft).toBe(before);
   });
@@ -615,7 +615,7 @@ describe('refreshing through the plan session', () => {
     const { read, refresh, server } = openSession();
     server.setOutcome('failure');
     const before = read().session.draft;
-    expect((await refresh()).saved).toBe(false);
+    expect((await refresh()).saved).toBe('failed');
     expect(read().error).toBe(
       'Refresh was not confirmed. Your plan here is unchanged. Try again.'
     );

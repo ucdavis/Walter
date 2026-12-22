@@ -42,6 +42,7 @@ export interface ProjectionPersistence {
   save: (request: SaveProjectionRequest) => Promise<Projection>;
 }
 
+export type RefreshOutcome = 'conflict' | 'failed' | 'saved';
 type Conflict = 'conflict' | 'snapshotChanged' | 'deleted';
 
 function conflictCode(error: unknown): Conflict | null {
@@ -198,9 +199,12 @@ function useSession(
   };
 
   /** Saves a merge of the saved plan, never of unsaved edits. */
-  const refresh = async ({ content, seededAt }: ProjectionDraft) => {
+  const refresh = async ({
+    content,
+    seededAt,
+  }: ProjectionDraft): Promise<RefreshOutcome> => {
     if (!persistence?.refresh || requestPending.current) {
-      return false;
+      return 'failed';
     }
     requestPending.current = true;
     setRefreshing(true);
@@ -214,19 +218,19 @@ function useSession(
       if (mounted.current) {
         replaceSession(saved);
       }
-      return true;
+      return 'saved';
     } catch (error_) {
       const nextConflict = conflictCode(error_);
       if (nextConflict) {
         setConflict(nextConflict);
         setConflictOpen(true);
-      } else {
-        logFailure('refresh', error_);
-        setError(
-          'Refresh was not confirmed. Your plan here is unchanged. Try again.'
-        );
+        return 'conflict';
       }
-      return false;
+      logFailure('refresh', error_);
+      setError(
+        'Refresh was not confirmed. Your plan here is unchanged. Try again.'
+      );
+      return 'failed';
     } finally {
       requestPending.current = false;
       setRefreshing(false);
