@@ -1,8 +1,5 @@
 import { formatCurrency } from '@/lib/currency.ts';
-import {
-  getProjectionForecastWindow,
-  salaryRaiseFactor,
-} from '@/lib/piProjection.ts';
+import { getProjectionForecastWindow } from '@/lib/piProjection.ts';
 import { compareAllocationSchedules } from '@/lib/projectionAllocations.ts';
 import { changeDate } from '@/lib/projectionChanges.ts';
 import { samePay, type RefreshSummary } from '@/lib/projectionRefresh.ts';
@@ -14,12 +11,6 @@ import {
 
 const monthLabel = (month: string) =>
   changeDate(`${month}-01`).replace(/ \d+,/, '');
-
-const raiseMonth = (month: number) =>
-  new Date(Date.UTC(2000, month - 1)).toLocaleDateString('en-US', {
-    month: 'long',
-    timeZone: 'UTC',
-  });
 
 /** One line for each thing a refresh cannot settle by itself. */
 export function refreshReviewItems(
@@ -67,13 +58,6 @@ export function refreshReviewItems(
       ? [{ now, original, source }]
       : [];
   });
-  const pastRaises = compared.filter(
-    ({ now, original, source }) =>
-      now.monthlySalary !== null &&
-      samePay(now.monthlySalary, source.monthlySalary) &&
-      samePay(original.monthlySalary, source.monthlySalary) &&
-      salaryRaiseFactor(now, before.seededAt.slice(0, 7), firstMonth) !== 1
-  );
   const newPay = compared.filter(
     ({ now, original, source }) =>
       original.monthlySalary === null &&
@@ -138,10 +122,6 @@ export function refreshReviewItems(
     ...newSplits.map(
       ({ now }) =>
         `The source now has a different funding split for ${now.name}. The plan's split stays; compare them in Plan changes.`
-    ),
-    ...pastRaises.map(
-      ({ now }) =>
-        `${now.name} was due a raise by ${monthLabel(firstMonth)}, but the source still has ${formatCurrency(now.monthlySalary! * 12)} a year. The plan now uses that pay with no raise until the following ${raiseMonth(now.colaMonth)}. If the raise is still coming, update their salary.`
     ),
     ...summary.raisedSalaries.map((raise) => {
       const { id, isSeeded, name } = person(raise.appointmentId);

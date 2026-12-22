@@ -109,24 +109,13 @@ describe('refreshReviewItems', () => {
     ]);
   });
 
-  it('says when a raise month passed but source pay did not change', () => {
+  it('uses unchanged source pay after a raise month without asking', () => {
     const plan = createRefreshExample();
     plan.content.appointments[0].colaRate = 0.03;
-    const later = () => seedFor(createRefreshExample(), '2026-07-15T00:00:00Z');
-    expect(review(plan, later())).toEqual([
-      'Alex Example was due a raise by Jul 2026, but the source still has $120,000.00 a year. The plan now uses that pay with no raise until the following July. If the raise is still coming, update their salary.',
-    ]);
-    // The source caught up with the raise.
-    const raised = later();
-    raised.draft.content.comparison.appointments[0].monthlySalary = 10_300;
-    expect(review(plan, raised)).toEqual([]);
-    // No raise month in between.
-    expect(review(plan)).toEqual([]);
-    // The source caught up with an edit.
-    plan.content.appointments[0].monthlySalary = 12_000;
-    const matched = later();
-    matched.draft.content.comparison.appointments[0].monthlySalary = 12_000;
-    expect(review(plan, matched)).toEqual([]);
+    const seed = seedFor(createRefreshExample(), '2026-07-15T00:00:00Z');
+    const { draft, summary } = mergeRefresh(plan, seed);
+    expect(draft.content.appointments[0].monthlySalary).toBe(10_000);
+    expect(refreshReviewItems(plan, draft, summary)).toEqual([]);
   });
 
   it('connects a missing appointment with a new one for the same person', () => {

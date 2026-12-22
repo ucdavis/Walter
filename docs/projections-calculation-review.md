@@ -86,7 +86,7 @@ passed; then the plan gets the default 12 months.
   stay in the plan.
 - Unedited pay takes the source value even when a raise month has passed and the
   source has not changed. The base month still moves, so the next raise is the
-  following year's. The user is asked to check whether the raise is still coming.
+  following year's.
 - A new person without a source funding split is added with no funding, and a
   changed position is added beside the old appointment. The user is asked to
   check both.
