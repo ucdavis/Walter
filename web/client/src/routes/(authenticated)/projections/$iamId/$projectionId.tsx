@@ -67,7 +67,7 @@ function RouteComponent() {
     <ProjectionViewer viewerKey={viewerKey}>
       <ProjectionPlanPage
         initiallyEnabled={enabled}
-        key={JSON.stringify([viewerKey, iamId, projectionId])}
+        key={JSON.stringify([enabled, iamId, projectionId])}
       />
     </ProjectionViewer>
   );

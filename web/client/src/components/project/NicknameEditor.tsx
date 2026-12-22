@@ -2,6 +2,9 @@ import { useRef, useState } from 'react';
 import { PencilIcon } from '@heroicons/react/24/outline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
+import { financialViewerKey, refreshViewer } from '@/queries/user.ts';
+import { useUser } from '@/shared/auth/UserContext.tsx';
+import { HttpError } from '@/lib/api.ts';
 import {
   invalidateNicknamedQueries,
   nicknameEditInfoQueryOptions,
@@ -22,10 +25,11 @@ interface NicknameEditorProps {
 
 /** Renders nothing unless the signed-in user is a PI or PM on the project. */
 export function NicknameEditor(props: NicknameEditorProps) {
-  // Keyed so open/draft state never carries over to a different project or task.
+  // The draft and edit history belong to a single viewer and project or task.
+  const viewer = useUser();
   return useCanEditNickname(props.projectNumber) ? (
     <EnabledNicknameEditor
-      key={`${props.projectNumber}|${props.taskNumber ?? ''}`}
+      key={`${financialViewerKey(viewer)}|${props.projectNumber}|${props.taskNumber ?? ''}`}
       {...props}
     />
   ) : null;
@@ -38,22 +42,28 @@ function EnabledNicknameEditor({
   taskNumber,
 }: NicknameEditorProps) {
   const queryClient = useQueryClient();
+  const viewer = useUser();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const title = taskNumber ? 'Edit Task Name' : 'Edit Display Name';
-  const { data: editInfo } = useQuery({
-    ...nicknameEditInfoQueryOptions(projectNumber, taskNumber),
+  const { data: editInfo, isSuccess } = useQuery({
+    ...nicknameEditInfoQueryOptions(viewer, projectNumber, taskNumber),
     enabled: open && Boolean(current),
   });
 
   const save = useMutation({
     mutationFn: (nickname: string) =>
-      upsertProjectNickname({
+      upsertProjectNickname(viewer.viewerScope, {
         nickname,
         projectNumber,
         ...(taskNumber ? { taskNumber } : {}),
       }),
+    onError: async (error) => {
+      if (error instanceof HttpError && error.status === 412) {
+        await refreshViewer(queryClient, viewer.viewerScope);
+      }
+    },
     onSuccess: async () => {
       await invalidateNicknamedQueries(queryClient);
       setOpen(false);
@@ -107,7 +117,7 @@ function EnabledNicknameEditor({
                 value={draft}
               />
             </label>
-            {current && editInfo?.updatedAt && (
+            {current && isSuccess && editInfo?.updatedAt && (
               <p className="text-sm text-base-content/70">
                 Last updated{' '}
                 <time dateTime={editInfo.updatedAt}>

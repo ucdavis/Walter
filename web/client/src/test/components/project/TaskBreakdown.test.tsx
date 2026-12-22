@@ -7,9 +7,8 @@ import type { ProjectRecord } from '@/queries/project.ts';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
 // The nickname editor has its own tests; keep it hidden here.
-vi.mock('@/queries/projectNicknames.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/queries/projectNicknames.ts')>()),
-  useCanEditNickname: () => false,
+vi.mock('@/components/project/NicknameEditor.tsx', () => ({
+  NicknameEditor: () => null,
 }));
 
 vi.mock('@/lib/csv.ts', async (importOriginal) => {

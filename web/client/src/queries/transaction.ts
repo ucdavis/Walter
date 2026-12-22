@@ -1,10 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  financialViewerKey,
-  type User,
-  viewerQueryFn,
-} from '@/queries/user.ts';
-import { useUser } from '@/shared/auth/UserContext.tsx';
+import { fetchJson } from '@/lib/api.ts';
 
 export interface Transaction {
   accountingPeriod: string;
@@ -20,23 +15,18 @@ export interface Transaction {
   taskNumber: string;
 }
 
-export const transactionsForProjectQueryOptions = (
-  projectCodes: string[],
-  user: User
-) => ({
-  queryFn: viewerQueryFn<Transaction[]>(
-    `/api/project/transactions?projectCodes=${encodeURIComponent(projectCodes.join(','))}`,
-    user.viewerScope
-  ),
-  queryKey: [
-    'transactions',
-    'projects',
-    projectCodes,
-    financialViewerKey(user),
-  ] as const,
+export const transactionsForProjectQueryOptions = (projectCodes: string[]) => ({
+  queryFn: async (): Promise<Transaction[]> => {
+    const params = new URLSearchParams();
+    params.set('projectCodes', projectCodes.join(','));
+    return await fetchJson<Transaction[]>(
+      `/api/project/transactions?${params.toString()}`
+    );
+  },
+  queryKey: ['transactions', 'projects', projectCodes] as const,
   staleTime: 60 * 60 * 1000, // 1 hour
 });
 
 export const useTransactionsForProjectQuery = (projectCodes: string[]) => {
-  return useQuery(transactionsForProjectQueryOptions(projectCodes, useUser()));
+  return useQuery(transactionsForProjectQueryOptions(projectCodes));
 };

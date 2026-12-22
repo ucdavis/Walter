@@ -208,6 +208,146 @@ async function reviewWizard(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('button', { name: /^Create plan/ });
 }
 
+describe('projection reauthorization', () => {
+  const next = {
+    ...projectionViewer,
+    roles: ['Manager'],
+    viewerScope: 'new-role',
+  };
+
+  it('withholds setup during a role change, retains the capture and drops it on identity change', async () => {
+    const api = handleLifecycle();
+    const route = renderPlans();
+    const profile = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<void>();
+    try {
+      await startWizard(userEvent.setup(), 'Private setup');
+      await waitFor(() => expect(api.seedReads()).toBe(1));
+      server.use(
+        http.get('/api/user/me', async () => {
+          await profile.promise;
+          return HttpResponse.json(next);
+        }),
+        http.get(createUrl, async () => {
+          await pending.promise;
+          return HttpResponse.json([]);
+        })
+      );
+      const refresh = () =>
+        act(() => {
+          window.dispatchEvent(new Event('focus'));
+        });
+      refresh();
+      await screen.findByText('Checking projection access...');
+      expect(
+        screen.queryByRole('textbox', { name: 'Plan name' })
+      ).not.toBeInTheDocument();
+      profile.resolve();
+      await waitFor(() =>
+        expect(
+          route.queryClient.isFetching({ queryKey: ['projections', 'by-iam'] })
+        ).toBe(1)
+      );
+      expect(
+        screen.queryByRole('textbox', { name: 'Plan name' })
+      ).not.toBeInTheDocument();
+      pending.resolve();
+      expect(
+        await screen.findByRole('textbox', { name: 'Plan name' })
+      ).toHaveValue('Private setup');
+      expect(api.seedReads()).toBe(1);
+      server.use(
+        http.get('/api/user/me', () =>
+          HttpResponse.json({
+            ...next,
+            viewerPrincipal: 'other',
+            viewerScope: 'other',
+          })
+        )
+      );
+      refresh();
+      await screen.findByRole('button', { name: 'New plan' });
+      expect(
+        screen.queryByDisplayValue('Private setup')
+      ).not.toBeInTheDocument();
+    } finally {
+      profile.resolve();
+      pending.resolve();
+      route.cleanup();
+    }
+  });
+
+  it.each(['save', 'delete'])(
+    'keeps edits on stale %s and waits for explicit retry under the refreshed scope',
+    async (action) => {
+      const plan = createSalaryExample();
+      handleLifecycle([plan]);
+      const route = renderPlans(false, `${portfolioPath}/${plan.id}`);
+      const user = userEvent.setup();
+      const attempts: (string | null)[] = [];
+      try {
+        await user.click(
+          await screen.findByRole('button', { name: 'Edit plan details' })
+        );
+        const name = screen.getByRole('textbox', { name: 'Plan name' });
+        await user.clear(name);
+        await user.type(name, 'Local edits');
+        const deleting = action === 'delete';
+        await user.click(
+          screen.getByRole('button', {
+            name: deleting ? 'Delete plan' : 'Apply plan details',
+          })
+        );
+        const write = deleting ? http.delete : http.put;
+        server.use(
+          http.get('/api/user/me', () => HttpResponse.json(next)),
+          write('/api/projections/:id', async ({ request }) => {
+            attempts.push(request.headers.get('X-Walter-Viewer'));
+            if (attempts.length === 1) {
+              return new HttpResponse(null, { status: 412 });
+            }
+            if (deleting) {
+              return new HttpResponse(null, { status: 409 });
+            }
+            const body = (await request.json()) as SaveProjectionRequest;
+            return HttpResponse.json({ ...plan, name: body.name });
+          })
+        );
+        await user.click(
+          screen.getByRole('button', {
+            name: deleting ? 'Permanently delete plan' : 'Save plan',
+          })
+        );
+        await screen.findByText(/Your access changed/);
+        expect(attempts).toEqual([projectionViewer.viewerScope]);
+        await user.click(
+          screen.getByRole('button', {
+            name: deleting ? 'Retry delete' : 'Save plan',
+          })
+        );
+        if (deleting) {
+          await screen.findByText(/This plan changed since you opened it/);
+          await user.click(screen.getByRole('button', { name: 'Cancel' }));
+          expect(
+            screen.getByRole('textbox', { name: 'Plan name' })
+          ).toHaveValue('Local edits');
+        } else {
+          await screen.findByRole('button', { name: '✓ Saved' });
+          await screen.findByRole('button', {
+            name: 'Duplicate plan Local edits',
+          });
+        }
+        expect(attempts).toEqual([
+          projectionViewer.viewerScope,
+          next.viewerScope,
+        ]);
+      } finally {
+        route.cleanup();
+      }
+    }
+  );
+});
+
 describe('projection creation and copies', () => {
   it('opens and cancels the setup dialogs used by the sandbox scanner', async () => {
     const api = handleLifecycle();

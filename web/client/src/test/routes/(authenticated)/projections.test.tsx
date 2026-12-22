@@ -230,7 +230,7 @@ describe('saved projection route', () => {
         });
       });
       expect(
-        screen.getByText('Projections are not available.')
+        await screen.findByText('Projections are not available.')
       ).toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: /^Save plan/ })

@@ -1,6 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
-import { fetchJson } from '@/lib/api.ts';
+import {
+  fetchViewerJson,
+  financialViewerKey,
+  type User,
+  viewerQueryFn,
+} from '@/queries/user.ts';
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 
 /** A shared short name for a project, or for one of its tasks when taskNumber is set. */
@@ -17,27 +23,44 @@ export interface NicknameEditInfo {
 }
 
 export const nicknameEditInfoQueryOptions = (
+  viewer: User,
   projectNumber: string,
   taskNumber?: string
-) => ({
-  queryFn: ({ signal }: { signal: AbortSignal }) => {
-    const task = taskNumber
-      ? `?taskNumber=${encodeURIComponent(taskNumber)}`
-      : '';
-    return fetchJson<NicknameEditInfo>(
+) => {
+  const task = taskNumber
+    ? `?taskNumber=${encodeURIComponent(taskNumber)}`
+    : '';
+  return {
+    queryFn: viewerQueryFn<NicknameEditInfo>(
       `/api/project/nicknames/${encodeURIComponent(projectNumber)}/edit-info${task}`,
-      {},
-      signal
-    );
-  },
-  queryKey: ['project-nicknames', 'edit-info', projectNumber, taskNumber ?? ''],
-});
+      viewer.viewerScope,
+      true
+    ),
+    queryKey: [
+      'project-nicknames',
+      'edit-info',
+      projectNumber,
+      taskNumber ?? '',
+      financialViewerKey(viewer),
+    ],
+  };
+};
 
 /** Project numbers the signed-in user may nickname (their PI and PM projects). */
-export const editableNicknameProjectsQueryOptions = (enabled: boolean) => ({
+export const editableNicknameProjectsQueryOptions = (
+  enabled: boolean,
+  viewer: User
+) => ({
   enabled,
-  queryFn: () => fetchJson<string[]>('/api/project/nicknames/editable'),
-  queryKey: ['project-nicknames', 'editable'] as const,
+  queryFn: viewerQueryFn<string[]>(
+    '/api/project/nicknames/editable',
+    viewer.viewerScope
+  ),
+  queryKey: [
+    'project-nicknames',
+    'editable',
+    financialViewerKey(viewer),
+  ] as const,
   staleTime: 5 * 60_000,
 });
 
@@ -47,9 +70,12 @@ const normalize = (value: string | null | undefined) =>
 /** True only when the feature is on and the signed-in user is a PI or PM on the project. */
 export function useCanEditNickname(projectNumber: string) {
   const enabled = useFeatureFlagsQuery().data?.nicknamesEnabled ?? false;
-  const { data } = useQuery(editableNicknameProjectsQueryOptions(enabled));
+  const { data, isSuccess } = useQuery(
+    editableNicknameProjectsQueryOptions(enabled, useUser())
+  );
   return (
     enabled &&
+    isSuccess &&
     (data ?? []).some((n) => normalize(n) === normalize(projectNumber))
   );
 }
@@ -95,12 +121,19 @@ export function nicknamedSource(source: {
 }
 
 /** A non-empty nickname sets it; an empty one reverts to the official name. */
-export const upsertProjectNickname = (input: {
-  nickname: string;
-  projectNumber: string;
-  taskNumber?: string;
-}) =>
-  fetchJson<ProjectNicknameDto | undefined>('/api/project/nicknames', {
-    body: JSON.stringify(input),
-    method: 'PUT',
-  });
+export const upsertProjectNickname = (
+  viewerScope: string,
+  input: {
+    nickname: string;
+    projectNumber: string;
+    taskNumber?: string;
+  }
+) =>
+  fetchViewerJson<ProjectNicknameDto | undefined>(
+    '/api/project/nicknames',
+    viewerScope,
+    {
+      body: JSON.stringify(input),
+      method: 'PUT',
+    }
+  );

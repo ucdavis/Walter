@@ -2,6 +2,7 @@ import { XMarkIcon } from '@heroicons/react/24/outline';
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   type ReactNode,
   type RefObject,
@@ -27,20 +28,27 @@ export function ProjectionDialog({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const titleId = useId();
-  useEffect(() => {
+  // A modal stays in the top layer when its parent is hidden by Suspense.
+  // Close it during the access check and reopen it when the page resumes.
+  useLayoutEffect(() => {
     const dialog = ref.current!;
-    const opener = document.activeElement as HTMLElement | null;
+    opener.current ??= document.activeElement as HTMLElement | null;
     dialog.showModal();
     initialFocusRef?.current?.focus();
+    return () => dialog.close();
+  }, [initialFocusRef]);
+  useEffect(() => {
+    const previous = opener.current;
     return () => {
-      dialog.close();
-      const target = returnFocusTo?.() ?? opener;
+      // The table cell may be replaced in the same render that removes the dialog.
+      const target = returnFocusTo?.() ?? previous;
       if (target?.isConnected) {
         target.focus();
       }
     };
-  }, [initialFocusRef, returnFocusTo]);
+  }, [returnFocusTo]);
   return (
     <dialog
       aria-labelledby={titleId}

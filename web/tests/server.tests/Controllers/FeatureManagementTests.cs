@@ -45,11 +45,16 @@ public class FeatureManagementTests
         host.SignIn(user.Id, user.IamId);
         var profile = await host.Client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/user/me");
         var scope = profile.GetProperty("viewerScope").GetString();
+        var principal = profile.GetProperty("viewerPrincipal").GetString();
+        principal.Should().NotBeNullOrWhiteSpace();
         scope.Should().NotBeNullOrWhiteSpace();
         host.Client.DefaultRequestHeaders.Add("X-Walter-Viewer", scope);
         (await host.Client.GetAsync("/api/system/features")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         host.Client.DefaultRequestHeaders.Add("X-Test-Role", "FinancialViewer");
+        var changed = await host.Client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/user/me");
+        changed.GetProperty("viewerPrincipal").GetString().Should().Be(principal);
+        changed.GetProperty("viewerScope").GetString().Should().NotBe(scope);
         (await host.Client.GetAsync("/api/system/features")).StatusCode.Should().Be(HttpStatusCode.Conflict);
         host.Client.DefaultRequestHeaders.Remove("X-Test-Role");
         host.Client.DefaultRequestHeaders.Remove("X-Test-User");
@@ -65,6 +70,8 @@ public class FeatureManagementTests
             "/api/project/transactions?projectCodes=P1",
             "/api/project/gl-ppm-reconciliation?projectCodes=P1",
             "/api/project/managed/by-iam/111",
+            "/api/project/nicknames/editable",
+            "/api/project/nicknames/P1/edit-info",
             "/api/projections/by-iam/111",
             "/api/projections/recent",
             "/api/projections/1",
@@ -73,6 +80,9 @@ public class FeatureManagementTests
         {
             (await host.Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Conflict);
         }
+        (await host.Client.DeleteAsync("/api/projections/1")).StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        (await host.Client.PutAsJsonAsync("/api/project/nicknames", new { projectNumber = "P1", nickname = "Sample" }))
+            .StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
     }
 
     [Fact]
@@ -357,6 +367,7 @@ public class FeatureManagementTests
             builder.Services.AddControllers().AddApplicationPart(typeof(SystemController).Assembly).AddControllersAsServices();
             builder.Services.AddTransient(_ => new UserController(database, null!));
             builder.Services.AddTransient(_ => new ProjectController(null!, null!, null!, null!));
+            builder.Services.AddTransient(_ => new ProjectNicknamesController(database, null!, null!));
             builder.Services.AddTransient(_ => new ProjectionsController(database, null!, null!, null!, null!, null!, null!));
             builder.Services.AddTransient(provider => new SystemController(
                 provider.GetRequiredService<IUserService>(), null!, null!, null!, Options.Create(new RumOptions()),

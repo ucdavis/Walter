@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
-import { PageLoading } from '@/components/states/PageLoading.tsx';
+import { ViewerBoundary } from '@/shared/auth/ViewerBoundary.tsx';
 import { financialViewerKey } from '@/queries/user.ts';
+import { useVerifiedViewer } from '@/shared/auth/useVerifiedViewer.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Link, useMatch, useRouter } from '@tanstack/react-router';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
@@ -14,19 +15,34 @@ export function ProjectionViewer({
 }) {
   const router = useRouter();
   const routeId = useMatch({ select: (match) => match.routeId, strict: false });
-  const current = financialViewerKey(useUser());
+  const user = useUser();
+  const verified = useVerifiedViewer();
+  const current = financialViewerKey(user);
+  const principal = JSON.stringify([
+    user.viewerPrincipal,
+    user.id,
+    user.iamId,
+    user.employeeId,
+    user.isEmulating,
+  ]);
   useEffect(() => {
-    if (current !== viewerKey) {
+    if (verified && current !== viewerKey) {
       void router.invalidate({
         filter: (match) => match.routeId === routeId,
         sync: true,
       });
     }
-  }, [current, routeId, router, viewerKey]);
-  return current === viewerKey ? (
-    children
-  ) : (
-    <PageLoading message="Checking projection access..." />
+  }, [current, routeId, router, verified, viewerKey]);
+  // Reauthorize role changes without losing the draft. A different sign-in,
+  // including a different emulating user, must start a new session.
+  return (
+    <ViewerBoundary
+      authorized={verified && current === viewerKey}
+      key={principal}
+      message="Checking projection access..."
+    >
+      {children}
+    </ViewerBoundary>
   );
 }
 

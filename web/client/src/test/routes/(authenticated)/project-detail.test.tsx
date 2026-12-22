@@ -820,6 +820,56 @@ describe('project workbook export', () => {
 
 describe('project detail page', () => {
   describe('nicknames', () => {
+    it('drops nickname access and editor history when another viewer resumes the project', async () => {
+      const viewer = {
+        employeeId: '1000',
+        id: 'user-1',
+        name: 'PI User',
+        roles: [],
+        viewerScope: 'first',
+      };
+      setupHandlers(viewer, [createProject({ projectNickname: 'Startup' })]);
+      const scopes: (string | null)[] = [];
+      server.use(
+        http.get('/api/user/me', () => HttpResponse.json(viewer)),
+        http.get('/api/system/features', () =>
+          HttpResponse.json({
+            nicknamesEnabled: true,
+            projectWorkbookEnabled: true,
+          })
+        ),
+        http.get('/api/project/nicknames/editable', ({ request }) => {
+          const scope = request.headers.get('X-Walter-Viewer');
+          scopes.push(scope);
+          return HttpResponse.json(scope === 'first' ? ['P1'] : []);
+        }),
+        http.get('/api/project/nicknames/P1/edit-info', ({ request }) =>
+          request.headers.get('X-Walter-Viewer') === 'first'
+            ? HttpResponse.json({
+                updatedAt: '2026-01-03',
+                updatedBy: 'First editor',
+              })
+            : new HttpResponse(null, { status: 403 })
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath: '/projects/1000/P1' });
+      const edit = { name: 'Edit Display Name for Test Project' };
+      try {
+        await userEvent.click(await screen.findByRole('button', edit));
+        await screen.findByText(/First editor/);
+        viewer.viewerScope = 'second';
+        await act(async () => {
+          window.dispatchEvent(new Event('focus'));
+        });
+        await waitFor(() => expect(scopes).toEqual(['first', 'second']));
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        expect(screen.queryByText(/First editor/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', edit)).not.toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    });
+
     it('titles the page with the project nickname and keeps the official name', async () => {
       setupHandlers({ employeeId: '1000', name: 'PI User' }, [
         createProject({

@@ -23,6 +23,7 @@ export const projectionViewer: User = {
   kerberos: 'preview',
   name: 'Preview User',
   roles: [],
+  viewerPrincipal: 'preview-principal',
   viewerScope: 'preview-scope',
 };
 

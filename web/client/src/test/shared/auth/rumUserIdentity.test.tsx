@@ -14,6 +14,7 @@ const user: User = {
   kerberos: 'testuser',
   name: 'Test User',
   roles: [],
+  viewerPrincipal: 'test-principal',
   viewerScope: 'test-viewer',
 };
 

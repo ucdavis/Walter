@@ -152,9 +152,7 @@ describe('project burndown page', () => {
       await screen.findByText('Current Balance');
       viewer.viewerScope = 'second';
       await act(async () => {
-        await route.queryClient.invalidateQueries({
-          queryKey: ['users', 'me'],
-        });
+        window.dispatchEvent(new Event('focus'));
       });
       await screen.findByText('Loading project burndown...');
       expect(screen.queryByText('Current Balance')).not.toBeInTheDocument();

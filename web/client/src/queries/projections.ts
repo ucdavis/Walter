@@ -8,6 +8,7 @@ import {
   fetchViewerJson,
   financialViewerKey,
   loadForViewer,
+  refreshViewer,
   type User,
   viewerQueryFn,
 } from '@/queries/user.ts';
@@ -374,6 +375,19 @@ async function cacheCreatedProjection(
   await queryClient.invalidateQueries(recentProjectionsQueryOptions(user));
 }
 
+// A stale viewer precondition rejects the write before it runs. Refresh
+// access, but leave the decision to submit the draft again to the editor.
+function projectionWriteOptions(client: QueryClient, viewerScope: string) {
+  return {
+    onError: async (error: unknown) => {
+      if (error instanceof HttpError && error.status === 412) {
+        await refreshViewer(client, viewerScope);
+      }
+    },
+    retry: false,
+  };
+}
+
 export const useCreateProjectionDraft = (iamId: string) => {
   const user = useUser();
   const queryClient = useQueryClient();
@@ -386,7 +400,7 @@ export const useCreateProjectionDraft = (iamId: string) => {
       ),
     onSuccess: (saved) =>
       cacheCreatedProjection(queryClient, iamId, saved, user),
-    retry: false,
+    ...projectionWriteOptions(queryClient, user.viewerScope),
   });
 };
 
@@ -405,7 +419,7 @@ export const useDuplicateProjection = (iamId: string, id: number) => {
       ),
     onSuccess: (saved) =>
       cacheCreatedProjection(queryClient, iamId, saved, user),
-    retry: false,
+    ...projectionWriteOptions(queryClient, user.viewerScope),
   });
 };
 
@@ -450,7 +464,7 @@ export const useSaveProjection = (iamId: string, id: number) => {
       });
       await queryClient.invalidateQueries(recentProjectionsQueryOptions(user));
     },
-    retry: false,
+    ...projectionWriteOptions(queryClient, user.viewerScope),
   });
 };
 
@@ -485,6 +499,6 @@ export const useDeleteProjection = (iamId: string, id: number) => {
       });
       await queryClient.invalidateQueries(recentProjectionsQueryOptions(user));
     },
-    retry: false,
+    ...projectionWriteOptions(queryClient, user.viewerScope),
   });
 };

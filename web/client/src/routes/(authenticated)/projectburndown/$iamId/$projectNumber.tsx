@@ -12,6 +12,8 @@ import { financialViewerKey, loadForViewer } from '@/queries/user.ts';
 import { featureFlagsQueryOptions } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
+import { ViewerBoundary } from '@/shared/auth/ViewerBoundary.tsx';
+import { useVerifiedViewer } from '@/shared/auth/useVerifiedViewer.ts';
 import {
   ClipboardDocumentListIcon,
   PresentationChartLineIcon,
@@ -56,6 +58,20 @@ const ProjectNotFound = ({ projectNumber }: { projectNumber: string }) => (
 );
 
 function RouteComponent() {
+  const user = useUser();
+  const verified = useVerifiedViewer();
+  return (
+    <ViewerBoundary
+      authorized={verified}
+      key={financialViewerKey(user)}
+      message="Checking project access..."
+    >
+      <ProjectView />
+    </ViewerBoundary>
+  );
+}
+
+function ProjectView() {
   const user = useUser();
   const { iamId, projectNumber } = Route.useParams();
   const { data: projects } = useSuspenseQuery(

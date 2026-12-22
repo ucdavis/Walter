@@ -50,7 +50,7 @@ export function DeleteProjectionDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   const pending = useRef(false);
   const [failure, setFailure] = useState<
-    'changed' | 'failed' | 'navigation' | null
+    'changed' | 'access' | 'failed' | 'navigation' | null
   >(conflict ? 'changed' : null);
   const [confirmed, setConfirmed] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -82,7 +82,9 @@ export function DeleteProjectionDialog({
       setFailure(
         error instanceof HttpError && error.status === 409
           ? 'changed'
-          : 'failed'
+          : error instanceof HttpError && error.status === 412
+            ? 'access'
+            : 'failed'
       );
       pending.current = false;
       return;
@@ -119,7 +121,9 @@ export function DeleteProjectionDialog({
             ? 'The plan was deleted, but the dashboard could not be opened. Try returning to the dashboard again.'
             : failure === 'changed'
               ? 'This plan changed since you opened it. Nothing was deleted. Discard your edits and reload the saved plan, then review it before trying to delete again.'
-              : 'Deletion was not confirmed. Your changes are still here. Retry to delete the same saved version.'}
+              : failure === 'access'
+                ? 'Your access changed. Nothing was deleted. Retry delete to confirm.'
+                : 'Deletion was not confirmed. Your changes are still here. Retry to delete the same saved version.'}
         </p>
       )}
       {reloadError && (

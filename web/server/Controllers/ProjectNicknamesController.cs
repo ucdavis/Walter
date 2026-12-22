@@ -13,6 +13,7 @@ namespace Server.Controllers;
 // Edits shared nicknames for projects and their tasks. Report endpoints attach them to
 // their rows through ProjectNicknameService.
 [Route("api/project/nicknames")]
+[ViewerScope]
 public sealed class ProjectNicknamesController : ApiControllerBase
 {
     private readonly AppDbContext _ctx;

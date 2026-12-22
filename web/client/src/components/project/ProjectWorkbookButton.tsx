@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { downloadBlob } from '@/lib/downloadBlob.ts';
 import type { ProjectSummary } from '@/lib/projectSummary.ts';
 import {
@@ -21,6 +21,7 @@ import {
   type User,
 } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
+import { useVerifiedViewer } from '@/shared/auth/useVerifiedViewer.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
@@ -45,38 +46,14 @@ export function ProjectWorkbookButton({
 }: ProjectWorkbookButtonProps) {
   const user = useUser();
   const queryClient = useQueryClient();
-  const viewer = useQuery({
-    ...meQueryOptions(),
-    refetchOnMount: false,
-  });
-  const { refetch } = viewer;
   const session = useRef(0);
-  useEffect(() => {
-    // Sign-in can change in another tab. Invalidate pending exports even if the same viewer returns.
-    function checkViewer(event?: Event) {
-      session.current += 1;
-      if (event?.type !== 'blur' && document.visibilityState !== 'hidden') {
-        void refetch({ cancelRefetch: true });
-      }
-    }
-    checkViewer();
-    window.addEventListener('blur', checkViewer);
-    window.addEventListener('focus', checkViewer);
-    window.addEventListener('visibilitychange', checkViewer);
-    return () => {
-      session.current += 1;
-      window.removeEventListener('blur', checkViewer);
-      window.removeEventListener('focus', checkViewer);
-      window.removeEventListener('visibilitychange', checkViewer);
-    };
-  }, [refetch]);
+  // Discard pending files even if the same person returns to the tab.
+  const interruptExport = useCallback(() => {
+    session.current += 1;
+  }, []);
+  const checkingViewer = !useVerifiedViewer(interruptExport);
 
   const viewerKey = financialViewerKey(user);
-  const checkingViewer =
-    !viewer.isFetchedAfterMount ||
-    !viewer.isSuccess ||
-    viewer.fetchStatus !== 'idle' ||
-    financialViewerKey(viewer.data) !== viewerKey;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const loading = !accessReady || checkingViewer || !personnel;

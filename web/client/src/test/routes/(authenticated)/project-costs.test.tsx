@@ -376,9 +376,7 @@ describe('project costs page', () => {
       expect(scopes).toEqual(['first']);
       viewer.viewerScope = 'second';
       await act(async () => {
-        await route.queryClient.invalidateQueries({
-          queryKey: ['users', 'me'],
-        });
+        window.dispatchEvent(new Event('focus'));
       });
       await screen.findByText('You do not have access to this project');
       expect(scopes).toEqual(['first', 'second']);
@@ -935,6 +933,25 @@ describe('project costs page', () => {
         within(toCalendar).getByRole('button', { name: /June 15, 2026/ })
       );
       expect(screen.getByText('June Entry')).toBeInTheDocument();
+      expect(screen.queryByText('September Entry')).not.toBeInTheDocument();
+
+      const pending = Promise.withResolvers<void>();
+      server.use(
+        http.get('/api/user/me', async () => {
+          await pending.promise;
+        })
+      );
+      try {
+        await act(async () => {
+          window.dispatchEvent(new Event('focus'));
+        });
+        await screen.findByText('Checking project access...');
+        expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+      } finally {
+        pending.resolve();
+      }
+      await screen.findByRole('button', { name: 'Clear dates' });
+      expect(screen.queryByText('March Entry')).not.toBeInTheDocument();
       expect(screen.queryByText('September Entry')).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Clear dates' }));

@@ -14,7 +14,7 @@ import { type ProjectNicknameDto } from '@/queries/projectNicknames.ts';
 import { server } from '@/test/mswUtils.ts';
 
 vi.mock('@/shared/auth/UserContext.tsx', () => ({
-  useUser: () => ({ id: 'user-1' }),
+  useUser: () => ({ id: 'user-1', roles: [], viewerScope: 'first' }),
 }));
 
 afterEach(cleanup);

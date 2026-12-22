@@ -31,21 +31,19 @@ export const Route = createFileRoute('/(authenticated)/projections/$iamId/')({
   errorComponent: ProjectionsErrorBoundary,
   loader: ({ context: { queryClient }, params: { iamId } }) =>
     loadProjectionAccess(queryClient, async (user) => {
-      await queryClient.ensureQueryData(
-        projectionListQueryOptions(iamId, user)
-      );
+      await queryClient.fetchQuery(projectionListQueryOptions(iamId, user));
     }),
   pendingComponent: () => <PageLoading message="Fetching projections..." />,
 });
 
 function RouteComponent() {
   const { iamId } = Route.useParams();
-  const { viewerKey } = Route.useLoaderData();
+  const { enabled, viewerKey } = Route.useLoaderData();
   return (
     <ProjectionViewer viewerKey={viewerKey}>
       <ProjectionDashboard
         iamId={iamId}
-        key={JSON.stringify([viewerKey, iamId])}
+        key={JSON.stringify([enabled, iamId])}
       />
     </ProjectionViewer>
   );

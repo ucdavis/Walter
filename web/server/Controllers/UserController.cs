@@ -58,6 +58,8 @@ public class UserController : ApiControllerBase
             Kerberos = user.Kerberos,
             Roles = roles,
             IsEmulating = User.GetEmulatingUser() is not null,
+            // Preserve unsaved work across role checks only for the same person and emulating operator.
+            ViewerPrincipal = ViewerScopeAttribute.For(User, includeRoles: false),
             ViewerScope = ViewerScopeAttribute.For(User),
         };
 

@@ -14,6 +14,7 @@ export type User = {
   kerberos: string;
   name: string;
   roles: string[];
+  viewerPrincipal: string;
   viewerScope: string;
 };
 
@@ -27,6 +28,17 @@ export const fetchViewerJson = <T>(
     cache: 'no-store',
     headers: { 'X-Walter-Viewer': viewerScope },
   });
+
+/** Coalesce conflicts from a portfolio and ignore ones for an already-replaced sign-in. */
+export async function refreshViewer(client: QueryClient, viewerScope: string) {
+  const { queryKey } = meQueryOptions();
+  if (client.getQueryData<User>(queryKey)?.viewerScope === viewerScope) {
+    await client.invalidateQueries(
+      { exact: true, queryKey, refetchType: 'all' },
+      { cancelRefetch: false }
+    );
+  }
+}
 
 /**
  * The sign-in or roles can change after we read /me. On a scope conflict,
@@ -45,17 +57,8 @@ export function viewerQueryFn<T>(
         signal: cancelOnUnmount ? context.signal : undefined,
       });
     } catch (error) {
-      const { queryKey } = meQueryOptions();
-      if (
-        error instanceof HttpError &&
-        error.status === 409 &&
-        client.getQueryData<User>(queryKey)?.viewerScope === viewerScope
-      ) {
-        // Several portfolio requests can discover the same sign-in change at once.
-        await client.invalidateQueries(
-          { exact: true, queryKey, refetchType: 'all' },
-          { cancelRefetch: false }
-        );
+      if (error instanceof HttpError && error.status === 409) {
+        await refreshViewer(client, viewerScope);
       }
       throw error;
     }

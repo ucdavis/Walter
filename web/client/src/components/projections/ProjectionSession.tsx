@@ -158,6 +158,10 @@ function useSession(
       if (nextConflict) {
         setConflict(nextConflict);
         setConflictOpen(true);
+      } else if (error_ instanceof HttpError && error_.status === 412) {
+        setError(
+          'Your access changed. Nothing was saved. Your edits are still here. Try Save plan again.'
+        );
       } else {
         logFailure('save', error_);
         setError(
