@@ -48,7 +48,7 @@ export function SourcePicker<T extends ProjectionDraft>({
     iamId,
     [...new Set(available.map((source) => source.projectNumber))].sort()
   );
-  const people = accessDenial(personnel) ? undefined : personnel.data;
+  const people = personnel.isSuccess ? personnel.data : undefined;
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const selectedKeys = new Set(selected);

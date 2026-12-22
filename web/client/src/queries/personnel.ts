@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   financialViewerKey,
+  retryViewerRead,
   type User,
   viewerQueryFn,
 } from '@/queries/user.ts';
@@ -50,7 +51,8 @@ export const personnelQueryOptions = (
     enabled: Boolean(trimmedIamId) && projectCodes.length > 0,
     queryFn: viewerQueryFn<PersonnelRecord[]>(
       `/api/project/personnel?${params.toString()}`,
-      viewer.viewerScope
+      viewer.viewerScope,
+      { rejectOn401: true }
     ),
     queryKey: [
       'personnel',
@@ -59,6 +61,7 @@ export const personnelQueryOptions = (
       projectCodes,
       financialViewerKey(viewer),
     ] as const,
+    retry: retryViewerRead,
     staleTime: 60 * 60 * 1000, // 1 hour
   };
 };

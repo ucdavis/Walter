@@ -1,10 +1,64 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { projectCostsQueryOptions } from '@/queries/projectCosts.ts';
 import { projectProjectionQueryOptions } from '@/queries/projectProjection.ts';
 import { projectionViewer } from '@/test/fixtures/projections.ts';
 import { server } from '@/test/mswUtils.ts';
+
+it.each(['costs', 'burndown'])(
+  'withdraws a pending sibling without refetching after a %s denial',
+  async (report) => {
+    const client = new QueryClient();
+    const costs = projectCostsQueryOptions('P1', projectionViewer);
+    const chart = projectProjectionQueryOptions('P1', projectionViewer);
+    const pending = report === 'costs' ? chart : costs;
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let reads = 0;
+    const delayed = async () => {
+      reads++;
+      started.resolve();
+      await release.promise;
+      return HttpResponse.json(
+        report === 'costs' ? { categories: [], periods: [] } : []
+      );
+    };
+    const deny = () => new HttpResponse(null, { status: 403 });
+    server.use(
+      http.get('/api/project/costs/P1', report === 'costs' ? deny : delayed),
+      http.get(
+        '/api/project/projection/P1',
+        report === 'costs' ? delayed : deny
+      )
+    );
+    const observer = new QueryObserver<unknown>(client, pending);
+    const unsubscribe = observer.subscribe(vi.fn());
+    try {
+      await started.promise;
+      const result = observer.refetch({ cancelRefetch: false });
+      await expect(
+        report === 'costs' ? client.fetchQuery(costs) : client.fetchQuery(chart)
+      ).rejects.toMatchObject({ status: 403 });
+      release.resolve();
+      await result;
+      expect(observer.getCurrentResult()).toMatchObject({
+        data: undefined,
+        error: { status: 403 },
+        fetchStatus: 'idle',
+      });
+      expect(client.getQueryData(pending.queryKey)).toBeUndefined();
+      expect(reads).toBe(1);
+      await observer.refetch();
+      expect(observer.getCurrentResult().isSuccess).toBe(true);
+      expect(reads).toBe(2);
+    } finally {
+      release.resolve();
+      unsubscribe();
+      client.clear();
+    }
+  }
+);
 
 it.each(['costs', 'burndown'])(
   'clears only the denied project and viewer across reports after a %s denial',

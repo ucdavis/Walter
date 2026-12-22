@@ -11,7 +11,7 @@ import { summarizeAllProjects } from '@/lib/projectSummary.ts';
 import { canViewProjectDiscrepancy } from '@/shared/auth/roleAccess.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Currency } from '@/shared/Currency.tsx';
-import { accessDenial, useViewerSuspenseQuery } from '@/queries/user.ts';
+import { useViewerSuspenseQuery } from '@/queries/user.ts';
 import { createFileRoute } from '@tanstack/react-router';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 import {
@@ -76,9 +76,7 @@ function RouteComponent() {
   );
 
   const personnelQuery = usePersonnelQuery(iamId, projectNumbers);
-  const personnel = accessDenial(personnelQuery)
-    ? undefined
-    : personnelQuery.data;
+  const personnel = personnelQuery.isSuccess ? personnelQuery.data : undefined;
   const personnelCount = useMemo(() => {
     if (!personnel) {
       return null;

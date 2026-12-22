@@ -63,9 +63,10 @@ export const Route = createFileRoute(
         queryClient.ensureQueryData(featureFlagsQueryOptions(user)),
       ]);
       if (featureFlags.projectCostsEnabled) {
-        await queryClient.ensureQueryData(
-          projectCostsQueryOptions(projectNumber, user)
-        );
+        await queryClient.ensureQueryData({
+          ...projectCostsQueryOptions(projectNumber, user),
+          retry: false,
+        });
       }
     });
   },

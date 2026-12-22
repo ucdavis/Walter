@@ -27,6 +27,16 @@ export function useProjectionAdmission(
   }, [open, principal, sessionRef]);
 }
 
+export function useProjectionDenial(
+  iamId: string | undefined,
+  viewerKey: string
+) {
+  return useQuery({
+    queryFn: skipToken,
+    queryKey: projectionDenialKey(iamId, viewerKey),
+  }).data;
+}
+
 export function ProjectionViewer({
   children,
   iamId,
@@ -40,10 +50,7 @@ export function ProjectionViewer({
   const routeId = useMatch({ select: (match) => match.routeId, strict: false });
   const user = useUser();
   const verified = useVerifiedViewer();
-  const { data: denial } = useQuery({
-    queryFn: skipToken,
-    queryKey: projectionDenialKey(iamId, viewerKey),
-  });
+  const denial = useProjectionDenial(iamId, viewerKey);
   const current = financialViewerKey(user);
   const recheck = useCallback(() => {
     void router.invalidate({

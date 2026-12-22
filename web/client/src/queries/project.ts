@@ -4,6 +4,7 @@ import {
   fetchViewerJson,
   financialViewerKey,
   isAccessDenied,
+  retryViewerRead,
   type User,
   viewerQueryFn,
 } from '@/queries/user.ts';
@@ -162,23 +163,34 @@ export const projectReportOptions = <T>(
   ]);
   return {
     meta: { projectReport },
-    queryFn: async ({ client, queryKey }: QueryFunctionContext) => {
+    queryFn: async ({ client, queryKey, signal }: QueryFunctionContext) => {
       try {
-        return await fetchViewerJson<T>(client, url, user.viewerScope);
+        return await fetchViewerJson<T>(client, url, user.viewerScope, {
+          rejectOn401: true,
+          signal,
+        });
       } catch (error) {
-        if (isAccessDenied(error)) {
-          // The failing query reports its own error. Withdraw cached sibling
-          // reports for this viewer, even if their one-hour cache is fresh.
-          void client.resetQueries({
+        if (!signal.aborted && isAccessDenied(error)) {
+          const siblings = client.getQueryCache().findAll({
             predicate: (query) =>
               query.meta?.projectReport === projectReport &&
-              query.queryKey !== queryKey &&
-              query.state.data !== undefined,
+              query.queryKey !== queryKey,
           });
+          for (const sibling of siblings) {
+            void sibling.cancel({ silent: true });
+            sibling.setState({
+              data: undefined,
+              dataUpdatedAt: 0,
+              error,
+              fetchStatus: 'idle',
+              status: 'error',
+            });
+          }
         }
         throw error;
       }
     },
+    retry: retryViewerRead,
     staleTime: 60 * 60 * 1000,
   };
 };

@@ -13,12 +13,15 @@ import {
 import {
   ProjectionUnavailable,
   ProjectionViewer,
+  useProjectionDenial,
 } from '@/components/projections/ProjectionAvailability.tsx';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import {
   loadProjectionAccess,
+  type RecentProjectionSummary,
   recentProjectionsQueryOptions,
 } from '@/queries/projections.ts';
+import { financialViewerKey } from '@/queries/user.ts';
 import { canAccessPrincipalInvestigatorsNav } from '@/shared/auth/roleAccess.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
@@ -126,15 +129,28 @@ function RecentProjections() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {recent.data.map((projection) => (
-            <ProjectionPlanCard
-              iamId={projection.piIamId}
-              key={projection.id}
-              piName={projection.piName}
-              summary={projection}
-            />
+            <RecentProjectionCard key={projection.id} summary={projection} />
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+function RecentProjectionCard({
+  summary,
+}: {
+  summary: RecentProjectionSummary;
+}) {
+  const denial = useProjectionDenial(
+    summary.piIamId,
+    financialViewerKey(useUser())
+  );
+  return denial ? null : (
+    <ProjectionPlanCard
+      iamId={summary.piIamId}
+      piName={summary.piName}
+      summary={summary}
+    />
   );
 }

@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -157,11 +158,13 @@ it('keeps the official name when saving without changes', async () => {
   expect(bodies[0]).toEqual({ nickname: '', projectNumber: 'SP001' });
 });
 
-it('hides a cached editor name on the first denial while a retry is pending', async () => {
+it('keeps editor history hidden through an outage after a denial', async () => {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: 1, retryDelay: 10_000 } },
+    defaultOptions: { queries: { retryDelay: 0 } },
   });
   const url = '/api/project/nicknames/SP001/edit-info';
+  const refresh = () =>
+    client.invalidateQueries({ queryKey: ['project-nicknames', 'edit-info'] });
   server.use(
     http.get(url, () =>
       HttpResponse.json({
@@ -174,16 +177,31 @@ it('hides a cached editor name on the first denial while a retry is pending', as
   try {
     await openEditor(userEvent.setup());
     await screen.findByText(/Previous editor/);
-    server.use(http.get(url, () => new HttpResponse(null, { status: 403 })));
-    void client.invalidateQueries({
-      queryKey: ['project-nicknames', 'edit-info'],
-    });
+    const outage = vi.fn(() => new HttpResponse(null, { status: 503 }));
+    server.use(
+      http.get(url, () => new HttpResponse(null, { status: 403 }), {
+        once: true,
+      }),
+      http.get(url, outage)
+    );
+    await act(refresh);
+    expect(outage).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(screen.queryByText(/Previous editor/)).not.toBeInTheDocument()
     );
-    expect(
-      client.isFetching({ queryKey: ['project-nicknames', 'edit-info'] })
-    ).toBe(1);
+    await act(refresh);
+    expect(outage.mock.calls.length).toBeGreaterThan(1);
+    expect(screen.queryByText(/Previous editor/)).not.toBeInTheDocument();
+    server.use(
+      http.get(url, () =>
+        HttpResponse.json({
+          updatedAt: '2026-12-02',
+          updatedBy: 'Current editor',
+        })
+      )
+    );
+    await act(refresh);
+    await screen.findByText(/Current editor/);
   } finally {
     view.unmount();
     client.clear();

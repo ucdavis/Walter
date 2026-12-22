@@ -14,7 +14,10 @@ const toRedirectParam = () =>
 // main fn for fetching json w/ built in error handling, auth redirection and it'll work well w/ react query
 export async function fetchJson<T>(
   url: string,
-  init: RequestInit & { skipRedirectOn401?: boolean } = {},
+  init: RequestInit & {
+    rejectOn401?: boolean;
+    skipRedirectOn401?: boolean;
+  } = {},
   signal?: AbortSignal
 ): Promise<T> {
   const res = await fetch(url, {
@@ -36,6 +39,9 @@ export async function fetchJson<T>(
   // Auto-redirect on 401
   if (res.status === 401 && !init.skipRedirectOn401) {
     window.location.href = `/login?returnUrl=${toRedirectParam()}`;
+    if (init.rejectOn401) {
+      throw new HttpError(401, url);
+    }
     // Halt the current render/update
     return new Promise<T>(() => {});
   }

@@ -552,13 +552,15 @@ describe('project workbook export', () => {
     }
   );
 
-  it('withdraws cached payroll before the first denied request retries', async () => {
+  it('keeps denied payroll and exports hidden until a retry succeeds', async () => {
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: 1, retryDelay: 10_000 } },
+      defaultOptions: { queries: { retryDelay: 0 } },
     });
     setupHandlers(user, [createProject()]);
+    const url = '/api/project/personnel';
+    const pending = Promise.withResolvers<void>();
     server.use(
-      http.get('/api/project/personnel', () =>
+      http.get(url, () =>
         HttpResponse.json([
           createPersonnel({ name: 'Private staff', projectId: 'P1' }),
         ])
@@ -568,21 +570,44 @@ describe('project workbook export', () => {
     try {
       await screen.findByText(/Private staff/);
       await waitFor(() => expect(workbookButton()).toBeEnabled());
+      const section = within(
+        screen.getByRole('heading', { name: 'Personnel' }).closest('section')!
+      );
+      expect(section.getByRole('button', { name: 'Export' })).toBeEnabled();
+      const outage = vi.fn(() => new HttpResponse(null, { status: 503 }));
+      const recovering = vi.fn(async () => {
+        await pending.promise;
+        return HttpResponse.json([
+          createPersonnel({ name: 'Current staff', projectId: 'P1' }),
+        ]);
+      });
       server.use(
-        http.get(
-          '/api/project/personnel',
-          () => new HttpResponse(null, { status: 403 })
-        )
+        http.get(url, () => new HttpResponse(null, { status: 403 }), {
+          once: true,
+        }),
+        http.get(url, outage, { once: true }),
+        http.get(url, recovering)
       );
       void queryClient.invalidateQueries({ queryKey: ['personnel', 'by-iam'] });
-      await waitFor(() =>
-        expect(screen.queryByText(/Private staff/)).not.toBeInTheDocument()
-      );
+      const retry = await screen.findByRole('button', {
+        name: 'Retry personnel',
+      });
+      expect(outage).not.toHaveBeenCalled();
+      expect(section.queryByText(/Private staff/)).not.toBeInTheDocument();
+      expect(section.queryByRole('button', { name: 'Export' })).toBeNull();
       expect(workbookButton()).toBeDisabled();
-      expect(
-        queryClient.isFetching({ queryKey: ['personnel', 'by-iam'] })
-      ).toBe(1);
+      await userEvent.setup().click(retry);
+      await waitFor(() => expect(recovering).toHaveBeenCalledOnce());
+      expect(outage).toHaveBeenCalledOnce();
+      expect(section.queryByText(/Private staff/)).not.toBeInTheDocument();
+      expect(section.queryByRole('button', { name: 'Export' })).toBeNull();
+      expect(workbookButton()).toBeDisabled();
+      pending.resolve();
+      await section.findByText(/Current staff/);
+      expect(section.getByRole('button', { name: 'Export' })).toBeEnabled();
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
     } finally {
+      pending.resolve();
       cleanup();
     }
   });
@@ -624,7 +649,7 @@ describe('project workbook export', () => {
           queryKey:
             source === 'features' ? ['system', 'features'] : [source, 'by-iam'],
         });
-        await (status === 403
+        await (status === 403 || source === 'personnel'
           ? act(() => refresh)
           : waitFor(() => expect(deny).toHaveBeenCalledOnce()));
         await act(async () => {
@@ -640,7 +665,7 @@ describe('project workbook export', () => {
           );
         } else {
           await waitFor(() => expect(workbookButton()).toBeDisabled());
-          if (status === 403) {
+          if (source === 'personnel') {
             expect(
               await screen.findByRole('button', { name: 'Retry personnel' })
             ).toBeEnabled();
@@ -794,14 +819,15 @@ describe('project workbook export', () => {
 
   it('requires an explicit retry after a personnel error and recovers from a workbook failure', async () => {
     setupHandlers(user, [createProject()]);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retryDelay: 0 } },
+    });
     server.use(
-      http.get(
-        '/api/project/personnel',
-        () => HttpResponse.json({}, { status: 500 }),
-        { once: true }
+      http.get('/api/project/personnel', () =>
+        HttpResponse.json({}, { status: 500 })
       )
     );
-    const { cleanup } = renderRoute({ initialPath });
+    const { cleanup } = renderRoute({ initialPath, queryClient });
     const interaction = userEvent.setup();
     try {
       const retry = await screen.findByRole('button', {
@@ -809,6 +835,9 @@ describe('project workbook export', () => {
       });
       expect(workbookButton()).toBeDisabled();
       await waitFor(() => expect(retry).toBeEnabled());
+      server.use(
+        http.get('/api/project/personnel', () => HttpResponse.json([]))
+      );
       await interaction.click(retry);
       await waitFor(() => expect(workbookButton()).toBeEnabled());
       createFile.mockRejectedValueOnce(new Error('Failed to generate'));

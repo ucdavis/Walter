@@ -308,7 +308,7 @@ export const recentProjectionsQueryOptions = (user: User) => ({
   queryFn: viewerQueryFn<RecentProjectionSummary[]>(
     '/api/projections/recent',
     user.viewerScope,
-    true
+    { cancelOnUnmount: true }
   ),
   queryKey: ['projections', 'recent', financialViewerKey(user)] as const,
 });
@@ -317,7 +317,7 @@ export const projectionQueryOptions = (id: number, user: User) => ({
   queryFn: viewerQueryFn<Projection>(
     `/api/projections/${id}`,
     user.viewerScope,
-    true
+    { cancelOnUnmount: true }
   ),
   queryKey: ['projections', id, financialViewerKey(user)] as const,
 });

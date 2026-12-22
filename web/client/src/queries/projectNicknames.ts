@@ -4,6 +4,7 @@ import {
   accessDenial,
   fetchViewerJson,
   financialViewerKey,
+  retryViewerRead,
   type User,
   viewerQueryFn,
 } from '@/queries/user.ts';
@@ -35,7 +36,7 @@ export const nicknameEditInfoQueryOptions = (
     queryFn: viewerQueryFn<NicknameEditInfo>(
       `/api/project/nicknames/${encodeURIComponent(projectNumber)}/edit-info${task}`,
       viewer.viewerScope,
-      true
+      { cancelOnUnmount: true, rejectOn401: true }
     ),
     queryKey: [
       'project-nicknames',
@@ -44,6 +45,7 @@ export const nicknameEditInfoQueryOptions = (
       taskNumber ?? '',
       financialViewerKey(viewer),
     ],
+    retry: retryViewerRead,
   };
 };
 
@@ -55,13 +57,15 @@ export const editableNicknameProjectsQueryOptions = (
   enabled,
   queryFn: viewerQueryFn<string[]>(
     '/api/project/nicknames/editable',
-    viewer.viewerScope
+    viewer.viewerScope,
+    { rejectOn401: true }
   ),
   queryKey: [
     'project-nicknames',
     'editable',
     financialViewerKey(viewer),
   ] as const,
+  retry: retryViewerRead,
   staleTime: 5 * 60_000,
 });
 

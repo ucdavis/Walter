@@ -40,7 +40,9 @@ export async function fetchViewerJson<T>(
   client: QueryClient,
   url: string,
   viewerScope: string,
-  init?: Pick<RequestInit, 'body' | 'method' | 'signal'>
+  init?: Pick<RequestInit, 'body' | 'method' | 'signal'> & {
+    rejectOn401?: boolean;
+  }
 ) {
   try {
     return await fetchJson<T>(url, {
@@ -60,16 +62,27 @@ export async function fetchViewerJson<T>(
 export function viewerQueryFn<T>(
   url: string,
   viewerScope: string,
-  cancelOnUnmount = false
+  {
+    cancelOnUnmount,
+    rejectOn401,
+  }: {
+    cancelOnUnmount?: boolean;
+    rejectOn401?: boolean;
+  } = {}
 ): QueryFunction<T> {
   return (context) =>
     fetchViewerJson<T>(context.client, url, viewerScope, {
+      rejectOn401,
       signal: cancelOnUnmount ? context.signal : undefined,
     });
 }
 
 export function isAccessDenied(error: unknown): error is HttpError {
   return error instanceof HttpError && [401, 403].includes(error.status);
+}
+
+export function retryViewerRead(failures: number, error: Error) {
+  return !isAccessDenied(error) && failures < 3;
 }
 
 export function accessDenial(result: {
