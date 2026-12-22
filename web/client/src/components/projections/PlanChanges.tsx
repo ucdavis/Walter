@@ -4,6 +4,7 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { useId, useMemo, type CSSProperties } from 'react';
+import { ChangeTable } from '@/components/projections/ChangeTable.tsx';
 import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import { formatCurrency } from '@/lib/currency.ts';
 import { getSourceFundingBasis } from '@/lib/projectionBudgets.ts';
@@ -31,49 +32,17 @@ function Assumptions({
     return null;
   }
   return (
-    <div
-      aria-label={`${label} comparison`}
-      className="mt-3 overflow-x-auto rounded-lg border border-main-border"
-      role="region"
-      tabIndex={0}
-    >
-      <table aria-label={label} className="table w-full min-w-md tabular-nums">
-        <thead className="bg-base-200 text-base-content/85">
-          <tr>
-            <th className="w-1/2" scope="col">
-              {label}
-            </th>
-            {!added && (
-              <th className="text-right" scope="col">
-                Original
-              </th>
-            )}
-            <th className="text-right" scope="col">
-              Planned
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr
-              className="border-b border-main-border last:border-b-0"
-              key={row.label}
-            >
-              <th className="font-normal" scope="row">
-                {row.label}
-              </th>
-              {!added && (
-                <td className="text-right whitespace-nowrap">
-                  {row.original ?? '—'}
-                </td>
-              )}
-              <td className="text-right font-semibold whitespace-nowrap">
-                {row.planned ?? '—'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="mt-3">
+      <ChangeTable
+        afterHeading="Planned"
+        beforeHeading={added ? undefined : 'Original'}
+        label={label}
+        rows={rows.map((row) => ({
+          after: row.planned,
+          before: row.original,
+          label: row.label,
+        }))}
+      />
     </div>
   );
 }
@@ -154,57 +123,24 @@ function StaffingEntry({
               <p className="mb-2 text-sm font-medium text-base-content/85">
                 {periodLabel(period)}
               </p>
-              <div
-                aria-label={`Funding allocation ${periodLabel(period)}`}
-                className="overflow-x-auto rounded-lg border border-main-border"
-                role="region"
-                tabIndex={0}
-              >
-                <table
-                  aria-label={periodLabel(period)}
-                  className="table w-full min-w-md tabular-nums"
-                >
-                  <thead className="bg-base-200 text-base-content/85">
-                    <tr>
-                      <th className="w-1/2" scope="col">
-                        Funding source
-                      </th>
-                      {kind !== 'added' && (
-                        <th className="text-right" scope="col">
-                          Original
-                        </th>
-                      )}
-                      <th className="text-right" scope="col">
-                        Planned
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {period.shares.map((share) => (
-                      <tr
-                        className="border-b border-main-border last:border-b-0"
-                        key={share.fundingSourceId ?? 'outside'}
-                      >
-                        <th className="font-normal wrap-anywhere" scope="row">
-                          {share.fundingSourceId === null
-                            ? 'Outside this plan'
-                            : sourceNames.get(share.fundingSourceId)}
-                        </th>
-                        {kind !== 'added' && (
-                          <td className="text-right whitespace-nowrap">
-                            {share.original === null
-                              ? 'Unavailable'
-                              : changePercent(share.original)}
-                          </td>
-                        )}
-                        <td className="text-right font-semibold whitespace-nowrap">
-                          {changePercent(share.planned)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ChangeTable
+                afterHeading="Planned"
+                beforeHeading={kind === 'added' ? undefined : 'Original'}
+                label={periodLabel(period)}
+                regionLabel={`Funding allocation ${periodLabel(period)}`}
+                rowHeading="Funding source"
+                rows={period.shares.map((share) => ({
+                  after: changePercent(share.planned),
+                  before:
+                    share.original === null
+                      ? 'Unavailable'
+                      : changePercent(share.original),
+                  label:
+                    share.fundingSourceId === null
+                      ? 'Outside this plan'
+                      : sourceNames.get(share.fundingSourceId)!,
+                }))}
+              />
             </div>
           ))}
         </details>
