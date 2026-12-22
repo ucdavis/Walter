@@ -1,5 +1,34 @@
-import { Link } from '@tanstack/react-router';
+import { type ReactNode, useEffect } from 'react';
+import { PageLoading } from '@/components/states/PageLoading.tsx';
+import { financialViewerKey } from '@/queries/user.ts';
+import { useUser } from '@/shared/auth/UserContext.tsx';
+import { Link, useMatch, useRouter } from '@tanstack/react-router';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
+
+export function ProjectionViewer({
+  children,
+  viewerKey,
+}: {
+  children: ReactNode;
+  viewerKey: string;
+}) {
+  const router = useRouter();
+  const routeId = useMatch({ select: (match) => match.routeId, strict: false });
+  const current = financialViewerKey(useUser());
+  useEffect(() => {
+    if (current !== viewerKey) {
+      void router.invalidate({
+        filter: (match) => match.routeId === routeId,
+        sync: true,
+      });
+    }
+  }, [current, routeId, router, viewerKey]);
+  return current === viewerKey ? (
+    children
+  ) : (
+    <PageLoading message="Checking projection access..." />
+  );
+}
 
 export function ProjectionUnavailable({ iamId }: { iamId: string }) {
   return (

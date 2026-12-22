@@ -29,6 +29,7 @@ import {
   type ProjectionSeries,
 } from '@/lib/projectProjection.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import {
   type ProjectionHistoryMonths,
   projectProjectionQueryOptions,
@@ -548,12 +549,14 @@ export function ProjectBurndownSection({
   awardStartDate,
   projectNumber,
 }: ProjectBurndownSectionProps) {
+  const user = useUser();
   const [selectedHistoryMonths, setSelectedHistoryMonths] =
     useState<ProjectionHistoryMonths>(3);
   // Keep the current chart on screen while a different history window loads.
   const projectionQuery = useQuery({
     ...projectProjectionQueryOptions(
       projectNumber,
+      user,
       true,
       selectedHistoryMonths
     ),

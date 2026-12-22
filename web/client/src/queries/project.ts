@@ -6,7 +6,6 @@ import {
   viewerQueryFn,
 } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
-import { fetchJson } from '../lib/api.ts';
 
 export interface ProjectRecord {
   activityCode: string | null;
@@ -164,15 +163,19 @@ export const useProjectsDetailQuery = (iamId: string) => {
   return useQuery(projectsDetailQueryOptions(iamId, user));
 };
 
-export const managedPisQueryOptions = (iamId: string) => ({
+export const managedPisQueryOptions = (iamId: string, user: User) => ({
   enabled: Boolean(iamId),
-  queryFn: async (): Promise<ManagedPisEnvelope> => {
-    const encodedIamId = encodeURIComponent(iamId);
-    return await fetchJson<ManagedPisEnvelope>(
-      `/api/project/managed/by-iam/${encodedIamId}`
-    );
-  },
-  queryKey: ['projects', 'managed', 'by-iam', iamId] as const,
+  queryFn: viewerQueryFn<ManagedPisEnvelope>(
+    `/api/project/managed/by-iam/${encodeURIComponent(iamId)}`,
+    user.viewerScope
+  ),
+  queryKey: [
+    'projects',
+    'managed',
+    'by-iam',
+    iamId,
+    financialViewerKey(user),
+  ] as const,
   staleTime: 5 * 60 * 1000, // 5 minutes
 });
 
@@ -187,7 +190,8 @@ export interface PiWithProjects {
 }
 
 export const useManagedPisQuery = (iamId: string) => {
-  const managedPisResult = useQuery(managedPisQueryOptions(iamId));
+  const user = useUser();
+  const managedPisResult = useQuery(managedPisQueryOptions(iamId, user));
 
   return {
     error: managedPisResult.error,
@@ -198,39 +202,54 @@ export const useManagedPisQuery = (iamId: string) => {
   };
 };
 
-export const projectsByNumberQueryOptions = (projectCodes: string[]) => ({
+export const projectsByNumberQueryOptions = (
+  projectCodes: string[],
+  user: User
+) => ({
   enabled: projectCodes.length > 0,
-  queryFn: async () => {
-    const codes = projectCodes.join(',');
-    return await fetchJson<ProjectRecord[]>(
-      `/api/project/byNumber?projectCodes=${encodeURIComponent(codes)}`
-    );
-  },
-  queryKey: ['projects-by-number', ...projectCodes] as const,
+  queryFn: viewerQueryFn<ProjectRecord[]>(
+    `/api/project/byNumber?projectCodes=${encodeURIComponent(projectCodes.join(','))}`,
+    user.viewerScope
+  ),
+  queryKey: [
+    'projects-by-number',
+    ...projectCodes,
+    financialViewerKey(user),
+  ] as const,
   staleTime: 60 * 60 * 1000, // 1 hour
 });
 
-export const glTransactionsQueryOptions = (projectCodes: string[]) => ({
+export const glTransactionsQueryOptions = (
+  projectCodes: string[],
+  user: User
+) => ({
   enabled: projectCodes.length > 0,
-  queryFn: async () => {
-    const codes = projectCodes.join(',');
-    return await fetchJson<GLTransactionRecord[]>(
-      `/api/project/transactions?projectCodes=${encodeURIComponent(codes)}`
-    );
-  },
-  queryKey: ['gl-transactions', ...projectCodes] as const,
+  queryFn: viewerQueryFn<GLTransactionRecord[]>(
+    `/api/project/transactions?projectCodes=${encodeURIComponent(projectCodes.join(','))}`,
+    user.viewerScope
+  ),
+  queryKey: [
+    'gl-transactions',
+    ...projectCodes,
+    financialViewerKey(user),
+  ] as const,
   staleTime: 5 * 60 * 1000, // 5 minutes
 });
 
-export const glPpmReconciliationQueryOptions = (projectCodes: string[]) => ({
+export const glPpmReconciliationQueryOptions = (
+  projectCodes: string[],
+  user: User
+) => ({
   enabled: projectCodes.length > 0,
-  queryFn: async () => {
-    const codes = projectCodes.join(',');
-    return await fetchJson<GLPPMReconciliationRecord[]>(
-      `/api/project/gl-ppm-reconciliation?projectCodes=${encodeURIComponent(codes)}`
-    );
-  },
-  queryKey: ['gl-ppm-reconciliation', ...projectCodes] as const,
+  queryFn: viewerQueryFn<GLPPMReconciliationRecord[]>(
+    `/api/project/gl-ppm-reconciliation?projectCodes=${encodeURIComponent(projectCodes.join(','))}`,
+    user.viewerScope
+  ),
+  queryKey: [
+    'gl-ppm-reconciliation',
+    ...projectCodes,
+    financialViewerKey(user),
+  ] as const,
   staleTime: 5 * 60 * 1000, // 5 minutes
 });
 
@@ -239,7 +258,8 @@ export const glPpmReconciliationQueryOptions = (projectCodes: string[]) => ({
  * project numbers that have GL/PPM discrepancies (actuals only).
  */
 export function useProjectDiscrepancyState(projectCodes: string[]) {
-  const query = useQuery(glPpmReconciliationQueryOptions(projectCodes));
+  const user = useUser();
+  const query = useQuery(glPpmReconciliationQueryOptions(projectCodes, user));
 
   const discrepancies = useMemo(() => {
     const data = query.data;

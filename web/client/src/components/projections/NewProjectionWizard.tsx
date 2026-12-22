@@ -1,3 +1,4 @@
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -114,6 +115,7 @@ export function NewProjectionWizard({
   const mounted = useRef(true);
   const requestPending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const user = useUser();
   const create = useCreateProjectionDraft(iamId);
   const session = useMemo(
     () =>
@@ -259,7 +261,7 @@ export function NewProjectionWizard({
     setLoading(true);
     setError(null);
     try {
-      const seed = await fetchProjectionSeed(iamId, 3);
+      const seed = await fetchProjectionSeed(iamId, 3, user);
       if (!mounted.current) {
         return;
       }
@@ -281,7 +283,7 @@ export function NewProjectionWizard({
         setLoading(false);
       }
     }
-  }, [iamId]);
+  }, [iamId, user]);
 
   useEffect(() => {
     // StrictMode replays effects. Capture once for this setup, then retry only on request.

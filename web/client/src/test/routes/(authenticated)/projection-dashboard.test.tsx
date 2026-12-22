@@ -2,9 +2,16 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { createSalaryExample } from '@/test/fixtures/projections.ts';
+import {
+  createSalaryExample,
+  projectionViewer,
+} from '@/test/fixtures/projections.ts';
 import { SUPPLIES_CATEGORY } from '@/lib/piProjection.ts';
-import type { Projection } from '@/queries/projections.ts';
+import {
+  projectionListQueryOptions,
+  projectionQueryOptions,
+  type Projection,
+} from '@/queries/projections.ts';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
 
@@ -43,18 +50,7 @@ function example(id: number, name: string): Projection {
 
 function handleDashboard(plans: Projection[]) {
   server.use(
-    http.get('/api/user/me', () =>
-      HttpResponse.json({
-        email: 'preview@example.com',
-        employeeId: 'SYNTHETIC',
-        iamId: 'IAM-PREVIEW',
-        id: 'preview-user',
-        isEmulating: false,
-        kerberos: 'preview',
-        name: 'Preview User',
-        roles: [],
-      })
-    ),
+    http.get('/api/user/me', () => HttpResponse.json(projectionViewer)),
     http.get(listUrl, () =>
       HttpResponse.json(
         plans.map(
@@ -147,7 +143,7 @@ describe('projection dashboard', () => {
       await waitFor(() => expect(reads).toBe(1));
       await act(async () => {
         route.queryClient.setQueryData(
-          ['projections', 'by-iam', 'IAM-PREVIEW'],
+          projectionListQueryOptions('IAM-PREVIEW', projectionViewer).queryKey,
           [
             {
               ...original,
@@ -162,8 +158,9 @@ describe('projection dashboard', () => {
       expect(await within(card).findByText('$6,000')).toBeInTheDocument();
       expect(reads).toBe(2);
       expect(
-        route.queryClient.getQueryState(['projections', original.id])
-          ?.isInvalidated
+        route.queryClient.getQueryState(
+          projectionQueryOptions(original.id, projectionViewer).queryKey
+        )?.isInvalidated
       ).toBe(false);
     } finally {
       release();
@@ -186,7 +183,7 @@ describe('projection dashboard', () => {
       );
       await act(async () => {
         route.queryClient.setQueryData(
-          ['projections', 'by-iam', 'IAM-PREVIEW'],
+          projectionListQueryOptions('IAM-PREVIEW', projectionViewer).queryKey,
           [
             {
               id: updated.id,

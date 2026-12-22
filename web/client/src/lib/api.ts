@@ -19,13 +19,13 @@ export async function fetchJson<T>(
 ): Promise<T> {
   const res = await fetch(url, {
     credentials: 'same-origin', // front/back proxy on same domain and during prod it's same origin too
+    signal, // for cancellation/abort
+    ...init,
     headers: {
       Accept: 'application/json',
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),
       ...init.headers,
     },
-    signal, // for cancellation/abort
-    ...init,
   });
 
   // 204 No Content

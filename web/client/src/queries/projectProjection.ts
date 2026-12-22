@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchJson } from '@/lib/api.ts';
+import {
+  financialViewerKey,
+  type User,
+  viewerQueryFn,
+} from '@/queries/user.ts';
+import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export type ProjectionPeriodKind = 'actual' | 'blended' | 'projected';
 
@@ -35,16 +40,21 @@ export interface ProjectProjectionResult {
 
 export const projectProjectionQueryOptions = (
   projectNumber: string,
+  user: User,
   enabled = true,
   historyMonths: ProjectionHistoryMonths = 3
 ) => ({
   enabled: enabled && Boolean(projectNumber),
-  queryFn: async (): Promise<ProjectProjectionResult> => {
-    return await fetchJson<ProjectProjectionResult>(
-      `/api/project/projection/${encodeURIComponent(projectNumber)}?historyMonths=${historyMonths}`
-    );
-  },
-  queryKey: ['project-projection', projectNumber, historyMonths] as const,
+  queryFn: viewerQueryFn<ProjectProjectionResult>(
+    `/api/project/projection/${encodeURIComponent(projectNumber)}?historyMonths=${historyMonths}`,
+    user.viewerScope
+  ),
+  queryKey: [
+    'project-projection',
+    projectNumber,
+    historyMonths,
+    financialViewerKey(user),
+  ] as const,
   staleTime: 60 * 60 * 1000, // 1 hour
 });
 
@@ -53,7 +63,8 @@ export const useProjectProjectionQuery = (
   enabled = true,
   historyMonths: ProjectionHistoryMonths = 3
 ) => {
+  const user = useUser();
   return useQuery(
-    projectProjectionQueryOptions(projectNumber, enabled, historyMonths)
+    projectProjectionQueryOptions(projectNumber, user, enabled, historyMonths)
   );
 };

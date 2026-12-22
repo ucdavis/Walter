@@ -54,7 +54,22 @@ public class FeatureManagementTests
         host.Client.DefaultRequestHeaders.Remove("X-Test-Role");
         host.Client.DefaultRequestHeaders.Remove("X-Test-User");
         host.SignIn(Guid.NewGuid());
-        foreach (var path in new[] { "/api/system/features", "/api/project/by-iam/111", "/api/project/personnel?projectCodes=P1" })
+        foreach (var path in new[]
+        {
+            "/api/system/features",
+            "/api/project/by-iam/111",
+            "/api/project/personnel?projectCodes=P1",
+            "/api/project/costs/P1",
+            "/api/project/projection/P1",
+            "/api/project/byNumber?projectCodes=P1",
+            "/api/project/transactions?projectCodes=P1",
+            "/api/project/gl-ppm-reconciliation?projectCodes=P1",
+            "/api/project/managed/by-iam/111",
+            "/api/projections/by-iam/111",
+            "/api/projections/recent",
+            "/api/projections/1",
+            "/api/projections/by-iam/111/sources",
+        })
         {
             (await host.Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Conflict);
         }
@@ -342,6 +357,7 @@ public class FeatureManagementTests
             builder.Services.AddControllers().AddApplicationPart(typeof(SystemController).Assembly).AddControllersAsServices();
             builder.Services.AddTransient(_ => new UserController(database, null!));
             builder.Services.AddTransient(_ => new ProjectController(null!, null!, null!, null!));
+            builder.Services.AddTransient(_ => new ProjectionsController(database, null!, null!, null!, null!, null!, null!));
             builder.Services.AddTransient(provider => new SystemController(
                 provider.GetRequiredService<IUserService>(), null!, null!, null!, Options.Create(new RumOptions()),
                 provider.GetRequiredService<IFeatureManager>(), provider.GetRequiredService<IFeatureDefinitionProvider>(),

@@ -1,3 +1,4 @@
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import { useQuery } from '@tanstack/react-query';
 import {
   formatProjectionCurrency as formatCurrency,
@@ -41,7 +42,7 @@ function summarizeBalances(sources: ProjectionSourceSummary[]) {
 
 export function CurrentProjectBalances({ iamId }: { iamId: string }) {
   const balances = useQuery({
-    ...projectionSourceCatalogQueryOptions(iamId),
+    ...projectionSourceCatalogQueryOptions(iamId, useUser()),
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     retry: false,

@@ -10,43 +10,49 @@ import {
   managedPisQueryOptions,
   useManagedPisQuery,
 } from '@/queries/project.ts';
-import { ProjectionUnavailable } from '@/components/projections/ProjectionAvailability.tsx';
 import {
-  loadViewerFlags,
-  useFeatureFlagsQuery,
-} from '@/queries/featureFlags.ts';
-import { recentProjectionsQueryOptions } from '@/queries/projections.ts';
+  ProjectionUnavailable,
+  ProjectionViewer,
+} from '@/components/projections/ProjectionAvailability.tsx';
+import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
+import {
+  loadProjectionAccess,
+  recentProjectionsQueryOptions,
+} from '@/queries/projections.ts';
 import { canAccessPrincipalInvestigatorsNav } from '@/shared/auth/roleAccess.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export const Route = createFileRoute('/(authenticated)/projections/')({
-  beforeLoad: async ({ context }) => {
-    const { flags, user } = await loadViewerFlags(context.queryClient);
-    if (!flags.projectionsEnabled) {
-      return;
-    }
-    if (!canAccessPrincipalInvestigatorsNav(user.roles)) {
-      const managed = await context.queryClient.ensureQueryData(
-        managedPisQueryOptions(user.iamId)
-      );
-      if (managed.pis.length === 0) {
-        throw redirect({
-          params: { iamId: user.iamId },
-          to: '/projections/$iamId',
-        });
+  beforeLoad: ({ context }) =>
+    loadProjectionAccess(context.queryClient, async (user) => {
+      if (!canAccessPrincipalInvestigatorsNav(user.roles)) {
+        const managed = await context.queryClient.ensureQueryData(
+          managedPisQueryOptions(user.iamId, user)
+        );
+        if (managed.pis.length === 0) {
+          throw redirect({
+            params: { iamId: user.iamId },
+            to: '/projections/$iamId',
+          });
+        }
       }
-    }
-  },
+    }),
   component: ProjectionsEntry,
 });
 
 function ProjectionsEntry() {
   const user = useUser();
   const { data: flags } = useFeatureFlagsQuery();
-  if (!flags?.projectionsEnabled) {
-    return <ProjectionUnavailable iamId={user.iamId} />;
-  }
-  return <PrincipalInvestigatorChooser />;
+  const { viewerKey } = Route.useRouteContext();
+  return (
+    <ProjectionViewer viewerKey={viewerKey}>
+      {flags?.projectionsEnabled ? (
+        <PrincipalInvestigatorChooser />
+      ) : (
+        <ProjectionUnavailable iamId={user.iamId} />
+      )}
+    </ProjectionViewer>
+  );
 }
 
 function PrincipalInvestigatorChooser() {
@@ -90,7 +96,7 @@ function PrincipalInvestigatorChooser() {
 }
 
 function RecentProjections() {
-  const recent = useQuery(recentProjectionsQueryOptions());
+  const recent = useQuery(recentProjectionsQueryOptions(useUser()));
   return (
     <section aria-labelledby="recent-projections" className="mt-6">
       <h2 className="h2" id="recent-projections">

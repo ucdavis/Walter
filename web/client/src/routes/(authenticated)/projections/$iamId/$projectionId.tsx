@@ -11,11 +11,9 @@ import { ProjectionWorkspace } from '@/components/projections/ProjectionWorkspac
 import {
   ProjectionSessionNotice,
   ProjectionUnavailable,
+  ProjectionViewer,
 } from '@/components/projections/ProjectionAvailability.tsx';
-import {
-  loadViewerFlags,
-  useFeatureFlagsQuery,
-} from '@/queries/featureFlags.ts';
+import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
 import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
@@ -23,6 +21,7 @@ import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { HttpError } from '@/lib/api.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import {
+  loadProjectionAccess,
   projectionListQueryOptions,
   projectionQueryOptions,
   useSaveProjection,
@@ -38,43 +37,39 @@ export const Route = createFileRoute(
   validateSearch: (search: Record<string, unknown>) => search,
   // Validate and load on entry, without letting background route errors unmount an active draft.
   gcTime: 0,
-  loader: async ({
-    context: { queryClient },
-    params: { iamId, projectionId },
-  }) => {
-    const { flags } = await loadViewerFlags(queryClient);
-    if (!flags.projectionsEnabled) {
-      return { enabled: false };
-    }
-    if (
-      !/^[1-9]\d*$/.test(projectionId) ||
-      !Number.isSafeInteger(Number(projectionId))
-    ) {
-      throw new HttpError(404, '/api/projections');
-    }
-    const [list, projection] = await Promise.all([
-      queryClient.fetchQuery(projectionListQueryOptions(iamId)),
-      queryClient.fetchQuery(projectionQueryOptions(Number(projectionId))),
-    ]);
-    // The PI-scoped endpoint resolves IAM to Employee ID using the server's portfolio access rule.
-    if (!list.some(({ id }: ProjectionSummary) => id === projection.id)) {
-      throw new HttpError(404, '/api/projections');
-    }
-    return { enabled: true };
-  },
+  loader: ({ context: { queryClient }, params: { iamId, projectionId } }) =>
+    loadProjectionAccess(queryClient, async (user) => {
+      if (
+        !/^[1-9]\d*$/.test(projectionId) ||
+        !Number.isSafeInteger(Number(projectionId))
+      ) {
+        throw new HttpError(404, '/api/projections');
+      }
+      const [list, projection] = await Promise.all([
+        queryClient.fetchQuery(projectionListQueryOptions(iamId, user)),
+        queryClient.fetchQuery(
+          projectionQueryOptions(Number(projectionId), user)
+        ),
+      ]);
+      // The PI-scoped endpoint resolves IAM to Employee ID using the server's portfolio access rule.
+      if (!list.some(({ id }: ProjectionSummary) => id === projection.id)) {
+        throw new HttpError(404, '/api/projections');
+      }
+    }),
   pendingComponent: () => <PageLoading message="Fetching projection..." />,
   staleTime: Infinity,
 });
 
 function RouteComponent() {
   const { iamId, projectionId } = Route.useParams();
-  const user = useUser();
-  const { enabled } = Route.useLoaderData();
+  const { enabled, viewerKey } = Route.useLoaderData();
   return (
-    <ProjectionPlanPage
-      initiallyEnabled={enabled}
-      key={`${user.id}:${iamId}:${projectionId}`}
-    />
+    <ProjectionViewer viewerKey={viewerKey}>
+      <ProjectionPlanPage
+        initiallyEnabled={enabled}
+        key={JSON.stringify([viewerKey, iamId, projectionId])}
+      />
+    </ProjectionViewer>
   );
 }
 
@@ -97,13 +92,14 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
   const { iamId, projectionId } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const user = useUser();
   const queryClient = useQueryClient();
-  const options = projectionQueryOptions(Number(projectionId));
+  const options = projectionQueryOptions(Number(projectionId), user);
   const { data: projection } = useSuspenseQuery({
     ...options,
     refetchOnMount: false,
   });
-  const save = useSaveProjection(Number(projectionId));
+  const save = useSaveProjection(iamId, Number(projectionId));
 
   return (
     <ProjectionSessionProvider

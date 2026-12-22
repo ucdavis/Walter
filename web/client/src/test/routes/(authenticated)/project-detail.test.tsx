@@ -2600,7 +2600,10 @@ describe('project detail page', () => {
       try {
         await waitFor(() =>
           expect(
-            queryClient.getQueryState(['gl-ppm-reconciliation', 'P1'])?.status
+            queryClient.getQueryCache().find({
+              exact: false,
+              queryKey: ['gl-ppm-reconciliation', 'P1'],
+            })?.state.status
           ).toBe('error')
         );
         expect(screen.queryByText(/gl\/ppm/i)).not.toBeInTheDocument();

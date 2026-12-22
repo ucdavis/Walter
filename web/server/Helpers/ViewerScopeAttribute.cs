@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace server.Helpers;
 
 /// <summary>Returns HTTP 409 when the optional <c>X-Walter-Viewer</c> header no longer matches the authenticated viewer's scope.</summary>
-[AttributeUsage(AttributeTargets.Method)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class ViewerScopeAttribute : ActionFilterAttribute
 {
     /// <summary>Opaque cache key for the authenticated identity and its current claims.</summary>

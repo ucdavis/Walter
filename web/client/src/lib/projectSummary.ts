@@ -61,24 +61,25 @@ type DateKey =
 const DEFAULT_SUMMARY_NAME = 'All Projects Dashboard';
 const DEFAULT_SUMMARY_NUMBER = 'MULTIPLE';
 
-const buildEmptyTotals = (): ProjectTotals => ({
-  balance: 0,
-  budget: 0,
-  encumbrance: 0,
-  expense: 0,
-});
-
 export const aggregateTotals = (records: ProjectRecord[]): ProjectTotals => {
-  const totals = buildEmptyTotals();
+  let balanceCents = 0;
+  let budgetCents = 0;
+  let committedCents = 0;
+  let expenseCents = 0;
 
   for (const record of records) {
-    totals.budget += record.budget;
-    totals.expense += record.expenses;
-    totals.encumbrance += record.commitments;
-    totals.balance += record.balance;
+    balanceCents += Math.round(record.balance * 100);
+    budgetCents += Math.round(record.budget * 100);
+    committedCents += Math.round(record.commitments * 100);
+    expenseCents += Math.round(record.expenses * 100);
   }
 
-  return totals;
+  return {
+    balance: balanceCents / 100,
+    budget: budgetCents / 100,
+    encumbrance: committedCents / 100,
+    expense: expenseCents / 100,
+  };
 };
 
 const pickDate = (

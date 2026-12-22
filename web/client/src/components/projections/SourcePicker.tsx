@@ -1,3 +1,4 @@
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import { nicknamedSource } from '@/queries/projectNicknames.ts';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import {
@@ -38,7 +39,8 @@ export function SourcePicker<T extends ProjectionDraft>({
   ref?: Ref<SourceEditorHandle>;
   session: ProjectionSession<T>;
 }) {
-  const catalog = useQuery(projectionSourceCatalogQueryOptions(iamId));
+  const user = useUser();
+  const catalog = useQuery(projectionSourceCatalogQueryOptions(iamId, user));
   const personnel = usePersonnelQuery(
     iamId,
     [
@@ -116,7 +118,7 @@ export function SourcePicker<T extends ProjectionDraft>({
     setPending(true);
     setError(null);
     try {
-      const captured = await importProjectionSources(iamId, sources);
+      const captured = await importProjectionSources(iamId, sources, user);
       if (!mounted.current) {
         return;
       }

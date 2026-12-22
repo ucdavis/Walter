@@ -15,14 +15,13 @@ import { NewProjectionWizard } from '@/components/projections/NewProjectionWizar
 import {
   ProjectionSessionNotice,
   ProjectionUnavailable,
+  ProjectionViewer,
 } from '@/components/projections/ProjectionAvailability.tsx';
-import {
-  loadViewerFlags,
-  useFeatureFlagsQuery,
-} from '@/queries/featureFlags.ts';
+import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import {
+  loadProjectionAccess,
   projectionListQueryOptions,
   type Projection,
 } from '@/queries/projections.ts';
@@ -30,19 +29,26 @@ import {
 export const Route = createFileRoute('/(authenticated)/projections/$iamId/')({
   component: RouteComponent,
   errorComponent: ProjectionsErrorBoundary,
-  loader: async ({ context: { queryClient }, params: { iamId } }) => {
-    const { flags } = await loadViewerFlags(queryClient);
-    if (flags.projectionsEnabled) {
-      await queryClient.ensureQueryData(projectionListQueryOptions(iamId));
-    }
-  },
+  loader: ({ context: { queryClient }, params: { iamId } }) =>
+    loadProjectionAccess(queryClient, async (user) => {
+      await queryClient.ensureQueryData(
+        projectionListQueryOptions(iamId, user)
+      );
+    }),
   pendingComponent: () => <PageLoading message="Fetching projections..." />,
 });
 
 function RouteComponent() {
   const { iamId } = Route.useParams();
-  const user = useUser();
-  return <ProjectionDashboard iamId={iamId} key={`${user.id}:${iamId}`} />;
+  const { viewerKey } = Route.useLoaderData();
+  return (
+    <ProjectionViewer viewerKey={viewerKey}>
+      <ProjectionDashboard
+        iamId={iamId}
+        key={JSON.stringify([viewerKey, iamId])}
+      />
+    </ProjectionViewer>
+  );
 }
 
 function ProjectionDashboard({ iamId }: { iamId: string }) {
@@ -106,12 +112,12 @@ function ProjectionList({
   iamId: string;
   onCreate: () => void;
 }) {
-  const { data: projections } = useSuspenseQuery(
-    projectionListQueryOptions(iamId)
-  );
   const user = useUser();
+  const { data: projections } = useSuspenseQuery(
+    projectionListQueryOptions(iamId, user)
+  );
   const { data: managed } = useQuery({
-    ...managedPisQueryOptions(user.iamId),
+    ...managedPisQueryOptions(user.iamId, user),
     enabled: user.iamId !== iamId,
   });
   const ownerName =

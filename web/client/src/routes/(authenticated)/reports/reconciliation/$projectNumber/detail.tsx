@@ -1,3 +1,4 @@
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Nickname } from '@/components/project/Nickname.tsx';
 import { useState } from 'react';
 import { ArrowLeftIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
@@ -294,22 +295,23 @@ function buildChartString(t: GLTransactionRecord): string {
 
 function RouteComponent() {
   const { projectNumber } = Route.useParams();
+  const user = useUser();
   const search = Route.useSearch();
 
   const { data: projects } = useQuery(
-    projectsByNumberQueryOptions([projectNumber])
+    projectsByNumberQueryOptions([projectNumber], user)
   );
   const {
     data: reconciliation,
     isError: isReconciliationError,
     isPending: isReconciliationPending,
-  } = useQuery(glPpmReconciliationQueryOptions([projectNumber]));
+  } = useQuery(glPpmReconciliationQueryOptions([projectNumber], user));
 
   const {
     data: transactions,
     isError: isTransactionsError,
     isPending: isTransactionsPending,
-  } = useQuery(glTransactionsQueryOptions([projectNumber]));
+  } = useQuery(glTransactionsQueryOptions([projectNumber], user));
 
   const isPending = isReconciliationPending || isTransactionsPending;
   const isError = isReconciliationError || isTransactionsError;

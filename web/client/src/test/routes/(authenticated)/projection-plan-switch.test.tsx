@@ -10,11 +10,13 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
   createSalaryExample,
+  projectionViewer,
   createAppointmentLookupsExample,
 } from '@/test/fixtures/projections.ts';
-import type {
-  Projection,
-  SaveProjectionRequest,
+import {
+  projectionQueryOptions,
+  type Projection,
+  type SaveProjectionRequest,
 } from '@/queries/projections.ts';
 import { server } from '@/test/mswUtils.ts';
 import { routeTree } from '@/routeTree.gen.ts';
@@ -59,18 +61,7 @@ function handlePlans(stored: Map<number, Projection>) {
     http.get('/api/projections/lookups', () =>
       HttpResponse.json(createAppointmentLookupsExample())
     ),
-    http.get('/api/user/me', () =>
-      HttpResponse.json({
-        email: 'preview@example.com',
-        employeeId: 'SYNTHETIC',
-        iamId: 'IAM-PREVIEW',
-        id: 'preview-user',
-        isEmulating: false,
-        kerberos: 'preview',
-        name: 'Preview User',
-        roles: [],
-      })
-    ),
+    http.get('/api/user/me', () => HttpResponse.json(projectionViewer)),
     http.get('/api/projections/by-iam/:iamId', () =>
       HttpResponse.json([...stored.values()])
     ),
@@ -146,12 +137,15 @@ describe('switching saved projection plans', () => {
       await act(async () => finishFirst());
       await waitFor(() =>
         expect(
-          route.queryClient.getQueryData<Projection>(['projections', first.id])
-            ?.updatedAt
+          route.queryClient.getQueryData<Projection>(
+            projectionQueryOptions(first.id, projectionViewer).queryKey
+          )?.updatedAt
         ).toBe(firstSavedAt)
       );
       expect(
-        route.queryClient.getQueryData<Projection>(['projections', second.id])
+        route.queryClient.getQueryData<Projection>(
+          projectionQueryOptions(second.id, projectionViewer).queryKey
+        )
       ).toMatchObject({
         content: {
           appointments: [{ monthlySalary: 15_000, name: 'Blair Example' }],

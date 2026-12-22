@@ -13,6 +13,7 @@ import {
   projectCostsQueryOptions,
 } from '@/queries/projectCosts.ts';
 import { DataTable } from '@/shared/DataTable.tsx';
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import { DatePicker } from '@/shared/DatePicker.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 
@@ -114,7 +115,7 @@ export function ProjectCostsTable({
   task?: string;
 }) {
   const { data: projectCostRecords } = useSuspenseQuery(
-    projectCostsQueryOptions(projectNumber)
+    projectCostsQueryOptions(projectNumber, useUser())
   );
   const [selectedCategories, setSelectedCategories] = useState<string[]>(() =>
     category ? [category] : []

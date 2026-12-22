@@ -17,6 +17,17 @@ export type User = {
   viewerScope: string;
 };
 
+export const fetchViewerJson = <T>(
+  url: string,
+  viewerScope: string,
+  init?: Pick<RequestInit, 'body' | 'method' | 'signal'>
+) =>
+  fetchJson<T>(url, {
+    ...init,
+    cache: 'no-store',
+    headers: { 'X-Walter-Viewer': viewerScope },
+  });
+
 /**
  * The sign-in or roles can change after we read /me. On a scope conflict,
  * refresh the profile and reject the request so the new viewer's data
@@ -24,13 +35,14 @@ export type User = {
  */
 export function viewerQueryFn<T>(
   url: string,
-  viewerScope: string
+  viewerScope: string,
+  cancelOnUnmount = false
 ): QueryFunction<T> {
-  return async ({ client }) => {
+  return async (context) => {
+    const { client } = context;
     try {
-      return await fetchJson<T>(url, {
-        cache: 'no-store',
-        headers: { Accept: 'application/json', 'X-Walter-Viewer': viewerScope },
+      return await fetchViewerJson<T>(url, viewerScope, {
+        signal: cancelOnUnmount ? context.signal : undefined,
       });
     } catch (error) {
       const { queryKey } = meQueryOptions();

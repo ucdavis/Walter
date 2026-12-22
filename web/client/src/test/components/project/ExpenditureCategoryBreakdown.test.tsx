@@ -7,6 +7,10 @@ import { ExpenditureCategoryBreakdown } from '@/components/project/ExpenditureCa
 import type { ProjectRecord } from '@/queries/project.ts';
 import { server } from '@/test/mswUtils.ts';
 
+vi.mock('@/shared/auth/UserContext.tsx', () => ({
+  useUser: () => ({ id: 'viewer', roles: [], viewerScope: 'test-scope' }),
+}));
+
 afterEach(cleanup);
 afterEach(() => {
   vi.useRealTimers();

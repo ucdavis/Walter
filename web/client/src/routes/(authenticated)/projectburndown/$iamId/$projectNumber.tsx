@@ -8,7 +8,7 @@ import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { isAwardExpired } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { summarizeProjectByNumber } from '@/lib/projectSummary.ts';
-import { loadForViewer } from '@/queries/user.ts';
+import { financialViewerKey, loadForViewer } from '@/queries/user.ts';
 import { featureFlagsQueryOptions } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
@@ -125,6 +125,7 @@ function RouteComponent() {
           <ProjectBurndownSection
             awardEndDate={summary.awardEndDate}
             awardStartDate={summary.awardStartDate}
+            key={JSON.stringify([financialViewerKey(user), projectNumber])}
             projectNumber={summary.projectNumber}
           />
         ) : (

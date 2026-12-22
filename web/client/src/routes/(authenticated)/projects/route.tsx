@@ -1,14 +1,14 @@
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { managedPisQueryOptions } from '@/queries/project.ts';
-import { meQueryOptions } from '@/queries/user.ts';
+import { loadForViewer } from '@/queries/user.ts';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/(authenticated)/projects')({
   component: RouteComponent,
-  loader: async ({ context: { queryClient } }) => {
-    const user = await queryClient.ensureQueryData(meQueryOptions());
-    return queryClient.ensureQueryData(managedPisQueryOptions(user.iamId));
-  },
+  loader: ({ context: { queryClient } }) =>
+    loadForViewer(queryClient, (user) =>
+      queryClient.ensureQueryData(managedPisQueryOptions(user.iamId, user))
+    ),
   pendingComponent: () => (
     <PageLoading message="Fetching Managed Investigators..." />
   ),

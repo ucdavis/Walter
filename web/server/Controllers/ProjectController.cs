@@ -9,6 +9,7 @@ using Server.Services;
 
 namespace Server.Controllers;
 
+[ViewerScope]
 public sealed class ProjectController : ApiControllerBase
 {
     private readonly IDatamartService _datamartService;
@@ -47,7 +48,6 @@ public sealed class ProjectController : ApiControllerBase
     }
 
     [HttpGet("by-iam/{iamId}")]
-    [ViewerScope]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetByIamIdAsync(string iamId, CancellationToken cancellationToken)
     {
@@ -158,7 +158,6 @@ public sealed class ProjectController : ApiControllerBase
     }
 
     [HttpGet("personnel")]
-    [ViewerScope]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetPersonnelForProjects(
         CancellationToken cancellationToken,

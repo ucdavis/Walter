@@ -16,6 +16,7 @@ using Server.Services;
 namespace Server.Controllers;
 
 /// <summary>Per-PI budget projections. Anyone who can view the PI's portfolio can read and edit them.</summary>
+[ViewerScope]
 public sealed class ProjectionsController(
     AppDbContext db,
     IDatamartService datamart,

@@ -12,14 +12,16 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
   createSalaryExample,
+  projectionViewer,
   createAppointmentLookupsExample,
 } from '@/test/fixtures/projections.ts';
-import type {
-  CreateProjectionDraftRequest,
-  DuplicateProjectionRequest,
-  Projection,
-  ProjectionDraft,
-  SaveProjectionRequest,
+import {
+  projectionQueryOptions,
+  type CreateProjectionDraftRequest,
+  type DuplicateProjectionRequest,
+  type Projection,
+  type ProjectionDraft,
+  type SaveProjectionRequest,
 } from '@/queries/projections.ts';
 import { routeTree } from '@/routeTree.gen.ts';
 import { server } from '@/test/mswUtils.ts';
@@ -120,18 +122,7 @@ function handleLifecycle(plans: Projection[] = []) {
     http.get('/api/projections/lookups', () =>
       HttpResponse.json(createAppointmentLookupsExample())
     ),
-    http.get('/api/user/me', () =>
-      HttpResponse.json({
-        email: 'preview@example.com',
-        employeeId: example.piEmployeeId,
-        iamId: 'IAM-PREVIEW',
-        id: 'preview-user',
-        isEmulating: false,
-        kerberos: 'preview',
-        name: 'Preview User',
-        roles: [],
-      })
-    ),
+    http.get('/api/user/me', () => HttpResponse.json(projectionViewer)),
     http.get(createUrl, () => HttpResponse.json([...stored.values()])),
     http.get(createUrl + '/sources', () => HttpResponse.json([])),
     http.get(createUrl + '/seed', ({ request }) => {
@@ -1068,7 +1059,9 @@ describe('projection creation and copies', () => {
       await act(async () => finish());
       await waitFor(() =>
         expect(
-          route.queryClient.getQueryData<Projection>(['projections', 71])?.id
+          route.queryClient.getQueryData<Projection>(
+            projectionQueryOptions(71, projectionViewer).queryKey
+          )?.id
         ).toBe(71)
       );
       expect(route.router.state.location.pathname).toBe('/help');
@@ -1142,7 +1135,9 @@ describe('projection creation and copies', () => {
       await act(async () => finishDuplicate());
       await waitFor(() =>
         expect(
-          route.queryClient.getQueryData<Projection>(['projections', 71])?.id
+          route.queryClient.getQueryData<Projection>(
+            projectionQueryOptions(71, projectionViewer).queryKey
+          )?.id
         ).toBe(71)
       );
       expect(route.router.state.location.pathname).toBe(portfolioPath + '/2');
@@ -1198,7 +1193,9 @@ describe('projection creation and copies', () => {
       );
       expect(tokens).toEqual([original.updatedAt]);
       expect(
-        route.queryClient.getQueryData(['projections', original.id])
+        route.queryClient.getQueryData(
+          projectionQueryOptions(original.id, projectionViewer).queryKey
+        )
       ).toBeUndefined();
       expect(
         screen.queryByRole('dialog', { name: 'Leave this plan?' })
@@ -1381,7 +1378,9 @@ describe('projection creation and copies', () => {
         original.updatedAt,
       ]);
       expect(
-        route.queryClient.getQueryData(['projections', original.id])
+        route.queryClient.getQueryData(
+          projectionQueryOptions(original.id, projectionViewer).queryKey
+        )
       ).toBeUndefined();
     } finally {
       route.cleanup();

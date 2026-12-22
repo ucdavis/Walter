@@ -572,26 +572,38 @@ describe('project workbook', () => {
     }
   );
 
-  it('counts zero-budget expenses once even when they cause an overrun', () => {
+  it('counts expenses once when offsetting budget cents leave a $100 overrun', () => {
     const [cover] = build([
+      createProject({ balance: 0.1, budget: 0.1, commitments: 0, expenses: 0 }),
+      createProject({ balance: 0.2, budget: 0.2, commitments: 0, expenses: 0 }),
       createProject({
-        balance: -100,
-        budget: 0,
+        balance: -100.3,
+        budget: -0.3,
         commitments: 0,
         expenses: 100,
       }),
     ]).worksheets;
+    expect(cover.getCell('A12').result).toBe(0);
+    expect(cover.getCell('J12').result).toBe(-100);
     expect(cover.getCell('A13').text).toBe('Share of $100.00');
     expect(cover.getCell('D13').value).toBe(1);
     expect(cover.getCell('G13').value).toBe(0);
     expect(cover.getCell('J13').value).toBeNull();
   });
 
-  it('does not present the progress bar minimum as money on an empty project', () => {
-    const [cover] = build([
-      createProject({ balance: 0, budget: 0, commitments: 0, expenses: 0 }),
-    ]).worksheets;
+  it('shows no share basis when every amount cancels to the cent', () => {
+    const [cover] = build(
+      [0.1, 0.2, -0.3].map((amount) =>
+        createProject({
+          balance: -amount,
+          budget: amount,
+          commitments: amount,
+          expenses: amount,
+        })
+      )
+    ).worksheets;
     expect(cover.getCell('A13').text).toBe('No basis for shares');
+    expect(cover.getCell('J13').value).toBe(0);
   });
 
   it('handles only future funding, zero budget, and multiple awards without combining sponsors', () => {

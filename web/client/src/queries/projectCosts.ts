@@ -1,4 +1,8 @@
-import { fetchJson } from '@/lib/api.ts';
+import {
+  financialViewerKey,
+  type User,
+  viewerQueryFn,
+} from '@/queries/user.ts';
 
 /** One PPM expenditure item; expenditure category and type are 'CODE - Name'. */
 export interface ProjectCostRecord {
@@ -58,12 +62,14 @@ export interface ProjectCostRecord {
   transferredFromTransactionNumber: number | null;
 }
 
-export const projectCostsQueryOptions = (projectNumber: string) => ({
-  queryFn: async (): Promise<ProjectCostRecord[]> => {
-    return await fetchJson<ProjectCostRecord[]>(
-      `/api/project/costs/${encodeURIComponent(projectNumber)}`
-    );
-  },
-  queryKey: ['project-costs', projectNumber] as const,
+export const projectCostsQueryOptions = (
+  projectNumber: string,
+  user: User
+) => ({
+  queryFn: viewerQueryFn<ProjectCostRecord[]>(
+    `/api/project/costs/${encodeURIComponent(projectNumber)}`,
+    user.viewerScope
+  ),
+  queryKey: ['project-costs', projectNumber, financialViewerKey(user)] as const,
   staleTime: 60 * 60 * 1000, // 1 hour
 });

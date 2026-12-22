@@ -1,3 +1,4 @@
+import { useUser } from '@/shared/auth/UserContext.tsx';
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -33,16 +34,17 @@ export function ProjectionPlanCard({
   piName?: string;
   summary: ProjectionSummary;
 }) {
+  const user = useUser();
   const queryClient = useQueryClient();
   // Each saved document loads independently. A current-data outage cannot block its preview.
   const preview = useQuery({
-    ...projectionQueryOptions(summary.id),
+    ...projectionQueryOptions(summary.id, user),
     retry: false,
     select: savedPreview,
   });
   const previewVersion = preview.data?.plan.updatedAt;
   useEffect(() => {
-    const { queryKey } = projectionQueryOptions(summary.id);
+    const { queryKey } = projectionQueryOptions(summary.id, user);
     // The list can discover another writer's saved version while this card stays mounted.
     // Recheck a completed read too: it may have started before the list's newer version.
     if (
@@ -51,7 +53,7 @@ export function ProjectionPlanCard({
     ) {
       void queryClient.invalidateQueries({ exact: true, queryKey });
     }
-  }, [previewVersion, queryClient, summary.id, summary.updatedAt]);
+  }, [previewVersion, queryClient, summary.id, summary.updatedAt, user]);
   const data = preview.isError ? undefined : preview.data;
   const plan = data?.plan ?? summary;
   const createdAt = summary.createdAt ?? data?.plan.createdAt;
