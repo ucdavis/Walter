@@ -7,11 +7,12 @@ import {
   sourcePlanningBalance,
 } from '@/lib/projectionSources.ts';
 import { formatCurrency } from '@/lib/currency.ts';
-import type {
-  CapturedAppointment,
-  ProjectionDraft,
-  ProjectionFundingAllocation,
-  ProjectionFundingSource,
+import {
+  orderedTimestamp,
+  type CapturedAppointment,
+  type ProjectionDraft,
+  type ProjectionFundingAllocation,
+  type ProjectionFundingSource,
 } from '@/queries/projections.ts';
 
 export const changePercent = (n: number) =>
@@ -30,12 +31,14 @@ const monthName = (month: number) =>
   });
 
 export interface AssumptionChange {
+  /** Set for appointment values, which can be put back to the source one at a time. */
+  field?: keyof CapturedAppointment;
   label: string;
   original: string | null;
   planned: string | null;
 }
 
-function appointmentAssumptions(
+export function appointmentAssumptions(
   original: CapturedAppointment | undefined,
   planned: CapturedAppointment
 ) {
@@ -50,7 +53,12 @@ function appointmentAssumptions(
     const originalValue = from == null ? null : format(from);
     const plannedValue = to == null ? null : format(to);
     if (originalValue !== plannedValue) {
-      rows.push({ label, original: originalValue, planned: plannedValue });
+      rows.push({
+        field: key,
+        label,
+        original: originalValue,
+        planned: plannedValue,
+      });
     }
   }
   add('startDate', 'Appointment start date', changeDate);
@@ -70,7 +78,8 @@ function appointmentAssumptions(
   return rows;
 }
 
-type ChangeKind = 'added' | 'changed' | 'excluded';
+/** Missing: imported earlier, but not in the latest source data. */
+type ChangeKind = 'added' | 'changed' | 'excluded' | 'missing';
 
 export interface StaffingChange {
   allocationCaptureUnavailable: boolean;
@@ -91,13 +100,21 @@ export interface FundingChange {
   capturedAt: string;
   categories: BudgetChange[];
   dates: AssumptionChange[];
+  /** Imported earlier, but not in the latest source data. */
+  missing: boolean;
   plannedSource: boolean;
   source: ProjectionFundingSource;
   total: BudgetChange;
 }
 
-function compareFunding(source: ProjectionFundingSource): FundingChange | null {
+function compareFunding(
+  source: ProjectionFundingSource,
+  seededAt: string
+): FundingChange | null {
   const plannedSource = source.sourceKind === 'Planned';
+  const missing =
+    !plannedSource &&
+    orderedTimestamp(source.capturedAt) < orderedTimestamp(seededAt);
   function dateRow(
     label: string,
     captured: string | null,
@@ -161,6 +178,7 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
   }
   if (
     !plannedSource &&
+    !missing &&
     !categories.length &&
     !hasBalanceAdjustment &&
     source.capturedStartDate === source.startDate &&
@@ -175,6 +193,7 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
       dateRow('Funding start date', source.capturedStartDate, source.startDate),
       dateRow('Funding end date', source.capturedEndDate, source.endDate),
     ],
+    missing,
     plannedSource,
     source,
     total: {
@@ -186,6 +205,20 @@ function compareFunding(source: ProjectionFundingSource): FundingChange | null {
   };
 }
 
+/** Maps captured and current source IDs to one ID per project, preferring the plan's. */
+export function currentSourceIds({
+  comparison,
+  fundingSources,
+}: ProjectionDraft['content']) {
+  const allSources = [...comparison.fundingSources, ...fundingSources];
+  const byKey = new Map(
+    allSources.map((source) => [sourceKey(source), source.id])
+  );
+  return new Map(
+    allSources.map((source) => [source.id, byKey.get(sourceKey(source))!])
+  );
+}
+
 /** Derive the final report only from the original capture and applied workspace content. */
 export function buildPlanChanges(plan: ProjectionDraft) {
   const { appointments, comparison, fundingSources } = plan.content;
@@ -193,12 +226,7 @@ export function buildPlanChanges(plan: ProjectionDraft) {
   const sourcesByKey = new Map(
     allSources.map((source) => [sourceKey(source), source])
   );
-  const sourceIds = new Map(
-    allSources.map((source) => [
-      source.id,
-      sourcesByKey.get(sourceKey(source))!.id,
-    ])
-  );
+  const sourceIds = currentSourceIds(plan.content);
   function canonicalAllocations(
     allocations: ProjectionFundingAllocation[] | null
   ) {
@@ -217,6 +245,16 @@ export function buildPlanChanges(plan: ProjectionDraft) {
   for (const appointment of appointments) {
     const original = originals.get(appointment.id);
     originals.delete(appointment.id);
+    if (!original && appointment.isSeeded) {
+      staffing.push({
+        allocationCaptureUnavailable: false,
+        allocations: [],
+        appointment,
+        assumptions: [],
+        kind: 'missing',
+      });
+      continue;
+    }
     const assumptions = appointmentAssumptions(original, appointment);
     const originalAllocations = original ? original.allocations : [];
     const allocations = compareAllocationSchedules(
@@ -248,7 +286,7 @@ export function buildPlanChanges(plan: ProjectionDraft) {
 
   const funding: FundingChange[] = [];
   for (const source of fundingSources) {
-    const change = compareFunding(source);
+    const change = compareFunding(source, plan.seededAt);
     if (change) {
       funding.push(change);
     }

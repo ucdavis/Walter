@@ -39,6 +39,21 @@ const row = (
 ) => ({ endDate, fundingSourceId: id, percent, startDate });
 
 describe('plan changes', () => {
+  it('marks people and projects missing from the source, but not hires', () => {
+    const plan = createSalaryExample();
+    plan.content.comparison.appointments = [];
+    plan.content.appointments.push({
+      ...plan.content.appointments[0],
+      id: 102,
+      isSeeded: false,
+      name: 'Hire',
+    });
+    plan.content.fundingSources[0].capturedAt = '2025-12-31T23:59:59.9Z';
+    const { funding, staffing } = buildPlanChanges(plan);
+    expect(staffing.map(({ kind }) => kind)).toEqual(['missing', 'added']);
+    expect(funding).toMatchObject([{ missing: true, source: { id: 1 } }]);
+  });
+
   it('clears a reverted pooled balance and keeps deliberate fractional adjustments', () => {
     const plan = createSalaryExample();
     const source = plan.content.fundingSources[0];
@@ -92,11 +107,13 @@ describe('plan changes', () => {
     appointment.endDate = source.endDate = '2026-09-30';
     expect(buildPlanChanges(plan).staffing[0].assumptions).toEqual([
       {
+        field: 'endDate',
         label: 'Appointment end date',
         original: 'Jun 30, 2026',
         planned: 'Sep 30, 2026',
       },
       {
+        field: 'monthlySalary',
         label: 'Full-time base salary assumption',
         original: '$120,000.00 / year',
         planned: '$120,000.01 / year',
