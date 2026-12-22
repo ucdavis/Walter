@@ -1,3 +1,4 @@
+import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as money } from '@/components/projections/projectionFormatting.ts';
 import {
@@ -6,7 +7,6 @@ import {
 } from '@/components/projections/staffing/staffing.ts';
 import {
   assessment,
-  fundName,
   type Fund,
 } from '@/components/projections/staffing/teamFunding.ts';
 import type {
@@ -16,40 +16,6 @@ import type {
 
 export function fundColor(sources: Sources, fund: Fund) {
   return fund === 'open' ? '#ad6802' : color(sources, fund);
-}
-
-export function FundLabel({
-  fund,
-  sources,
-  truncate = false,
-}: {
-  fund: Fund;
-  sources: Sources;
-  truncate?: boolean;
-}) {
-  return (
-    <span
-      className={
-        'inline-flex min-w-0 items-center gap-1.5 ' +
-        (truncate ? 'max-w-full' : 'wrap-anywhere')
-      }
-    >
-      <span
-        aria-hidden="true"
-        className="size-2.5 shrink-0 rounded-sm"
-        style={{ backgroundColor: fundColor(sources, fund) }}
-      />
-      <span
-        className={
-          truncate
-            ? 'truncate underline decoration-dotted underline-offset-4'
-            : undefined
-        }
-      >
-        {fundName(sources, fund)}
-      </span>
-    </span>
-  );
 }
 
 export function balanceEnd(balance?: SourceFundingBalance) {
@@ -75,7 +41,11 @@ export function BalanceLabel({
           {money(start[1].remaining)} →{' '}
         </span>
       )}
-      <strong className={end[1].remaining < 0 ? 'text-error' : ''}>
+      <strong
+        className={
+          end[1].remaining < 0 ? 'font-semibold text-error' : 'font-semibold'
+        }
+      >
         {money(end[1].remaining)}
       </strong>
       <span className="sr-only"> left in {fundingMonthLabel(end[0])}</span>
@@ -86,7 +56,13 @@ export function BalanceLabel({
 export function FundWarning({ balance }: { balance?: SourceFundingBalance }) {
   const message = balance && assessment(balance);
   return message ? (
-    <span className="block text-xs font-medium text-amber-950">{message}</span>
+    <span className="flex items-center gap-1 text-xs font-medium text-amber-900">
+      <ExclamationTriangleIcon
+        aria-hidden="true"
+        className="size-3.5 shrink-0 text-amber-700"
+      />
+      {message}
+    </span>
   ) : null;
 }
 
@@ -163,7 +139,7 @@ export function BalanceTrend({
         <rect fill="#fff1f2" height={100 - y(0)} width={600} y={y(0)} />
       )}
       <line
-        stroke="#94a3b8"
+        stroke={compact ? '#cbd5e1' : '#94a3b8'}
         strokeDasharray="3 4"
         vectorEffect="non-scaling-stroke"
         x1="0"
@@ -190,13 +166,14 @@ export function BalanceTrend({
       />
       {preview.map(
         (v, i) =>
-          v !== undefined && (
+          v !== undefined &&
+          (!compact || preview[i + 1] === undefined) && (
             <path
               d={'M' + x(i) + ' ' + y(v) + 'h0.01'}
               key={i}
               stroke={v < 0 ? '#b91c1c' : stroke}
               strokeLinecap="round"
-              strokeWidth={large ? 6 : 4}
+              strokeWidth={large ? 6 : compact ? 5 : 4}
               vectorEffect="non-scaling-stroke"
             />
           )

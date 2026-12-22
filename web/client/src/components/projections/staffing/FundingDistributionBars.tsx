@@ -48,11 +48,12 @@ function FundingBar({
     >
       <TooltipLabel
         asChild
+        hoverEnabled={false}
         label={
           <button
             aria-haspopup="dialog"
             aria-label={`${label}, edit funding for ${name}, ${dates}`}
-            className={`w-full min-w-0 cursor-pointer truncate rounded-sm px-3 text-left text-sm font-semibold hover:underline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current ${empty ? 'border border-dashed border-base-content/50 bg-base-300 text-base-content' : ''} ${warning ? 'pr-10' : ''}`}
+            className={`w-full min-w-0 cursor-pointer truncate rounded-sm px-3 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current ${empty ? 'border border-dashed border-base-content/50 bg-base-300 text-base-content' : ''} ${warning ? 'pr-10' : ''}`}
             onClick={onEdit}
             style={{
               backgroundColor: empty ? undefined : fundColor(sources, fund),
@@ -139,7 +140,7 @@ export function FundingDistributionBars({
   return (
     <div
       aria-label={`${name}, ${periodLabel(period)}: ${labels.join(', ')}${warningDescription ? `. Warning. ${warningDescription}` : ''}`}
-      className="flex h-full min-w-0 flex-col gap-1.5 overflow-hidden"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 overflow-hidden"
       role="group"
     >
       {period.shares.map(({ fundingSourceId, percent }, index) => (

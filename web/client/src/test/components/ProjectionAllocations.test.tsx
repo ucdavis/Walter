@@ -86,6 +86,65 @@ function date(label: string, value: string) {
 }
 
 describe('appointment allocation period editor', () => {
+  it('keeps the live split and swatches in sync with the timeline colors and edited shares', async () => {
+    const { user } = openWorkspace(createSalaryExample());
+    const projectB = await screen.findByRole('button', {
+      name: /^50% Project B, edit funding/,
+    });
+    await user.click(projectB);
+    const split = within(screen.getByRole('region', { name: 'Funding split' }));
+    const preview = split.getByRole('img', {
+      name: 'Allocation preview: 50% Project A, 50% Project B',
+    });
+    const source = split.getByLabelText('Funding source 2');
+    expect(source.nextElementSibling).toHaveStyle({
+      backgroundColor: projectB.style.backgroundColor,
+    });
+    expect(preview.children[1]).toHaveStyle({
+      backgroundColor: projectB.style.backgroundColor,
+      flexGrow: '0.5',
+    });
+
+    await user.selectOptions(source, 'outside');
+    fireEvent.change(split.getByLabelText('Appointment share 2 (%)'), {
+      target: { value: '35' },
+    });
+    expect(source.nextElementSibling).toHaveStyle({
+      backgroundColor: 'var(--color-neutral)',
+    });
+    expect(preview).toHaveAccessibleName(
+      'Allocation preview: 50% Project A, 35% Outside this plan, 15% Open time'
+    );
+    expect(preview.children[1]).toHaveStyle({
+      backgroundColor: 'var(--color-neutral)',
+      flexGrow: '0.35',
+    });
+    expect(preview.lastElementChild).toHaveClass('border-dashed');
+
+    await user.click(split.getByRole('button', { name: 'Add allocation' }));
+    const added = split.getByLabelText('Funding source 3');
+    expect(added.nextElementSibling).toBeNull();
+    expect(preview).toHaveAccessibleName(/15% Open time$/);
+    await user.selectOptions(added, '2');
+    expect(preview).toHaveAccessibleName(
+      'Allocation preview: 50% Project A, 35% Outside this plan, 15% Project B'
+    );
+    expect(preview.lastElementChild).toHaveStyle({
+      backgroundColor: projectB.style.backgroundColor,
+    });
+    await user.click(
+      split.getByRole('button', { name: 'Remove allocation 1' })
+    );
+    expect(preview).toHaveAccessibleName(
+      'Allocation preview: 35% Outside this plan, 15% Project B, 50% Open time'
+    );
+    expect(split.getByLabelText('Funding source 1')).toHaveValue('outside');
+    expect(split.getByLabelText('Appointment share 1 (%)')).toHaveValue('35');
+    expect(split.getByLabelText('Funding source 2')).toHaveValue('2');
+    expect(split.getByLabelText('Appointment share 2 (%)')).toHaveValue('15');
+    expect(read().dirty).toBe(false);
+  });
+
   it('opens the original distribution modal under StrictMode without resetting typed shares', async () => {
     const { user } = openWorkspace(
       fullYearPlan(),
@@ -667,6 +726,9 @@ describe('appointment allocation period editor', () => {
     await user.type(screen.getByLabelText('Appointment share 2 (%)'), '50');
     expect(screen.getByRole('button', { name: /^Replace / })).toBeEnabled();
     expect(screen.getByText(/Total: 150% of appointment/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /^Allocation preview: .*150% assigned$/ })
+    ).toHaveClass('outline-error');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(read().draft).toEqual(plan);
     await openJuly();
@@ -711,6 +773,9 @@ describe('appointment allocation period editor', () => {
     expect(
       screen.getByText(/Applying will leave the selected period unallocated/)
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Allocation preview: 100% Open time' })
+    ).toBeVisible();
     await user.click(screen.getByRole('button', { name: /^Replace / }));
     expect(read().draft.content.appointments[0].allocations).toEqual([]);
     expect(

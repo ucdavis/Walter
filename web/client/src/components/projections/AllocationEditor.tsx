@@ -37,7 +37,11 @@ import {
   fundingMonthRange,
   fundingMonths,
 } from '@/components/projections/fundingTimelineDates.ts';
-import { periodLabel } from '@/components/projections/staffing/staffing.ts';
+import {
+  color as fundingColor,
+  isBalanced,
+  periodLabel,
+} from '@/components/projections/staffing/staffing.ts';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 
 export interface AllocationEditorHandle {
@@ -59,6 +63,55 @@ const shareInput = (share: AllocationShare): EditorShare => ({
   source:
     share.fundingSourceId === null ? 'outside' : String(share.fundingSourceId),
 });
+
+type AllocationPreviewRow = {
+  backgroundColor: string | undefined;
+  id: string;
+  label: string;
+  percent: number;
+};
+
+function AllocationBar({ rows }: { rows: AllocationPreviewRow[] }) {
+  // A new row can have a suggested percentage before a source is chosen.
+  const segments = rows.filter(
+    ({ backgroundColor, percent }) =>
+      backgroundColor && Number.isFinite(percent) && percent > 0
+  );
+  const total = segments.reduce((sum, row) => sum + row.percent, 0);
+  const open = isBalanced(total) ? 0 : Math.max(0, 1 - total);
+  const over = total > 1 && !isBalanced(total);
+  const labels = segments.map(
+    ({ label, percent }) => `${percentText(percent)}% ${label}`
+  );
+  if (open > 0) {
+    labels.push(`${percentText(open)}% Open time`);
+  }
+  if (over) {
+    labels.push(`${percentText(total)}% assigned`);
+  }
+
+  return (
+    <div
+      aria-label={`Allocation preview: ${labels.join(', ')}`}
+      className={`mb-4 flex h-2.5 gap-0.5 overflow-hidden rounded-sm ${over ? 'outline outline-offset-2 outline-error' : ''}`}
+      role="img"
+    >
+      {segments.map(({ backgroundColor, id, percent }) => (
+        <span
+          className="basis-0"
+          key={id}
+          style={{ backgroundColor, flexGrow: percent }}
+        />
+      ))}
+      {open > 0 && (
+        <span
+          className="basis-0 border border-dashed border-base-content/50 bg-base-300"
+          style={{ flexGrow: open }}
+        />
+      )}
+    </div>
+  );
+}
 
 export function AllocationEditor({
   anchorDate,
@@ -241,16 +294,28 @@ export function AllocationEditor({
       ),
     }))
     .filter(({ sources }) => sources.length > 0);
-  const selectedSourceLabel = (value: string) => {
+  const previewRows = values.shares.map(({ id, source }, index) => {
     const selected = plan.content.fundingSources.find(
-      (source) => String(source.id) === value
+      (item) => String(item.id) === source
     );
-    return selected
-      ? sourceLabel(selected)
-      : value === 'outside'
-        ? 'Outside this plan'
-        : 'Choose a source';
-  };
+    const outside = source === 'outside';
+    return {
+      backgroundColor:
+        selected || outside
+          ? fundingColor(
+              plan.content.fundingSources,
+              shares[index].fundingSourceId
+            )
+          : undefined,
+      id,
+      label: selected
+        ? sourceLabel(selected)
+        : outside
+          ? 'Outside this plan'
+          : 'Choose a source',
+      percent: shares[index].percent,
+    };
+  });
   const limitedSources = validCoverageRange
     ? plan.content.fundingSources.filter(
         (source) =>
@@ -596,9 +661,10 @@ export function AllocationEditor({
                 allocation
               </button>
             </div>
+            <AllocationBar rows={previewRows} />
             <form.Field mode="array" name="shares">
               {(field) => (
-                <div className="mt-3 space-y-3">
+                <div className="space-y-3">
                   {field.state.value.map((share, index) => (
                     <div
                       className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]"
@@ -608,28 +674,42 @@ export function AllocationEditor({
                         {(source) => (
                           <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                             Funding source
-                            <select
-                              aria-label={`Funding source ${index + 1}`}
-                              className="select block w-full min-w-0 appearance-none truncate pr-10"
-                              onBlur={source.handleBlur}
-                              onChange={(event) =>
-                                source.handleChange(event.target.value)
-                              }
-                              title={selectedSourceLabel(source.state.value)}
-                              value={source.state.value}
-                            >
-                              <option value="">Choose a source</option>
-                              <option value="outside">Outside this plan</option>
-                              {coverageGroups.map(({ label, sources }) => (
-                                <optgroup key={label} label={label}>
-                                  {sources.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                      {sourceLabel(item)}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              ))}
-                            </select>
+                            <span className="relative min-w-0">
+                              <select
+                                aria-label={`Funding source ${index + 1}`}
+                                className={`select block w-full min-w-0 appearance-none truncate pr-10 ${previewRows[index].backgroundColor ? 'pl-9' : ''}`}
+                                onBlur={source.handleBlur}
+                                onChange={(event) =>
+                                  source.handleChange(event.target.value)
+                                }
+                                title={previewRows[index].label}
+                                value={share.source}
+                              >
+                                <option value="">Choose a source</option>
+                                <option value="outside">
+                                  Outside this plan
+                                </option>
+                                {coverageGroups.map(({ label, sources }) => (
+                                  <optgroup key={label} label={label}>
+                                    {sources.map((item) => (
+                                      <option key={item.id} value={item.id}>
+                                        {sourceLabel(item)}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ))}
+                              </select>
+                              {previewRows[index].backgroundColor && (
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute top-1/2 left-3 size-3 -translate-y-1/2 rounded-sm"
+                                  style={{
+                                    backgroundColor:
+                                      previewRows[index].backgroundColor,
+                                  }}
+                                />
+                              )}
+                            </span>
                           </label>
                         )}
                       </form.Field>
@@ -645,7 +725,7 @@ export function AllocationEditor({
                               onChange={(event) =>
                                 percent.handleChange(event.target.value)
                               }
-                              value={percent.state.value}
+                              value={share.percent}
                             />
                             {share.percent.trim() &&
                               Number.isFinite(shares[index].percent) && (

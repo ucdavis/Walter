@@ -234,7 +234,7 @@ describe('staffing appointment workspace', () => {
       screen.getByRole('img', { name: /^Project A monthly balances/ })
     ).toHaveAttribute('aria-label', balances);
   });
-  it('shows project and personnel totals beside each funding-source sparkline', async () => {
+  it('aligns source trends and forecast totals under shared column headings', async () => {
     const plan = createSalaryExample();
     const item = plan.content.appointments[0];
     Object.assign(item, {
@@ -280,22 +280,32 @@ describe('staffing appointment workspace', () => {
     const graphs = within(
       await screen.findByRole('region', { name: 'Funding source graphs' })
     );
-    const source = within(
-      graphs.getByRole('group', { name: 'Project A funding source' })
+    expect(graphs.queryByText(/^Forecast ends/)).not.toBeInTheDocument();
+    const table = within(
+      graphs.getByRole('table', { name: 'Funding sources' })
     );
-    const shared = within(
-      graphs.getByRole('group', { name: 'Project B funding source' })
-    );
+    expect(
+      table.getAllByRole('columnheader').map((cell) => cell.textContent)
+    ).toEqual([
+      'Source',
+      'Project balance trend',
+      'Project total',
+      'Personnel total',
+    ]);
+    const source = within(table.getByRole('row', { name: /^Project A/ }));
+    const shared = within(table.getByRole('row', { name: /^Project B/ }));
     expect(
       graphs.queryByRole('group', { name: 'Funding source balance type' })
     ).not.toBeInTheDocument();
-    expect(source.getByText('Project total')).toBeVisible();
-    expect(source.getByText('Personnel total')).toBeVisible();
-    expect(source.getByText('$480', { exact: true })).toBeVisible();
-    expect(source.getByRole('img')).toHaveAccessibleName(/Jun 2026/);
+    expect(source.getByRole('rowheader')).toHaveTextContent(
+      'Ends Jun 30, 2026'
+    );
+    const [trend, project, personnel] = source.getAllByRole('cell');
+    expect(within(trend).getByRole('img')).toHaveAccessibleName(/Jun 2026/);
+    expect(within(project).getByText('Project total')).toBeInTheDocument();
+    expect(within(personnel).getByText('Personnel total')).toBeInTheDocument();
+    expect(within(personnel).getByText('$480')).toBeVisible();
     expect(source.queryByText('Jan')).not.toBeInTheDocument();
-    expect(shared.getByText('Project total')).toBeVisible();
-    expect(shared.getByText('Personnel total')).toBeVisible();
     expect(shared.getAllByText('$15,610', { exact: true })).toHaveLength(2);
   });
 
@@ -314,11 +324,12 @@ describe('staffing appointment workspace', () => {
     const graphs = within(
       await screen.findByRole('region', { name: 'Funding source graphs' })
     );
-    const row = within(
-      graphs.getByRole('group', { name: 'Project A funding source' })
+    const row = within(graphs.getByRole('row', { name: /^Project A/ }));
+    expect(row.getByRole('rowheader')).toHaveTextContent(
+      'Salary short in Jan 2026'
     );
-    expect(row.getByText('Salary short in Jan 2026')).toBeVisible();
-    expect(row.getByText('Personnel total')).toBeVisible();
+    const personnel = row.getAllByRole('cell')[2];
+    expect(within(personnel).getByText('-$15,000')).toHaveClass('text-error');
   });
 
   it('keeps matching partial gaps separate for in-plan funding and edits only the selected split', async () => {
@@ -344,6 +355,13 @@ describe('staffing appointment workspace', () => {
     expect(open[1]).toHaveAccessibleName(/Feb 1.*14/);
     expect(open[2]).toHaveAccessibleName(/Feb 15.*Mar 31/);
     expect(open[3]).toHaveAccessibleName(/Apr 1.*Jun 30/);
+    await user.hover(open[2]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Alex Example funding timeline' })
+    ).toHaveAccessibleDescription(
+      'Select any bar to open the editor with all funds for that date range.'
+    );
     await user.click(open[2]);
     const editor = within(
       screen.getByRole('dialog', { name: 'Alex Example funding' })
@@ -573,15 +591,19 @@ describe('staffing appointment workspace', () => {
     });
     expect(edit).toHaveAttribute('aria-haspopup', 'dialog');
     await user.hover(edit);
+    await expect(
+      screen.findByRole('tooltip', {}, { timeout: 250 })
+    ).rejects.toThrow();
+    await user.unhover(edit);
+    await user.tab({ shift: true });
+    expect(edit).toHaveFocus();
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       /100% Project A.*Jan 1.*Jun 30.*Select to edit funding/
     );
-    await user.unhover(edit);
     const graph = screen.getByRole('img', {
       name: /^Project A monthly balances/,
     });
     const originalGraph = graph.getAttribute('aria-label');
-    edit.focus();
     await user.keyboard('{Enter}');
     const editor = () =>
       within(screen.getByRole('dialog', { name: 'Alex Example funding' }));

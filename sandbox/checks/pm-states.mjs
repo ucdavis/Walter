@@ -182,10 +182,16 @@ export async function scanPmStates(page, journey, scan) {
           await role('region', 'Taylor Sample funding source balances').waitFor();
           await role('region', 'Funding source graphs').getByRole('img').first().waitFor();
           await scan('Staffing: selected appointment, alerts and source graphs');
-          const sourceGraphs = role('region', 'Funding source graphs');
-          await sourceGraphs.getByText('Project total', { exact: true }).first().waitFor();
-          await sourceGraphs.getByText('Personnel total', { exact: true }).first().waitFor();
+          const sourceTable = role('table', 'Funding sources');
+          await sourceTable.getByRole('columnheader', { name: 'Project balance trend' }).waitFor();
+          await sourceTable.getByRole('columnheader', { name: 'Project total' }).waitFor();
+          await sourceTable.getByRole('columnheader', { name: 'Personnel total' }).waitFor();
           await scan('Staffing: funding source totals and sparklines');
+          const sourcesViewport = page.viewportSize();
+          await page.setViewportSize({ width: 390, height: 844 });
+          await sourceTable.getByRole('cell').getByText('Personnel total', { exact: true }).first().waitFor();
+          await scan('Staffing: funding sources on mobile');
+          await page.setViewportSize(sourcesViewport);
           const distributionWarning = role('region', 'Taylor Sample monthly funding').getByRole('button', { name: /^Funding warning for / }).first();
           if (await distributionWarning.count()) {
             await distributionWarning.hover();
@@ -199,7 +205,7 @@ export async function scanPmStates(page, journey, scan) {
             await page.keyboard.press('Escape');
             await role('tooltip').waitFor({ state: 'hidden' });
           }
-          await sourceGraphs.getByRole('group', { name: / funding source$/ }).first().getByRole('button').first().hover();
+          await sourceTable.getByRole('rowheader').first().getByRole('button').hover();
           await role('tooltip').waitFor();
           await scan('Staffing: full funding source name');
           await page.keyboard.press('Escape');
@@ -293,9 +299,14 @@ export async function scanPmStates(page, journey, scan) {
           await scan('Staffing: collapsed appointment sidebar');
           await button('Expand appointment list').click();
           await page.getByLabel('Search appointments', { exact: true }).waitFor();
-          await role('region', 'Taylor Sample monthly funding').getByRole('button', { name: /Sky Garden.*edit funding/ }).first().click();
+          const fundingBar = role('region', 'Taylor Sample monthly funding').getByRole('button', { name: /Sky Garden.*edit funding/ }).first();
+          await fundingBar.hover();
+          await page.getByText(/Select any bar to open the editor with all funds/).waitFor();
+          await scan('Staffing: highlighted funding date range');
+          await fundingBar.click();
           const optionDistribution = role('dialog', 'Taylor Sample funding');
           await optionDistribution.getByLabel('Funding source 1', { exact: true }).waitFor();
+          await optionDistribution.getByRole('img', { name: /^Allocation preview: / }).waitFor();
           await optionDistribution.getByRole('button', { name: 'Specific dates', exact: true, pressed: true }).waitFor();
           await scan('Staffing: selected funding period from a colored bar');
           await optionDistribution.getByRole('button', { name: 'Entire appointment', exact: true }).click();
@@ -331,6 +342,8 @@ export async function scanPmStates(page, journey, scan) {
           await openDistribution.getByLabel('End date', { exact: true }).fill(firstMonthEnd.toISOString().slice(0, 10));
           await source.selectOption('outside');
           await share.fill('50');
+          await openDistribution.getByRole('img', { name: 'Allocation preview: 50% Outside this plan, 50% Open time', exact: true }).waitFor();
+          await scan('Staffing: live allocation preview with outside funding and open time');
           await openDistribution.getByRole('button', { name: /^Replace / }).click();
           await openDistribution.waitFor({ state: 'hidden' });
           await openTime.click();
