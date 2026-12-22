@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   financialViewerKey,
   type User,
-  viewerRequest,
+  viewerQueryFn,
 } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { fetchJson } from '../lib/api.ts';
@@ -151,13 +151,10 @@ export interface ManagedPisEnvelope {
 
 export const projectsDetailQueryOptions = (iamId: string, viewer: User) => ({
   enabled: Boolean(iamId),
-  queryFn: async () => {
-    const encodedIamId = encodeURIComponent(iamId);
-    return await fetchJson<ProjectRecord[]>(
-      `/api/project/by-iam/${encodedIamId}`,
-      viewerRequest(viewer.viewerScope)
-    );
-  },
+  queryFn: viewerQueryFn<ProjectRecord[]>(
+    `/api/project/by-iam/${encodeURIComponent(iamId)}`,
+    viewer.viewerScope
+  ),
   queryKey: ['projects', 'by-iam', iamId, financialViewerKey(viewer)] as const,
   staleTime: 60 * 60 * 1000, // 1 hour
 });

@@ -154,6 +154,65 @@ describe('project workbook export', () => {
   });
 
   it.each([
+    ['system', 'features'],
+    ['projects', 'by-iam'],
+    ['personnel', 'by-iam'],
+  ])(
+    'rejects a stale %s/%s refresh and restores export after a role change',
+    async (group, name) => {
+      setupHandlers(user, [createProject()]);
+      server.use(http.get('/api/user/me', () => HttpResponse.json(profile)));
+      const { cleanup, queryClient } = renderRoute({ initialPath });
+      try {
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        const updated = {
+          ...profile,
+          roles: [...profile.roles, 'DepartmentViewer'],
+          viewerScope: 'updated-scope',
+        };
+        const project = createProject({ displayName: 'Updated project' });
+        const employee = createPersonnel({
+          name: 'New employee',
+          projectId: 'P1',
+        });
+        const scoped = (request: Request, response: Response) =>
+          request.headers.get('X-Walter-Viewer') === updated.viewerScope
+            ? response
+            : new HttpResponse(null, { status: 409 });
+        server.use(
+          http.get('/api/user/me', () => HttpResponse.json(updated)),
+          http.get('/api/system/features', ({ request }) =>
+            scoped(request, HttpResponse.json({ projectWorkbookEnabled: true }))
+          ),
+          http.get('/api/project/by-iam/:iamId', ({ request }) =>
+            scoped(request, HttpResponse.json([project]))
+          ),
+          http.get('/api/project/personnel', ({ request }) =>
+            scoped(request, HttpResponse.json([employee]))
+          )
+        );
+        await act(async () => {
+          await expect(
+            queryClient.invalidateQueries(
+              { queryKey: [group, name] },
+              { throwOnError: true }
+            )
+          ).rejects.toMatchObject({ status: 409 });
+        });
+        await screen.findByRole('heading', { name: project.displayName });
+        await waitFor(() => expect(workbookButton()).toBeEnabled());
+        await userEvent.setup().click(workbookButton());
+        await waitFor(() => expect(download).toHaveBeenCalledOnce());
+        expect(createFile).toHaveBeenCalledWith(
+          expect.objectContaining({ personnel: [employee], records: [project] })
+        );
+      } finally {
+        cleanup();
+      }
+    }
+  );
+
+  it.each([
     ['account', { employeeId: '2000', iamId: '2000', id: 'user-2' }],
     ['employee number', { employeeId: '2000' }],
     ['financial role', { roles: ['Manager'] }],

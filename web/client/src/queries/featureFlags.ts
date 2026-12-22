@@ -1,5 +1,4 @@
-import { fetchJson } from '@/lib/api.ts';
-import { type User, viewerRequest } from '@/queries/user.ts';
+import { type User, viewerQueryFn } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { useQuery } from '@tanstack/react-query';
 
@@ -14,12 +13,10 @@ export type FeatureFlags = {
 };
 
 export const featureFlagsQueryOptions = (user: User) => ({
-  queryFn: async (): Promise<FeatureFlags> => {
-    return await fetchJson<FeatureFlags>(
-      '/api/system/features',
-      viewerRequest(user.viewerScope)
-    );
-  },
+  queryFn: viewerQueryFn<FeatureFlags>(
+    '/api/system/features',
+    user.viewerScope
+  ),
   // Identity separates browser results only; the server uses the authentication cookie.
   queryKey: [
     'system',

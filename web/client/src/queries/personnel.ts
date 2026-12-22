@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchJson } from '@/lib/api.ts';
 import {
   financialViewerKey,
   type User,
-  viewerRequest,
+  viewerQueryFn,
 } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
@@ -42,18 +41,17 @@ export const personnelQueryOptions = (
   viewer: User
 ) => {
   const trimmedIamId = iamId.trim();
+  const params = new URLSearchParams({
+    iamId: trimmedIamId,
+    projectCodes: projectCodes.join(','),
+  });
 
   return {
     enabled: Boolean(trimmedIamId) && projectCodes.length > 0,
-    queryFn: async (): Promise<PersonnelRecord[]> => {
-      const params = new URLSearchParams();
-      params.set('iamId', trimmedIamId);
-      params.set('projectCodes', projectCodes.join(','));
-      return await fetchJson<PersonnelRecord[]>(
-        `/api/project/personnel?${params.toString()}`,
-        viewerRequest(viewer.viewerScope)
-      );
-    },
+    queryFn: viewerQueryFn<PersonnelRecord[]>(
+      `/api/project/personnel?${params.toString()}`,
+      viewer.viewerScope
+    ),
     queryKey: [
       'personnel',
       'by-iam',

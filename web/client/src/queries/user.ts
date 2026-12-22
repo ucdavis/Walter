@@ -1,5 +1,5 @@
-import { fetchJson } from '../lib/api.ts';
-import { useQuery } from '@tanstack/react-query';
+import { fetchJson, HttpError } from '../lib/api.ts';
+import { type QueryFunction, useQuery } from '@tanstack/react-query';
 
 export type User = {
   email: string;
@@ -14,10 +14,28 @@ export type User = {
 };
 
 // The cookie can change between reading /me and filling a viewer's cache.
-export const viewerRequest = (viewerScope: string): RequestInit => ({
-  cache: 'no-store',
-  headers: { Accept: 'application/json', 'X-Walter-Viewer': viewerScope },
-});
+export function viewerQueryFn<T>(
+  url: string,
+  viewerScope: string
+): QueryFunction<T> {
+  return async ({ client }) => {
+    try {
+      return await fetchJson<T>(url, {
+        cache: 'no-store',
+        headers: { Accept: 'application/json', 'X-Walter-Viewer': viewerScope },
+      });
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 409) {
+        void client.invalidateQueries({
+          exact: true,
+          queryKey: meQueryOptions().queryKey,
+          refetchType: 'all',
+        });
+      }
+      throw error;
+    }
+  };
+}
 
 export const financialViewerKey = (user: User) =>
   JSON.stringify([
