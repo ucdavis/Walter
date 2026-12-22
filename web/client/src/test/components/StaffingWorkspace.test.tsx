@@ -13,7 +13,10 @@ import { chooseDate } from '@/test/helpers/datePicker.ts';
 import { createSalaryExample } from '@/test/fixtures/projections.ts';
 import { createProjectionWorkspaceHarness } from '@/test/helpers/projectionWorkspace.tsx';
 import { staffingPeriods } from '@/lib/projectionAllocations.ts';
+import { AppointmentFundingCharts } from '@/components/projections/staffing/AppointmentFundingCharts.tsx';
 import {
+  appointmentName,
+  coverageText,
   eligibleShares,
   totalShare,
 } from '@/components/projections/staffing/staffing.ts';
@@ -545,6 +548,54 @@ describe('staffing appointment workspace', () => {
     expect(screen.queryByLabelText('Funding source 1')).not.toBeInTheDocument();
   });
 
+  it('keeps dated edit and warning controls outside adjacent one-day bars', async () => {
+    const { appointments, fundingSources } = createSalaryExample().content;
+    const appointment = appointments[0];
+    const dates = ['2026-01-01', '2026-01-02'];
+    appointment.allocations = dates.map((date) => ({
+      endDate: date,
+      fundingSourceId: 1,
+      percent: 1,
+      startDate: date,
+    }));
+    const range = { endDate: dates[1], startDate: dates[0] };
+    const periods = staffingPeriods(appointment, fundingSources, range);
+    const edited: typeof periods = [];
+    const user = userEvent.setup();
+    render(
+      <AppointmentFundingCharts
+        appointment={appointment}
+        chartMonths={['2026-01']}
+        endDate={range.endDate}
+        name={appointment.name}
+        onEditDistribution={(_, period) => edited.push(period)}
+        periods={periods}
+        sourceBalances={
+          new Map([
+            [1, { basis: 'general', categories: [], months: new Map() }],
+          ])
+        }
+        sources={fundingSources}
+      />
+    );
+    expect(screen.getByText('No balance in this forecast')).toBeVisible();
+    for (const day of [1, 2]) {
+      const label = 'Jan ' + day + ', 2026';
+      const edit = await button('Edit distribution for Alex Example, ' + label);
+      const warning = await button('Funding warning for Project A, ' + label);
+      expect(edit).toHaveTextContent(label);
+      expect(edit.getAttribute('aria-label')).toContain(edit.textContent);
+      expect(warning.closest('[role="group"]')).toBeNull();
+      await user.hover(warning);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'No balance for this period · ' + label
+      );
+      await user.keyboard('{Escape}');
+      await user.click(edit);
+    }
+    expect(edited).toEqual(periods);
+  });
+
   it('keeps warnings independent and opens the selected period for keyboard and pointer edits', async () => {
     const plan = createSalaryExample();
     const item = plan.content.appointments[0];
@@ -764,6 +815,16 @@ describe('staffing appointment workspace', () => {
     }
   );
 
+  it('distinguishes matching names and titles without position numbers', () => {
+    const plan = createSalaryExample();
+    const first = plan.content.appointments[0];
+    first.positionNumber = null;
+    const second = { ...first, id: 102 };
+    plan.content.appointments.push(second);
+    expect(appointmentName(plan, first)).toContain('Appointment 101');
+    expect(appointmentName(plan, second)).toContain('Appointment 102');
+  });
+
   it('keeps appointments for the same person distinct and retains selection when editing appointment details', async () => {
     const plan = createSalaryExample();
     const item = plan.content.appointments[0];
@@ -832,6 +893,38 @@ describe('staffing appointment workspace', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Time assigned')).not.toBeInTheDocument();
   });
+  it('identifies positive missing shares even when eligible coverage is balanced', async () => {
+    const plan = createSalaryExample();
+    const item = plan.content.appointments[0];
+    item.allocations = [
+      { ...forecast, fundingSourceId: null, percent: 1 },
+      { ...forecast, fundingSourceId: 3, percent: 0.1 },
+      { ...forecast, fundingSourceId: 3, percent: 0.2 },
+      { ...forecast, fundingSourceId: 4, percent: 0.5 },
+      { ...forecast, fundingSourceId: 5, percent: 0 },
+    ];
+    const { user } = setup(plan);
+    await user.click(await button('More about appointment funding warnings'));
+    const alerts = within(
+      screen.getByRole('region', { name: 'Alex Example alerts' })
+    );
+    expect(
+      alerts.getByText(/Source 3 is missing.*30%.*Jan 1.*Jun 30.*2026/)
+    ).toBeVisible();
+    expect(
+      alerts.getByText(/Source 4 is missing.*50%.*Jan 1.*Jun 30.*2026/)
+    ).toBeVisible();
+    expect(
+      alerts.queryByText(/Source 5|unassigned|counted twice/)
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps small coverage gaps and overlaps visible outside the balance tolerance', () => {
+    expect(coverageText(1 - 1e-6)).toBe('<0.01% unassigned');
+    expect(coverageText(1 + 1e-6)).toBe('>100% assigned');
+    expect(coverageText(1 + 1e-10)).toBe('100% assigned');
+  });
+
   it('combines staffing warnings into one expandable alert and cycles through their titles and details', async () => {
     const plan = createSalaryExample();
     const { appointments, fundingSources } = plan.content;

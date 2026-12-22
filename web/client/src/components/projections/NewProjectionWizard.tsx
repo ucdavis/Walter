@@ -24,6 +24,8 @@ import {
   type FundingSourcesEditorHandle,
 } from '@/components/projections/FundingSourcesEditor.tsx';
 import { type SourceOperation } from '@/lib/projectionSources.ts';
+import { isValidAnnualSalary } from '@/lib/projectionAppointments.ts';
+import { appointmentName } from '@/components/projections/staffing/staffing.ts';
 import {
   selectedSetupSession,
   selectComparisonScope,
@@ -59,6 +61,7 @@ export function NewProjectionWizard({
 }) {
   const form = useAppForm({
     defaultValues: {
+      annualSalaries: {} as Record<number, string>,
       forecastMonths: DEFAULT_FORECAST_MONTHS,
       name: '',
       notes: '',
@@ -67,7 +70,7 @@ export function NewProjectionWizard({
       await continueSetup();
     },
   });
-  const { forecastMonths, name, notes } = useStore(
+  const { annualSalaries, forecastMonths, name, notes } = useStore(
     form.store,
     (state) => state.values
   );
@@ -107,6 +110,13 @@ export function NewProjectionWizard({
     [catalog, selectedSourceIds, roster, forecastMonths]
   );
   const draft = session?.draft;
+  const missingSalaries =
+    draft?.content.appointments.filter(
+      (appointment) => appointment.monthlySalary === null
+    ) ?? [];
+  const salariesIncomplete = missingSalaries.some(
+    ({ id }) => !isValidAnnualSalary(annualSalaries[id] ?? '')
+  );
   const details = { forecastMonths, name, notes: notes || null };
   const detailsValidationMessage = validatePlanDetails(
     details,
@@ -251,7 +261,12 @@ export function NewProjectionWizard({
   }
 
   async function finish() {
-    if (!draft || requestPending.current || detailsValidationMessage) {
+    if (
+      !draft ||
+      requestPending.current ||
+      detailsValidationMessage ||
+      salariesIncomplete
+    ) {
       return;
     }
     // An uncertain response locks this payload and key until the same creation is acknowledged.
@@ -262,6 +277,14 @@ export function NewProjectionWizard({
         draft: {
           content: {
             ...draft.content,
+            appointments: draft.content.appointments.map((appointment) =>
+              appointment.monthlySalary === null
+                ? {
+                    ...appointment,
+                    monthlySalary: Number(annualSalaries[appointment.id]) / 12,
+                  }
+                : appointment
+            ),
             comparison: selectComparisonScope(
               draft.content.comparison,
               selectedSourceIds,
@@ -332,12 +355,7 @@ export function NewProjectionWizard({
       </button>
       <header className="mb-8">
         <h1 className="h1 outline-none" ref={heading} tabIndex={-1}>
-          {
-            [
-              'Plan details and timeline',
-              'Choose your funding',
-            ][step]
-          }
+          {['Plan details and timeline', 'Choose your funding'][step]}
         </h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-base-content/85">
           {
@@ -386,7 +404,7 @@ export function NewProjectionWizard({
           </li>
         ))}
       </ol>
-      <div inert={create.isPending}>
+      <div inert={submitted !== null}>
         {step === 0 && (
           <PlanStep
             forecastMonths={forecastMonths}
@@ -418,6 +436,53 @@ export function NewProjectionWizard({
             ref={sourceEditorRef}
             session={session}
           />
+        )}
+        {step === 1 && draft && missingSalaries.length > 0 && (
+          <fieldset className="mt-6 space-y-3">
+            <legend className="text-xl font-semibold">Missing salaries</legend>
+            <p className="text-sm">
+              Enter each full-time annual salary before creating the plan. Zero
+              is allowed.
+            </p>
+            {missingSalaries.map((appointment) => {
+              const { id } = appointment;
+              const value = annualSalaries[id] ?? '';
+              const invalid = value !== '' && !isValidAnnualSalary(value);
+              const inputId = `setup-salary-${id}`;
+              return (
+                <div
+                  className="flex flex-col gap-1.5 text-sm font-medium"
+                  key={id}
+                >
+                  <label htmlFor={inputId}>
+                    Full-time annual salary for{' '}
+                    {appointmentName(draft, appointment)}
+                  </label>
+                  <input
+                    aria-describedby={invalid ? inputId + '-error' : undefined}
+                    aria-invalid={invalid}
+                    className="input w-full max-w-sm"
+                    id={inputId}
+                    inputMode="decimal"
+                    onChange={(event) =>
+                      form.setFieldValue('annualSalaries', {
+                        ...annualSalaries,
+                        [id]: event.target.value,
+                      })
+                    }
+                    required
+                    value={value}
+                  />
+                  {invalid && (
+                    <span className="text-error" id={inputId + '-error'}>
+                      Enter a salary of zero or more, with up to two decimal
+                      places.
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </fieldset>
         )}
       </div>
 
@@ -481,7 +546,11 @@ export function NewProjectionWizard({
           ) : (
             <button
               className="btn btn-primary h-auto min-h-12 py-3 text-center whitespace-normal"
-              disabled={create.isPending || Boolean(detailsValidationMessage)}
+              disabled={
+                create.isPending ||
+                Boolean(detailsValidationMessage) ||
+                salariesIncomplete
+              }
               onClick={() => void finish()}
               type="button"
             >

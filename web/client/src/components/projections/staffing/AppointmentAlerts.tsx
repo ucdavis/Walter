@@ -244,7 +244,7 @@ function AppointmentAlertCarousel({
         )
       }
       title={
-        <h5 aria-atomic="true" aria-live="polite" className="truncate">
+        <h5 aria-atomic="true" aria-live="polite">
           {alert.title}
         </h5>
       }

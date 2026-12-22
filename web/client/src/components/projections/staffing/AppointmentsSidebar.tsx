@@ -81,34 +81,32 @@ export function AppointmentsSidebar({
               )}
             </button>
           </div>
-          {!collapsed && (
-            <div className="px-3 pb-2">
-              <div className="relative rounded-md border border-main-border bg-base-100">
-                <MagnifyingGlassIcon
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-base-content/70"
-                />
-                <input
-                  aria-label="Search appointments"
-                  className="h-9 w-full pr-9 pl-8"
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search..."
-                  type="text"
-                  value={search}
-                />
-                {search && (
-                  <button
-                    aria-label="Clear appointment search"
-                    className="btn btn-ghost btn-sm btn-circle absolute top-1/2 right-0 -translate-y-1/2"
-                    onClick={() => setSearch('')}
-                    type="button"
-                  >
-                    <XMarkIcon aria-hidden="true" className="size-4" />
-                  </button>
-                )}
-              </div>
+          <div className={'px-3 pb-2 ' + (collapsed ? '@3xl:hidden' : '')}>
+            <div className="relative rounded-md border border-main-border bg-base-100">
+              <MagnifyingGlassIcon
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-base-content/70"
+              />
+              <input
+                aria-label="Search appointments"
+                className="h-9 w-full pr-9 pl-8"
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search..."
+                type="text"
+                value={search}
+              />
+              {search && (
+                <button
+                  aria-label="Clear appointment search"
+                  className="btn btn-ghost btn-sm btn-circle absolute top-1/2 right-0 -translate-y-1/2"
+                  onClick={() => setSearch('')}
+                  type="button"
+                >
+                  <XMarkIcon aria-hidden="true" className="size-4" />
+                </button>
+              )}
             </div>
-          )}
+          </div>
         </div>
         <div
           aria-label="Choose appointment"

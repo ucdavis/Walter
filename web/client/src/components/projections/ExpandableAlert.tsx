@@ -54,7 +54,9 @@ export function ExpandableAlert({
               }[tone]
             }
           />
-          <div className="min-w-0 flex-1 truncate font-semibold">
+          <div
+            className={`min-w-0 flex-1 font-semibold ${expanded ? 'wrap-anywhere' : 'truncate'}`}
+          >
             {expanded ? title : (collapsedTitle ?? title)}
           </div>
         </div>

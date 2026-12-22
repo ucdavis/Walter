@@ -434,9 +434,9 @@ export function replaceAppointmentFunding<T extends ProjectionDraft>(
     ((range.startDate !== null && range.startDate > originalPeriod.startDate) ||
       (range.endDate !== null && range.endDate < originalPeriod.endDate));
   // The bar shows only active shares. Applying it unchanged must also keep any inactive rows.
-  const unchanged = sameDates
-    ? shareKey(originalPeriod.shares) === shareKey(shares)
-    : !vacatesDays && allocationRangeMatches(appointment, range, shares);
+  const unchanged = originalPeriod
+    ? sameDates && shareKey(originalPeriod.shares) === shareKey(shares)
+    : allocationRangeMatches(appointment, range, shares);
   if (unchanged && !appointment.hasUnmatchedFunding) {
     return { ok: true, session };
   }

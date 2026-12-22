@@ -9,6 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { addDays, parseISO } from 'date-fns';
 import { StrictMode } from 'react';
 import {
   createBrowserHistory,
@@ -18,6 +19,10 @@ import {
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSalaryExample } from '@/test/fixtures/projections.ts';
 import { staffingPeriods } from '@/lib/projectionAllocations.ts';
+import {
+  eligibleShares,
+  totalShare,
+} from '@/components/projections/staffing/staffing.ts';
 import { createProjectionWorkspaceHarness } from '@/test/helpers/projectionWorkspace.tsx';
 
 let workspace: ReturnType<typeof createProjectionWorkspaceHarness>;
@@ -492,16 +497,16 @@ describe('appointment allocation period editor', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
-    expect(
-      staffingPeriods(
-        read().draft.content.appointments[0],
-        plan.content.fundingSources,
-        { endDate: '2026-07-31', startDate: '2026-07-01' }
-      ).every(
-        (period) =>
-          period.shares.reduce((total, share) => total + share.percent, 0) === 1
-      )
-    ).toBe(true);
+    const { appointments, fundingSources } = read().draft.content;
+    const july = { endDate: '2026-07-31', startDate: '2026-07-01' };
+    const periods = staffingPeriods(appointments[0], fundingSources, july);
+    let nextDay = parseISO(july.startDate);
+    for (const period of periods) {
+      expect(parseISO(period.startDate)).toEqual(nextDay);
+      expect(totalShare(eligibleShares(period, fundingSources))).toBe(1);
+      nextDay = addDays(parseISO(period.endDate), 1);
+    }
+    expect(nextDay).toEqual(parseISO('2026-08-01'));
     expect(read().draft.content.appointments[0].allocations).toEqual([
       ...plan.content.appointments[0].allocations,
       {
@@ -645,12 +650,13 @@ describe('appointment allocation period editor', () => {
   it('leaves the default blank when an existing percentage is invalid or overallocated', async () => {
     const { user } = openWorkspace();
     await openJuly();
-    for (const value of ['', 'not a percentage', '-10', '150']) {
+    for (const value of ['', 'not a percentage', '0x64', '-10', '150']) {
       const input = screen.getByLabelText('Appointment share 1 (%)');
       await user.clear(input);
       if (value) {
         await user.type(input, value);
       }
+      expect(screen.getByRole('button', { name: /^Replace / })).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Add allocation' }));
       expect(screen.getByLabelText('Appointment share 2 (%)')).toHaveValue('');
       await user.click(

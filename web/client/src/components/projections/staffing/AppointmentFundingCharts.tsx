@@ -73,6 +73,13 @@ export function AppointmentFundingCharts({
 }) {
   const hintId = useId();
   const bands = distributionBands(periods, sources);
+  const minWidth = chartMonths.length * 64;
+  const height = Math.max(
+    160,
+    ...bands.map(
+      ({ open, period }) => (period.shares.length + Number(open > 0)) * 46 + 16
+    )
+  );
   return (
     <div className="group/distribution @container">
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -100,26 +107,22 @@ export function AppointmentFundingCharts({
           role="region"
           tabIndex={0}
         >
-          <div style={{ minWidth: chartMonths.length * 64 }}>
+          <div style={{ minWidth }}>
             <section aria-label={name + ' monthly funding'}>
               <div className="mb-2">
                 <MonthLabels months={chartMonths} />
               </div>
               <div
-                className={
-                  bands.length ? 'funding-ranges relative pb-9' : undefined
-                }
+                className="funding-ranges relative grid"
+                style={{
+                  gridTemplateColumns: `repeat(${chartMonths.length}, minmax(0, 1fr))`,
+                }}
               >
                 <div
-                  style={{
-                    height: Math.max(
-                      160,
-                      ...bands.map(
-                        ({ open, period }) =>
-                          (period.shares.length + Number(open > 0)) * 46 + 16
-                      )
-                    ),
-                  }}
+                  className={
+                    bands.length ? 'col-span-full mb-9' : 'col-span-full'
+                  }
+                  style={{ height }}
                 >
                   {!bands.length && (
                     <p className="flex h-full items-center justify-center rounded-md bg-base-200 px-3 text-sm text-base-content/70">
@@ -130,14 +133,29 @@ export function AppointmentFundingCharts({
                 {bands.map(({ open, period }) => {
                   const left = axis(period.startDate, chartMonths);
                   const width = axis(period.endDate, chartMonths, true) - left;
+                  const position = { left: left + '%', width: width + '%' };
+                  // Keep narrow bars on the day axis. Grid auto-placement stacks their controls near the same month.
+                  const narrow = (width * minWidth) / 100 < 56;
+                  const month = chartMonths.indexOf(
+                    period.startDate.slice(0, 7)
+                  );
                   const onEdit = () => onEditDistribution(item.id, period);
                   return (
                     <div
-                      className="funding-range absolute inset-y-0 flex min-w-[3px] flex-col gap-2 rounded-md pt-2 text-base-content/85 motion-safe:transition"
+                      className={`funding-range flex rounded-md text-base-content/85 ${narrow ? 'flex-wrap items-center justify-center gap-1 p-1' : 'absolute inset-y-0 flex-col gap-2 pt-2 motion-safe:transition'}`}
                       key={period.startDate}
-                      style={{ left: left + '%', width: width + '%' }}
+                      style={
+                        narrow
+                          ? {
+                              gridColumn: `${Math.max(1, month)} / ${Math.min(chartMonths.length + 1, month + 3)}`,
+                            }
+                          : { ...position, gridRow: '1 / 2' }
+                      }
                     >
                       <FundingDistributionBars
+                        barPosition={
+                          narrow ? { ...position, height } : undefined
+                        }
                         name={name}
                         onEdit={onEdit}
                         open={open}
@@ -148,7 +166,7 @@ export function AppointmentFundingCharts({
                       <button
                         aria-haspopup="dialog"
                         aria-label={`Edit distribution for ${name}, ${periodLabel(period)}`}
-                        className="flex h-9 shrink-0 cursor-pointer items-center gap-1 self-center text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                        className="flex min-h-9 cursor-pointer items-center gap-1 self-center text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                         id={`edit-funding-${item.id}-${period.startDate}-${period.endDate}`}
                         onClick={onEdit}
                         type="button"
@@ -158,7 +176,7 @@ export function AppointmentFundingCharts({
                           className="size-3.5 shrink-0"
                         />
                         <span className="underline underline-offset-2">
-                          Edit
+                          {narrow ? periodLabel(period) : 'Edit'}
                         </span>
                       </button>
                     </div>

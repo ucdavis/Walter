@@ -201,7 +201,9 @@ export function AllocationEditor({
     percent:
       share.originalPercent !== null && share.percent === share.originalText
         ? share.originalPercent
-        : Number(share.percent) / 100,
+        : /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(share.percent.trim())
+          ? Number(share.percent) / 100
+          : Number.NaN,
   }));
   const validationMessage = values.shares.some(
     (share) => !share.source || !share.percent.trim()

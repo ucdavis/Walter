@@ -119,6 +119,30 @@ describe('replacing an appointment funding period', () => {
     expect(updated.revision).toBe(1);
   });
 
+  it('joins matching adjacent rows only when a bar is extended across them', () => {
+    const session = initial([
+      allocation(2, 1, '2026-07-01', '2026-07-31'),
+      allocation(2, 1, '2026-08-01', '2026-09-30'),
+    ]);
+    const july = {
+      endDate: '2026-07-31',
+      shares: shareB,
+      startDate: '2026-07-01',
+    };
+    expect(
+      applied(replaceAppointmentFunding(session, 101, july, shareB, july))
+    ).toBe(session);
+    expect(
+      applied(replaceAppointmentFunding(session, 101, summer, shareB))
+    ).toBe(session);
+    const extended = applied(
+      replaceAppointmentFunding(session, 101, summer, shareB, july)
+    );
+    expect(extended.draft.content.appointments[0].allocations).toEqual([
+      allocation(2, 1, '2026-07-01', '2026-09-30'),
+    ]);
+  });
+
   it('splits at exact inclusive day boundaries and preserves unrelated allocation objects', () => {
     const unrelated = allocation(null, 0.2, '2027-01-01', null);
     const session = initial([allocation(1, 1), unrelated]);

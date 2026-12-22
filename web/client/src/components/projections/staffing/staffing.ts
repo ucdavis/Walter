@@ -98,24 +98,31 @@ export const shareOf = (shares: AllocationShare[], id: SourceId) =>
   totalShare(shares.filter((s) => s.fundingSourceId === id));
 export const isBalanced = (total: number) => Math.abs(total - 1) <= 1e-9;
 export function coverageText(total: number) {
-  return isBalanced(total)
-    ? '100% assigned'
-    : total < 1
-      ? pct(1 - total) + ' unassigned'
-      : pct(total) + ' assigned';
+  if (isBalanced(total)) {
+    return '100% assigned';
+  }
+  if (total < 1) {
+    const gap = pct(1 - total);
+    return (gap === '0%' ? '<0.01%' : gap) + ' unassigned';
+  }
+  const assigned = pct(total);
+  return (assigned === '100%' ? '>100%' : assigned) + ' assigned';
 }
 
 export function appointmentName(
   plan: ProjectionDraft,
   appointment: ProjectionAppointment
 ) {
-  return plan.content.appointments.some(
+  const sameName = plan.content.appointments.filter(
     (a) => a.id !== appointment.id && a.name === appointment.name
-  )
-    ? appointment.name +
-        ' · ' +
-        (appointment.positionNumber ||
-          appointment.title ||
-          'Appointment ' + appointment.id)
-    : appointment.name;
+  );
+  if (!sameName.length) {
+    return appointment.name;
+  }
+  const detail = appointment.positionNumber || appointment.title;
+  const needsId =
+    !detail || sameName.some((a) => (a.positionNumber || a.title) === detail);
+  return [appointment.name, detail, needsId && 'Appointment ' + appointment.id]
+    .filter(Boolean)
+    .join(' · ');
 }

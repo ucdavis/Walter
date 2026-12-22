@@ -84,8 +84,18 @@ function handleLifecycle(plans: Projection[] = []) {
   const seedHistoryWindows: number[] = [];
   let seedReads = 0;
   let nextId = 71;
+  function requireSalaries({ appointments }: ProjectionDraft['content']) {
+    if (
+      appointments.some(
+        ({ monthlySalary }) => monthlySalary === null || monthlySalary < 0
+      )
+    ) {
+      throw new HttpResponse(null, { status: 400 });
+    }
+  }
   const create = (body: CreateProjectionDraftRequest) => {
     creates.push(structuredClone(body));
+    requireSalaries(body.draft.content);
     const existing = keys.get(body.creationKey);
     if (existing) {
       return stored.get(existing)!;
@@ -166,6 +176,7 @@ function handleLifecycle(plans: Projection[] = []) {
     http.put('/api/projections/:id', async ({ params, request }) => {
       const body = (await request.json()) as SaveProjectionRequest;
       updates.push(body);
+      requireSalaries(body.content);
       const current = stored.get(Number(params.id))!;
       const saved = {
         ...current,
@@ -356,7 +367,9 @@ describe('projection creation and copies', () => {
         await screen.findByRole('dialog', { name: 'Leave setup?' })
       ).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Stay' }));
-      expect(screen.getByRole('heading', { name: 'Choose your funding' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Choose your funding' })
+      ).toBeInTheDocument();
       expect(api.creates).toHaveLength(0);
       expect(api.seedReads()).toBe(1);
     } finally {
@@ -482,7 +495,7 @@ describe('projection creation and copies', () => {
     const user = userEvent.setup();
     try {
       await user.click(await screen.findByRole('button', { name: 'New plan' }));
-      await screen.findByText('Plan details and timeline');
+      await screen.findByText(/^Choose an end month from /);
       expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Cancel setup' }));
       await screen.findByRole('button', { name: 'New plan' });
@@ -596,19 +609,50 @@ describe('projection creation and copies', () => {
     }
   });
 
-  it('leaves incomplete salary assumptions for the workspace', async () => {
+  it('requires a salary for each retained appointment and preserves the captured comparison', async () => {
     const api = handleLifecycle();
-    api.seed.content.appointments[0].monthlySalary = null;
+    const content = api.seed.content;
+    content.appointments[0].monthlySalary = null;
+    content.comparison.appointments[0].monthlySalary = null;
+    content.appointments.push({
+      ...content.appointments[0],
+      id: 102,
+      name: 'Jordan Example',
+    });
+    content.lastAppointmentId = 102;
+    api.roster.push({ appointmentId: 102, fundingSourceIds: [2] });
     const route = renderPlans();
     const user = userEvent.setup();
     try {
       await startWizard(user, 'Incomplete salary plan');
-      await reviewWizard(user);
-      await user.click(
-        screen.getByRole('button', { name: 'Create plan & open overview' })
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await chooseInitialProjects(user, ['Project A']);
+      const create = screen.getByRole('button', { name: /^Create plan/ });
+      expect(create).toBeDisabled();
+      const salary = screen.getByLabelText(
+        'Full-time annual salary for Alex Example'
       );
-      await waitFor(() => expect(api.creates).toHaveLength(1));
-      expect(api.creates[0].draft.content.appointments[0].monthlySalary).toBeNull();
+      await user.type(salary, '120000');
+      expect(create).toBeEnabled();
+      await chooseInitialProjects(user, ['Project B']);
+      expect(create).toBeDisabled();
+      const other = screen.getByLabelText(
+        'Full-time annual salary for Jordan Example'
+      );
+      await user.type(other, '-1');
+      expect(create).toBeDisabled();
+      expect(api.creates).toHaveLength(0);
+      await user.clear(other);
+      await user.type(other, '0');
+      await user.click(create);
+      await waitFor(() => expect(api.stored.size).toBe(1));
+      expect(api.creates[0].draft.content.appointments).toMatchObject([
+        { id: 101, monthlySalary: 10_000 },
+        { id: 102, monthlySalary: 0 },
+      ]);
+      expect(
+        api.creates[0].draft.content.comparison.appointments[0].monthlySalary
+      ).toBeNull();
     } finally {
       route.cleanup();
     }
@@ -652,9 +696,10 @@ describe('projection creation and copies', () => {
       expect(route.router.state.location.search).toMatchObject({
         section: 'overview',
       });
-      expect(
-        screen.getByRole('button', { name: 'Overview' })
-      ).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('button', { name: 'Overview' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
       expect(api.seedReads()).toBe(1);
       expect(api.seedHistoryWindows).toEqual([3]);
       await user.click(await screen.findByRole('button', { name: 'Staffing' }));
@@ -758,6 +803,28 @@ describe('projection creation and copies', () => {
     }
   });
 
+  it('unlocks funding choices after a definite creation rejection', async () => {
+    handleLifecycle();
+    server.use(
+      http.post(createUrl, () => new HttpResponse(null, { status: 400 }))
+    );
+    const route = renderPlans();
+    const user = userEvent.setup();
+    try {
+      await startWizard(user);
+      await reviewWizard(user);
+      await user.click(screen.getByRole('button', { name: /^Create plan/ }));
+      await screen.findByText(/The plan was not created/);
+      const source = screen.getByRole('checkbox', { name: /Project A/ });
+      expect(source.closest('[inert]')).toBeNull();
+      await user.click(source);
+      expect(source).not.toBeChecked();
+      expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
+    } finally {
+      route.cleanup();
+    }
+  });
+
   it('recovers a lost creation response with the same reviewed payload and key', async () => {
     const api = handleLifecycle();
     server.use(
@@ -778,11 +845,17 @@ describe('projection creation and copies', () => {
       await user.click(
         screen.getByRole('button', { name: 'Create plan & open overview' })
       );
-      await screen.findByRole('button', { name: 'Retry creation' });
+      const retry = await screen.findByRole('button', {
+        name: 'Retry creation',
+      });
+      expect(
+        screen.getByRole('checkbox', { name: /Project A/ }).closest('[inert]')
+      ).not.toBeNull();
+      expect(retry.closest('[inert]')).toBeNull();
       expect(route.router.state.location.pathname).toBe(portfolioPath);
       expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
       expect(api.stored.size).toBe(1);
-      await user.click(screen.getByRole('button', { name: 'Retry creation' }));
+      await user.click(retry);
       await waitFor(() =>
         expect(route.router.state.location.pathname).toBe(portfolioPath + '/71')
       );

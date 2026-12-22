@@ -9,6 +9,7 @@ import {
   eligibleShares,
   isBalanced,
   pct,
+  periodLabel,
   sourceName,
   totalShare,
   variesByDate,
@@ -70,6 +71,16 @@ export function CoverageNote({
 }) {
   const active = eligibleShares(period, sources);
   const total = totalShare(active);
+  const missing = new Map<number, number>();
+  for (const { fundingSourceId: id, percent } of period.shares) {
+    if (
+      id !== null &&
+      percent > 0 &&
+      !sources.some((source) => source.id === id)
+    ) {
+      missing.set(id, (missing.get(id) ?? 0) + percent);
+    }
+  }
   const ended = previous
     ? sources.filter(
         (source) =>
@@ -83,6 +94,12 @@ export function CoverageNote({
   return (
     <>
       <SourceLimits dates={period} shares={period.shares} sources={sources} />
+      {[...missing].map(([id, share]) => (
+        <p className="mt-1 text-sm text-error" key={id}>
+          Source {id} is missing from this plan. Its {pct(share)} share is
+          unfunded for {periodLabel(period)}.
+        </p>
+      ))}
       {!isBalanced(total) && !variesByDate(period, sources) && (
         <p className="mt-1 text-sm">
           {showTotal && <strong>{coverageText(total)}. </strong>}

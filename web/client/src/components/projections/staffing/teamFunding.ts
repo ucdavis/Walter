@@ -12,6 +12,7 @@ import {
   totalShare,
   isBalanced,
   sourceName,
+  type Dates,
   type SourceId,
   type Sources,
 } from '@/components/projections/staffing/staffing.ts';
@@ -95,11 +96,18 @@ export function distributionBands(periods: FundingPeriod[], sources: Sources) {
   return bands;
 }
 
-export function assessment(balance: SourceFundingBalance) {
-  const entries = [...balance.months];
+export function assessment(balance: SourceFundingBalance, period?: Dates) {
+  const entries = [...balance.months].filter(
+    ([month]) =>
+      !period ||
+      (month >= period.startDate.slice(0, 7) &&
+        month <= period.endDate.slice(0, 7))
+  );
   const end = entries.at(-1);
   if (!end) {
-    return 'No balance in this forecast';
+    return period
+      ? 'No balance for this period'
+      : 'No balance in this forecast';
   }
   if (balance.basis === 'unknown') {
     return 'Budget rules unknown';

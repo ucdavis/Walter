@@ -109,7 +109,28 @@ export async function scanPmStates(page, journey, scan) {
     await scan('PI projections from PM investigator card');
   });
   await visit('Robin projection list', '/projections/DEMO000003', button('New plan'));
-  await visit('Ada projection list', '/projections/DEMO000001', button('New plan'));
+  await visit('Ada projection list', '/projections/DEMO000001', button('New plan'), async () => {
+    // Exercise an incomplete import without changing the sandbox records.
+    await page.route('**/api/projections/by-iam/DEMO000001/seed?*', async route => {
+      const response = await route.fetch();
+      const seed = await response.json();
+      for (const appointment of seed.draft.content.appointments) appointment.monthlySalary = null;
+      await route.fulfill({ response, json: seed });
+    }, { times: 1 });
+    await button('New plan').click();
+    await role('textbox', 'Plan name').fill('Salary review');
+    await button('Continue').click();
+    await page.getByRole('checkbox', { name: /Include all sources for Sky Garden/ }).check();
+    const salary = role('textbox', /^Full-time annual salary for Taylor Sample/);
+    await salary.waitFor();
+    await scan('Plan setup: missing salary');
+    await salary.fill('-1');
+    await page.getByText(/^Enter a salary of zero or more/).waitFor();
+    await scan('Plan setup: invalid salary');
+    await button('Cancel setup').click();
+    await button('Discard').click();
+    await button('New plan').waitFor();
+  });
   await journey('Create and inspect a projection for Ada', () => checkProjection(page, {
     checkpoint: scan,
     inspectSaved: async saved => {
@@ -333,6 +354,10 @@ export async function scanPmStates(page, journey, scan) {
           await button('Collapse appointment list').click();
           await button('Expand appointment list').waitFor();
           await scan('Staffing: collapsed appointment sidebar');
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.getByLabel('Search appointments', { exact: true }).waitFor();
+          await scan('Staffing: search after narrowing a collapsed sidebar');
+          await page.setViewportSize(sourcesViewport);
           await button('Expand appointment list').click();
           await page.getByLabel('Search appointments', { exact: true }).waitFor();
           const fundingBar = role('region', 'Taylor Sample monthly funding').getByRole('button', { name: /Sky Garden.*edit funding/ }).first();
