@@ -4,6 +4,7 @@ import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export interface PersonnelRecord {
   accountCode?: string | null;
+  /** Null when the job code has no matching benefit rate. A zero rate is valid. */
   compositeBenefitRate: number | null;
   distributionPercent: number | null;
   /** 391 earn code of this funding line ('' = default distribution). Cognos source only. */

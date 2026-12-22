@@ -17,7 +17,7 @@ export const percent = '0.00%';
 export const dateFormat = 'mmm d, yyyy';
 export const firstDataRow = 4;
 
-// Excel date serials are UTC-based. Preserve the calendar day shown on the project page.
+// UTC midnight lets ExcelJS write the dashboard date as a whole number of days.
 export function calendarDate(value: string | null) {
   const date = parseProjectDate(value);
   return date && date.getFullYear() >= 1900
