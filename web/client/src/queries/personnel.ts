@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchJson } from '@/lib/api.ts';
-import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export interface PersonnelRecord {
   accountCode?: string | null;
@@ -34,8 +33,7 @@ export interface PersonnelRecord {
 
 export const personnelQueryOptions = (
   iamId: string,
-  projectCodes: string[],
-  userId: string
+  projectCodes: string[]
 ) => {
   const trimmedIamId = iamId.trim();
 
@@ -49,18 +47,11 @@ export const personnelQueryOptions = (
         `/api/project/personnel?${params.toString()}`
       );
     },
-    queryKey: [
-      'personnel',
-      'by-iam',
-      trimmedIamId,
-      projectCodes,
-      userId,
-    ] as const,
+    queryKey: ['personnel', 'by-iam', trimmedIamId, projectCodes] as const,
     staleTime: 60 * 60 * 1000, // 1 hour
   };
 };
 
 export const usePersonnelQuery = (iamId: string, projectCodes: string[]) => {
-  const user = useUser();
-  return useQuery(personnelQueryOptions(iamId, projectCodes, user.id));
+  return useQuery(personnelQueryOptions(iamId, projectCodes));
 };

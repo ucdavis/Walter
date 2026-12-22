@@ -31,7 +31,7 @@ export const Route = createFileRoute(
   loader: async ({ context: { queryClient }, params: { iamId } }) => {
     const user = await queryClient.ensureQueryData(meQueryOptions());
     await Promise.all([
-      queryClient.ensureQueryData(projectsDetailQueryOptions(iamId, user.id)),
+      queryClient.ensureQueryData(projectsDetailQueryOptions(iamId)),
       queryClient.ensureQueryData(featureFlagsQueryOptions(user.id)),
     ]);
   },
@@ -57,7 +57,7 @@ function RouteComponent() {
   const user = useUser();
   const { iamId, projectNumber } = Route.useParams();
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user.id)
+    projectsDetailQueryOptions(iamId)
   );
   const { data: featureFlags } = useSuspenseQuery(
     featureFlagsQueryOptions(user.id)

@@ -37,7 +37,7 @@ function RouteComponent() {
   const isProjectManager = managedPis.length > 0;
 
   const userProjectsQuery = useQuery({
-    ...projectsDetailQueryOptions(user.iamId, user.id),
+    ...projectsDetailQueryOptions(user.iamId),
     enabled: Boolean(user.iamId) && !isPending && !isError && !isProjectManager,
   });
 

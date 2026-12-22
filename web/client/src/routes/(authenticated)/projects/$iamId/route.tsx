@@ -9,18 +9,13 @@ import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
-import { meQueryOptions } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export const Route = createFileRoute('/(authenticated)/projects/$iamId')({
   component: RouteComponent,
   errorComponent: ProjectsErrorBoundary,
-  loader: async ({ context: { queryClient }, params: { iamId } }) => {
-    const user = await queryClient.ensureQueryData(meQueryOptions());
-    return queryClient.ensureQueryData(
-      projectsDetailQueryOptions(iamId, user.id)
-    );
-  },
+  loader: ({ context: { queryClient }, params: { iamId } }) =>
+    queryClient.ensureQueryData(projectsDetailQueryOptions(iamId)),
   pendingComponent: () => <PageLoading message="Fetching projects..." />,
 });
 

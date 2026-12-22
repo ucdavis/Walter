@@ -150,9 +150,9 @@ function ProjectContent({
     return (
       current(meQueryOptions(), user) &&
       current(featureFlagsQueryOptions(user.id), featureFlags) &&
-      current(projectsDetailQueryOptions(iamId, user.id), projects) &&
+      current(projectsDetailQueryOptions(iamId), projects) &&
       current(
-        personnelQueryOptions(iamId, [summary.projectNumber], user.id),
+        personnelQueryOptions(iamId, [summary.projectNumber]),
         personnelQuery.data
       )
     );
@@ -278,7 +278,7 @@ function ProjectContent({
                 <ProjectWorkbookButton
                   iamId={iamId}
                   isCurrent={workbookDataIsCurrent}
-                  key={`${user.id}/${iamId}/${summary.projectNumber}`}
+                  key={`${iamId}/${summary.projectNumber}`}
                   loading={!workbookReady}
                   personnel={
                     personnelQuery.isSuccess ? personnelQuery.data : undefined
@@ -377,9 +377,8 @@ function ProjectContent({
 
 function RouteComponent() {
   const { iamId, projectNumber } = Route.useParams();
-  const user = useUser();
   const { data: projects, isError } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user.id)
+    projectsDetailQueryOptions(iamId)
   );
   const summary = summarizeProjectByNumber(projects, projectNumber);
 

@@ -212,7 +212,7 @@ describe('project workbook export', () => {
     }
   });
 
-  it('discards a pending download and uses fresh project and personnel rows when the viewer changes', async () => {
+  it('discards a pending download when the dashboard user changes', async () => {
     setupHandlers(user, [createProject()]);
     const { cleanup, queryClient } = renderRoute({ initialPath });
     const pending = Promise.withResolvers<File>();
@@ -223,31 +223,20 @@ describe('project workbook export', () => {
       await interaction.click(workbookButton());
       await waitFor(() => expect(createFile).toHaveBeenCalledOnce());
 
-      const project = createProject({ displayName: 'New project name' });
-      const person = createPersonnel({ projectId: 'P1' });
       server.use(
         http.get('/api/user/me', () =>
           HttpResponse.json({ ...user, id: 'user-2', roles: [] })
-        ),
-        http.get('/api/project/by-iam/:iamId', () =>
-          HttpResponse.json([project])
-        ),
-        http.get('/api/project/personnel', () => HttpResponse.json([person]))
+        )
       );
       await act(() =>
         queryClient.invalidateQueries({ queryKey: ['users', 'me'] })
       );
-      await waitFor(() => expect(workbookButton()).toBeEnabled());
       await act(async () => {
         pending.resolve(file);
         await pending.promise;
       });
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
       expect(download).not.toHaveBeenCalled();
-      await interaction.click(workbookButton());
-      await waitFor(() => expect(download).toHaveBeenCalledOnce());
-      expect(createFile).toHaveBeenLastCalledWith(
-        expect.objectContaining({ personnel: [person], records: [project] })
-      );
     } finally {
       pending.resolve(file);
       cleanup();

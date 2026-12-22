@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchJson } from '../lib/api.ts';
-import { useUser } from '@/shared/auth/UserContext.tsx';
 
 export interface ProjectRecord {
   activityCode: string | null;
@@ -144,7 +143,7 @@ export interface ManagedPisEnvelope {
   } | null;
 }
 
-export const projectsDetailQueryOptions = (iamId: string, userId: string) => ({
+export const projectsDetailQueryOptions = (iamId: string) => ({
   enabled: Boolean(iamId),
   queryFn: async () => {
     const encodedIamId = encodeURIComponent(iamId);
@@ -152,14 +151,12 @@ export const projectsDetailQueryOptions = (iamId: string, userId: string) => ({
       `/api/project/by-iam/${encodedIamId}`
     );
   },
-  // The same PI can have different visible projects for different viewers.
-  queryKey: ['projects', 'by-iam', iamId, userId] as const,
+  queryKey: ['projects', 'by-iam', iamId] as const,
   staleTime: 60 * 60 * 1000, // 1 hour
 });
 
 export const useProjectsDetailQuery = (iamId: string) => {
-  const user = useUser();
-  return useQuery(projectsDetailQueryOptions(iamId, user.id));
+  return useQuery(projectsDetailQueryOptions(iamId));
 };
 
 export const managedPisQueryOptions = (iamId: string) => ({

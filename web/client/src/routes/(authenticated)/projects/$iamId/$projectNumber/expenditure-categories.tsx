@@ -23,7 +23,6 @@ import { ExpenditureCategoryBreakdown } from '@/components/project/ExpenditureCa
 import type { ExpenditureCategoryFilters } from '@/lib/projectBreakdown.ts';
 import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
 import { projectsDetailQueryOptions } from '@/queries/project.ts';
-import { useUser } from '@/shared/auth/UserContext.tsx';
 
 type SearchParams = ExpenditureCategoryFilters;
 
@@ -55,9 +54,8 @@ function RouteComponent() {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const user = useUser();
   const { data: projects } = useSuspenseQuery(
-    projectsDetailQueryOptions(iamId, user.id)
+    projectsDetailQueryOptions(iamId)
   );
   const { data: featureFlags } = useFeatureFlagsQuery();
 
