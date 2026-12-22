@@ -18,9 +18,8 @@ type UserRole =
 const UserContext = createContext<User | undefined>(undefined);
 
 /**
- * Provider component that wraps the application and provides user context to all child components.
- * Shows loading and error states while fetching user data, but we should never see these states since our auth route
- * ensures user data is loaded before rendering any authenticated routes.
+ * If a profile refresh fails, hide authenticated pages even when a cached
+ * profile exists. The retry belongs here because those pages unmount.
  */
 export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const { data, error, isFetching, isLoading, refetch } = useMeQuery();

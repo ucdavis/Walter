@@ -103,7 +103,14 @@ public sealed class ProjectionsController(
                 .Take(batchSize)
                 .Select(p => new
                 {
-                    p.Id, p.Name, p.SeededAt, p.UpdatedBy, p.UpdatedAt, p.CreatedAt, p.CreatedBy, p.PiEmployeeId,
+                    p.Id,
+                    p.Name,
+                    p.SeededAt,
+                    p.UpdatedBy,
+                    p.UpdatedAt,
+                    p.CreatedAt,
+                    p.CreatedBy,
+                    p.PiEmployeeId,
                     CreatedByName = db.Users
                         .Where(u => p.CreatedBy != null && (u.Kerberos == p.CreatedBy || u.Email == p.CreatedBy))
                         .Select(u => u.DisplayName).FirstOrDefault(),

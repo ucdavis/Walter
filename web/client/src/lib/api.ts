@@ -52,7 +52,7 @@ export async function fetchJson<T>(
 }
 
 // POST convenience wrapper; inherits fetchJson's error handling and auth redirection
-export const postJson = <T,>(
+export const postJson = <T>(
   url: string,
   body: unknown,
   signal?: AbortSignal

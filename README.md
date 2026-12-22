@@ -39,14 +39,19 @@ covers only that project and uses the data Walter has already loaded.
 It ignores dashboard filters and includes future funding even when
 **Show future entries** is off.
 
-The button stays disabled while Walter confirms your sign-in and loads
-personnel. If personnel fail to load, choose **Retry personnel**. Switching
-tabs or windows while Walter prepares the file cancels the download.
-Return to the dashboard and export again.
+The button stays disabled while Walter checks access or loads project and
+personnel data. If Walter can't confirm your sign-in, choose **Retry sign-in check**
+on the error screen. If personnel fail to load, choose **Retry personnel** on
+the dashboard. Switching tabs or windows while Walter prepares the file
+cancels the download. Return to the dashboard and export again.
 
 Print **Overview** for a one-page summary or follow its links to expenditure
 categories, task breakdowns and award information where available. Filtering a
 table in Excel changes its **Visible total** and leaves **Overview** unchanged.
+
+If the budget is zero or negative, **Overview** bases percentages on the sum
+of positive expenses, commitments and available balance. If none are positive,
+it shows **No basis for shares**.
 
 **Personnel** compares each position's pay at its FTE with the monthly cost
 charged to the project. If the project has no filled positions, **Personnel**

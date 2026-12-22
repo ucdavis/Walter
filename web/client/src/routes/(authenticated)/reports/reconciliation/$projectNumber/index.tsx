@@ -299,8 +299,8 @@ function RouteComponent() {
               different.
             </li>
             <li>
-              Certain transactions involving natural account 300001 are
-              excluded in WALTER.
+              Certain transactions involving natural account 300001 are excluded
+              in WALTER.
             </li>
           </ol>
           <p className="font-normal">

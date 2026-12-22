@@ -35,11 +35,7 @@ export function ProjectionUnavailable({ iamId }: { iamId: string }) {
     <main className="container">
       <PageEmpty message="Projections are not available." />
       <div className="mt-6 text-center">
-        <Link
-          className="btn"
-          params={{ iamId }}
-          to="/projects/$iamId"
-        >
+        <Link className="btn" params={{ iamId }} to="/projects/$iamId">
           Back to projects
         </Link>
       </div>

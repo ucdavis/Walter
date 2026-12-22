@@ -1,7 +1,10 @@
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { Nickname } from '@/components/project/Nickname.tsx';
 import { useState } from 'react';
-import { ArrowLeftIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
+import {
+  ArrowLeftIcon,
+  ArrowsRightLeftIcon,
+} from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { createColumnHelper } from '@tanstack/react-table';
@@ -384,7 +387,9 @@ function RouteComponent() {
     reconciliation
       ?.find((record) => record.projectDescription?.trim())
       ?.projectDescription?.trim() ||
-    projects?.find((project) => project.displayName?.trim())?.displayName.trim() ||
+    projects
+      ?.find((project) => project.displayName?.trim())
+      ?.displayName.trim() ||
     projectNumber;
   const chartSegments = [
     { label: 'Department', value: search.dept },
