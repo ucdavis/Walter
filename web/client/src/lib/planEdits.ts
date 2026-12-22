@@ -1,7 +1,23 @@
 import {
+  replaceAppointmentFunding,
+  type AllocationShare,
+} from '@/lib/projectionAllocations.ts';
+import {
+  addProjectionAppointment,
+  editProjectionAppointment,
+  removeProjectionAppointment,
+  type AppointmentOperationResult,
+} from '@/lib/projectionAppointments.ts';
+import {
   updateSourceBudget,
   type SourceBudgetChange,
 } from '@/lib/projectionBudgets.ts';
+import {
+  addProjectionExpense,
+  editProjectionExpense,
+  removeProjectionExpense,
+  type ExpenseOperationResult,
+} from '@/lib/projectionExpenses.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import type {
   ProjectionDraft,
@@ -21,7 +37,88 @@ export interface AdjustBudgetEdit {
   fundingSourceId: number;
   type: 'adjustBudget';
 }
-export type PlanEdit = MoveBudgetEdit | AdjustBudgetEdit;
+/** A null rate, month or FTE takes the lookup default for new appointments. */
+export interface AddAppointmentEdit {
+  cbrRate: number | null;
+  colaMonth: number | null;
+  colaRate: number | null;
+  endDate: string | null;
+  feeRemissionMonthly: number | null;
+  fte: number | null;
+  /** Applied from startDate to endDate. */
+  funding: AllocationShare[];
+  /** Full-time monthly rate. */
+  monthlySalary: number;
+  name: string;
+  startDate: string;
+  title: string | null;
+  type: 'addAppointment';
+}
+/** Null keeps the current value. */
+export interface ChangeAppointmentEdit {
+  appointmentId: number;
+  cbrRate: number | null;
+  /** True makes the appointment open ended. */
+  clearEndDate: boolean;
+  colaMonth: number | null;
+  colaRate: number | null;
+  endDate: string | null;
+  feeRemissionMonthly: number | null;
+  fte: number | null;
+  monthlySalary: number | null;
+  startDate: string | null;
+  type: 'changeAppointment';
+}
+export interface RemoveAppointmentEdit {
+  appointmentId: number;
+  type: 'removeAppointment';
+}
+export interface ReplaceFundingEdit {
+  appointmentId: number;
+  endDate: string | null;
+  shares: AllocationShare[];
+  startDate: string | null;
+  type: 'replaceFunding';
+}
+export interface AddExpenseEdit {
+  amount: number;
+  description: string;
+  endMonth: string | null;
+  expenditureCategory: string;
+  fundingSourceId: number;
+  kind: 'Monthly' | 'OneTime';
+  /** YYYY-MM-01 */
+  startMonth: string;
+  type: 'addExpense';
+}
+/** Null keeps the current value. */
+export interface ChangeExpenseEdit {
+  amount: number | null;
+  clearEndMonth: boolean;
+  description: string | null;
+  endMonth: string | null;
+  expenditureCategory: string | null;
+  expenseId: number;
+  fundingSourceId: number;
+  kind: 'Monthly' | 'OneTime' | null;
+  startMonth: string | null;
+  type: 'changeExpense';
+}
+export interface RemoveExpenseEdit {
+  expenseId: number;
+  fundingSourceId: number;
+  type: 'removeExpense';
+}
+export type PlanEdit =
+  | AddAppointmentEdit
+  | AddExpenseEdit
+  | AdjustBudgetEdit
+  | ChangeAppointmentEdit
+  | ChangeExpenseEdit
+  | MoveBudgetEdit
+  | RemoveAppointmentEdit
+  | RemoveExpenseEdit
+  | ReplaceFundingEdit;
 
 /** IDs created by the edit at the same index; empty for edits that create nothing. */
 export interface PlanEditOutcome {
@@ -40,6 +137,18 @@ type EditStep<T extends ProjectionDraft> =
   | { error: string; ok: false }
   | { ok: true; outcome: PlanEditOutcome; session: ProjectionSession<T> };
 
+const missingSource = {
+  error: 'This funding source is no longer in the plan.',
+  ok: false,
+} as const;
+
+function toStep<T extends ProjectionDraft>(
+  result: AppointmentOperationResult<T> | ExpenseOperationResult<T>,
+  outcome: PlanEditOutcome = {}
+): EditStep<T> {
+  return result.ok ? { ok: true, outcome, session: result.session } : result;
+}
+
 function changeBudget<T extends ProjectionDraft>(
   session: ProjectionSession<T>,
   fundingSourceId: number,
@@ -50,10 +159,7 @@ function changeBudget<T extends ProjectionDraft>(
     ({ id }) => id === fundingSourceId
   );
   if (!source) {
-    return {
-      error: 'This funding source is no longer in the plan.',
-      ok: false,
-    };
+    return missingSource;
   }
   const result = updateSourceBudget(
     source,
@@ -83,6 +189,100 @@ function changeBudget<T extends ProjectionDraft>(
   };
 }
 
+function addAppointment<T extends ProjectionDraft>(
+  session: ProjectionSession<T>,
+  edit: AddAppointmentEdit,
+  lookups: ProjectionLookups
+): EditStep<T> {
+  const defaults = lookups.appointmentDefaults;
+  const added = addProjectionAppointment(session, {
+    cbrRate: edit.cbrRate ?? defaults.cbrRate,
+    colaMonth: edit.colaMonth ?? defaults.colaMonth,
+    colaRate: edit.colaRate ?? defaults.colaRate,
+    endDate: edit.endDate,
+    feeRemissionMonthly: edit.feeRemissionMonthly,
+    fte: edit.fte ?? defaults.fte,
+    jobCode: null,
+    monthlySalary: edit.monthlySalary,
+    name: edit.name,
+    rateSet: '',
+    startDate: edit.startDate,
+    title: edit.title,
+  });
+  if (!added.ok) {
+    return added;
+  }
+  const appointmentId = added.appointmentId!;
+  const funded = edit.funding.length
+    ? replaceAppointmentFunding(
+        added.session,
+        appointmentId,
+        { endDate: edit.endDate, startDate: edit.startDate },
+        edit.funding
+      )
+    : added;
+  return toStep(funded, { appointmentId });
+}
+
+function changeAppointment<T extends ProjectionDraft>(
+  session: ProjectionSession<T>,
+  edit: ChangeAppointmentEdit
+): EditStep<T> {
+  const appointment = session.draft.content.appointments.find(
+    ({ id }) => id === edit.appointmentId
+  );
+  if (!appointment) {
+    return { error: 'This appointment is no longer in the plan.', ok: false };
+  }
+  return toStep(
+    editProjectionAppointment(session, edit.appointmentId, {
+      cbrRate: edit.cbrRate ?? appointment.cbrRate,
+      colaMonth: edit.colaMonth ?? appointment.colaMonth,
+      colaRate: edit.colaRate ?? appointment.colaRate,
+      endDate: edit.clearEndDate ? null : (edit.endDate ?? appointment.endDate),
+      feeRemissionMonthly:
+        edit.feeRemissionMonthly ?? appointment.feeRemissionMonthly,
+      fte: edit.fte ?? appointment.fte,
+      jobCode: appointment.jobCode,
+      monthlySalary: edit.monthlySalary ?? appointment.monthlySalary,
+      name: appointment.name,
+      rateSet: appointment.rateSet,
+      startDate: edit.startDate ?? appointment.startDate,
+      title: appointment.title,
+    })
+  );
+}
+
+function changeExpense<T extends ProjectionDraft>(
+  session: ProjectionSession<T>,
+  edit: ChangeExpenseEdit
+): EditStep<T> {
+  const source = session.draft.content.fundingSources.find(
+    ({ id }) => id === edit.fundingSourceId
+  );
+  if (!source) {
+    return missingSource;
+  }
+  const expense = source.expenses.find(({ id }) => id === edit.expenseId);
+  if (!expense) {
+    return {
+      error: 'This expense is no longer in the funding source.',
+      ok: false,
+    };
+  }
+  return toStep(
+    editProjectionExpense(session, edit.fundingSourceId, edit.expenseId, {
+      amount: edit.amount ?? expense.amount,
+      description: edit.description ?? expense.description,
+      endMonth: edit.clearEndMonth ? null : (edit.endMonth ?? expense.endMonth),
+      expenditureCategory:
+        edit.expenditureCategory ?? expense.expenditureCategory,
+      kind: edit.kind ?? expense.kind,
+      startMonth: edit.startMonth ?? expense.startMonth,
+    })
+  );
+}
+
 function applyEdit<T extends ProjectionDraft>(
   session: ProjectionSession<T>,
   edit: PlanEdit,
@@ -106,6 +306,38 @@ function applyEdit<T extends ProjectionDraft>(
           kind: 'adjust',
         },
         lookups
+      );
+    case 'addAppointment':
+      return addAppointment(session, edit, lookups);
+    case 'changeAppointment':
+      return changeAppointment(session, edit);
+    case 'removeAppointment':
+      return toStep(removeProjectionAppointment(session, edit.appointmentId));
+    case 'replaceFunding':
+      return toStep(
+        replaceAppointmentFunding(
+          session,
+          edit.appointmentId,
+          { endDate: edit.endDate, startDate: edit.startDate },
+          edit.shares
+        )
+      );
+    case 'addExpense': {
+      const added = addProjectionExpense(session, edit.fundingSourceId, {
+        amount: edit.amount,
+        description: edit.description,
+        endMonth: edit.endMonth,
+        expenditureCategory: edit.expenditureCategory,
+        kind: edit.kind,
+        startMonth: edit.startMonth,
+      });
+      return toStep(added, added.ok ? { expenseId: added.expenseId } : {});
+    }
+    case 'changeExpense':
+      return changeExpense(session, edit);
+    case 'removeExpense':
+      return toStep(
+        removeProjectionExpense(session, edit.fundingSourceId, edit.expenseId)
       );
   }
 }

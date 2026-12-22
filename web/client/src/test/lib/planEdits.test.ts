@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyPlanEdits, type PlanEdit } from '@/lib/planEdits.ts';
-import { FRINGE_CATEGORY, SALARY_CATEGORY } from '@/lib/piProjection.ts';
+import {
+  EQUIPMENT_CATEGORY,
+  FRINGE_CATEGORY,
+  SALARY_CATEGORY,
+} from '@/lib/piProjection.ts';
 import { createProjectionSession } from '@/lib/projectionWorkspace.ts';
 import {
   createAppointmentLookupsExample,
@@ -28,7 +32,8 @@ const move: PlanEdit = {
   type: 'moveBudget',
 };
 const adjustments = (result: ReturnType<typeof applyPlanEdits>) =>
-  result.ok && result.session.draft.content.fundingSources[0].categoryAdjustments;
+  result.ok &&
+  result.session.draft.content.fundingSources[0].categoryAdjustments;
 
 describe('applyPlanEdits budgets', () => {
   it('moves 10000 from fringe to salary', () => {
@@ -105,6 +110,255 @@ describe('applyPlanEdits budgets', () => {
       ok: true,
       outcomes: [],
       session,
+    });
+  });
+});
+
+const plain = () => createProjectionSession(createSalaryExample());
+const postdoc: PlanEdit = {
+  cbrRate: null,
+  colaMonth: null,
+  colaRate: null,
+  endDate: null,
+  feeRemissionMonthly: 1900,
+  fte: null,
+  funding: [{ fundingSourceId: 1, percent: 1 }],
+  monthlySalary: 8000,
+  name: 'Postdoc',
+  startDate: '2026-03-01',
+  title: null,
+  type: 'addAppointment',
+};
+const keep = {
+  cbrRate: null,
+  clearEndDate: false,
+  colaMonth: null,
+  colaRate: null,
+  endDate: null,
+  feeRemissionMonthly: null,
+  fte: null,
+  monthlySalary: null,
+  startDate: null,
+} as const;
+const sequencer: PlanEdit = {
+  amount: 40_000,
+  description: 'Sequencer',
+  endMonth: null,
+  expenditureCategory: EQUIPMENT_CATEGORY,
+  fundingSourceId: 1,
+  kind: 'OneTime',
+  startMonth: '2026-04-01',
+  type: 'addExpense',
+};
+
+describe('applyPlanEdits appointments', () => {
+  it('adds a postdoc at 8000 a month with Walter defaults and funding', () => {
+    const result = applyPlanEdits(plain(), [postdoc], lookups);
+    expect(result.ok && result.outcomes).toEqual([{ appointmentId: 102 }]);
+    expect(
+      result.ok && result.session.draft.content.appointments[1]
+    ).toMatchObject({
+      allocations: [
+        {
+          endDate: null,
+          fundingSourceId: 1,
+          percent: 1,
+          startDate: '2026-03-01',
+        },
+      ],
+      cbrRate: 0.2,
+      colaMonth: 7,
+      colaRate: 0.03,
+      endDate: null,
+      feeRemissionMonthly: 1900,
+      fte: 1,
+      id: 102,
+      isSeeded: false,
+      jobCode: null,
+      monthlySalary: 8000,
+      name: 'Postdoc',
+      rateSet: '',
+      startDate: '2026-03-01',
+    });
+  });
+
+  it('changes only the fields an edit sets', () => {
+    const result = applyPlanEdits(
+      plain(),
+      [
+        {
+          ...keep,
+          appointmentId: 101,
+          endDate: '2026-04-30',
+          type: 'changeAppointment',
+        },
+      ],
+      lookups
+    );
+    expect(
+      result.ok && result.session.draft.content.appointments[0]
+    ).toMatchObject({
+      endDate: '2026-04-30',
+      fte: 0.5,
+      monthlySalary: 10_000,
+    });
+  });
+
+  it('clears an end date', () => {
+    const result = applyPlanEdits(
+      plain(),
+      [
+        {
+          ...keep,
+          appointmentId: 101,
+          clearEndDate: true,
+          type: 'changeAppointment',
+        },
+      ],
+      lookups
+    );
+    expect(
+      result.ok && result.session.draft.content.appointments[0].endDate
+    ).toBeNull();
+  });
+
+  it('leaves the draft alone when a change sets nothing', () => {
+    const session = plain();
+    const result = applyPlanEdits(
+      session,
+      [{ ...keep, appointmentId: 101, type: 'changeAppointment' }],
+      lookups
+    );
+    expect(result.ok && result.session.draft).toBe(session.draft);
+  });
+
+  it('removes an appointment and rejects an unknown one', () => {
+    const removed = applyPlanEdits(
+      plain(),
+      [{ appointmentId: 101, type: 'removeAppointment' }],
+      lookups
+    );
+    expect(removed.ok && removed.session.draft.content.appointments).toEqual(
+      []
+    );
+    expect(
+      applyPlanEdits(
+        plain(),
+        [{ appointmentId: 999, type: 'removeAppointment' }],
+        lookups
+      )
+    ).toEqual({
+      errors: [
+        { index: 0, message: 'This appointment is no longer in the plan.' },
+      ],
+      ok: false,
+    });
+  });
+
+  it('replaces funding from a date and keeps earlier funding', () => {
+    const result = applyPlanEdits(
+      plain(),
+      [
+        {
+          appointmentId: 101,
+          endDate: null,
+          shares: [{ fundingSourceId: 2, percent: 0.5 }],
+          startDate: '2026-04-01',
+          type: 'replaceFunding',
+        },
+      ],
+      lookups
+    );
+    expect(
+      result.ok && result.session.draft.content.appointments[0].allocations
+    ).toEqual([
+      {
+        endDate: '2026-03-31',
+        fundingSourceId: 1,
+        percent: 0.5,
+        startDate: '2026-01-01',
+      },
+      {
+        endDate: '2026-03-31',
+        fundingSourceId: 2,
+        percent: 0.5,
+        startDate: '2026-01-01',
+      },
+      {
+        endDate: null,
+        fundingSourceId: 2,
+        percent: 0.5,
+        startDate: '2026-04-01',
+      },
+    ]);
+  });
+});
+
+describe('applyPlanEdits expenses', () => {
+  it('adds, changes and removes an expense', () => {
+    const added = applyPlanEdits(plain(), [sequencer], lookups);
+    if (!added.ok) {
+      throw new Error('add failed');
+    }
+    expect(added.outcomes).toEqual([{ expenseId: 1 }]);
+    const changed = applyPlanEdits(
+      added.session,
+      [
+        {
+          amount: 50_000,
+          clearEndMonth: false,
+          description: null,
+          endMonth: null,
+          expenditureCategory: null,
+          expenseId: 1,
+          fundingSourceId: 1,
+          kind: null,
+          startMonth: null,
+          type: 'changeExpense',
+        },
+      ],
+      lookups
+    );
+    if (!changed.ok) {
+      throw new Error('change failed');
+    }
+    expect(changed.session.draft.content.fundingSources[0].expenses).toEqual([
+      {
+        amount: 50_000,
+        description: 'Sequencer',
+        endMonth: null,
+        expenditureCategory: EQUIPMENT_CATEGORY,
+        id: 1,
+        kind: 'OneTime',
+        startMonth: '2026-04-01',
+      },
+    ]);
+    const removed = applyPlanEdits(
+      changed.session,
+      [{ expenseId: 1, fundingSourceId: 1, type: 'removeExpense' }],
+      lookups
+    );
+    expect(
+      removed.ok && removed.session.draft.content.fundingSources[0].expenses
+    ).toEqual([]);
+  });
+
+  it('rejects a salary expense', () => {
+    expect(
+      applyPlanEdits(
+        plain(),
+        [{ ...sequencer, expenditureCategory: SALARY_CATEGORY }],
+        lookups
+      )
+    ).toEqual({
+      errors: [
+        {
+          index: 0,
+          message:
+            'Choose an expense category other than salary or fringe benefits.',
+        },
+      ],
+      ok: false,
     });
   });
 });
