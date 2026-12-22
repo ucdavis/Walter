@@ -185,6 +185,8 @@ describe('RefreshDialog', () => {
       expect(dialog()).toHaveTextContent('Refresh was not confirmed.')
     );
     expect(await refreshButton()).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/Refresh was not confirmed/)).toBeNull();
   });
 
   it('hands a conflict to the conflict dialog without changing the plan', async () => {

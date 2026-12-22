@@ -157,6 +157,23 @@ describe('plan changes against source data', () => {
     );
   });
 
+  it('explains how to continue after a refresh conflict', async () => {
+    const { user } = await openChanges();
+    await user.click(refreshButton());
+    const refresh = await screen.findByRole('button', { name: 'Refresh plan' });
+    workspace.server.editRemotely();
+    await user.click(refresh);
+    await user.click(await screen.findByText('Close'));
+    expect(refreshButton()).toBeDisabled();
+    expect(refreshButton()).toHaveAccessibleDescription(
+      'The saved plan has changed. Select Save plan to see your options.'
+    );
+    await user.click(screen.getByRole('button', { name: 'Save plan' }));
+    expect(
+      screen.getByRole('dialog', { name: 'This plan has changed' })
+    ).toBeVisible();
+  });
+
   it('shows a kept edit against new source values after a refresh', async () => {
     const plan = createSalaryExample();
     plan.content.appointments[0].fte = 0.75;

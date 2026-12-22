@@ -93,8 +93,9 @@ function RefreshPreview({
   onClose: () => void;
   seed: ProjectionSeedResponse;
 }) {
-  const { error, refresh, refreshing, session } = useProjectionSession();
+  const { refresh, refreshing, session } = useProjectionSession();
   const { baseline: before } = session;
+  const [failed, setFailed] = useState(false);
   const [salaries, setSalaries] = useState<Record<number, string>>({});
   const id = useId();
   const merged = useMemo(() => mergeRefresh(before, seed), [before, seed]);
@@ -163,7 +164,10 @@ function RefreshPreview({
 
   async function submit() {
     // A conflict opens its own dialog; a failed request can be retried here.
-    if ((await refresh(after)) !== 'failed') {
+    setFailed(false);
+    if ((await refresh(after)) === 'failed') {
+      setFailed(true);
+    } else {
       onClose();
     }
   }
@@ -273,9 +277,9 @@ function RefreshPreview({
           {problem}
         </p>
       )}
-      {error && (
+      {failed && (
         <p className="text-error" role="alert">
-          {error}
+          Refresh was not confirmed. Your plan here is unchanged. Try again.
         </p>
       )}
       <div className="modal-action mt-0">

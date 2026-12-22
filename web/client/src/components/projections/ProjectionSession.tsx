@@ -227,9 +227,6 @@ function useSession(
         return 'conflict';
       }
       logFailure('refresh', error_);
-      setError(
-        'Refresh was not confirmed. Your plan here is unchanged. Try again.'
-      );
       return 'failed';
     } finally {
       requestPending.current = false;

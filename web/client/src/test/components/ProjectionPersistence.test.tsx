@@ -610,15 +610,13 @@ describe('refreshing through the plan session', () => {
     expect(read().session.draft).toBe(before);
   });
 
-  it('reports a failed request and keeps the draft', async () => {
+  it('returns a failed request without a plan error and keeps the draft', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { read, refresh, server } = openSession();
     server.setOutcome('failure');
     const before = read().session.draft;
     expect((await refresh()).saved).toBe('failed');
-    expect(read().error).toBe(
-      'Refresh was not confirmed. Your plan here is unchanged. Try again.'
-    );
+    expect(read().error).toBeNull();
     expect(read().session.draft).toBe(before);
     expect(read().refreshing).toBe(false);
   });

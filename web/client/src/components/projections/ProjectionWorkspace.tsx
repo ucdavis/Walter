@@ -477,9 +477,11 @@ export function ProjectionWorkspace({
             refreshDisabledReason={
               saving || reloading || duplicating
                 ? 'Wait for the current save to finish.'
-                : isProjectionDirty(session) || conflict
-                  ? 'Save your changes before refreshing.'
-                  : null
+                : conflict
+                  ? 'The saved plan has changed. Select Save plan to see your options.'
+                  : isProjectionDirty(session)
+                    ? 'Save your changes before refreshing.'
+                    : null
             }
           />
         ) : (
