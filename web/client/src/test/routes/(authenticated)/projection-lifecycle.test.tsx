@@ -229,13 +229,9 @@ describe('projection reauthorization', () => {
           : portfolioPath
       );
       try {
-        if (editor) {
-          await screen.findByRole('textbox', {
-            name: 'Full-time annual salary',
-          });
-        } else {
-          await screen.findByRole('article', { name: plan.name });
-        }
+        await (editor
+          ? screen.findByRole('textbox', { name: 'Full-time annual salary' })
+          : screen.findByRole('article', { name: plan.name }));
         server.use(
           http.get(
             editor ? `/api/projections/${plan.id}` : createUrl,
