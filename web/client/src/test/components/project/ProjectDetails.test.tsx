@@ -174,6 +174,41 @@ describe('ProjectDetails', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('uses the reported components for shares when there is no budget', () => {
+    render(
+      <ProjectDetails
+        summary={createSummary({
+          totals: {
+            balance: 4000,
+            budget: 0,
+            encumbrance: 1000,
+            expense: 5000,
+          },
+        })}
+      />
+    );
+    expect(
+      screen.getByRole('img', {
+        name: 'All Expenses: $5,000.00 (50%) spent, $1,000.00 (10%) committed, $4,000.00 (40%), $0.00 budget',
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('excludes the overrun segment from the cost basis on a zero budget', () => {
+    render(
+      <ProjectDetails
+        summary={createSummary({
+          totals: { balance: -100, budget: 0, encumbrance: 25, expense: 75 },
+        })}
+      />
+    );
+    expect(
+      screen.getByRole('img', {
+        name: /\$75\.00 \(75%\) spent, \$25\.00 \(25%\) committed, \$100\.00 over/,
+      })
+    ).toBeInTheDocument();
+  });
+
   it('keeps negative balance values red', () => {
     render(
       <ProjectDetails

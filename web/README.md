@@ -78,6 +78,15 @@ The app checks Azure for flag updates every ten minutes while it receives reques
 
 Missing flags are off. Connection failures prevent startup; failures after startup retain cached values.
 
+`walter.ProjectWorkbookEnabled` adds **Export Project Workbook** to the project
+dashboard. Only the local Development and Sandbox settings enable it by default.
+The browser loads ExcelJS on the first export and uses the selected project's
+cached data regardless of dashboard filters. If personnel data fails to load,
+choose **Retry personnel**. On **Funding**, edit the gold **Distribution** cells
+to model monthly costs without changing Walter's records. **Personnel** and
+**Overview** totals include only known current amounts, even when **Funding**
+lists future entries.
+
 `walter.ProjectionsEnabled` controls the Projections link, dashboard, and saved-plan
 routes. Disabled routes do not fetch plan data. An already-open plan editor or
 setup wizard can finish saving after the flag turns off; a notice explains that

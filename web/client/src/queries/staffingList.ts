@@ -5,19 +5,20 @@ import type { PersonnelRecord } from '@/queries/personnel.ts';
 import type { DepartmentBalanceOption } from '@/queries/departmentBalances.ts';
 
 /** One current UCP-391 funding line on the staffing list. */
-export interface StaffingLine extends Omit<PersonnelRecord, 'compositeBenefitRate'> {
+export interface StaffingLine extends PersonnelRecord {
   /** PeopleSoft combo code. */
   accountCode: string;
   activity: string | null;
   activityDescription: string | null;
-  /** Null when the job code has no CBR row. */
-  compositeBenefitRate: number | null;
+  distributionPercent: number;
   financialDept: string | null;
   financialDeptDescription: string | null;
+  fte: number;
   fundCode: string | null;
   fundDescription: string | null;
   /** False when charged outside the picked departments. */
   inSelection: boolean;
+  monthlyRate: number;
 }
 
 export type StaffingSelection =
@@ -52,7 +53,8 @@ export const useStaffingWhatIfQuery = () =>
   useQuery({
     // Saves don't update this cache, so drop it on leave or a return visit starts from the old copy.
     gcTime: 0,
-    queryFn: async () => (await fetchJson<WhatIfState | undefined>(WHAT_IF_URL)) ?? EMPTY_WHAT_IF,
+    queryFn: async () =>
+      (await fetchJson<WhatIfState | undefined>(WHAT_IF_URL)) ?? EMPTY_WHAT_IF,
     queryKey: ['staffing-list-what-if'] as const,
     refetchOnWindowFocus: false,
     staleTime: Infinity,
@@ -61,7 +63,10 @@ export const useStaffingWhatIfQuery = () =>
 export const useSaveStaffingWhatIf = () =>
   useMutation({
     mutationFn: (state: WhatIfState) =>
-      fetchJson<void>(WHAT_IF_URL, { body: JSON.stringify(state), method: 'PUT' }),
+      fetchJson<void>(WHAT_IF_URL, {
+        body: JSON.stringify(state),
+        method: 'PUT',
+      }),
     // Run saves one at a time so an older what-if can't land after a newer one.
     scope: { id: 'staffing-what-if' },
   });
@@ -69,7 +74,8 @@ export const useSaveStaffingWhatIf = () =>
 export const useFinancialDepartmentsQuery = (enabled = true) =>
   useQuery({
     enabled,
-    queryFn: () => fetchJson<DepartmentBalanceOption[]>('/api/staffinglist/departments'),
+    queryFn: () =>
+      fetchJson<DepartmentBalanceOption[]>('/api/staffinglist/departments'),
     queryKey: ['staffing-list-departments'] as const,
     staleTime: HOUR,
   });

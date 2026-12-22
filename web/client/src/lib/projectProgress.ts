@@ -1,4 +1,5 @@
 import { parseProjectDate } from '@/lib/date.ts';
+import type { ProjectTotals } from '@/lib/projectSummary.ts';
 import type { ProjectProjectionCategory } from '@/queries/projectProjection.ts';
 
 export interface BudgetProgressSummary {
@@ -36,6 +37,34 @@ function nonnegative(value: number) {
 
 function progressPercent(value: number, total: number) {
   return total > 0 ? (value / total) * 100 : 0;
+}
+
+export function getSummaryBudgetProgress(totals: ProjectTotals) {
+  const budget = nonnegative(totals.budget);
+  const committed = nonnegative(totals.encumbrance);
+  const spent = nonnegative(totals.expense);
+  const overrun = nonnegative(-totals.balance);
+  const remaining = nonnegative(totals.balance);
+  // The red overrun segment needs space in the bar, but it is already part of the costs.
+  const components = spent + committed + remaining;
+  const total = Math.max(components + overrun, budget + overrun, 1);
+  const basis = budget || components;
+  const share = (amount: number) => (basis ? amount / basis : 0);
+  return {
+    balanceShare: overrun && !budget ? null : share(overrun || remaining),
+    basis: basis || null,
+    budget,
+    committed,
+    committedPercent: progressPercent(committed, total),
+    committedShare: share(committed),
+    overrun,
+    overrunPercent: progressPercent(overrun, total),
+    remaining,
+    remainingPercent: progressPercent(remaining, total),
+    spent,
+    spentPercent: progressPercent(spent, total),
+    spentShare: share(spent),
+  };
 }
 
 function hasBudgetProgressData(category: ProjectProjectionCategory) {

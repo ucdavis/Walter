@@ -10,178 +10,19 @@ import { ExportDataButton } from '@/components/ExportDataButton.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import { formatDate } from '@/lib/date.ts';
 import {
-  FUNDING_INFO_UNAVAILABLE,
-  fundingInfoUnavailableNote,
-} from '@/lib/fundingInfo.ts';
+  aggregateByPosition,
+  type AggregatedDistribution,
+  type AggregatedPosition,
+  countIncompletePeople,
+  currentFundingTotals,
+  filledPositions,
+  fundingStatus,
+  incompleteFundingNote,
+} from '@/lib/projectPersonnel.ts';
 import type { PersonnelRecord } from '@/queries/personnel.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { useExpandableOverlay } from '@/shared/hooks/useExpandableOverlay.ts';
-
-function isEndingSoon(dateStr: string | null): boolean {
-  if (!dateStr) {
-    return false;
-  }
-  const endDate = new Date(dateStr);
-  const now = new Date();
-  const threeMonthsFromNow = new Date(
-    now.getFullYear(),
-    now.getMonth() + 3,
-    now.getDate()
-  );
-  return endDate <= threeMonthsFromNow && endDate >= now;
-}
-
-function safeText(value: string | null | undefined): string {
-  return value ?? '';
-}
-
-/** One funding entry: a person's earn code lines on it, summed. */
-export interface AggregatedDistribution {
-  /** Share of the job charged here: sum of earn code share x distribution %. */
-  distributionPercent: number;
-  fundingEndingSoon: boolean;
-  monthlyFringe: number;
-  monthlyRate: number;
-  monthlyTotal: number;
-  /** First line of the entry; carries the project, task, and dates. */
-  record: PersonnelRecord;
-  /** Unsplit entry: amounts are 0 and must not be shown. */
-  salaryUnknown: boolean;
-}
-
-export interface AggregatedPosition {
-  distributions: AggregatedDistribution[];
-  employeeId: string;
-  fte: number;
-  /** No current entry; shown only with future entries and excluded from totals. */
-  isFutureOnly: boolean;
-  jobCode: string;
-  jobEffectiveDate: string | null;
-  jobEndDate: string | null;
-  jobEndingSoon: boolean;
-  key: string; // employeeId + positionNumber
-  monthlyFringe: number;
-  monthlyRate: number;
-  monthlyTotal: number;
-  name: string;
-  positionDescription: string;
-  positionNumber: string;
-  /**
-   * Pay is split across earn codes but there is no UCP-310 data to split it,
-   * so no salary can be attributed to the project: amounts are 0, hidden, and
-   * left out of totals.
-   */
-  salaryUnknown: boolean;
-}
-
-function isSalaryUnknown(record: PersonnelRecord): boolean {
-  return record.earnCodeStatus === 'Unsplit';
-}
-
-function sum<T>(items: T[], pick: (item: T) => number): number {
-  return items.reduce((total, item) => total + pick(item), 0);
-}
-
-function aggregateDistribution(
-  lines: PersonnelRecord[]
-): AggregatedDistribution {
-  const [record] = lines;
-  const salaryUnknown = lines.some(isSalaryUnknown);
-  // Cognos lines carry their earn code's share of pay; other sources have none.
-  const share = (line: PersonnelRecord) =>
-    (line.earnCodeShare ?? 1) * (line.distributionPercent / 100);
-  const salary = (line: PersonnelRecord) =>
-    line.monthlyRate * line.fte * share(line);
-  const monthlyRate = salaryUnknown ? 0 : sum(lines, salary);
-  const monthlyFringe = salaryUnknown
-    ? 0
-    : sum(lines, (line) => salary(line) * line.compositeBenefitRate);
-  return {
-    distributionPercent: salaryUnknown ? 0 : sum(lines, share) * 100,
-    fundingEndingSoon: isEndingSoon(record.fundingEndDate),
-    monthlyFringe,
-    monthlyRate,
-    monthlyTotal: monthlyRate + monthlyFringe,
-    record,
-    salaryUnknown,
-  };
-}
-
-/** Groups a position's lines by funding entry, so earn codes show as one total. */
-function aggregateDistributions(
-  records: PersonnelRecord[]
-): AggregatedDistribution[] {
-  const entries = new Map<string, PersonnelRecord[]>();
-  for (const record of records) {
-    const key = [
-      record.projectId,
-      record.task ?? '',
-      record.fundingEffectiveDate ?? '',
-      record.fundingEndDate ?? '',
-      record.isFuture,
-    ].join('|');
-    const lines = entries.get(key);
-    if (lines) {
-      lines.push(record);
-    } else {
-      entries.set(key, [record]);
-    }
-  }
-  return Array.from(entries.values(), aggregateDistribution);
-}
-
-export function aggregateByPosition(
-  data: PersonnelRecord[]
-): AggregatedPosition[] {
-  const positionMap = new Map<string, AggregatedPosition>();
-  const positionLines = new Map<string, PersonnelRecord[]>();
-  // Current entries first so position-level figures come from the entry in effect.
-  const ordered = [
-    ...data.filter((r) => !r.isFuture),
-    ...data.filter((r) => r.isFuture),
-  ];
-
-  for (const record of ordered) {
-    const key = `${record.employeeId}-${record.positionNumber}`;
-    const lines = positionLines.get(key);
-
-    if (lines) {
-      lines.push(record);
-    } else {
-      positionLines.set(key, [record]);
-      const salaryUnknown = isSalaryUnknown(record);
-      const monthlyRate = salaryUnknown ? 0 : record.monthlyRate * record.fte;
-      const monthlyFringe = monthlyRate * record.compositeBenefitRate;
-      positionMap.set(key, {
-        distributions: [],
-        employeeId: record.employeeId,
-        fte: record.fte,
-        isFutureOnly: record.isFuture,
-        jobCode: safeText(record.jobCode),
-        jobEffectiveDate: record.jobEffectiveDate,
-        jobEndDate: record.jobEndDate,
-        jobEndingSoon: isEndingSoon(record.jobEndDate),
-        key,
-        monthlyFringe,
-        monthlyRate,
-        monthlyTotal: monthlyRate + monthlyFringe,
-        name: safeText(record.name),
-        positionDescription: safeText(record.positionDescription),
-        positionNumber: safeText(record.positionNumber),
-        salaryUnknown,
-      });
-    }
-  }
-
-  for (const [key, position] of positionMap) {
-    position.distributions = aggregateDistributions(
-      positionLines.get(key) ?? []
-    );
-  }
-
-  return Array.from(positionMap.values());
-}
 
 function getPositionSearchText(position: AggregatedPosition): string {
   return [
@@ -193,9 +34,7 @@ function getPositionSearchText(position: AggregatedPosition): string {
     ...position.distributions.flatMap((distribution) => [
       distribution.record.projectDescription,
       distribution.record.projectId,
-      distribution.record.projectType === 'Internal'
-        ? distribution.record.task
-        : '',
+      distribution.task,
     ]),
   ].join(' ');
 }
@@ -283,18 +122,14 @@ function FundingDistributionCells({
           tooltip={distribution.record.projectDescription}
         />
       </td>
+      <td className="text-right text-sm">{distribution.task ?? '—'}</td>
       <td className="text-right text-sm">
-        {distribution.record.projectType === 'Internal'
-          ? safeText(distribution.record.task)
-          : '—'}
-      </td>
-      <td className="text-right text-sm">
-        {distribution.salaryUnknown ? (
-          <span className="text-base-content/70">
-            {FUNDING_INFO_UNAVAILABLE}
+        {distribution.distributionPercent !== null &&
+          `${formatPercent(distribution.distributionPercent)}%`}
+        {distribution.incomplete && (
+          <span className="block text-base-content/70">
+            {fundingStatus(distribution)}
           </span>
-        ) : (
-          `${formatPercent(distribution.distributionPercent)}%`
         )}
       </td>
       <td className="text-right text-sm">
@@ -322,13 +157,13 @@ function FundingDistributionCells({
         )}
       </td>
       <td className="text-right text-sm">
-        {formatAmount(distribution.monthlyRate, distribution.salaryUnknown)}
+        {formatAmount(distribution.monthlyRate)}
       </td>
       <td className="text-right text-sm">
-        {formatAmount(distribution.monthlyFringe, distribution.salaryUnknown)}
+        {formatAmount(distribution.monthlyFringe)}
       </td>
       <td className="text-right text-sm">
-        {formatAmount(distribution.monthlyTotal, distribution.salaryUnknown)}
+        {formatAmount(distribution.monthlyTotal)}
       </td>
     </>
   );
@@ -338,9 +173,8 @@ function formatPercent(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Unsplit amounts are unknown, not zero: show a dash. */
-function formatAmount(value: number, salaryUnknown: boolean): string {
-  return salaryUnknown ? '—' : formatCurrency(value);
+function formatAmount(value: number | null): string {
+  return value === null ? '—' : formatCurrency(value);
 }
 
 function FutureBadge() {
@@ -395,7 +229,7 @@ function JobDetails({ position }: { position: AggregatedPosition }) {
             <td>{position.employeeId}</td>
             <td>{position.jobCode}</td>
             <td>{position.positionDescription}</td>
-            <td className="text-right">{position.fte}</td>
+            <td className="text-right">{position.fte ?? '—'}</td>
             <td className="text-right">
               {formatDate(position.jobEffectiveDate, '')}
             </td>
@@ -419,14 +253,12 @@ function JobDetails({ position }: { position: AggregatedPosition }) {
                 formatDate(position.jobEndDate, '')
               )}
             </td>
+            <td className="text-right">{formatAmount(position.monthlyRate)}</td>
             <td className="text-right">
-              {formatAmount(position.monthlyRate, position.salaryUnknown)}
+              {formatAmount(position.monthlyFringe)}
             </td>
             <td className="text-right">
-              {formatAmount(position.monthlyFringe, position.salaryUnknown)}
-            </td>
-            <td className="text-right">
-              {formatAmount(position.monthlyTotal, position.salaryUnknown)}
+              {formatAmount(position.monthlyTotal)}
             </td>
           </tr>
         </tbody>
@@ -438,25 +270,23 @@ function JobDetails({ position }: { position: AggregatedPosition }) {
 function getExportData(positions: AggregatedPosition[]) {
   return positions.flatMap((pos) =>
     pos.distributions.map((dist) => ({
-      distributionPercent: dist.salaryUnknown
-        ? null
-        : formatPercent(dist.distributionPercent),
+      distributionPercent:
+        dist.distributionPercent === null
+          ? null
+          : formatPercent(dist.distributionPercent),
       fte: pos.fte,
       fundingEffectiveDate: dist.record.fundingEffectiveDate ?? '',
       fundingEndDate: dist.record.fundingEndDate ?? '',
       future: dist.record.isFuture ? 'Yes' : '',
       jobCode: pos.jobCode,
-      monthlyFringe: dist.salaryUnknown ? null : dist.monthlyFringe,
-      monthlyRate: dist.salaryUnknown ? null : dist.monthlyRate,
-      monthlyTotal: dist.salaryUnknown ? null : dist.monthlyTotal,
+      monthlyFringe: dist.monthlyFringe,
+      monthlyRate: dist.monthlyRate,
+      monthlyTotal: dist.monthlyTotal,
       name: pos.name,
       positionDescription: pos.positionDescription,
       positionNumber: pos.positionNumber,
       projectDescription: dist.record.projectDescription,
-      task:
-        dist.record.projectType === 'Internal'
-          ? safeText(dist.record.task)
-          : '',
+      task: dist.task,
     }))
   );
 }
@@ -502,35 +332,6 @@ interface PersonnelTableProps {
   data: PersonnelRecord[];
 }
 
-function sumCurrentDistributions(
-  positions: AggregatedPosition[],
-  pick: (distribution: AggregatedDistribution) => number
-): number {
-  return sum(positions, (position) =>
-    sum(
-      position.distributions.filter(
-        (distribution) =>
-          !distribution.record.isFuture && !distribution.salaryUnknown
-      ),
-      pick
-    )
-  );
-}
-
-/** Distinct people whose current salary can't be attributed (Unsplit). */
-function countSalaryUnknownPeople(positions: AggregatedPosition[]): number {
-  return new Set(
-    positions
-      .filter((position) =>
-        position.distributions.some(
-          (distribution) =>
-            distribution.salaryUnknown && !distribution.record.isFuture
-        )
-      )
-      .map((p) => p.employeeId)
-  ).size;
-}
-
 const sortOptions = [
   ['name', 'Employee name'],
   ['jobCode', 'Job code'],
@@ -548,10 +349,7 @@ function getSortValue(position: AggregatedPosition, key: PersonnelSortKey) {
     case 'monthlyRate':
     case 'monthlyFringe':
     case 'monthlyTotal':
-      return sumCurrentDistributions(
-        [position],
-        (distribution) => distribution[key]
-      );
+      return currentFundingTotals([position])[key] ?? '';
     default:
       return position[key] ?? '';
   }
@@ -580,7 +378,7 @@ export function PersonnelTable({ data }: PersonnelTableProps) {
   const [search, setSearch] = useState('');
   const [showFuture, setShowFuture] = useState(false);
   // Unfilled positions (legacy sources only) stay hidden.
-  const filledData = useMemo(() => data.filter((r) => r.name), [data]);
+  const filledData = useMemo(() => filledPositions(data), [data]);
   const futureCount = useMemo(
     () => filledData.filter((r) => r.isFuture).length,
     [filledData]
@@ -604,7 +402,7 @@ export function PersonnelTable({ data }: PersonnelTableProps) {
             (normalizedSearch.endsWith('%') &&
               position.distributions.some(
                 (distribution) =>
-                  !distribution.salaryUnknown &&
+                  distribution.distributionPercent !== null &&
                   `${formatPercent(distribution.distributionPercent)}%` ===
                     normalizedSearch
               ))
@@ -661,8 +459,9 @@ export function PersonnelTable({ data }: PersonnelTableProps) {
     });
   };
 
-  const salaryUnknownPeople = useMemo(
-    () => countSalaryUnknownPeople(filteredPositions),
+  const totals = currentFundingTotals(filteredPositions);
+  const incompletePeople = useMemo(
+    () => countIncompletePeople(filteredPositions),
     [filteredPositions]
   );
 
@@ -904,36 +703,21 @@ export function PersonnelTable({ data }: PersonnelTableProps) {
                   Funding Distribution Totals
                 </th>
                 <td className="text-right">
-                  {formatCurrency(
-                    sumCurrentDistributions(
-                      filteredPositions,
-                      (d) => d.monthlyRate
-                    )
-                  )}
+                  {formatAmount(totals.monthlyRate)}
                 </td>
                 <td className="text-right">
-                  {formatCurrency(
-                    sumCurrentDistributions(
-                      filteredPositions,
-                      (d) => d.monthlyFringe
-                    )
-                  )}
+                  {formatAmount(totals.monthlyFringe)}
                 </td>
                 <td className="text-right">
-                  {formatCurrency(
-                    sumCurrentDistributions(
-                      filteredPositions,
-                      (d) => d.monthlyTotal
-                    )
-                  )}
+                  {formatAmount(totals.monthlyTotal)}
                 </td>
               </tr>
             </tfoot>
           </table>
         </div>
-        {salaryUnknownPeople > 0 && (
-          <p className="mt-2 text-sm text-warning">
-            {fundingInfoUnavailableNote('Totals', salaryUnknownPeople)}
+        {incompletePeople > 0 && (
+          <p className="mt-2 border-l-4 border-warning pl-2 text-sm text-base-content">
+            {incompleteFundingNote(incompletePeople)}
           </p>
         )}
       </div>

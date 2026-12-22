@@ -43,6 +43,12 @@ export const tooltipDefinitions = {
   projectionAppointmentDetails: 'View appointment details and editing options',
   projectionCategoryBudgets:
     'Salary and fringe have separate budgets. An overall source surplus does not cover a shortfall in either category. Starting available includes budget adjustments made in this plan. These changes do not update financial-system budgets.',
+  projectWorkbook:
+    'Download an Excel workbook with the full project breakdown and all current and future personnel funding. Table filters do not affect the export.',
+  projectWorkbookError:
+    'Personnel could not be loaded. Retry personnel to enable the workbook export.',
+  projectWorkbookLoading:
+    'The Excel workbook will be available when the dashboard finishes loading.',
   reconciliationDiscrepancy: 'GL/PPM reconciliation discrepancy',
   selectFinancialDepartmentFirst: 'Select a financial department first',
   selectSingleDepartmentToLabel:

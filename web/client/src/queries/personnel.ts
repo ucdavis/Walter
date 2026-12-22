@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchJson } from '@/lib/api.ts';
 
 export interface PersonnelRecord {
-  compositeBenefitRate: number;
-  distributionPercent: number;
+  accountCode?: string | null;
+  /** Null when the job code has no matching benefit rate. A zero rate is valid. */
+  compositeBenefitRate: number | null;
+  distributionPercent: number | null;
   /** 391 earn code of this funding line ('' = default distribution). Cognos source only. */
   earnCode?: string | null;
   /** This earn code's share of the person's pay (1 when not split). Cognos source only. */
@@ -11,7 +13,7 @@ export interface PersonnelRecord {
   /** BaseOnly | Split | Unsplit. Cognos source only. */
   earnCodeStatus?: string | null;
   employeeId: string;
-  fte: number;
+  fte: number | null;
   fundingEffectiveDate: string | null;
   fundingEndDate: string | null;
   /** Funding entry effective after the last load (Cognos source only). */
@@ -19,12 +21,12 @@ export interface PersonnelRecord {
   jobCode: string | null;
   jobEffectiveDate: string | null;
   jobEndDate: string | null;
-  monthlyRate: number;
+  monthlyRate: number | null;
   name: string;
   positionDescription: string;
   positionNumber: string;
-  projectId: string;
   projectDescription: string;
+  projectId: string;
   projectType: string | null;
   task: string | null;
 }

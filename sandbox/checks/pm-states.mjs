@@ -46,7 +46,40 @@ export async function scanPmStates(page, journey, scan) {
   await visit('Robin portfolio', robin, button(/Casey Placeholder/));
   await visit('Moon Orchard project', robin + '/SP0DEMO103', button(/Casey Placeholder/));
   await visit('Rainbow Soil project', ada + '/SP0DEMO102', button(/Taylor Sample/));
-  await visit('Sky Garden project', sky, button(/Taylor Sample/), async () => {
+  await journey('Sky Garden project', async () => {
+    const personnel = url => url.pathname === '/api/project/personnel' &&
+      url.searchParams.get('projectCodes') === 'SP0DEMO101';
+    const pending = Promise.withResolvers();
+    const failPersonnel = async route => {
+      await pending.promise;
+      await route.abort();
+    };
+    const name = 'Export Project Workbook';
+    const retry = button('Retry personnel');
+    await page.route(personnel, failPersonnel);
+    try {
+      await page.goto(sky);
+      const disabled = page.getByRole('button', { name, exact: true, disabled: true });
+      await page.locator('[tabindex="0"]').filter({ has: disabled }).focus();
+      await page.getByRole('tooltip').filter({ hasText: 'when the dashboard finishes loading' }).waitFor();
+      await scan('Project workbook loading personnel');
+      pending.resolve();
+      await retry.waitFor();
+      await retry.press('Shift+Tab');
+      await page.getByRole('tooltip').filter({ hasText: 'Personnel could not be loaded' }).waitFor();
+      await scan('Project workbook personnel error and retry');
+    } finally {
+      pending.resolve();
+      await page.unroute(personnel, failPersonnel);
+    }
+    await retry.press('Enter');
+    await button(/Taylor Sample/).waitFor();
+    await scan('Sky Garden project');
+    const workbook = page.getByRole('button', { name, exact: true, disabled: false });
+    await workbook.focus();
+    await page.getByRole('tooltip').filter({ hasText: 'Download an Excel workbook' }).waitFor();
+    await scan('Project workbook export instructions');
+    await workbook.press('Escape');
     await button('Graph View').click();
     await button('Table View').waitFor();
     await button('Show more').click();

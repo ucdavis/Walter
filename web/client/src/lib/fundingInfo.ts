@@ -1,8 +1,7 @@
 /**
- * Wording for people whose pay is split across earn codes with no UCP-310
- * compensation data (EarnCodeStatus "Unsplit", an internal status never shown):
- * their salary can't be attributed to a project, so it is hidden and left out
- * of totals and projections.
+ * Use this label for missing pay inputs and for the internal "Unsplit" status.
+ * Without UCP-310 data to split pay across earn codes, Walter cannot attribute
+ * that pay to the project and excludes it from totals and projections.
  */
 export const FUNDING_INFO_UNAVAILABLE = 'Funding entry info not available';
 

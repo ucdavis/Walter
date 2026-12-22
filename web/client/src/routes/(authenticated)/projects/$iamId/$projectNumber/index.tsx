@@ -8,9 +8,16 @@ import { TaskBreakdown } from '@/components/project/TaskBreakdown.tsx';
 import { NicknameEditor } from '@/components/project/NicknameEditor.tsx';
 import { Nickname } from '@/components/project/Nickname.tsx';
 import { ProjectDetails } from '@/components/project/ProjectDetails.tsx';
+import { ProjectWorkbookButton } from '@/components/project/ProjectWorkbookButton.tsx';
 import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
-import { usePersonnelQuery } from '@/queries/personnel.ts';
-import { useFeatureFlagsQuery } from '@/queries/featureFlags.ts';
+import {
+  personnelQueryOptions,
+  usePersonnelQuery,
+} from '@/queries/personnel.ts';
+import {
+  featureFlagsQueryOptions,
+  useFeatureFlagsQuery,
+} from '@/queries/featureFlags.ts';
 import {
   summarizeProjectByNumber,
   type ProjectSummary,
@@ -22,13 +29,15 @@ import {
 } from '@/queries/project.ts';
 
 import { canViewProjectDiscrepancy } from '@/shared/auth/roleAccess.ts';
+import { meQueryOptions } from '@/queries/user.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { isAwardExpired } from '@/lib/date.ts';
 import { buildFinjectorUrl } from '@/lib/finjector.ts';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { useSyncExternalStore } from 'react';
 import {
   ClipboardDocumentListIcon,
   PresentationChartLineIcon,
@@ -79,15 +88,22 @@ const getProjectStatusDotClassName = (status: string | null) =>
 
 function ProjectContent({
   iamId,
-  projectRecords,
+  projects,
+  projectsError,
   summary,
 }: {
   iamId: string;
-  projectRecords: ProjectRecord[];
+  projects: ProjectRecord[];
+  projectsError: boolean;
   summary: ProjectSummary;
 }) {
+  const queryClient = useQueryClient();
+  const projectRecords = projects.filter(
+    (p) => p.projectNumber === summary.projectNumber
+  );
   const personnelQuery = usePersonnelQuery(iamId, [summary.projectNumber]);
-  const { data: featureFlags } = useFeatureFlagsQuery();
+  const flags = useFeatureFlagsQuery();
+  const featureFlags = flags.data;
   const user = useUser();
   const canSeeDiscrepancy = canViewProjectDiscrepancy(
     user.roles,
@@ -114,7 +130,37 @@ function ProjectContent({
     !summary.isInternal &&
     featureFlags?.burndownEnabled &&
     !isAwardExpired(summary.awardEndDate);
+  const showWorkbook =
+    !projectsError && flags.isSuccess && flags.data.projectWorkbookEnabled;
   const showProjectCosts = featureFlags?.projectCostsEnabled;
+
+  // A refresh can start before React redraws the button, or while ExcelJS builds the file.
+  function current(
+    { queryKey }: { queryKey: readonly unknown[] },
+    data: unknown
+  ) {
+    const state = queryClient.getQueryState(queryKey);
+    return (
+      state?.status === 'success' &&
+      state.fetchStatus === 'idle' &&
+      state.data === data
+    );
+  }
+  function workbookDataIsCurrent() {
+    return (
+      current(meQueryOptions(), user) &&
+      current(featureFlagsQueryOptions(user.id), featureFlags) &&
+      current(projectsDetailQueryOptions(iamId), projects) &&
+      current(
+        personnelQueryOptions(iamId, [summary.projectNumber]),
+        personnelQuery.data
+      )
+    );
+  }
+  const workbookReady = useSyncExternalStore(
+    queryClient.getQueryCache().subscribe,
+    workbookDataIsCurrent
+  );
 
   return (
     <main className="flex-1 min-w-0">
@@ -192,7 +238,10 @@ function ProjectContent({
 
       <ProjectDetails
         actions={
-          summary.isInternal || showProjectBurndown || showProjectCosts ? (
+          summary.isInternal ||
+          showProjectBurndown ||
+          showProjectCosts ||
+          showWorkbook ? (
             <>
               {summary.isInternal ? (
                 <Link
@@ -225,6 +274,23 @@ function ProjectContent({
                   Project Costs
                 </Link>
               ) : null}
+              {showWorkbook && (
+                <ProjectWorkbookButton
+                  iamId={iamId}
+                  isCurrent={workbookDataIsCurrent}
+                  key={`${iamId}/${summary.projectNumber}`}
+                  loading={!workbookReady}
+                  personnel={
+                    personnelQuery.isSuccess ? personnelQuery.data : undefined
+                  }
+                  personnelError={
+                    personnelQuery.isError && !personnelQuery.isFetching
+                  }
+                  records={projectRecords}
+                  retryPersonnel={() => void personnelQuery.refetch()}
+                  summary={summary}
+                />
+              )}
             </>
           ) : null
         }
@@ -311,7 +377,7 @@ function ProjectContent({
 
 function RouteComponent() {
   const { iamId, projectNumber } = Route.useParams();
-  const { data: projects } = useSuspenseQuery(
+  const { data: projects, isError } = useSuspenseQuery(
     projectsDetailQueryOptions(iamId)
   );
   const summary = summarizeProjectByNumber(projects, projectNumber);
@@ -320,14 +386,11 @@ function RouteComponent() {
     return <ProjectNotFound projectNumber={projectNumber} />;
   }
 
-  const projectRecords = projects.filter(
-    (p) => p.projectNumber === projectNumber
-  );
-
   return (
     <ProjectContent
       iamId={iamId}
-      projectRecords={projectRecords}
+      projects={projects}
+      projectsError={isError}
       summary={summary}
     />
   );

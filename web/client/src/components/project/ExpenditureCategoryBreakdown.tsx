@@ -13,6 +13,11 @@ import {
   ProjectExpenditureProgressSummary,
 } from '@/components/project/ProjectExpenditureProgress.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
+import {
+  buildCategoryRows,
+  type ExpenditureCategoryFilters,
+  type ExpenditureCategoryRow,
+} from '@/lib/projectBreakdown.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
 import {
   useProjectProjectionQuery,
@@ -23,22 +28,6 @@ import { useExpandableOverlay } from '@/shared/hooks/useExpandableOverlay.ts';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { Link } from '@tanstack/react-router';
-
-export interface ExpenditureCategoryFilters {
-  activity?: string;
-  dept?: string;
-  fund?: string;
-  program?: string;
-  task?: string;
-}
-
-interface ExpenditureCategoryRow {
-  balance: number;
-  budget: number;
-  commitments: number;
-  expenditureCategoryName: string;
-  expenses: number;
-}
 
 interface ExpenditureCategoryBreakdownProps {
   awardEndDate?: string | null;
@@ -66,63 +55,6 @@ const csvColumns = [
 ];
 
 const personnelCategoryPattern = /salaries|wages|fringe/i;
-
-function buildRows(
-  records: ProjectRecord[],
-  filters: ExpenditureCategoryFilters = {}
-): ExpenditureCategoryRow[] {
-  const filtered = records.filter((r) => {
-    if (filters.task !== undefined && (r.taskNum ?? '') !== filters.task) {
-      return false;
-    }
-    if (filters.fund !== undefined && (r.fundCode ?? '') !== filters.fund) {
-      return false;
-    }
-    if (
-      filters.program !== undefined &&
-      (r.programCode ?? '') !== filters.program
-    ) {
-      return false;
-    }
-    if (
-      filters.activity !== undefined &&
-      (r.activityCode ?? '') !== filters.activity
-    ) {
-      return false;
-    }
-    if (
-      filters.dept !== undefined &&
-      (r.projectOwningOrgCode ?? '') !== filters.dept
-    ) {
-      return false;
-    }
-    return true;
-  });
-
-  const map = new Map<string, ExpenditureCategoryRow>();
-  for (const r of filtered) {
-    const category = r.expenditureCategoryName ?? '';
-    const existing = map.get(category);
-    if (existing) {
-      existing.budget += r.budget;
-      existing.expenses += r.expenses;
-      existing.commitments += r.commitments;
-      existing.balance += r.balance;
-    } else {
-      map.set(category, {
-        balance: r.balance,
-        budget: r.budget,
-        commitments: r.commitments,
-        expenditureCategoryName: category,
-        expenses: r.expenses,
-      });
-    }
-  }
-
-  return Array.from(map.values()).sort((a, b) =>
-    a.expenditureCategoryName.localeCompare(b.expenditureCategoryName)
-  );
-}
 
 function buildProgressCategories(
   rows: ExpenditureCategoryRow[]
@@ -298,7 +230,10 @@ export function ExpenditureCategoryBreakdown({
   );
   const [isExpanded, setIsExpanded] = useState(false);
   const view = progressEnabled ? (selectedView ?? 'table') : 'table';
-  const rows = useMemo(() => buildRows(records, filters), [filters, records]);
+  const rows = useMemo(
+    () => buildCategoryRows(records, filters),
+    [filters, records]
+  );
   const fallbackProgressCategories = useMemo(
     () => buildProgressCategories(rows),
     [rows]

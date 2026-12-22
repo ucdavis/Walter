@@ -7,14 +7,15 @@ import {
   within,
 } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import {
-  aggregateByPosition,
-  PersonnelTable,
-} from '@/components/project/PersonnelTable.tsx';
+import { aggregateByPosition } from '@/lib/projectPersonnel.ts';
+import { PersonnelTable } from '@/components/project/PersonnelTable.tsx';
 import { downloadExcelCsv } from '@/lib/csv.ts';
 import { formatDate } from '@/lib/date.ts';
-import { PersonnelRecord } from '@/queries/personnel.ts';
+import { createPersonnel as createRecord } from '@/test/fixtures/project.ts';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
+
+const personnelCsvHeader =
+  '\ufeffName,Position Number,Position,Job Code,FTE,Project,Task,Dist %,Eff. Date,End Date,Future,Monthly Salary (Distributed),Monthly CBR (Distributed),Monthly Total';
 
 vi.mock('@/lib/csv.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/csv.ts')>();
@@ -30,33 +31,6 @@ afterEach(() => {
   vi.mocked(downloadExcelCsv).mockClear();
   document.body.style.overflow = '';
   document.body.style.paddingRight = '';
-});
-
-const createRecord = (
-  overrides: Partial<PersonnelRecord> = {}
-): PersonnelRecord => ({
-  compositeBenefitRate: 0.4,
-  distributionPercent: 100,
-  earnCode: null,
-  earnCodeShare: null,
-  earnCodeStatus: null,
-  employeeId: '1001',
-  fte: 1.0,
-  fundingEffectiveDate: '2025-07-01T00:00:00.000Z',
-  fundingEndDate: '2026-12-31T00:00:00.000Z',
-  isFuture: false,
-  jobCode: '001234',
-  jobEffectiveDate: '2020-01-01T00:00:00.000Z',
-  jobEndDate: null,
-  monthlyRate: 5000,
-  name: 'Smith, John',
-  positionDescription: 'PROF-FY',
-  positionNumber: '40001234',
-  projectDescription: 'Test Project',
-  projectId: 'PROJ1',
-  projectType: null,
-  task: null,
-  ...overrides,
 });
 
 describe('aggregateByPosition', () => {
@@ -235,13 +209,19 @@ describe('aggregateByPosition', () => {
     expect(position.distributions).toHaveLength(4);
   });
 
-  it('marks unsplit positions and their lines as salary unknown', () => {
+  it('leaves unsplit pay and distribution inputs unavailable', () => {
     const [position] = aggregateByPosition([
       createRecord({ earnCodeShare: null, earnCodeStatus: 'Unsplit' }),
     ]);
 
-    expect(position.salaryUnknown).toBe(true);
-    expect(position.distributions[0].salaryUnknown).toBe(true);
+    expect(position.monthlyRate).toBeNull();
+    expect(position.distributions[0]).toMatchObject({
+      cbrRate: null,
+      distributionPercent: null,
+      incomplete: true,
+      monthlyRate: null,
+      salaryAtFte: null,
+    });
   });
 
   it('marks positions with only future entries', () => {
@@ -410,9 +390,64 @@ describe('PersonnelTable', () => {
     expect(screen.queryByText('$9,000.00')).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'Totals exclude 1 person whose funding entry info is not available.'
+        'Funding information is incomplete for 1 person. Totals include known current amounts only.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('distinguishes missing benefits from a zero rate on screen and in CSV', () => {
+    render(
+      <PersonnelTable
+        data={[
+          createRecord({
+            accountCode: '01',
+            compositeBenefitRate: null,
+            distributionPercent: 60,
+          }),
+          createRecord({
+            accountCode: '02',
+            compositeBenefitRate: 0,
+            distributionPercent: 40,
+          }),
+        ]}
+      />
+    );
+    const partial = screen.getByText('60%').closest('tr')!;
+    const complete = screen.getByText('40%').closest('tr')!;
+    expect(partial).toHaveTextContent('Partial funding');
+    expect(partial).toHaveTextContent('$3,000.00');
+    expect(partial).not.toHaveTextContent('$0.00');
+    expect(complete).toHaveTextContent('$2,000.00');
+    expect(complete).toHaveTextContent('$0.00');
+    const footer = screen
+      .getByText('Funding Distribution Totals')
+      .closest('tr')!;
+    expect(footer).toHaveTextContent('$5,000.00');
+    expect(footer).toHaveTextContent('$0.00');
+    expect(screen.getByText(/incomplete for 1 person/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const [header, ...rows] = vi
+      .mocked(downloadExcelCsv)
+      .mock.calls[0][0].split('\r\n');
+    expect(header).toBe(personnelCsvHeader);
+    expect(rows).toContainEqual(
+      expect.stringMatching(/"3,000\.00",,"3,000\.00"$/)
+    );
+    expect(rows).toContainEqual(
+      expect.stringMatching(/"2,000\.00",0\.00,"2,000\.00"$/)
+    );
+  });
+
+  it('leaves the footer unknown when no current amounts can be computed', () => {
+    render(<PersonnelTable data={[createRecord({ monthlyRate: null })]} />);
+    const footer = screen
+      .getByText('Funding Distribution Totals')
+      .closest('tr')!;
+    expect(
+      within(footer)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual(['—', '—', '—']);
   });
 
   it('exports no amounts for unsplit people', () => {
@@ -821,6 +856,7 @@ describe('PersonnelTable', () => {
     const csv = vi.mocked(downloadExcelCsv).mock.calls[0]?.[0];
     const filename = vi.mocked(downloadExcelCsv).mock.calls[0]?.[1];
 
+    expect(csv.split('\r\n')[0]).toBe(personnelCsvHeader);
     expect(csv).toContain('Adams, Alice');
     expect(csv).toContain('Sunny Project');
     expect(csv).not.toContain('Baker, Bob');

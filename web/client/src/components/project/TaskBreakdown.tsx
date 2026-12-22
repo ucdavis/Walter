@@ -10,74 +10,16 @@ import { NicknameEditor } from '@/components/project/NicknameEditor.tsx';
 import { Nickname } from '@/components/project/Nickname.tsx';
 import { TableExportActions } from '@/components/TableExportActions.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
+import {
+  buildTaskRows,
+  type TaskBreakdownRow,
+} from '@/lib/projectBreakdown.ts';
 import type { ProjectRecord } from '@/queries/project.ts';
 import { DataTable } from '@/shared/DataTable.tsx';
 import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
 import { tooltipDefinitions } from '@/shared/tooltips.ts';
 
-interface TaskBreakdownRow {
-  activityCode: string;
-  activityDesc: string;
-  balance: number;
-  budget: number;
-  commitments: number;
-  expenses: number;
-  financialDepartment: string;
-  financialDepartmentCode: string;
-  fundCode: string;
-  fundDesc: string;
-  programCode: string;
-  programDesc: string;
-  taskName: string;
-  /** Empty when the task has no nickname. */
-  taskNickname: string;
-  taskNum: string;
-  taskStatus: string;
-}
-
 const columnHelper = createColumnHelper<TaskBreakdownRow>();
-
-function buildRows(records: ProjectRecord[]): TaskBreakdownRow[] {
-  const map = new Map<string, TaskBreakdownRow>();
-
-  for (const r of records) {
-    const financialDepartmentCode = r.projectOwningOrgCode ?? '';
-    const fund = r.fundCode ?? '';
-    const program = r.programCode ?? '';
-    const activity = r.activityCode ?? '';
-    const task = r.taskNum ?? '';
-    const key = `${task}|${financialDepartmentCode}|${fund}|${program}|${activity}`;
-
-    const existing = map.get(key);
-    if (existing) {
-      existing.budget += r.budget;
-      existing.expenses += r.expenses;
-      existing.commitments += r.commitments;
-      existing.balance += r.balance;
-    } else {
-      map.set(key, {
-        activityCode: activity,
-        activityDesc: r.activityDesc,
-        balance: r.balance,
-        budget: r.budget,
-        commitments: r.commitments,
-        expenses: r.expenses,
-        financialDepartment: r.projectOwningOrg,
-        financialDepartmentCode,
-        fundCode: fund,
-        fundDesc: r.fundDesc,
-        programCode: program,
-        programDesc: r.programDesc,
-        taskName: r.taskName ?? '',
-        taskNickname: r.taskNickname ?? '',
-        taskNum: task,
-        taskStatus: r.taskStatus,
-      });
-    }
-  }
-
-  return Array.from(map.values());
-}
 
 const csvColumns = [
   { header: 'Financial Dept Code', key: 'financialDepartmentCode' as const },
@@ -140,7 +82,7 @@ export function TaskBreakdown({
   records,
 }: TaskBreakdownProps) {
   const [showAll, setShowAll] = useState(false);
-  const allRows = useMemo(() => buildRows(records), [records]);
+  const allRows = useMemo(() => buildTaskRows(records), [records]);
   const hiddenCount = useMemo(
     () => allRows.filter(isHiddenByDefault).length,
     [allRows]

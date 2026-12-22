@@ -23,6 +23,9 @@ public sealed class FeatureFlagOptions
 
     public bool ProjectCostsEnabled { get; set; }
 
+    /// <summary>Offers a workbook download using the data already authorized for this project.</summary>
+    public bool ProjectWorkbookEnabled { get; set; }
+
     public bool ProjectionsEnabled { get; set; }
 
     public bool NicknamesEnabled { get; set; }
