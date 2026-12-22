@@ -44,7 +44,11 @@ export function ProjectionDialog({
     return () => {
       // The table cell may be replaced in the same render that removes the dialog.
       const target = returnFocusTo?.() ?? previous;
-      if (target?.isConnected) {
+      // A replacement dialog (for example, delete confirmation) owns focus.
+      if (
+        target?.isConnected &&
+        !document.activeElement?.closest('dialog[open]')
+      ) {
         target.focus();
       }
     };
