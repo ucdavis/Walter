@@ -159,6 +159,34 @@ describe('project workbook export', () => {
     }
   });
 
+  it('reruns the failed loader on Try again if the first viewer refresh did not resolve the conflict', async () => {
+    setupHandlers(user, [createProject()]);
+    let blocked = true;
+    server.use(
+      http.get('/api/project/by-iam/:iamId', () =>
+        blocked
+          ? new HttpResponse(null, { status: 409 })
+          : HttpResponse.json([
+              createProject({ displayName: 'Recovered project' }),
+            ])
+      )
+    );
+    const { cleanup } = renderRoute({ initialPath });
+    try {
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      expect(
+        screen.queryByRole('button', { name: /export project workbook/i })
+      ).not.toBeInTheDocument();
+      blocked = false;
+      await userEvent.setup().click(retry);
+      await screen.findByRole('heading', { name: 'Recovered project' });
+      await waitFor(() => expect(workbookButton()).toBeEnabled());
+      expect(createFile).not.toHaveBeenCalled();
+    } finally {
+      cleanup();
+    }
+  });
+
   it('binds project and personnel requests to the sign-in that owns the cache', async () => {
     setupHandlers(user, [createProject()]);
     const scopes: (null | string)[] = [];

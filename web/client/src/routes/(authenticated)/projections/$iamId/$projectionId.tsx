@@ -18,6 +18,7 @@ import {
 } from '@/queries/featureFlags.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
+import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { HttpError } from '@/lib/api.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
@@ -182,6 +183,7 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
 }
 
 function ProjectionErrorBoundary({ error, reset }: ErrorComponentProps) {
+  const retry = useRouteRetry(error, reset);
   const presentation = getErrorPresentation(error, {
     403: {
       message: 'Walter can only open plans for portfolios you can access.',
@@ -197,7 +199,7 @@ function ProjectionErrorBoundary({ error, reset }: ErrorComponentProps) {
       <PageError
         {...presentation}
         actions={
-          <button className="btn btn-primary" onClick={reset} type="button">
+          <button className="btn btn-primary" onClick={retry} type="button">
             Try again
           </button>
         }

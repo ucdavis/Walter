@@ -8,6 +8,7 @@ import {
   useNavigate,
 } from '@tanstack/react-router';
 import { PageError } from '@/components/states/PageError.tsx';
+import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { ProjectionPlanCard } from '@/components/projections/ProjectionPlanCard.tsx';
 import { NewProjectionWizard } from '@/components/projections/NewProjectionWizard.tsx';
@@ -196,6 +197,7 @@ function ProjectionList({
 }
 
 function ProjectionsErrorBoundary({ error, reset }: ErrorComponentProps) {
+  const retry = useRouteRetry(error, reset);
   const presentation = getErrorPresentation(error, {
     403: {
       message: 'Walter can only show projections for portfolios you can open.',
@@ -207,11 +209,7 @@ function ProjectionsErrorBoundary({ error, reset }: ErrorComponentProps) {
     <main className="container">
       <PageError
         actions={
-          <button
-            className="btn btn-primary"
-            onClick={() => reset()}
-            type="button"
-          >
+          <button className="btn btn-primary" onClick={retry} type="button">
             Try again
           </button>
         }

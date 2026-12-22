@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { downloadBlob } from '@/lib/downloadBlob.ts';
@@ -51,7 +51,7 @@ export function ProjectWorkbookButton({
   });
   const { refetch } = viewer;
   const session = useRef(0);
-  useLayoutEffect(() => {
+  useEffect(() => {
     // Sign-in can change in another tab. Invalidate pending exports even if the same viewer returns.
     function checkViewer(event?: Event) {
       session.current += 1;

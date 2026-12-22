@@ -10,6 +10,7 @@ import { UserProvider, useUser } from '@/shared/auth/UserContext.tsx';
 import Header from '@/components/project/Header.tsx';
 import { CommandPaletteProvider } from '@/components/search/CommandPaletteProvider.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
+import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { ErrorPageActions } from '@/components/states/ErrorPageActions.tsx';
 import { HttpError } from '@/lib/api.ts';
@@ -26,10 +27,11 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
 }
 
 function AuthenticatedErrorBoundary({ error, reset }: ErrorComponentProps) {
+  const retry = useRouteRetry(error, reset);
   return (
     <AuthenticatedLayout>
       <div className="container py-8">
-        <AuthenticatedErrorContent error={error} onRetry={() => reset()} />
+        <AuthenticatedErrorContent error={error} onRetry={retry} />
       </div>
     </AuthenticatedLayout>
   );

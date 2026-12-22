@@ -3,6 +3,7 @@ import { ProjectBurndownSection } from '@/components/project/ProjectBurndownChar
 import { ProjectPortfolioLayout } from '@/components/project/ProjectPortfolioLayout.tsx';
 import { PageEmpty } from '@/components/states/PageEmpty.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
+import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { isAwardExpired } from '@/lib/date.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
@@ -135,6 +136,7 @@ function RouteComponent() {
 }
 
 function ProjectBurndownErrorBoundary({ error, reset }: ErrorComponentProps) {
+  const retry = useRouteRetry(error, reset);
   const user = useUser();
   const presentation = getErrorPresentation(error, {
     403: {
@@ -150,11 +152,7 @@ function ProjectBurndownErrorBoundary({ error, reset }: ErrorComponentProps) {
         <PageError
           actions={
             <>
-              <button
-                className="btn btn-primary"
-                onClick={() => reset()}
-                type="button"
-              >
+              <button className="btn btn-primary" onClick={retry} type="button">
                 Try again
               </button>
               <Link

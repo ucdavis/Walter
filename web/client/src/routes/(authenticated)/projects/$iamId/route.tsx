@@ -9,6 +9,7 @@ import { projectsDetailQueryOptions } from '@/queries/project.ts';
 import { loadForViewer } from '@/queries/user.ts';
 import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { PageError } from '@/components/states/PageError.tsx';
+import { useRouteRetry } from '@/components/states/useRouteRetry.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import { useUser } from '@/shared/auth/UserContext.tsx';
 
@@ -31,6 +32,7 @@ function RouteComponent() {
 }
 
 function ProjectsErrorBoundary({ error, reset }: ErrorComponentProps) {
+  const retry = useRouteRetry(error, reset);
   const user = useUser();
   const presentation = getErrorPresentation(error, {
     403: {
@@ -46,11 +48,7 @@ function ProjectsErrorBoundary({ error, reset }: ErrorComponentProps) {
         <PageError
           actions={
             <>
-              <button
-                className="btn btn-primary"
-                onClick={() => reset()}
-                type="button"
-              >
+              <button className="btn btn-primary" onClick={retry} type="button">
                 Try again
               </button>
               <Link
