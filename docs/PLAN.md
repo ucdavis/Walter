@@ -66,9 +66,8 @@ as each decision is settled and each stage is reviewed.
   Plan name, optional description, and forecast duration belong within Funding
   sources. Description uses the plan notes value, also editable on Review. The
   plan-wide spending-history selector belongs within Other expenses, with a
-  three-month default. A failed create preserves the wizard inputs for retry;
-  leaving after submission may still leave a saved plan if the server completed
-  the request.
+  three-month default. See [creation and retry](#stage-2b-wizard-completion-and-copies)
+  for what happens if a request fails or the user leaves during submission.
 - Work in stages. Exercise the result and review its code before moving to the
   next stage. Prefer small, understandable changes and shared rules.
 - The deliverable is production code. Temporary previews and review scripts
@@ -199,10 +198,8 @@ Within a plan, navigation preserves the draft. Leaving or switching plans must
 account for unsaved changes. A copied URL opens the saved document at the selected
 location; it does not transfer another browser's unsaved state.
 
-The confirmed persistence behavior is explicit Save plan. Failed saves retain
-the draft. A response acknowledges the version submitted and must not replace
-edits made while the save was in flight. Background refresh cannot replace the
-editor's document. See the [save and conflict rules](#stage-1b-confirmed-decisions).
+See the [save and conflict rules](#stage-1b-confirmed-decisions) for how the
+editor handles failed saves and edits made during a save.
 
 Reuse business rules from the first editor onward. Share presentation components
 where actual reuse supports it. The guided setup should compose the established
@@ -255,7 +252,7 @@ source omission from existing outside funding, as specified below.
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0. Behavior agreement          | Agreed salary calculation, edit timing, draft behavior, and navigation expectations for a small synthetic portfolio                                                              | Product decisions confirmed. Keep later questions assigned to their owning stages.                                                              |
 | 1a. One local salary edit      | Open a representative plan; link to a job; edit and cancel salary; recalculate a useful project outlook; navigate without losing edits; invoke the same operation without the UI | State ownership, calculation clarity, component boundaries, keyboard behavior, and responsiveness.                                              |
-| 1b. Save that edit             | Real saved-plan loading, conditional save, reload, failure recovery, and unsaved-change handling                                                                                 | Failed and conflicting saves preserve work; an in-flight response does not erase subsequent edits.                                              |
+| 1b. Save that edit             | Real saved-plan loading, conditional save, reload, failure recovery, and unsaved-change handling                                                                                 | Check [save and conflict handling](#stage-1b-confirmed-decisions) and edits made during a save.                                                 |
 | 2. Plan lifecycle              | Wizard snapshot loading, creation on completion, duplicate, plan selection, and dashboard eligibility                                                                            | Wizard completion saves before opening the workspace; reopened and duplicated plans retain captured inputs even when fresh data is unavailable. |
 | 3. Funding and staffing        | Project balances/dates, employee/job assumptions including fee remission, hypothetical hires, and funding schedules                                                              | Review project editing, job editing, and allocation editing separately. Check FTE, date ranges, outside funding, and funding proportions.       |
 | 4. Expenses and details        | Monthly/one-time expenses, generated estimates, history windows, notes, and horizon                                                                                              | Explicit expenses survive regeneration; save/reload preserves the preview.                                                                      |
@@ -457,10 +454,10 @@ next review covers calculation behavior.
 ### Frontend saving review
 
 The saved-plan route now opens the reusable workspace. It verifies the plan is
-in the requested PI's saved-plan list and loads a fresh copy on entry. The editor
-session survives section changes and query refreshes. Each plan has its own
-save mutation, so a response finishing after departure cannot update another
-plan's cache or draft.
+in the requested PI's saved-plan list and loads a fresh copy on entry. Section
+changes and background refreshes cannot overwrite an active draft. Each plan
+has its own save mutation, so a response finishing after departure cannot
+update another plan's cache or draft.
 
 Save acknowledges the submitted document, preserves later edits, and shows a
 checkmark only after confirmation.
@@ -915,9 +912,10 @@ another Save after finishing the wizard.
 
 Extend the existing Create endpoint to accept the reviewed snapshot, salary
 edits, and expense estimates without reseeding. Canceling before creation leaves
-no saved row. Keep the wizard's inputs on creation failure, pause setup edits during the
-final save, and allow retry without duplicate rows after a lost response. A late
-completion after departure must not navigate the user back.
+no saved row. Pause setup edits during the final save. While the user retains
+[portfolio access](../README.md#projection-plans), keep the wizard's inputs
+after a failed create and allow retry without duplicate rows after a lost
+response. A late completion after departure must not navigate the user back.
 
 Copying creates a separate saved plan with the source snapshot, assumptions,
 and projection-local IDs. Reopening and copying must work from captured inputs
@@ -2307,8 +2305,8 @@ icon, and Your plans shows the saved-plan count. Each card opens the plan, keeps
 the dashed zero line, and places a prominent ending balance below its graph.
 The footer shows forecast duration and appointment count; appointments are not
 relabeled as distinct people. Long notes remain abbreviated. Per-source shortfall
-warnings stay inside the plan rather than crowding the dashboard. Each preview
-retains independent loading, failure, and retry behavior.
+warnings stay inside the plan rather than crowding the dashboard. See the
+[preview loading rules](#stage-5b-saved-plan-dashboard-and-minimal-review).
 
 Duplicate moves beside Plan details in the workspace and retains its existing
 saved-plan copy behavior. Pending changes must be saved first; a late duplicate
@@ -2317,8 +2315,9 @@ response must not silently discard edits or replace a subsequently chosen page.
 Delete belongs inside Plan details, separate from its ordinary Apply/Cancel
 actions. A confirmation names the saved plan and explains that deletion is
 permanent. The existing API checks the exact loaded version and portfolio access.
-Cancel and failure retain the draft. A stale version requires reloading before a
-new deletion attempt; retries never silently acquire a newer version token.
+Cancel and retryable failures retain the draft. A stale version requires
+reloading before a new deletion attempt. Retries never silently acquire a
+newer version token.
 Only confirmed deletion or a response confirming that the plan is already absent
 bypasses the departure warning and returns to the dashboard. A lost response can
 therefore be retried without creating a new deletion intent. Full-plan

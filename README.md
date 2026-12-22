@@ -42,8 +42,11 @@ It ignores dashboard filters and includes future funding even when
 The button stays disabled while Walter checks access or loads project and
 personnel data. If Walter can't confirm your sign-in, choose **Retry sign-in check**
 on the error screen. If personnel fail to load, choose **Retry personnel** on
-the dashboard. Switching tabs or windows while Walter prepares the file
-cancels the download. Return to the dashboard and export again.
+the dashboard. After an access denial, the personnel list and its CSV export
+stay hidden until Walter can load the records again.
+
+Switching tabs or windows while Walter prepares the file cancels the download.
+Return to the dashboard and export again.
 
 Print **Overview** for a one-page summary. Its links open **Expenditure Categories**
 and the other detail sheets. Internal, capital and fabrication projects include
@@ -90,6 +93,11 @@ while it checks your sign-in. If only your roles changed and you still have
 access, you can resume your draft. If Walter says **Your access changed**
 during a save or deletion, choose **Save plan** or **Retry delete** to try again.
 
+If Walter says **You do not have access to these projections**, it closes the
+editor or setup wizard. It also hides that investigator's plans from
+**Latest projections**. **Try again** rechecks access but cannot recover
+unsaved edits.
+
 If **Save plan** reports a conflict, choose **Discard and reload** to replace
 your draft with the latest saved plan. Choose **Close** to keep your draft for
 reference.
@@ -97,6 +105,10 @@ reference.
 Open a saved plan from Your plans. Duplicate copies its saved version after
 pending changes are saved. Plan details contains the permanent Delete action,
 which requires confirmation. Scenario edits do not change upstream accounting.
+
+If a selected project or task becomes unavailable in **Add funding sources**,
+Walter disables the Add button. Choose **Remove unavailable selections**,
+then review the remaining choices before adding them.
 
 Open the **Plan changes** tab after **Expenses** for a read-only comparison with
 the captured inputs. The report shows the capture date and counts affected

@@ -151,7 +151,10 @@ export interface ManagedPisEnvelope {
   } | null;
 }
 
-/** Costs and every burndown window use the same project-level access check. */
+/**
+ * Costs and every burndown window share one project access check. Cancel pending
+ * reads before clearing their data so a late response cannot refill the cache.
+ */
 export const projectReportOptions = <T>(
   projectNumber: string,
   user: User,

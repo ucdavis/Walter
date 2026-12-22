@@ -81,6 +81,7 @@ export function isAccessDenied(error: unknown): error is HttpError {
   return error instanceof HttpError && [401, 403].includes(error.status);
 }
 
+/** Stop on denial so a later transient failure cannot mask it and expose cached data. */
 export function retryViewerRead(failures: number, error: Error) {
   return !isAccessDenied(error) && failures < 3;
 }
