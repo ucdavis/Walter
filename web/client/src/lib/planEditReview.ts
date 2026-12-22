@@ -389,21 +389,29 @@ function warningTexts({ draft, outlook, results }: Forecast) {
   return texts;
 }
 
-/** Every amount here comes from the drafts or the projection engine; nothing is estimated. */
+/**
+ * Every amount here comes from the drafts or the projection engine; nothing is estimated.
+ * `drafts[i]` is the draft after `edits[i]`, so each edit is shown against the one before it.
+ */
 export function buildProposalReview(
   before: ProjectionDraft,
-  after: ProjectionDraft,
+  drafts: ProjectionDraft[],
   edits: PlanEdit[],
   outcomes: PlanEditOutcome[]
 ): ProposalReview {
   const was = forecast(before);
-  const now = forecast(after);
+  const now = forecast(drafts.at(-1) ?? before);
   const wasWarned = warningTexts(was);
   const nowWarned = warningTexts(now);
   return {
     edits: edits
       .map((edit, index) => {
-        const review = reviewEdit(before, after, edit, outcomes[index] ?? {});
+        const review = reviewEdit(
+          drafts[index - 1] ?? before,
+          drafts[index] ?? before,
+          edit,
+          outcomes[index] ?? {}
+        );
         return review.kind === 'changed'
           ? {
               ...review,

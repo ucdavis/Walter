@@ -107,10 +107,30 @@ describe('applyPlanEdits budgets', () => {
   it('returns the same session for an empty list', () => {
     const session = sponsored();
     expect(applyPlanEdits(session, [], lookups)).toEqual({
+      drafts: [],
       ok: true,
       outcomes: [],
       session,
     });
+  });
+
+  it('returns the draft after each edit', () => {
+    const result = applyPlanEdits(
+      sponsored(),
+      [move, { ...move, amount: 2500 }],
+      lookups
+    );
+    if (!result.ok) {
+      throw new Error('moves failed');
+    }
+    expect(result.drafts).toHaveLength(2);
+    expect(
+      result.drafts[0].content.fundingSources[0].categoryAdjustments
+    ).toEqual([
+      { amount: 10_000, expenditureCategory: SALARY_CATEGORY },
+      { amount: -10_000, expenditureCategory: FRINGE_CATEGORY },
+    ]);
+    expect(result.drafts[1]).toBe(result.session.draft);
   });
 });
 
@@ -360,5 +380,64 @@ describe('applyPlanEdits expenses', () => {
       ],
       ok: false,
     });
+  });
+});
+
+describe('applyPlanEdits expense rules the editor enforces', () => {
+  const planEnded =
+    'This plan ends Dec 2026. Choose a start month on or before then.';
+  const unknownCategory = 'Choose a known financial category.';
+  const change = {
+    amount: null,
+    clearEndMonth: false,
+    description: null,
+    endMonth: null,
+    expenditureCategory: null,
+    expenseId: 1,
+    fundingSourceId: 1,
+    kind: null,
+    startMonth: null,
+    type: 'changeExpense',
+  } as const;
+
+  it('rejects a new expense in a category the plan does not offer', () => {
+    expect(
+      applyPlanEdits(
+        plain(),
+        [{ ...sequencer, expenditureCategory: 'Travel' }],
+        lookups
+      )
+    ).toEqual({ errors: [{ index: 0, message: unknownCategory }], ok: false });
+  });
+
+  it('rejects a new expense that starts after the plan ends', () => {
+    expect(
+      applyPlanEdits(
+        plain(),
+        [{ ...sequencer, startMonth: '2029-04-01' }],
+        lookups
+      )
+    ).toEqual({ errors: [{ index: 0, message: planEnded }], ok: false });
+  });
+
+  it('holds a changed expense to the same rules', () => {
+    const added = applyPlanEdits(plain(), [sequencer], lookups);
+    if (!added.ok) {
+      throw new Error('add failed');
+    }
+    expect(
+      applyPlanEdits(
+        added.session,
+        [{ ...change, expenditureCategory: 'Travel' }],
+        lookups
+      )
+    ).toEqual({ errors: [{ index: 0, message: unknownCategory }], ok: false });
+    expect(
+      applyPlanEdits(
+        added.session,
+        [{ ...change, startMonth: '2029-04-01' }],
+        lookups
+      )
+    ).toEqual({ errors: [{ index: 0, message: planEnded }], ok: false });
   });
 });

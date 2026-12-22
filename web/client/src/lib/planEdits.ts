@@ -1,3 +1,4 @@
+import { getProjectionForecastWindow } from '@/lib/piProjection.ts';
 import {
   replaceAppointmentFunding,
   type AllocationShare,
@@ -15,7 +16,10 @@ import {
 import {
   addProjectionExpense,
   editProjectionExpense,
+  manualExpenseCategories,
   removeProjectionExpense,
+  validateExpenseInputs,
+  type ExpenseInputs,
   type ExpenseOperationResult,
 } from '@/lib/projectionExpenses.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
@@ -130,7 +134,13 @@ export interface PlanEditError {
   message: string;
 }
 export type PlanEditResult<T extends ProjectionDraft> =
-  | { ok: true; outcomes: PlanEditOutcome[]; session: ProjectionSession<T> }
+  | {
+      /** The draft after the edit at the same index. */
+      drafts: T[];
+      ok: true;
+      outcomes: PlanEditOutcome[];
+      session: ProjectionSession<T>;
+    }
   | { errors: PlanEditError[]; ok: false };
 
 type EditStep<T extends ProjectionDraft> =
@@ -253,9 +263,51 @@ function changeAppointment<T extends ProjectionDraft>(
   );
 }
 
+/** The checks the expense editor makes itself before it applies an expense. */
+function expenseError(
+  draft: ProjectionDraft,
+  inputs: ExpenseInputs,
+  lookups: ProjectionLookups
+) {
+  return (
+    validateExpenseInputs(
+      inputs,
+      getProjectionForecastWindow(draft).endMonth
+    ) ??
+    (manualExpenseCategories(
+      lookups.expenditureCategories,
+      draft.content.fundingSources
+    ).includes(inputs.expenditureCategory.trim())
+      ? null
+      : 'Choose a known financial category.')
+  );
+}
+
+function addExpense<T extends ProjectionDraft>(
+  session: ProjectionSession<T>,
+  edit: AddExpenseEdit,
+  lookups: ProjectionLookups
+): EditStep<T> {
+  const inputs: ExpenseInputs = {
+    amount: edit.amount,
+    description: edit.description,
+    endMonth: edit.endMonth,
+    expenditureCategory: edit.expenditureCategory,
+    kind: edit.kind,
+    startMonth: edit.startMonth,
+  };
+  const error = expenseError(session.draft, inputs, lookups);
+  if (error) {
+    return { error, ok: false };
+  }
+  const added = addProjectionExpense(session, edit.fundingSourceId, inputs);
+  return toStep(added, added.ok ? { expenseId: added.expenseId } : {});
+}
+
 function changeExpense<T extends ProjectionDraft>(
   session: ProjectionSession<T>,
-  edit: ChangeExpenseEdit
+  edit: ChangeExpenseEdit,
+  lookups: ProjectionLookups
 ): EditStep<T> {
   const source = session.draft.content.fundingSources.find(
     ({ id }) => id === edit.fundingSourceId
@@ -270,16 +322,21 @@ function changeExpense<T extends ProjectionDraft>(
       ok: false,
     };
   }
+  const inputs: ExpenseInputs = {
+    amount: edit.amount ?? expense.amount,
+    description: edit.description ?? expense.description,
+    endMonth: edit.clearEndMonth ? null : (edit.endMonth ?? expense.endMonth),
+    expenditureCategory:
+      edit.expenditureCategory ?? expense.expenditureCategory,
+    kind: edit.kind ?? expense.kind,
+    startMonth: edit.startMonth ?? expense.startMonth,
+  };
+  const error = expenseError(session.draft, inputs, lookups);
+  if (error) {
+    return { error, ok: false };
+  }
   return toStep(
-    editProjectionExpense(session, edit.fundingSourceId, edit.expenseId, {
-      amount: edit.amount ?? expense.amount,
-      description: edit.description ?? expense.description,
-      endMonth: edit.clearEndMonth ? null : (edit.endMonth ?? expense.endMonth),
-      expenditureCategory:
-        edit.expenditureCategory ?? expense.expenditureCategory,
-      kind: edit.kind ?? expense.kind,
-      startMonth: edit.startMonth ?? expense.startMonth,
-    })
+    editProjectionExpense(session, edit.fundingSourceId, edit.expenseId, inputs)
   );
 }
 
@@ -322,19 +379,10 @@ function applyEdit<T extends ProjectionDraft>(
           edit.shares
         )
       );
-    case 'addExpense': {
-      const added = addProjectionExpense(session, edit.fundingSourceId, {
-        amount: edit.amount,
-        description: edit.description,
-        endMonth: edit.endMonth,
-        expenditureCategory: edit.expenditureCategory,
-        kind: edit.kind,
-        startMonth: edit.startMonth,
-      });
-      return toStep(added, added.ok ? { expenseId: added.expenseId } : {});
-    }
+    case 'addExpense':
+      return addExpense(session, edit, lookups);
     case 'changeExpense':
-      return changeExpense(session, edit);
+      return changeExpense(session, edit, lookups);
     case 'removeExpense':
       return toStep(
         removeProjectionExpense(session, edit.fundingSourceId, edit.expenseId)
@@ -348,6 +396,7 @@ export function applyPlanEdits<T extends ProjectionDraft>(
   edits: PlanEdit[],
   lookups: ProjectionLookups
 ): PlanEditResult<T> {
+  const drafts: T[] = [];
   const errors: PlanEditError[] = [];
   const outcomes: PlanEditOutcome[] = [];
   let current = session;
@@ -355,6 +404,7 @@ export function applyPlanEdits<T extends ProjectionDraft>(
     const step = applyEdit(current, edit, lookups);
     if (step.ok) {
       current = step.session;
+      drafts.push(current.draft);
       outcomes.push(step.outcome);
     } else {
       errors.push({ index, message: step.error });
@@ -362,5 +412,5 @@ export function applyPlanEdits<T extends ProjectionDraft>(
   });
   return errors.length
     ? { errors, ok: false }
-    : { ok: true, outcomes, session: current };
+    : { drafts, ok: true, outcomes, session: current };
 }

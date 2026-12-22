@@ -107,7 +107,7 @@ export function ProposedChanges({
           ...result,
           review: buildProposalReview(
             session.draft,
-            result.session.draft,
+            result.drafts,
             edits,
             result.outcomes
           ),
@@ -130,11 +130,16 @@ export function ProposedChanges({
           ))}
         </div>
       )}
-      {review && review.sources.length + review.warnings.length > 0 && (
+      {review && review.edits.length > 0 && (
         <section aria-labelledby={effectId} className="mt-6">
           <h3 className="font-semibold" id={effectId}>
             Effect, calculated by Walter
           </h3>
+          {review.sources.length + review.warnings.length === 0 && (
+            <p className="mt-2 text-sm text-base-content/80">
+              No change to end-of-plan balances or warnings.
+            </p>
+          )}
           {review.sources.map((effect) => (
             <div className="mt-3" key={effect.fundingSourceId}>
               <ChangeTable

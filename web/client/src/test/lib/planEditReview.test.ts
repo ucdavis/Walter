@@ -28,7 +28,7 @@ function review(edits: PlanEdit[], sponsored = false) {
   }
   return buildProposalReview(
     session.draft,
-    result.session.draft,
+    result.drafts,
     edits,
     result.outcomes
   );
@@ -178,5 +178,28 @@ describe('buildProposalReview', () => {
         },
       ])
     ).toEqual({ edits: [], sources: [], warnings: [] });
+  });
+
+  it('shows each edit against the draft just before it', () => {
+    const move = {
+      amount: 10_000,
+      from: FRINGE_CATEGORY,
+      fundingSourceId: 1,
+      to: SALARY_CATEGORY,
+      type: 'moveBudget',
+    } as const;
+    const { edits } = review([move, { ...move, amount: 2500 }], true);
+    expect(edits.map(({ rows }) => rows[1])).toEqual([
+      {
+        after: formatCurrency(30_000),
+        before: formatCurrency(20_000),
+        label: `${SALARY_CATEGORY} available`,
+      },
+      {
+        after: formatCurrency(32_500),
+        before: formatCurrency(30_000),
+        label: `${SALARY_CATEGORY} available`,
+      },
+    ]);
   });
 });
