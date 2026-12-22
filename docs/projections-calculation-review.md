@@ -60,6 +60,23 @@ outside funding. Adding the source again captures fresh financial inputs and
 expense estimates without restoring old edits or importing staffing. Opening or
 saving an existing plan preserves its captured inputs without refreshing them.
 
+
+## Refreshing a saved plan
+
+Refresh moves the plan's snapshot to the current capture. The first forecast
+month and the salary base month move with it. The end month stays, unless it has
+passed; then the plan gets the default 12 months.
+
+- A kept salary, including a hire who has already started, is increased by any
+  annual adjustment between the old and new snapshot months. Without this, moving
+  the base month would drop the raise.
+- Budget adjustments on imported projects are removed, because a change made in
+  AE would otherwise count twice.
+- One-time expenses dated before the new first month leave the forecast.
+- Planned funding keeps its full amount after it starts, because Walter has no
+  record of spending against it. The preview asks the user to check it.
+- People and projects missing from the source keep their last captured values.
+
 ## Salary and benefits
 
 Salary is required as an explicit full-time rate before saving; zero is valid.

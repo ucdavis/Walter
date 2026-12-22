@@ -72,6 +72,10 @@ end month. Changing the period preserves entered source, appointment, allocation
 and expense dates.
 _Avoid_: History window, source lifetime
 
+**Refresh**:
+Merging current source data into a saved **Projection Plan**. The plan starts in the current month and keeps its end month. Edits are kept, except **Budget Adjustments** on imported projects, which are replaced by the source budget. New people on the plan's projects are added; new projects are not.
+_Avoid_: Reset, which discards every edit
+
 **Nickname**:
 A short, shared name for a project or for one project and task pair, set only by a PI or PM on that project and visible to everyone who can see the project. It is shown ahead of the official name and never replaces it; reverting a nickname restores the official name as the lead.
 _Avoid_: Alias, label, display name

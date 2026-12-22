@@ -1,9 +1,10 @@
 import {
+  ArrowPathIcon,
   BanknotesIcon,
   DocumentTextIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
-import { useId, useMemo, type CSSProperties } from 'react';
+import { useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ChangeTable } from '@/components/projections/ChangeTable.tsx';
 import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import { formatCurrency } from '@/lib/currency.ts';
@@ -17,16 +18,52 @@ import {
   type StaffingChange,
 } from '@/lib/projectionChanges.ts';
 import type { AllocationChangePeriod } from '@/lib/projectionAllocations.ts';
+import type { SourceOperationResult } from '@/lib/projectionSources.ts';
+import type { SourceValueTarget } from '@/lib/projectionSourceValues.ts';
 import type { ProjectionDraft } from '@/queries/projections.ts';
+
+type UseSource = (target: SourceValueTarget) => void;
+
+function UseSourceButton({
+  onClick,
+  what,
+}: {
+  onClick: () => void;
+  what: string;
+}) {
+  return (
+    <button
+      aria-label={`Use source: ${what}`}
+      className="btn btn-sm"
+      onClick={onClick}
+      type="button"
+    >
+      Use source
+    </button>
+  );
+}
+
+function MissingBadge() {
+  return (
+    <span className="badge badge-soft badge-warning badge-sm">
+      Not in source data
+    </span>
+  );
+}
 
 function Assumptions({
   added,
   label,
+  onUseSource,
   rows,
+  subject,
 }: {
   added: boolean;
   label: string;
+  /** Supplied when each value can be put back on its own. */
+  onUseSource?: (field: NonNullable<AssumptionChange['field']>) => void;
   rows: AssumptionChange[];
+  subject?: string;
 }) {
   if (!rows.length) {
     return null;
@@ -34,10 +71,19 @@ function Assumptions({
   return (
     <div className="mt-3">
       <ChangeTable
-        afterHeading="Planned"
-        beforeHeading={added ? undefined : 'Original'}
+        afterHeading="Your plan"
+        beforeHeading={added ? undefined : 'Source'}
         label={label}
         rows={rows.map((row) => ({
+          // A missing salary is unknown, while a missing date is a real source value.
+          action: onUseSource &&
+            row.field &&
+            !(row.field === 'monthlySalary' && row.original === null) && (
+              <UseSourceButton
+                onClick={() => onUseSource(row.field!)}
+                what={`${row.label} for ${subject}`}
+              />
+            ),
           after: row.planned,
           before: row.original,
           label: row.label,
@@ -62,9 +108,11 @@ function periodLabel({ endDate, startDate }: AllocationChangePeriod) {
 
 function StaffingEntry({
   change,
+  onUseSource,
   sourceNames,
 }: {
   change: StaffingChange;
+  onUseSource: UseSource;
   sourceNames: Map<number, string>;
 }) {
   const {
@@ -74,13 +122,12 @@ function StaffingEntry({
     assumptions,
     kind,
   } = change;
+  const name = appointment.name || `Appointment ${appointment.id}`;
   return (
     <article className="min-w-0 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="font-semibold wrap-anywhere">
-            {appointment.name || `Appointment ${appointment.id}`}
-          </h4>
+          <h4 className="font-semibold wrap-anywhere">{name}</h4>
           <p className="mt-0.5 text-sm wrap-anywhere text-base-content/70">
             {[
               appointment.title,
@@ -97,6 +144,7 @@ function StaffingEntry({
             New appointment
           </span>
         )}
+        {kind === 'missing' && <MissingBadge />}
         {kind === 'excluded' && (
           <span className="badge badge-ghost badge-sm">
             Excluded from this plan
@@ -106,7 +154,18 @@ function StaffingEntry({
       <Assumptions
         added={kind === 'added'}
         label="Assumption"
+        onUseSource={
+          kind === 'changed'
+            ? (field) =>
+                onUseSource({
+                  appointmentId: appointment.id,
+                  field,
+                  kind: 'appointment',
+                })
+            : undefined
+        }
         rows={assumptions}
+        subject={name}
       />
       {allocationCaptureUnavailable && (
         <p className="mt-3 text-sm text-base-content/70">
@@ -124,8 +183,8 @@ function StaffingEntry({
                 {periodLabel(period)}
               </p>
               <ChangeTable
-                afterHeading="Planned"
-                beforeHeading={kind === 'added' ? undefined : 'Original'}
+                afterHeading="Your plan"
+                beforeHeading={kind === 'added' ? undefined : 'Source'}
                 label={periodLabel(period)}
                 regionLabel={`Funding allocation ${periodLabel(period)}`}
                 rowHeading="Funding source"
@@ -145,6 +204,22 @@ function StaffingEntry({
           ))}
         </details>
       )}
+      {kind === 'changed' &&
+        allocations.length > 0 &&
+        !allocationCaptureUnavailable && (
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <p className="text-sm">Funding split differs from the source.</p>
+            <UseSourceButton
+              onClick={() =>
+                onUseSource({
+                  appointmentId: appointment.id,
+                  kind: 'allocations',
+                })
+              }
+              what={`funding split for ${name}`}
+            />
+          </div>
+        )}
     </article>
   );
 }
@@ -177,12 +252,19 @@ function fractionDigits(amount: number) {
 
 function FundingEntry({
   change,
+  onUseSource,
   planCaptureDate,
 }: {
   change: FundingChange;
+  onUseSource: UseSource;
   planCaptureDate: string;
 }) {
-  const { categories, dates, plannedSource, source, total } = change;
+  const { categories, dates, missing, plannedSource, source, total } = change;
+  const comparable = !plannedSource && !missing;
+  const budgetChanged = categories.length > 0 || total.adjustment !== 0;
+  const datesChanged = dates.some(
+    ({ original, planned }) => original !== planned
+  );
   const captureDate = changeDate(change.capturedAt);
   const maximumFractionDigits =
     getSourceFundingBasis(source) === 'categories'
@@ -223,6 +305,7 @@ function FundingEntry({
               .join(' · ')}
           </p>
         </div>
+        {missing && <MissingBadge />}
         {plannedSource && (
           <span className="badge badge-soft badge-primary badge-sm">
             New planned funding source
@@ -254,11 +337,11 @@ function FundingEntry({
               </th>
               {!plannedSource && (
                 <th className="text-right" scope="col">
-                  Original budget
+                  Source budget
                 </th>
               )}
               <th className="text-right" scope="col">
-                {plannedSource ? 'Proposed budget' : 'Revised budget'}
+                {plannedSource ? 'Proposed budget' : 'Your budget'}
               </th>
               {!plannedSource && (
                 <th className="text-right" scope="col">
@@ -310,13 +393,54 @@ function FundingEntry({
           </tbody>
         </table>
       </div>
+      {comparable && budgetChanged && (
+        <div className="mt-2 text-right">
+          <UseSourceButton
+            onClick={() =>
+              onUseSource({ fundingSourceId: source.id, kind: 'budget' })
+            }
+            what={`budget for ${source.name}`}
+          />
+        </div>
+      )}
       <Assumptions added={plannedSource} label="Funding dates" rows={dates} />
+      {comparable && datesChanged && (
+        <div className="mt-2 text-right">
+          <UseSourceButton
+            onClick={() =>
+              onUseSource({ fundingSourceId: source.id, kind: 'dates' })
+            }
+            what={`dates for ${source.name}`}
+          />
+        </div>
+      )}
     </article>
   );
 }
 
-export function PlanChanges({ draft }: { draft: ProjectionDraft }) {
+export function PlanChanges({
+  draft,
+  onRefresh,
+  onUseSource,
+  refreshDisabledReason,
+}: {
+  draft: ProjectionDraft;
+  onRefresh?: () => void;
+  onUseSource: (target: SourceValueTarget) => SourceOperationResult;
+  refreshDisabledReason: string | null;
+}) {
   const headingId = useId();
+  const reasonId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  function restoreValue(target: SourceValueTarget) {
+    const result = onUseSource(target);
+    setError(result.ok ? null : result.error);
+    if (result.ok) {
+      // The button leaves with its row, so give focus a stable place to land.
+      headingRef.current?.focus();
+    }
+  }
   const report = useMemo(() => buildPlanChanges(draft), [draft]);
   const planCaptureDate = changeDate(draft.seededAt);
   const count = report.staffing.length;
@@ -328,28 +452,51 @@ export function PlanChanges({ draft }: { draft: ProjectionDraft }) {
           <h2
             className="flex items-center gap-2 text-xl font-semibold"
             id={headingId}
+            ref={headingRef}
+            tabIndex={-1}
           >
             <DocumentTextIcon aria-hidden="true" className="size-5 shrink-0" />
             Plan changes
           </h2>
           <p className="mt-1 text-sm text-base-content/80">
-            Review staffing and funding edits against the captured inputs.
+            See where this plan differs from its source data.
           </p>
         </div>
         <div className="text-sm text-base-content/70">
-          <p>Plan inputs captured {planCaptureDate}</p>
+          <p>Source data as of {planCaptureDate}</p>
           <p className="mt-1">
             {count} {count === 1 ? 'appointment' : 'appointments'} and {sources}{' '}
             funding {sources === 1 ? 'source' : 'sources'} affected
           </p>
+          {onRefresh && (
+            <button
+              aria-describedby={refreshDisabledReason ? reasonId : undefined}
+              className="btn mt-3 gap-2 text-base text-base-content"
+              disabled={Boolean(refreshDisabledReason)}
+              onClick={onRefresh}
+              type="button"
+            >
+              <ArrowPathIcon aria-hidden="true" className="size-5 shrink-0" />
+              Refresh from source
+            </button>
+          )}
+          {onRefresh && refreshDisabledReason && (
+            <p className="mt-1" id={reasonId}>
+              {refreshDisabledReason}
+            </p>
+          )}
         </div>
       </header>
+      {error && (
+        <p className="mb-4 text-error" role="alert">
+          {error}
+        </p>
+      )}
       {!count && !report.funding.length && (
         <div className="rounded-lg border border-main-border bg-base-200 px-6 py-10 text-center">
-          <h3 className="font-semibold">No changes from captured inputs</h3>
+          <h3 className="font-semibold">This plan matches its source data</h3>
           <p className="mt-2 text-sm text-base-content/80">
-            Staffing and funding match the captured inputs. Applied edits will
-            appear here.
+            Edits to staffing and funding will appear here.
           </p>
         </div>
       )}
@@ -364,6 +511,7 @@ export function PlanChanges({ draft }: { draft: ProjectionDraft }) {
               <StaffingEntry
                 change={change}
                 key={change.appointment.id}
+                onUseSource={restoreValue}
                 sourceNames={report.sourceNames}
               />
             ))}
@@ -381,6 +529,7 @@ export function PlanChanges({ draft }: { draft: ProjectionDraft }) {
               <FundingEntry
                 change={change}
                 key={change.source.id}
+                onUseSource={restoreValue}
                 planCaptureDate={planCaptureDate}
               />
             ))}

@@ -154,11 +154,18 @@ export async function scanPmStates(page, journey, scan) {
         ['Funding', button('Add funding source')],
         ['Staffing', button(/Edit allocations/).first()],
         ['Other direct costs', button('Change history window')],
-        ['Plan changes', heading('No changes from captured inputs')],
+        ['Plan changes', heading('This plan matches its source data')],
       ]) {
         await nav.getByRole('button', { name, exact: true }).click();
         await ready.waitFor();
         await scan('Saved projection: ' + name);
+        if (name === 'Plan changes') {
+          await button('Refresh from source').click();
+          const refresh = role('dialog', 'Refresh from source');
+          await refresh.getByRole('button', { name: 'Refresh plan', exact: true }).waitFor();
+          await scan('Projection refresh preview');
+          await refresh.getByRole('button', { name: 'Cancel', exact: true }).click();
+        }
         const dialogs = {
           Funding: [['Add funding source', 'Add funding sources'], ['Add planned source', 'Add planned funding']],
           Staffing: [[/Edit allocations/, 'Taylor Sample funding']],
