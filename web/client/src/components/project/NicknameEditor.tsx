@@ -22,7 +22,6 @@ interface NicknameEditorProps {
   taskNumber?: string;
 }
 
-/** Renders nothing unless the signed-in user is a PI or PM on the project. */
 export function NicknameEditor(props: NicknameEditorProps) {
   // The draft and edit history belong to a single viewer and project or task.
   const viewer = useUser();
@@ -51,7 +50,9 @@ function EnabledNicknameEditor({
     enabled: open && Boolean(current),
   });
 
-  const editInfo = history.isSuccess ? history.data : null;
+  // A cached editor identity can outlive permission to read this project's history.
+  const editInfo =
+    history.isSuccess && history.fetchStatus === 'idle' ? history.data : null;
 
   const save = useMutation({
     mutationFn: (nickname: string) =>

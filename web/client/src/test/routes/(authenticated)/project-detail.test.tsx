@@ -885,6 +885,64 @@ describe('project workbook export', () => {
 
 describe('project detail page', () => {
   describe('nicknames', () => {
+    it('rechecks stale membership on a project switch without showing cached editor history', async () => {
+      setupHandlers({ employeeId: '1000', name: 'PI User' }, [
+        createProject({ projectNickname: 'Startup' }),
+        createProject({ projectNumber: 'P2' }),
+      ]);
+      serveNicknames(true, ['P1', 'P2']);
+      const history = '/api/project/nicknames/P1/edit-info';
+      server.use(
+        http.get(history, () =>
+          HttpResponse.json({
+            updatedAt: '2026-01-03',
+            updatedBy: 'Previous editor',
+          })
+        )
+      );
+      const { cleanup, queryClient, router } = renderRoute({
+        initialPath: '/projects/1000/P1',
+      });
+      const user = userEvent.setup();
+      const edit = { name: 'Edit Display Name for Test Project' };
+      const release = Promise.withResolvers<void>();
+      try {
+        await user.click(await screen.findByRole('button', edit));
+        await screen.findByText(/Previous editor/);
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        await act(() => router.navigate({ to: '/projects/1000/P2' }));
+        // An interrupted permission refresh leaves the shared list stale.
+        await act(() =>
+          queryClient.invalidateQueries({
+            queryKey: ['project-nicknames', 'editable'],
+            refetchType: 'none',
+          })
+        );
+        server.use(
+          http.get('/api/project/nicknames/editable', async () => {
+            await release.promise;
+            return HttpResponse.json(['P2']);
+          }),
+          http.get(history, async () => {
+            await release.promise;
+            return new HttpResponse(null, { status: 503 });
+          })
+        );
+        await act(() => router.navigate({ to: '/projects/1000/P1' }));
+        await user.click(await screen.findByRole('button', edit));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.queryByText(/Previous editor/)).not.toBeInTheDocument();
+        release.resolve();
+        await waitFor(() =>
+          expect(screen.queryByRole('button', edit)).not.toBeInTheDocument()
+        );
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      } finally {
+        release.resolve();
+        cleanup();
+      }
+    });
+
     it('drops nickname access and editor history when another viewer resumes the project', async () => {
       const viewer = {
         employeeId: '1000',

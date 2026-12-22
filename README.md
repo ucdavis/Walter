@@ -42,8 +42,9 @@ It ignores dashboard filters and includes future funding even when
 The button stays disabled while Walter checks access or loads project and
 personnel data. If Walter can't confirm your sign-in, choose **Retry sign-in check**
 on the error screen. If personnel fail to load, choose **Retry personnel** on
-the dashboard. After an access denial, the personnel list and its CSV export
-stay hidden until Walter can load the records again.
+the dashboard. If Walter denies access to a project's personnel, it hides
+the personnel lists and CSV exports that include that project for the same
+investigator. Each list returns after a successful reload.
 
 Switching tabs or windows while Walter prepares the file cancels the download.
 Return to the dashboard and export again.
@@ -93,9 +94,12 @@ while it checks your sign-in. If only your roles changed and you still have
 access, you can resume your draft. If Walter says **Your access changed**
 during a save or deletion, choose **Save plan** or **Retry delete** to try again.
 
+If Walter denies access to a portfolio, even while loading a single preview,
+it hides that investigator's plans from **Latest projections** until you
+reopen the portfolio successfully. Other investigators' plans remain visible.
+
 If Walter says **You do not have access to these projections**, it closes the
-editor or setup wizard. It also hides that investigator's plans from
-**Latest projections**. **Try again** rechecks access but cannot recover
+editor or setup wizard. **Try again** rechecks access but cannot recover
 unsaved edits.
 
 If **Save plan** reports a conflict, choose **Discard and reload** to replace

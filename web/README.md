@@ -197,12 +197,13 @@ The frontend uses Vite's hot module replacement (HMR). Changes to React componen
 
 The workbook button, Project Costs, Project Burndown and Projections check
 `/api/user/me` on entry and when the tab or window regains focus. The client
-keeps financial results separate by viewer and role set. For an open projection,
+keeps project financial results separate by viewer and role set. For an open projection,
 `viewerPrincipal` identifies the same person and emulating operator across role
 changes.
 
 [`fetchViewerJson`](client/src/queries/user.ts) sends the profile's `viewerScope`
-as `X-Walter-Viewer` on project, nickname, projection and feature requests.
+as `X-Walter-Viewer` on viewer-specific project, nickname, projection and
+feature requests. Shared projection lookups omit the header.
 The [viewer filter](server/Helpers/ViewerScopeAttribute.cs) rejects a mismatch
 before the action runs, returning `409` for GET and `412` for writes. The client
 refreshes a stale profile without replaying writes. Older clients can omit the

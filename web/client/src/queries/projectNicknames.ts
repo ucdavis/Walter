@@ -43,7 +43,8 @@ function withdrawNicknameAccess(
   const key = editableKey(viewer);
   const project = normalize(projectNumber);
   if (project) {
-    // A late editable-project list cannot restore a just-denied project.
+    // A late refresh must not restore the denied project. Keep the original
+    // expiry for other projects and leave an interrupted refresh stale.
     const editable = client.getQueryCache().find<string[]>({ queryKey: key });
     if (editable) {
       const { data, fetchStatus, isInvalidated } = editable.state;
@@ -124,7 +125,10 @@ export const editableNicknameProjectsQueryOptions = (
   staleTime: 5 * 60_000,
 });
 
-/** True only when the feature is on and the signed-in user is a PI or PM on the project. */
+/**
+ * Keep the editor and its draft during a temporary membership lookup failure.
+ * An explicit denial clears cached permission. The server checks every save.
+ */
 export function useCanEditNickname(projectNumber: string) {
   const enabled = useFeatureFlagsQuery().data?.nicknamesEnabled ?? false;
   const editable = useQuery(

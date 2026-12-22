@@ -138,8 +138,10 @@ function ProjectContent({
               nickname={summary.projectNickname}
             />
           </h1>
+          {/* Remount the membership observer so a project switch rechecks a stale list. */}
           <NicknameEditor
             current={summary.projectNickname}
+            key={summary.projectNumber}
             officialName={summary.displayName}
             projectNumber={summary.projectNumber}
           />

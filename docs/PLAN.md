@@ -1670,10 +1670,10 @@ forecasts show no forecast data rather than an invented zero. New, Open, Duplica
 and the workspace's return link retain their existing behavior. The cards use saved
 inputs and never create a default plan or capture a new plan automatically.
 
-Load each saved document independently after the list appears. Hide the card
-if the preview request denies access. Other preview failures offer a retry on
-that card and leave the remaining cards usable. A changed version discovered
-by the list refreshes the corresponding preview.
+Load each saved document independently after the list appears. For access
+denials, follow the [portfolio access rules](../README.md#projection-plans).
+For other failures, offer **Retry preview** on the affected card and leave
+the others usable. Refresh the preview when the list shows a newer version.
 The compact SVG chart uses the shared Walter palette and preserves missing months.
 It does not add another charting dependency or duplicate financial calculations.
 

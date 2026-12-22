@@ -80,7 +80,7 @@ export function viewerQueryFn<T>(
         signal: cancelOnUnmount ? context.signal : undefined,
       });
     } catch (error) {
-      // Read the signal only on denial. Ordinary navigation must leave shared reads in flight.
+      // Reading the signal early would let navigation cancel a shared request.
       if (onDenied && isAccessDenied(error) && !context.signal.aborted) {
         onDenied(context, error);
       }
