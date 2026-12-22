@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace server.Helpers;
 
-/// <summary>Rejects a request when another tab changed the sign-in behind a cached profile.</summary>
+/// <summary>Returns HTTP 409 when the optional <c>X-Walter-Viewer</c> header no longer matches the authenticated viewer's scope.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class ViewerScopeAttribute : ActionFilterAttribute
 {

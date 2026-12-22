@@ -17,7 +17,6 @@ export const featureFlagsQueryOptions = (user: User) => ({
     '/api/system/features',
     user.viewerScope
   ),
-  // Identity separates browser results only; the server uses the authentication cookie.
   queryKey: [
     'system',
     'features',

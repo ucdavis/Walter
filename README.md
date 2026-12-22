@@ -32,24 +32,27 @@ See the [admin eligibility, account linking, and refresh rules](CONTEXT.md#relat
 
 ## Exporting a project workbook
 
-On a project's dashboard, choose **Export Project Workbook** to download
+When [workbook exports are enabled](web/README.md#feature-flags), choose
+**Export Project Workbook** on a project's dashboard to download
 `Walter_<projectNumber>_YYYY-MM-DD.xlsx` with your local date. The workbook
-covers only that project. It ignores dashboard filters and includes future
-funding even when **Show future entries** is off.
+covers only that project and uses the data Walter has already loaded.
+It ignores dashboard filters and includes future funding even when
+**Show future entries** is off.
 
 The button stays disabled while Walter confirms your sign-in and loads
-personnel. If personnel fail to load, choose **Retry personnel**. If the
-project has no personnel, the workbook explains this on **Personnel** and
-omits **Funding**.
+personnel. If personnel fail to load, choose **Retry personnel**. Switching
+tabs or windows while Walter prepares the file cancels the download.
+Return to the dashboard and export again.
 
 Print **Overview** for a one-page summary or follow its links to expenditure
 categories, task breakdowns and award information where available. Filtering a
 table in Excel changes its **Visible total** and leaves **Overview** unchanged.
 
 **Personnel** compares each position's pay at its FTE with the monthly cost
-charged to the project. On **Funding**, filter **Timing** to **Current** to
-match those project totals. Blank amounts are unavailable. Partial totals
-include only known amounts.
+charged to the project. If the project has no filled positions, **Personnel**
+explains this and the workbook omits **Funding**. Otherwise, filter **Timing**
+to **Current** on **Funding** to match the project totals. Blank amounts are
+unavailable. Partial totals include only known amounts.
 
 Edit the gold **Distribution** cells on **Funding** to model salary and benefit
 changes. Only current distributions affect the monthly totals on **Personnel**

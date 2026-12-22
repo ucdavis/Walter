@@ -13,7 +13,11 @@ export type User = {
   viewerScope: string;
 };
 
-// The cookie can change between reading /me and filling a viewer's cache.
+/**
+ * The sign-in or roles can change after we read /me. On a scope conflict,
+ * refresh the profile and reject the request so the new viewer's data
+ * cannot enter the previous viewer's cache.
+ */
 export function viewerQueryFn<T>(
   url: string,
   viewerScope: string
