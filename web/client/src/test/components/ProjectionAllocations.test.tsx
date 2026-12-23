@@ -74,6 +74,43 @@ async function openJuly(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('appointment allocation period editor', () => {
+  it('warns on a person whose funding split differs from the source', async () => {
+    const plan = createSalaryExample();
+    plan.content.appointments[0].allocations = [
+      { endDate: null, fundingSourceId: 2, percent: 1, startDate: null },
+    ];
+    const { user } = openWorkspace(plan);
+    await user.click(
+      await screen.findByRole('button', { name: 'Funding differs from source' })
+    );
+    const details = await screen.findByRole('tooltip');
+    expect(details).toHaveTextContent(/Project B.*Source 0%.*Your plan 100%/);
+    expect(details).toHaveTextContent('Plan changes');
+  });
+
+  it.each(['matching', 'unavailable', 'planned hire'])(
+    'does not warn when the source split is %s',
+    async (kind) => {
+      const plan = createSalaryExample();
+      const [person] = plan.content.appointments;
+      const [original] = plan.content.comparison.appointments;
+      if (kind === 'unavailable') {
+        original.allocations = null;
+      }
+      if (kind === 'planned hire') {
+        person.isSeeded = false;
+        plan.content.comparison.appointments = [];
+      }
+      openWorkspace(plan);
+      await screen.findByRole('button', {
+        name: 'Edit distribution for Alex Example',
+      });
+      expect(
+        screen.queryByRole('button', { name: 'Funding differs from source' })
+      ).not.toBeInTheDocument();
+    }
+  );
+
   it('opens and edits the row distribution dialog under StrictMode without resetting the form', async () => {
     const { user } = openWorkspace(
       fullYearPlan(),

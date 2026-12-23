@@ -74,6 +74,8 @@ passed; then the plan gets the default 12 months.
 - One-time expenses dated before the new first month leave the forecast. One in
   the first month may already be in the source's spending, so the user is asked
   to check it.
+- Funding splits edited in the plan stay. The preview names people whose split
+  still differs from the source, and Staffing marks them.
 - Planned hires stay. If people are added and a planned hire has started, the
   user is asked whether they are the same person.
 - Planned funding keeps its full amount after it starts, because Walter has no

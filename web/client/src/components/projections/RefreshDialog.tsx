@@ -12,7 +12,11 @@ import {
 } from '@/lib/piProjection.ts';
 import { compareAllocationSchedules } from '@/lib/projectionAllocations.ts';
 import { validateProjectionAppointments } from '@/lib/projectionAppointments.ts';
-import { appointmentAssumptions, changeDate } from '@/lib/projectionChanges.ts';
+import {
+  appointmentAssumptions,
+  buildFundingDifferences,
+  changeDate,
+} from '@/lib/projectionChanges.ts';
 import { mergeRefresh } from '@/lib/projectionRefresh.ts';
 import { refreshReviewItems } from '@/lib/projectionRefreshReview.ts';
 import { sourceLabel } from '@/lib/projectionSources.ts';
@@ -80,6 +84,7 @@ function RefreshPreview({
   }, [after, before]);
 
   const review = refreshReviewItems(before, after, summary);
+  const differentSplits = buildFundingDifferences(after).people;
   const window = getProjectionForecastWindow(after);
   const previous = byId(before.content.appointments);
   const added = after.content.appointments.filter(
@@ -147,6 +152,27 @@ function RefreshPreview({
         {window.endMonth !== getProjectionForecastWindow(before).endMonth &&
           ' The old end month has passed, so the plan now runs 12 months.'}
       </p>
+      <div>
+        <p>
+          Funding splits you edited in this plan don&apos;t change. To use the
+          source split instead, go to Plan changes after refreshing.
+        </p>
+        {differentSplits.length > 0 && (
+          <>
+            <p className="mt-2 text-sm font-semibold" id={`${id}-splits`}>
+              Still different from the source
+            </p>
+            <ul
+              aria-labelledby={`${id}-splits`}
+              className="mt-1 list-disc space-y-1 pl-5 text-sm"
+            >
+              {differentSplits.map(({ appointment }) => (
+                <li key={appointment.id}>{appointment.name}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
       <RefreshReview items={review} />
       {adjusted.length > 0 && (
         <section>

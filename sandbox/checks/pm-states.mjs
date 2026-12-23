@@ -225,7 +225,20 @@ export async function scanPmStates(page, journey, scan) {
           await dialog.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
           await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
           await scan('Projection distribution editor: entire appointment');
-          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+          const share = dialog.getByLabel('Appointment share 1 (%)', { exact: true });
+          await share.fill('10');
+          await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).click();
+          const difference = button('Funding differs from source');
+          await difference.click();
+          await page.getByRole('tooltip').getByText('To use the source split, go to Plan changes.').waitFor();
+          await scan('Saved projection: staffing funding differs from source');
+          await page.keyboard.press('Escape');
+          await nav.getByRole('button', { name: 'Plan changes', exact: true }).click();
+          const useSource = button('Use source: funding split for Taylor Sample');
+          await useSource.waitFor();
+          await scan('Saved projection: Plan changes with a funding split difference');
+          await useSource.click();
+          await heading('This plan matches its source data').waitFor();
         }
         if (name === 'Other direct costs') {
           await button('Add new expense').first().click();

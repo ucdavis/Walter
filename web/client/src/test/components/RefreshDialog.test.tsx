@@ -145,6 +145,32 @@ describe('RefreshDialog', () => {
     );
   });
 
+  it('says edited funding splits stay and names those that differ', async () => {
+    const plan = createRefreshExample();
+    plan.content.appointments[0].allocations = [
+      { endDate: null, fundingSourceId: 2, percent: 1, startDate: null },
+    ];
+    openDialog(plan);
+    await refreshButton();
+    expect(dialog()).toHaveTextContent(
+      "Funding splits you edited in this plan don't change."
+    );
+    expect(
+      screen.getByRole('list', { name: 'Still different from the source' })
+    ).toHaveTextContent('Alex Example');
+  });
+
+  it('names nobody when every funding split matches the source', async () => {
+    openDialog();
+    await refreshButton();
+    expect(dialog()).toHaveTextContent(
+      "Funding splits you edited in this plan don't change."
+    );
+    expect(
+      screen.queryByRole('list', { name: 'Still different from the source' })
+    ).toBeNull();
+  });
+
   it('requires pay for a new person without a salary', async () => {
     const seed = seedFor(createRefreshExample());
     addSeedPerson(seed, {

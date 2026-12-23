@@ -1,4 +1,7 @@
-import { compareAllocationSchedules } from '@/lib/projectionAllocations.ts';
+import {
+  compareAllocationSchedules,
+  type AllocationChangePeriod,
+} from '@/lib/projectionAllocations.ts';
 import { sumCategoryBudgets } from '@/lib/projectionBudgets.ts';
 import { buildSourceFundingBalance } from '@/lib/projectionFundingBalances.ts';
 import {
@@ -29,6 +32,22 @@ const monthName = (month: number) =>
     month: 'long',
     timeZone: 'UTC',
   });
+
+export function allocationPeriodLabel({
+  endDate,
+  startDate,
+}: AllocationChangePeriod) {
+  if (startDate && endDate) {
+    return changeDate(startDate) + ' – ' + changeDate(endDate);
+  }
+  if (startDate) {
+    return 'From ' + changeDate(startDate);
+  }
+  if (endDate) {
+    return 'Through ' + changeDate(endDate);
+  }
+  return 'All appointment dates';
+}
 
 export interface AssumptionChange {
   /** Set for appointment values, which can be put back to the source one at a time. */
@@ -314,5 +333,19 @@ export function buildPlanChanges(plan: ProjectionDraft) {
     fundingSourceCount: affectedSources.size,
     sourceNames,
     staffing,
+  };
+}
+
+/** Imported people whose funding split can be compared with the source and differs from it. */
+export function buildFundingDifferences(plan: ProjectionDraft) {
+  const { sourceNames, staffing } = buildPlanChanges(plan);
+  return {
+    people: staffing.filter(
+      ({ allocationCaptureUnavailable, allocations, kind }) =>
+        kind === 'changed' &&
+        !allocationCaptureUnavailable &&
+        allocations.length > 0
+    ),
+    sourceNames,
   };
 }

@@ -19,6 +19,7 @@ import { projectExpenditureCategoryColor } from '@/components/project/projectCha
 import { formatCurrency } from '@/lib/currency.ts';
 import { getSourceFundingBasis } from '@/lib/projectionBudgets.ts';
 import {
+  allocationPeriodLabel,
   buildPlanChanges,
   changeDate,
   changePercent,
@@ -26,7 +27,6 @@ import {
   type FundingChange,
   type StaffingChange,
 } from '@/lib/projectionChanges.ts';
-import type { AllocationChangePeriod } from '@/lib/projectionAllocations.ts';
 import type { SourceOperationResult } from '@/lib/projectionSources.ts';
 import {
   sourceSplit,
@@ -131,19 +131,6 @@ function Assumptions({
   );
 }
 
-function periodLabel({ endDate, startDate }: AllocationChangePeriod) {
-  if (startDate && endDate) {
-    return changeDate(startDate) + ' – ' + changeDate(endDate);
-  }
-  if (startDate) {
-    return 'From ' + changeDate(startDate);
-  }
-  if (endDate) {
-    return 'Through ' + changeDate(endDate);
-  }
-  return 'All appointment dates';
-}
-
 function StaffingEntry({
   change,
   content,
@@ -218,13 +205,13 @@ function StaffingEntry({
           {allocations.map((period) => (
             <div className="mt-3" key={period.startDate ?? 'start'}>
               <p className="mb-2 text-sm font-medium text-base-content/85">
-                {periodLabel(period)}
+                {allocationPeriodLabel(period)}
               </p>
               <ChangeTable
                 afterHeading="Your plan"
                 beforeHeading={kind === 'added' ? undefined : 'Source'}
-                label={periodLabel(period)}
-                regionLabel={`Funding allocation ${periodLabel(period)}`}
+                label={allocationPeriodLabel(period)}
+                regionLabel={`Funding allocation ${allocationPeriodLabel(period)}`}
                 rowHeading="Funding source"
                 rows={period.shares.map((share) => ({
                   after: changePercent(share.planned),
