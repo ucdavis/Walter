@@ -41,11 +41,12 @@ The monthly accrual estimate uses the latest positive period award, with the exi
 
 ## Projection plans
 
-From a person's Projects overview, open Projections and choose New plan. Work
-through Funding sources, Staffing, Other expenses, and Review, then choose
-Create plan to save the reviewed scenario and open its workspace. Canceling
-before submission leaves no saved plan. Workspace edits require Save plan;
-Apply accepts an editor's changes into the draft.
+From a person's Projects overview, open Projections and choose New plan. First
+set the plan details and timeline, then choose its funding sources. Create plan
+saves the scenario and opens its **Overview** tab; staffing, expenses, and
+other assumptions are available from the workspace. Canceling before
+submission leaves no saved plan. Workspace edits require Save plan; Apply
+accepts an editor's changes into the draft.
 
 If **Save plan** reports a conflict, choose **Discard and reload** to replace
 your draft with the latest saved plan. Choose **Close** to keep your draft for

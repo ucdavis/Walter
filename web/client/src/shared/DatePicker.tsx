@@ -132,7 +132,7 @@ export function DatePicker({
       }
       setOpen(next);
     },
-    open,
+    open: open && !disabled,
     placement: 'bottom-start',
     strategy: 'fixed',
     whileElementsMounted: autoUpdate,
@@ -158,7 +158,7 @@ export function DatePicker({
       </label>
       <button
         aria-labelledby={`${id}-label ${id}-value`}
-        className="input min-h-11 w-full cursor-pointer justify-between gap-2 border-main-border bg-base-100 text-base focus:border-primary focus:outline-primary"
+        className="input min-h-11 w-full cursor-pointer justify-between gap-2 border-main-border bg-base-100 text-base focus:border-primary focus:outline-primary disabled:cursor-not-allowed disabled:bg-base-200"
         disabled={disabled}
         id={id}
         ref={buttonRef}
@@ -167,7 +167,9 @@ export function DatePicker({
         {...getReferenceProps({ onBlur })}
       >
         <span
-          className={selected ? 'text-base-content' : 'text-base-content/70'}
+          className={
+            selected && !disabled ? 'text-base-content' : 'text-base-content/70'
+          }
           id={`${id}-value`}
         >
           {selected ? format(selected, 'MM/dd/yyyy') : placeholder}
@@ -177,7 +179,7 @@ export function DatePicker({
           className="size-5 shrink-0 text-base-content/70"
         />
       </button>
-      {open ? (
+      {open && !disabled ? (
         <FloatingPortal root={portalRoot}>
           <FloatingFocusManager context={context} modal={false}>
             <div

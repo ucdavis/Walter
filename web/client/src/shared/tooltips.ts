@@ -29,8 +29,6 @@ export const tooltipDefinitions = {
   fundingEntryStart: 'Funding Entry From UC Path Start',
   grantAdministrator:
     'Research admin contact for award setup and ongoing award administration.',
-  minimizeFundingSummary:
-    'Minimize funding warnings beside the plan name. You can reopen the summary there.',
   monthlyCbr:
     'Monthly composite benefit rate cost, including fringe/benefit burden.',
   openDepartmentDetails: 'Open department details',
@@ -41,14 +39,14 @@ export const tooltipDefinitions = {
   projectBurndown:
     "Choose a timeline to view the project's remaining budget, including the current month and three, six, or twelve months of actuals (History), which also set the spending average used for non-personnel projections. Use the toggles to view All Expenses, Personnel, or Non-Personnel.",
   projectionAppointmentDetails: 'View appointment details and editing options',
+  projectionCalendarSplit:
+    'Select these dates to move funding. Outside shares count toward the appointment without charging this plan.',
   projectionCategoryBudgets:
     'Salary and fringe have separate budgets. An overall source surplus does not cover a shortfall in either category. Budget includes changes made in this plan. Current balance is the budget minus expenses and commitments to date. These changes do not update financial-system budgets.',
   reconciliationDiscrepancy: 'GL/PPM reconciliation discrepancy',
   selectFinancialDepartmentFirst: 'Select a financial department first',
   selectSingleDepartmentToLabel:
     'Display Financial Department or select a single financial department to add labels',
-  showFundingSummary:
-    'Show funding shortfalls and positions that are not funded at exactly 100%.',
   staffingAnnualCbr:
     'Annual benefit cost, calculated for each position as annual salary multiplied by its composite benefit rate (CBR).',
   staffingAppropriationsOngoing:
@@ -76,6 +74,22 @@ export type TooltipDefinitionKey = keyof typeof tooltipDefinitions;
 
 export function projectionHistoryTooltip(months: number) {
   return `Spending history: ${months} months`;
+}
+
+export function projectionFundingPeriodTooltip(label: string, dates: string) {
+  return `${label} · ${dates} · Select to edit funding`;
+}
+
+export function projectionFundingSourceNameTooltip(name: string) {
+  return `Funding source: ${name}`;
+}
+
+export function projectionFundingWarningTooltip(
+  source: string,
+  warning: string,
+  period: string
+) {
+  return `${source} · ${warning} · ${period}`;
 }
 
 export function projectionCategoryShortfallTooltip({

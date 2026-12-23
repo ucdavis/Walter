@@ -211,6 +211,68 @@ describe('funding outlook', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    [null, '$430', '$510'],
+    [1, '$230', '$260'],
+    [2, '$200', '$250'],
+  ])(
+    'shows forecast direct costs excluding indirect costs for source %s',
+    async (selectedSourceId, directCosts, plannedSpending) => {
+      const draft = plan();
+      const staff = appointment(1, 1);
+      Object.assign(staff, {
+        cbrRate: 0.2,
+        endDate: '2026-02-28',
+        feeRemissionMonthly: 30,
+        monthlySalary: 100,
+        startDate: '2026-02-01',
+      });
+      draft.content.appointments = [staff];
+      for (const fundingSource of draft.content.fundingSources) {
+        fundingSource.expenses = [
+          {
+            amount: fundingSource.id * 100,
+            description: 'Supplies',
+            endMonth: null,
+            expenditureCategory: SUPPLIES_CATEGORY,
+            id: 1,
+            kind: 'OneTime',
+            startMonth: '2026-02-01',
+          },
+          {
+            amount: fundingSource.id * 10 + 30,
+            description: 'Indirect costs',
+            endMonth: null,
+            expenditureCategory: '09 - Indirect Costs',
+            id: 2,
+            kind: 'OneTime',
+            startMonth: '2026-02-01',
+          },
+        ];
+      }
+      const first = draft.content.fundingSources[0];
+      first.expenses.push(
+        { ...first.expenses[0], amount: -20, id: 3 },
+        { ...first.expenses[1], amount: -10, id: 4 }
+      );
+      first.actuals = [
+        {
+          amount: 1000,
+          expenditureCategory: SUPPLIES_CATEGORY,
+          month: '2026-01-01',
+        },
+      ];
+      await show(draft, selectedSourceId);
+      const totals = within(screen.getByLabelText('Outlook totals'));
+      expect(
+        totals.getByText('Total direct costs').nextElementSibling
+      ).toHaveTextContent(directCosts);
+      expect(
+        totals.getByText('Planned spending').nextElementSibling
+      ).toHaveTextContent(plannedSpending);
+    }
+  );
+
   it('qualifies positive totals when category budgets are unverified in summary, group, and source views', async () => {
     const draft = plan();
     draft.content.appointments = [];
@@ -264,8 +326,13 @@ describe('funding outlook', () => {
         startMonth: '2026-02-01',
       },
     ];
-    await show(draft);
+    const { user } = await show(draft);
     const summary = screen.getByRole('region', { name: 'Funding summary' });
+    await user.click(
+      within(summary).getByRole('button', {
+        name: 'More about plan-wide funding alert',
+      })
+    );
     expect(summary).toHaveTextContent('First funding shortfall: Jan 2026');
     expect(summary).toHaveTextContent(
       '1 source has category budget shortfalls'
@@ -285,6 +352,11 @@ describe('funding outlook', () => {
     draft.content.fundingSources[0].budgets[0].budget = 500;
     const { onViewCategoryBalances, user } = await show(draft);
     const summary = screen.getByRole('region', { name: 'Funding summary' });
+    await user.click(
+      within(summary).getByRole('button', {
+        name: 'More about plan-wide funding alert',
+      })
+    );
     expect(summary).toHaveTextContent('First budget shortfall: Jan 2026');
     expect(
       within(summary).getByRole('list', { name: 'Categories with a shortfall' })
@@ -402,6 +474,11 @@ describe('funding outlook', () => {
     const summary = screen.getByRole('region', { name: 'Funding summary' });
     expect(summary).toHaveTextContent(
       "1 position isn't fully funded; 1 position is funded over 100%"
+    );
+    await user.click(
+      within(summary).getByRole('button', {
+        name: 'More about plan-wide staffing alert',
+      })
     );
     await user.click(
       within(summary).getByRole('button', { name: 'Review staffing' })

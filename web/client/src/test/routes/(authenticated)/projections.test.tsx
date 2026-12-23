@@ -250,7 +250,7 @@ describe('saved projection route', () => {
         });
       });
       expect(
-        await screen.findByText('$180,000 annual salary')
+        await screen.findByText('$180,000')
       ).toBeInTheDocument();
     } finally {
       route.cleanup();

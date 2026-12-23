@@ -3,13 +3,10 @@ import {
   ArrowRightIcon,
   BanknotesIcon,
   CalculatorIcon,
-  ExclamationTriangleIcon,
-  ArrowsPointingInIcon,
+  CurrencyDollarIcon,
   ScaleIcon,
 } from '@heroicons/react/24/outline';
-import type { Ref } from 'react';
-import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
-import { tooltipDefinitions } from '@/shared/tooltips.ts';
+import { ExpandableAlert } from '@/components/projections/ExpandableAlert.tsx';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
 import { FRINGE_CATEGORY, SALARY_CATEGORY } from '@/lib/piProjection.ts';
@@ -20,23 +17,13 @@ import type {
 import type { ProjectionNavigation } from '@/lib/projectionWorkspace.ts';
 
 export function FundingOutlookNotice({
-  minimizeRef,
-  minimizeTooltipEnabled = true,
-  onMinimize,
   onNavigate,
   onViewCategoryBalances,
   outlook,
-  ref,
-  summaryId,
 }: {
-  minimizeRef?: Ref<HTMLButtonElement>;
-  minimizeTooltipEnabled?: boolean;
-  onMinimize?: () => void;
   onNavigate: (location: ProjectionNavigation) => void;
   onViewCategoryBalances?: (id: number) => void;
   outlook: ProjectionOutlook;
-  ref?: Ref<HTMLElement>;
-  summaryId?: string;
 }) {
   const firstOverall = outlook.shortfallSources.find(
     (source) => source.firstShortfallMonth === outlook.firstShortfallMonth
@@ -61,159 +48,129 @@ export function FundingOutlookNotice({
     return null;
   }
   const hasPositionIssues = gaps > 0 || overlaps > 0;
-  const minimize = onMinimize && (
-    <TooltipLabel
-      asChild
-      focusEnabled={minimizeTooltipEnabled}
-      hoverEnabled={minimizeTooltipEnabled}
-      label={
-        <button
-          aria-controls={summaryId}
-          aria-expanded="true"
-          aria-label="Minimize funding summary"
-          className="btn btn-ghost col-start-3 row-start-1 shrink-0"
-          onClick={onMinimize}
-          ref={minimizeRef}
-          type="button"
-        >
-          <ArrowsPointingInIcon aria-hidden="true" className="size-4" />
-          Minimize
-        </button>
-      }
-      open={minimizeTooltipEnabled ? undefined : false}
-      tooltip={tooltipDefinitions.minimizeFundingSummary}
-    />
-  );
-  const alertClass =
-    'alert alert-soft grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 text-sm text-base-content';
+  const positionSummary =
+    [
+      gaps > 0
+        ? `${gaps} ${gaps === 1 ? "position isn't" : "positions aren't"} fully funded`
+        : null,
+      overlaps > 0
+        ? `${overlaps} ${overlaps === 1 ? 'position is' : 'positions are'} funded over 100%`
+        : null,
+    ]
+      .filter(Boolean)
+      .join('; ') + '.';
   return (
-    <section aria-label="Funding summary" className="mb-6 grid gap-3" ref={ref}>
+    <section aria-label="Funding summary" className="mb-6 grid gap-3">
       {first && (
-        <div className={`${alertClass} alert-error`}>
-          <ExclamationTriangleIcon
-            aria-hidden="true"
-            className="mt-0.5 size-5 shrink-0 text-error"
-            data-funding-summary-icon
-          />
-          <div className="col-start-2 row-start-1 min-w-0 space-y-2">
-            <p className="font-semibold">
-              {categoryFirst
-                ? 'First budget shortfall'
-                : 'First funding shortfall'}
-              : {fundingMonthLabel(firstMonth!)}
-            </p>
-            <p className="font-medium break-words">
-              {first.source.name}
-              {displayTaskNumber(first.source)
-                ? ` · Task ${first.source.taskNumber}`
-                : ''}
-              {displayTaskNumber(first.source) &&
-              first.source.taskName &&
-              first.source.taskName !== first.source.taskNumber &&
-              first.source.taskName !== first.source.name
-                ? ` · ${first.source.taskName}`
-                : ''}
-            </p>
-            {categoryFirst && (
-              <ul
-                aria-label="Categories with a shortfall"
-                className="list-disc space-y-1 pl-5 text-base-content"
-              >
-                {first.categoryShortfalls
-                  .filter((shortfall) => shortfall.firstMonth === firstMonth)
-                  .map(({ expenditureCategory }) => (
-                    <li className="text-sm" key={expenditureCategory}>
-                      {expenditureCategory.replace(/^\d+\s*-\s*/, '')}
-                    </li>
-                  ))}
-              </ul>
-            )}
-            <div className="space-y-1 text-base-content">
-              {outlook.categoryShortfallSources.length > 0 && (
-                <p>
-                  {outlook.categoryShortfallSources.length}{' '}
-                  {outlook.categoryShortfallSources.length === 1
-                    ? 'source has'
-                    : 'sources have'}{' '}
-                  category budget shortfalls. An overall surplus does not cover
-                  these categories.
-                  {outlook.categoryShortfallSources.every((source) =>
-                    source.categoryShortfalls.every(
-                      ({ recoveredMonth }) => recoveredMonth !== null
-                    )
-                  ) && ' These category balances recover by plan end.'}
-                </p>
-              )}
-              {outlook.shortfallSources.length > 0 && (
-                <p>
-                  {outlook.shortfallSources.length}{' '}
-                  {outlook.shortfallSources.length === 1
-                    ? 'source falls'
-                    : 'sources fall'}{' '}
-                  below zero.
-                </p>
-              )}
-            </div>
-            <div className="pt-1">
-              <button
-                aria-label={
-                  categoryFirst
-                    ? `View shortfalls for ${first.label}`
-                    : `Explore funding source ${first.label}`
-                }
-                className="btn"
-                onClick={() =>
-                  categoryFirst && onViewCategoryBalances
-                    ? onViewCategoryBalances(first.source.id)
-                    : onNavigate({
-                        section: 'overview',
-                        source: first.source.id,
-                      })
-                }
-                type="button"
-              >
-                {categoryFirst ? 'View shortfalls' : 'Explore funding source'}
-                <ArrowRightIcon aria-hidden="true" className="size-4" />
-              </button>
-            </div>
-          </div>
-          {minimize}
-        </div>
-      )}
-      {hasPositionIssues && (
-        <div className={`${alertClass} alert-error`}>
-          <ExclamationTriangleIcon
-            aria-hidden="true"
-            className="mt-0.5 size-5 shrink-0 text-error"
-            data-funding-summary-icon
-          />
-          <div className="col-start-2 row-start-1 min-w-0 space-y-2">
-            <p className="font-semibold">
-              {gaps > 0 &&
-                `${gaps} ${gaps === 1 ? "position isn't" : "positions aren't"} fully funded`}
-              {gaps > 0 && overlaps > 0 && '; '}
-              {overlaps > 0 &&
-                `${overlaps} ${overlaps === 1 ? 'position is' : 'positions are'} funded over 100%`}
-              .
-            </p>
-            {gaps > 0 && (
-              <p className="text-base-content">
-                Costs for the unfunded time aren&apos;t included in these
-                balances.
+        <ExpandableAlert
+          key="funding"
+          label="Plan-wide funding alert"
+          title={`${categoryFirst ? 'First budget shortfall' : 'First funding shortfall'}: ${fundingMonthLabel(firstMonth!)} · ${first.label}`}
+        >
+          <p className="font-medium break-words">
+            {first.source.name}
+            {displayTaskNumber(first.source)
+              ? ` · Task ${first.source.taskNumber}`
+              : ''}
+            {displayTaskNumber(first.source) &&
+            first.source.taskName &&
+            first.source.taskName !== first.source.taskNumber &&
+            first.source.taskName !== first.source.name
+              ? ` · ${first.source.taskName}`
+              : ''}
+          </p>
+          {categoryFirst && (
+            <ul
+              aria-label="Categories with a shortfall"
+              className="list-disc space-y-1 pl-5 text-base-content"
+            >
+              {first.categoryShortfalls
+                .filter((shortfall) => shortfall.firstMonth === firstMonth)
+                .map(({ expenditureCategory }) => (
+                  <li className="text-sm" key={expenditureCategory}>
+                    {expenditureCategory.replace(/^\d+\s*-\s*/, '')}
+                  </li>
+                ))}
+            </ul>
+          )}
+          <div className="space-y-1 text-base-content">
+            {outlook.categoryShortfallSources.length > 0 && (
+              <p>
+                {outlook.categoryShortfallSources.length}{' '}
+                {outlook.categoryShortfallSources.length === 1
+                  ? 'source has'
+                  : 'sources have'}{' '}
+                category budget shortfalls. An overall surplus does not cover
+                these categories.
+                {outlook.categoryShortfallSources.every((source) =>
+                  source.categoryShortfalls.every(
+                    ({ recoveredMonth }) => recoveredMonth !== null
+                  )
+                ) && ' These category balances recover by plan end.'}
               </p>
             )}
-            <div className="pt-1">
-              <button
-                className="btn"
-                onClick={() => onNavigate({ section: 'staffing' })}
-                type="button"
-              >
-                Review staffing
-              </button>
-            </div>
+            {outlook.shortfallSources.length > 0 && (
+              <p>
+                {outlook.shortfallSources.length}{' '}
+                {outlook.shortfallSources.length === 1
+                  ? 'source falls'
+                  : 'sources fall'}{' '}
+                below zero.
+              </p>
+            )}
           </div>
-          {!first && minimize}
-        </div>
+          <div className="pt-1">
+            <button
+              aria-label={
+                categoryFirst
+                  ? `View shortfalls for ${first.label}`
+                  : `Explore funding source ${first.label}`
+              }
+              className="btn"
+              onClick={() =>
+                categoryFirst && onViewCategoryBalances
+                  ? onViewCategoryBalances(first.source.id)
+                  : onNavigate({
+                      section: 'overview',
+                      source: first.source.id,
+                    })
+              }
+              type="button"
+            >
+              {categoryFirst ? 'View shortfalls' : 'Explore funding source'}
+              <ArrowRightIcon aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        </ExpandableAlert>
+      )}
+      {hasPositionIssues && (
+        <ExpandableAlert
+          key="staffing"
+          label="Plan-wide staffing alert"
+          title={positionSummary}
+        >
+          {gaps > 0 && (
+            <p className="text-base-content">
+              Costs for the unfunded time aren&apos;t included in these
+              balances.
+            </p>
+          )}
+          {overlaps > 0 && (
+            <p>
+              Some appointment time is counted more than once. Review the
+              allocation dates and shares.
+            </p>
+          )}
+          <div className="pt-1">
+            <button
+              className="btn"
+              onClick={() => onNavigate({ section: 'staffing' })}
+              type="button"
+            >
+              Review staffing
+            </button>
+          </div>
+        </ExpandableAlert>
       )}
     </section>
   );
@@ -247,6 +204,15 @@ export function FundingOutlookTotals({
     0
   );
   const staffFees = sources.reduce((sum, source) => sum + source.staffFees, 0);
+  const indirect = sources.reduce(
+    (sum, { categories }) =>
+      sum +
+      (categories.find(
+        ({ expenditureCategory }) =>
+          expenditureCategory === '09 - Indirect Costs'
+      )?.forecast ?? 0),
+    0
+  );
   const spending = [
     { amount: salary, label: 'Salary' },
     { amount: fringe, label: 'Fringe' },
@@ -256,7 +222,7 @@ export function FundingOutlookTotals({
   return (
     <dl
       aria-label="Outlook totals"
-      className="fancy-data my-0 grid gap-4 bg-base-200 sm:grid-cols-3 sm:gap-6"
+      className="fancy-data my-0 grid gap-4 bg-base-200 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4"
     >
       <div className="flex min-w-0 flex-col">
         <dt className="stat-label-lg">
@@ -268,6 +234,18 @@ export function FundingOutlookTotals({
         </dt>
         <dd className="stat-value-lg break-words tabular-nums">
           {formatCurrency(scope.planningBalance)}
+        </dd>
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <dt className="stat-label-lg">
+          <CurrencyDollarIcon
+            aria-hidden="true"
+            className="size-4 text-base-content"
+          />
+          Total direct costs
+        </dt>
+        <dd className="stat-value-lg break-words tabular-nums">
+          {formatCurrency(scope.forecast - indirect)}
         </dd>
       </div>
       <div className="flex min-w-0 flex-col">

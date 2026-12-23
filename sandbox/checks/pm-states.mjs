@@ -109,7 +109,28 @@ export async function scanPmStates(page, journey, scan) {
     await scan('PI projections from PM investigator card');
   });
   await visit('Robin projection list', '/projections/DEMO000003', button('New plan'));
-  await visit('Ada projection list', '/projections/DEMO000001', button('New plan'));
+  await visit('Ada projection list', '/projections/DEMO000001', button('New plan'), async () => {
+    // Exercise an incomplete import without changing the sandbox records.
+    await page.route('**/api/projections/by-iam/DEMO000001/seed?*', async route => {
+      const response = await route.fetch();
+      const seed = await response.json();
+      for (const appointment of seed.draft.content.appointments) appointment.monthlySalary = null;
+      await route.fulfill({ response, json: seed });
+    }, { times: 1 });
+    await button('New plan').click();
+    await role('textbox', 'Plan name').fill('Salary review');
+    await button('Continue').click();
+    await page.getByRole('checkbox', { name: /Include all sources for Sky Garden/ }).check();
+    const salary = role('textbox', /^Full-time annual salary for Taylor Sample/);
+    await salary.waitFor();
+    await scan('Plan setup: missing salary');
+    await salary.fill('-1');
+    await page.getByText(/^Enter a salary of zero or more/).waitFor();
+    await scan('Plan setup: invalid salary');
+    await button('Cancel setup').click();
+    await button('Discard').click();
+    await button('New plan').waitFor();
+  });
   await journey('Create and inspect a projection for Ada', () => checkProjection(page, {
     checkpoint: scan,
     inspectSaved: async saved => {
@@ -152,7 +173,7 @@ export async function scanPmStates(page, journey, scan) {
       const nav = role('navigation', 'Plan sections');
       for (const [name, ready] of [
         ['Funding', button('Add funding source')],
-        ['Staffing', button(/Edit allocations/).first()],
+        ['Staffing', role('group', 'Choose appointment')],
         ['Other direct costs', button('Change history window')],
         ['Plan changes', heading('No changes from captured inputs')],
       ]) {
@@ -161,7 +182,7 @@ export async function scanPmStates(page, journey, scan) {
         await scan('Saved projection: ' + name);
         const dialogs = {
           Funding: [['Add funding source', 'Add funding sources'], ['Add planned source', 'Add planned funding']],
-          Staffing: [[/Edit allocations/, 'Taylor Sample funding']],
+          Staffing: [['Edit appointment for Taylor Sample', 'Edit appointment for Taylor Sample']],
           'Other direct costs': [['Change history window', 'Change spending history'], [/Edit expense /, /^Edit expense:/]],
         };
         for (const [trigger, title] of dialogs[name] || []) {
@@ -212,13 +233,212 @@ export async function scanPmStates(page, journey, scan) {
           await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
         if (name === 'Staffing') {
-          const editDistribution = button('Edit distribution for Taylor Sample');
-          await editDistribution.click();
-          const dialog = role('dialog', 'Taylor Sample funding');
-          await dialog.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
-          await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
-          await scan('Projection distribution editor: entire appointment');
-          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+          const appointments = role('group', 'Choose appointment');
+          await appointments.getByRole('button', { name: /Taylor Sample/ }).click();
+          await role('region', 'Taylor Sample monthly funding').waitFor();
+          await role('region', 'Taylor Sample funding source balances').waitFor();
+          await role('region', 'Funding source graphs').getByRole('img').first().waitFor();
+          await scan('Staffing: selected appointment, alerts and source graphs');
+          const sourceTable = role('table', 'Funding sources');
+          await sourceTable.getByRole('columnheader', { name: 'Project balance trend' }).waitFor();
+          await sourceTable.getByRole('columnheader', { name: 'Project total' }).waitFor();
+          await sourceTable.getByRole('columnheader', { name: 'Personnel total' }).waitFor();
+          await scan('Staffing: funding source totals and sparklines');
+          const sourcesViewport = page.viewportSize();
+          await page.setViewportSize({ width: 390, height: 844 });
+          await sourceTable.getByRole('cell').getByText('Personnel total', { exact: true }).first().waitFor();
+          await scan('Staffing: funding sources on mobile');
+          await page.setViewportSize(sourcesViewport);
+          const distributionWarning = role('region', 'Taylor Sample monthly funding').getByRole('button', { name: /^Funding warning for / }).first();
+          if (await distributionWarning.count()) {
+            await distributionWarning.hover();
+            await role('tooltip').waitFor();
+            await scan('Staffing: distribution warning hover details');
+            await page.keyboard.press('Escape');
+            await role('tooltip').waitFor({ state: 'hidden' });
+            await distributionWarning.focus();
+            await role('tooltip').waitFor();
+            await scan('Staffing: distribution warning keyboard details');
+            await page.keyboard.press('Escape');
+            await role('tooltip').waitFor({ state: 'hidden' });
+          }
+          await sourceTable.getByRole('rowheader').first().getByRole('button').hover();
+          await role('tooltip').waitFor();
+          await scan('Staffing: full funding source name');
+          await page.keyboard.press('Escape');
+          await role('tooltip').waitFor({ state: 'hidden' });
+          const fundingTimeline = role('region', 'Taylor Sample funding timeline');
+          await fundingTimeline.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+          await scan('Staffing: horizontally scrolled funding timeline and balances');
+          await fundingTimeline.evaluate(element => { element.scrollLeft = 0; });
+          // The Sky Garden plan includes only Taylor. An unsaved hire provides a fully open period.
+          await role('complementary', 'Appointments').getByRole('button', { name: 'Add appointment', exact: true }).click();
+          const addFromSidebar = role('dialog', 'Add appointment');
+          await addFromSidebar.getByLabel('Appointment name', { exact: true }).waitFor();
+          await scan('Staffing: add appointment from sidebar');
+          await addFromSidebar.getByLabel('Appointment name', { exact: true }).fill('Planned hire');
+          await addFromSidebar.getByLabel('Full-time annual salary', { exact: true }).fill('60000');
+          await addFromSidebar.getByRole('button', { name: 'Apply', exact: true }).click();
+          const openTime = role('region', 'Planned hire monthly funding').getByRole('button', { name: /^100% Open time, edit funding/ });
+          await openTime.waitFor();
+          await scan('Staffing: unallocated appointment');
+          await appointments.getByRole('button', { name: 'All appointments', exact: true }).click();
+          const allAppointments = role('region', 'All appointment funding');
+          await allAppointments.getByRole('region', { name: 'Taylor Sample monthly funding', exact: true }).waitFor();
+          await allAppointments.getByRole('region', { name: 'Planned hire monthly funding', exact: true }).waitFor();
+          await scan('Staffing: all appointment distributions');
+          await allAppointments.getByRole('button', { name: 'Funding distribution for Taylor Sample', exact: true }).click();
+          await allAppointments.getByRole('region', { name: 'Taylor Sample monthly funding', exact: true }).waitFor({ state: 'hidden' });
+          await scan('Staffing: independently collapsed appointment distribution');
+          await allAppointments.getByRole('button', { name: 'Expand all', exact: true }).click();
+          await allAppointments.getByRole('button', { name: 'Collapse all', exact: true }).click();
+          await allAppointments.getByRole('region', { name: 'Planned hire monthly funding', exact: true }).waitFor({ state: 'hidden' });
+          await scan('Staffing: all distributions collapsed');
+          await allAppointments.getByRole('button', { name: 'Expand all', exact: true }).click();
+          await openTime.click();
+          const allDistribution = role('dialog', 'Planned hire funding');
+          await allDistribution.getByRole('button', { name: 'Specific dates', exact: true, pressed: true }).waitFor();
+          await allDistribution.getByRole('button', { name: 'Add allocation', exact: true }).waitFor();
+          await scan('Staffing: open time from all appointments');
+          await allDistribution.getByRole('button', { name: 'Cancel', exact: true }).click();
+          await appointments.getByRole('button', { name: /Taylor Sample/ }).click();
+          await role('region', 'Funding source graphs').getByRole('img').first().waitFor();
+          const selectedAppointmentAlerts = role('region', 'Taylor Sample alerts');
+          if (await selectedAppointmentAlerts.count()) {
+            const nextAppointmentWarning = selectedAppointmentAlerts.getByRole('button', { name: 'Next warning', exact: true });
+            const localMore = selectedAppointmentAlerts.getByRole('button', { name: /^More about / }).first();
+            const moreLabel = await localMore.getAttribute('aria-label');
+            const detailsId = await localMore.getAttribute('aria-controls');
+            await localMore.click();
+            await page.locator('[id="' + detailsId + '"]').waitFor();
+            await scan('Staffing: expanded appointment alert');
+            if (await nextAppointmentWarning.count()) {
+              const firstWarningTitle = await selectedAppointmentAlerts.getByRole('heading').textContent();
+              await nextAppointmentWarning.click();
+              await selectedAppointmentAlerts.getByRole('heading', { name: firstWarningTitle, exact: true }).waitFor({ state: 'hidden' });
+              await page.locator('[id="' + detailsId + '"]').waitFor();
+              await scan('Staffing: next expanded appointment warning');
+            }
+            await selectedAppointmentAlerts.getByRole('button', { name: moreLabel.replace('More about ', 'Close '), exact: true }).click();
+            await selectedAppointmentAlerts.getByRole('button', { name: moreLabel, exact: true }).waitFor();
+            await scan('Staffing: collapsed appointment alert');
+          }
+          const optionFundingMore = button('More about plan-wide funding alert');
+          const optionStaffingMore = button('More about plan-wide staffing alert');
+          if (await optionFundingMore.count()) {
+            await optionFundingMore.click();
+            await button('Close plan-wide funding alert').waitFor();
+            await scan('Plan-wide funding alert: expanded details');
+          }
+          if (await optionStaffingMore.count()) {
+            await optionStaffingMore.click();
+            await role('region', 'Plan-wide staffing alert').getByRole('button', { name: 'Review staffing', exact: true }).waitFor();
+            await scan('Plan-wide staffing alert: independently expanded details');
+          }
+          const optionFundingClose = button('Close plan-wide funding alert');
+          if (await optionFundingClose.count()) {
+            await optionFundingClose.click();
+            await optionFundingMore.waitFor();
+            await scan('Plan-wide funding alert: closed independently');
+          }
+          const optionStaffingClose = button('Close plan-wide staffing alert');
+          if (await optionStaffingClose.count()) {
+            await optionStaffingClose.click();
+            await optionStaffingMore.waitFor();
+            await scan('Plan-wide staffing alert: closed');
+          }
+          await page.getByLabel('Search appointments', { exact: true }).fill('Planned');
+          await appointments.getByRole('button', { name: /Planned hire/ }).waitFor();
+          await scan('Staffing: searched appointments');
+          await button('Clear appointment search').click();
+          await button('Collapse appointment list').click();
+          await button('Expand appointment list').waitFor();
+          await scan('Staffing: collapsed appointment sidebar');
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.getByLabel('Search appointments', { exact: true }).waitFor();
+          await scan('Staffing: search after narrowing a collapsed sidebar');
+          await page.setViewportSize(sourcesViewport);
+          await button('Expand appointment list').click();
+          await page.getByLabel('Search appointments', { exact: true }).waitFor();
+          const fundingBar = role('region', 'Taylor Sample monthly funding').getByRole('button', { name: /Sky Garden.*edit funding/ }).first();
+          await fundingBar.hover();
+          await page.getByText('Select any bar to edit distributions for this date range', { exact: true }).waitFor();
+          await scan('Staffing: highlighted funding date range');
+          await fundingBar.click();
+          const optionDistribution = role('dialog', 'Taylor Sample funding');
+          await optionDistribution.getByLabel('Funding source 1', { exact: true }).waitFor();
+          await optionDistribution.getByRole('img', { name: /^Allocation preview: / }).waitFor();
+          await optionDistribution.getByRole('button', { name: 'Specific dates', exact: true, pressed: true }).waitFor();
+          await scan('Staffing: selected funding period from a colored bar');
+          await optionDistribution.getByRole('button', { name: 'Entire appointment', exact: true }).click();
+          await optionDistribution.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
+          await scan('Staffing: entire appointment distribution modal');
+          await optionDistribution.getByRole('button', { name: 'Specific dates', exact: true }).click();
+          await optionDistribution.getByRole('button', { name: /^Start date\b/, disabled: false }).waitFor();
+          await scan('Staffing: specific dates distribution modal');
+          await inspectDatePicker(page, 'Start date', scan, 'Staffing: distribution start date picker');
+          await inspectDatePicker(page, 'End date', scan, 'Staffing: distribution end date picker');
+          await optionDistribution.getByLabel('Appointment share 1 (%)', { exact: true }).fill('125');
+          await optionDistribution.getByRole('alert').waitFor();
+          await scan('Staffing: invalid distribution modal');
+          await optionDistribution.getByLabel('Appointment share 1 (%)', { exact: true }).fill('50');
+          const distributionViewport = page.viewportSize();
+          await page.setViewportSize({ width: 390, height: 844 });
+          await optionDistribution.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+          await scan('Staffing: narrow distribution modal');
+          await page.setViewportSize(distributionViewport);
+          await optionDistribution.getByRole('button', { name: 'Cancel', exact: true }).click();
+          await optionDistribution.waitFor({ state: 'hidden' });
+          await appointments.getByRole('button', { name: /Planned hire/ }).click();
+          await role('region', 'Planned hire monthly funding').waitFor();
+          await scan('Staffing: another appointment');
+          await openTime.press('Enter');
+          const openDistribution = role('dialog', 'Planned hire funding');
+          await openDistribution.getByRole('button', { name: 'Add allocation', exact: true }).click();
+          await openDistribution.getByLabel('Funding source 1', { exact: true }).waitFor();
+          await scan('Staffing: add funding to open time by keyboard');
+          // Leave the same share open across a change in who pays for the planned hire.
+          const share = openDistribution.getByLabel('Appointment share 1 (%)', { exact: true });
+          const source = openDistribution.getByLabel('Funding source 1', { exact: true });
+          await openDistribution.getByLabel('Months to replace').getByRole('button').first().click();
+          await source.selectOption('outside');
+          await share.fill('50');
+          await openDistribution.getByRole('img', { name: 'Allocation preview: 50% Outside this plan, 50% Open time', exact: true }).waitFor();
+          const unallocated = openDistribution.getByText('50% of the appointment remains unallocated.', { exact: true });
+          await unallocated.waitFor();
+          await scan('Staffing: live allocation preview with outside funding and open time');
+          await openDistribution.getByRole('button', { name: 'Add allocation', exact: true }).click();
+          await openDistribution.getByLabel('Funding source 2', { exact: true }).selectOption(await source.getByRole('option', { name: /Sky Garden/ }).getAttribute('value'));
+          await openDistribution.getByLabel('Appointment share 2 (%)', { exact: true }).fill('75');
+          await openDistribution.getByText('Funding exceeds the appointment by 25%.', { exact: true }).waitFor();
+          await scan('Staffing: distribution above 100%');
+          await openDistribution.getByRole('button', { name: 'Remove allocation 2', exact: true }).click();
+          await unallocated.waitFor();
+          await openDistribution.getByRole('button', { name: /^Replace / }).click();
+          await openDistribution.waitFor({ state: 'hidden' });
+          await openTime.click();
+          await openDistribution.getByRole('button', { name: 'Add allocation', exact: true }).click();
+          await source.selectOption(await source.getByRole('option', { name: /Sky Garden/ }).getAttribute('value'));
+          await share.fill('50');
+          await openDistribution.getByRole('button', { name: /^Replace / }).click();
+          await openDistribution.waitFor({ state: 'hidden' });
+          const partialGaps = role('region', 'Planned hire monthly funding').getByRole('button', { name: /^50% Open time, edit funding/ });
+          await partialGaps.nth(1).waitFor();
+          await scan('Staffing: separate partial gaps across different funding sources');
+          await partialGaps.first().click();
+          await openDistribution.getByLabel('Funding source 1', { exact: true }).waitFor();
+          await openDistribution.getByRole('button', { name: 'Specific dates', exact: true, pressed: true }).waitFor();
+          await scan('Staffing: edit a partially outside-funded period');
+          await openDistribution.getByRole('button', { name: 'Cancel', exact: true }).click();
+          await partialGaps.nth(1).click();
+          await source.selectOption('outside');
+          await openDistribution.getByRole('button', { name: /^Replace / }).click();
+          await openDistribution.waitFor({ state: 'hidden' });
+          await partialGaps.waitFor();
+          await scan('Staffing: merged matching outside and open shares');
+
+          await page.reload();
+          await role('group', 'Choose appointment').waitFor();
         }
         if (name === 'Other direct costs') {
           await button('Add new expense').first().click();
@@ -232,6 +452,10 @@ export async function scanPmStates(page, journey, scan) {
           await endMonth.waitFor();
           await pickMonth(page, 'End month', await endMonth.getAttribute('value'),
             () => scan('Added expense: end month picker'));
+          await expense.getByRole('combobox', { name: 'Frequency', exact: true }).selectOption('OneTime');
+          const expenseMonth = expense.getByRole('button', { name: /^Expense month\b/ });
+          await pickMonth(page, 'Expense month', await expenseMonth.getAttribute('value'),
+            () => scan('Added expense: one-time expense month picker'));
           await expense.getByRole('button', { name: 'Cancel', exact: true }).click();
           await page.getByRole('rowgroup', { name: 'Projected expenses', exact: true })
             .getByRole('button', { name: /^View funding source / }).first().click();

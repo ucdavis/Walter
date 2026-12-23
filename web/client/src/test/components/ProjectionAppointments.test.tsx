@@ -150,7 +150,7 @@ describe('appointment planning controls', () => {
     expect(read().draft.content.fundingSources).toEqual(
       plan.content.fundingSources
     );
-    expect(screen.getByText('0 FTE')).toBeInTheDocument();
+    expect(screen.getByText('FTE').nextElementSibling).toHaveTextContent('0');
     expect(
       screen.queryByText('Allocation dates and shares')
     ).not.toBeInTheDocument();
@@ -212,7 +212,7 @@ describe('appointment planning controls', () => {
       screen.queryByRole('button', { name: /CBR/ })
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Apply' }));
-    await screen.findByText('No funding assigned.');
+    await screen.findByText(/No in-plan funding sources are assigned/);
     expect(read().draft.content.appointments[1]).toMatchObject({
       allocations: [],
       cbrRate: 0.2,
@@ -296,17 +296,22 @@ describe('appointment planning controls', () => {
       title: 'Lecturer',
     });
     openWorkspace(plan, false);
+    const sidebar = within(
+      await screen.findByRole('group', { name: 'Choose appointment' })
+    );
     expect(
-      await screen.findByText('Research specialist · Position POSITION-A')
-    ).toBeVisible();
-    expect(screen.getByText('Lecturer · Position POSITION-B')).toBeVisible();
+      sidebar.getByRole('button', { name: /Alex Example.*POSITION-A/ })
+    ).toHaveTextContent('Research specialist');
+    expect(
+      sidebar.getByRole('button', { name: /Alex Example.*POSITION-B/ })
+    ).toHaveTextContent('Lecturer');
   });
 
   it('blocks saving an incomplete retained salary until it is supplied or the appointment is removed', async () => {
     const plan = createSalaryExample();
     plan.content.appointments[0].monthlySalary = null;
     const user = openWorkspace(plan, false);
-    await screen.findByText('Salary needs input');
+    await screen.findByText('Needs input');
     expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
     await user.click(
       screen.getByRole('button', { name: 'Edit appointment for Alex Example' })

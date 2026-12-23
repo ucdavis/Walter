@@ -1,17 +1,13 @@
 import { PlanChanges } from '@/components/projections/PlanChanges.tsx';
 import { DuplicateProjectionButton } from '@/components/projections/DuplicateProjectionButton.tsx';
 import type { Projection } from '@/queries/projections.ts';
-import { useFundingSummaryMotion } from '@/components/projections/useFundingSummaryMotion.ts';
 import { FundingOutlookNotice } from '@/components/projections/FundingOutlookSummary.tsx';
-import { TooltipLabel } from '@/shared/TooltipLabel.tsx';
-import { tooltipDefinitions } from '@/shared/tooltips.ts';
 import { buildProjectionOutlook } from '@/lib/projectionOutlook.ts';
 import {
   BanknotesIcon,
   ChartBarIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
-  ExclamationTriangleIcon,
   ListBulletIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
@@ -31,7 +27,6 @@ import {
 } from '@/components/projections/ExpensesEditor.tsx';
 import {
   useEffect,
-  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -96,7 +91,6 @@ export function ProjectionWorkspace({
     session,
   } = useProjectionSession();
   const [duplicating, setDuplicating] = useState(false);
-  const summaryId = useId();
   const deletionConfirmed = useRef(false);
   const duplicateDisabled =
     saving ||
@@ -105,23 +99,6 @@ export function ProjectionWorkspace({
     isProjectionDirty(session);
   const { draft } = session;
   const outlook = buildProjectionOutlook(draft, results);
-  const hasShortfall =
-    outlook.shortfallSources.length > 0 ||
-    outlook.categoryShortfallSources.length > 0;
-  const hasFundingWarnings =
-    hasShortfall ||
-    outlook.gapAppointmentIds.length > 0 ||
-    outlook.overlapAppointmentIds.length > 0;
-  const {
-    animating: summaryAnimating,
-    containerRef,
-    contentRef,
-    minimized: summaryMinimized,
-    minimizeRef: minimizeSummaryRef,
-    noticeRef,
-    restoreRef: restoreSummaryRef,
-    toggle: toggleSummary,
-  } = useFundingSummaryMotion(hasFundingWarnings);
   const location = readProjectionLocation(search, draft);
   const [editingDetails, setEditingDetails] = useState(false);
   const detailsEditorRef = useRef<PlanDetailsEditorHandle>(null);
@@ -204,52 +181,23 @@ export function ProjectionWorkspace({
       ),
   }));
 
+  const summary = (
+    <FundingOutlookNotice
+      onNavigate={onNavigate}
+      onViewCategoryBalances={(id) =>
+        onNavigate({ section: 'overview', source: id }, false, true)
+      }
+      outlook={outlook}
+    />
+  );
   return (
-    <div className="relative min-w-0" ref={containerRef}>
-      <div hidden={summaryMinimized} id={summaryId}>
-        <FundingOutlookNotice
-          minimizeRef={minimizeSummaryRef}
-          minimizeTooltipEnabled={!summaryMinimized && !summaryAnimating}
-          onMinimize={toggleSummary}
-          onNavigate={onNavigate}
-          onViewCategoryBalances={(id) =>
-            onNavigate({ section: 'overview', source: id }, false, true)
-          }
-          outlook={outlook}
-          ref={noticeRef}
-          summaryId={summaryId}
-        />
-      </div>
-      <div ref={contentRef}>
+    <div className="relative min-w-0">
+      {summary}
+      <div>
         <header className="mb-6 flex flex-wrap items-start justify-between gap-4 md:items-center">
           <div className="min-w-0 flex-1 basis-80">
             <div className="flex items-start gap-2">
               <h1 className="h1 min-w-0 break-words">{draft.name}</h1>
-              {summaryMinimized && hasFundingWarnings && (
-                <TooltipLabel
-                  asChild
-                  focusEnabled={!summaryAnimating}
-                  hoverEnabled={!summaryAnimating}
-                  label={
-                    <button
-                      aria-controls={summaryId}
-                      aria-expanded="false"
-                      aria-label="Show funding summary"
-                      className="btn btn-ghost btn-sm btn-square shrink-0 border-error/30 bg-error/5 text-error"
-                      onClick={toggleSummary}
-                      ref={restoreSummaryRef}
-                      type="button"
-                    >
-                      <ExclamationTriangleIcon
-                        aria-hidden="true"
-                        className="size-5"
-                      />
-                    </button>
-                  }
-                  open={summaryAnimating ? false : undefined}
-                  tooltip={tooltipDefinitions.showFundingSummary}
-                />
-              )}
             </div>
             <p className="subtitle">
               {fundingMonthLabel(results.forecastWindow.startMonth)} onward ·{' '}
@@ -322,7 +270,14 @@ export function ProjectionWorkspace({
 
         <ProjectionSaveFeedback onNavigate={onNavigate} search={search} />
 
-        <nav aria-label="Plan sections" className="mb-6 overflow-x-auto">
+        <nav
+          aria-label="Plan sections"
+          className={
+            location.section === 'staffing'
+              ? 'mb-2 overflow-x-auto'
+              : 'mb-6 overflow-x-auto'
+          }
+        >
           <div className="join flex w-full min-w-max">
             {(
               [
@@ -427,7 +382,7 @@ export function ProjectionWorkspace({
             <StaffingEditor
               appointmentFunding={results.appointmentFunding}
               forecastWindow={results.forecastWindow}
-              key={`${reloadVersion}:${location.appointmentId ?? 'list'}:${location.fundingMonth ?? 'details'}:${location.fundingDate ?? ''}`}
+              key={reloadVersion}
               onOperation={applyAppointmentOperation}
               onViewSource={(id) =>
                 onNavigate({ section: 'overview', source: id }, false, true)

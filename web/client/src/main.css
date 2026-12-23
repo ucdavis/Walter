@@ -203,7 +203,7 @@ body {
   min-width: 900px;
 }
 
-.walter-table th {
+:is(.walter-table, .walter-table-header) th {
   padding: 8px;
   font-size: 0.9rem;
   font-family: var(--font-sans);
@@ -212,7 +212,7 @@ body {
   white-space: normal;
 }
 
-.walter-table th:not([scope='row']) {
+:is(.walter-table, .walter-table-header) th:not([scope='row']) {
   border-top: 1px solid var(--color-main-border);
   border-bottom: 1px solid var(--color-main-border);
 }
@@ -240,6 +240,14 @@ body {
   font-family: var(--font-sans);
   font-weight: 700;
   color: var(--color-dark-font);
+}
+
+/* Highlight one date range even when keyboard focus remains on another bar.
+   Warning buttons have their own interaction and never open the editor. */
+.funding-range:has([aria-haspopup='dialog']:hover),
+.funding-ranges:not(:has(button:hover))
+  .funding-range:has([aria-haspopup='dialog']:focus-visible) {
+  @apply text-primary inset-ring-2 inset-ring-primary;
 }
 
 .walter-table.projection-expenses-table {

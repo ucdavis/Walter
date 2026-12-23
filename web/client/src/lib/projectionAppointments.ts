@@ -35,6 +35,13 @@ export type AppointmentOperation = <T extends ProjectionDraft>(
   session: ProjectionSession<T>
 ) => AppointmentOperationResult<T>;
 
+export function isValidAnnualSalary(value: string) {
+  return (
+    /^\d+(\.\d{1,2})?$/.test(value.trim()) &&
+    Number(value) <= Number.MAX_SAFE_INTEGER
+  );
+}
+
 /** Incomplete imported inputs may be reviewed, but applied and saved assumptions must be valid. */
 export function validateAppointmentInputs(
   inputs: AppointmentInputs,

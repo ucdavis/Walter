@@ -1,5 +1,7 @@
 import {
   CalendarDaysIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
   PlusIcon,
   TrashIcon,
   XMarkIcon,
@@ -23,6 +25,7 @@ import {
   validateFundingReplacement,
   type AllocationRange,
   type AllocationShare,
+  type FundingPeriod,
 } from '@/lib/projectionAllocations.ts';
 import { isPlanningDate } from '@/lib/date.ts';
 import { sourceLabel } from '@/lib/projectionSources.ts';
@@ -37,10 +40,15 @@ import {
   fundingMonthRange,
   fundingMonths,
 } from '@/components/projections/fundingTimelineDates.ts';
+import {
+  color as fundingColor,
+  isBalanced,
+  periodLabel,
+} from '@/components/projections/staffing/staffing.ts';
 import { ProjectionDialog } from '@/components/projections/ProjectionDialog.tsx';
 
 export interface AllocationEditorHandle {
-  read: () => PendingAllocationEditor;
+  read: () => PendingAllocationEditor | null;
 }
 
 type EditorShare = {
@@ -59,20 +67,68 @@ const shareInput = (share: AllocationShare): EditorShare => ({
     share.fundingSourceId === null ? 'outside' : String(share.fundingSourceId),
 });
 
+type AllocationPreviewRow = {
+  backgroundColor: string | undefined;
+  id: string;
+  label: string;
+  percent: number;
+};
+
+function AllocationBar({ rows }: { rows: AllocationPreviewRow[] }) {
+  // A new row can have a suggested percentage before a source is chosen.
+  const segments = rows.filter(
+    ({ backgroundColor, percent }) =>
+      backgroundColor && Number.isFinite(percent) && percent > 0
+  );
+  const total = segments.reduce((sum, row) => sum + row.percent, 0);
+  const open = isBalanced(total) ? 0 : Math.max(0, 1 - total);
+  const over = total > 1 && !isBalanced(total);
+  const labels = segments.map(
+    ({ label, percent }) => `${percentText(percent)}% ${label}`
+  );
+  if (open > 0) {
+    labels.push(`${percentText(open)}% Open time`);
+  }
+  if (over) {
+    labels.push(`${percentText(total)}% assigned`);
+  }
+
+  return (
+    <div
+      aria-label={`Allocation preview: ${labels.join(', ')}`}
+      className={`mb-4 flex h-2.5 gap-0.5 overflow-hidden rounded-sm ${over ? 'outline outline-offset-2 outline-error' : ''}`}
+      role="img"
+    >
+      {segments.map(({ backgroundColor, id, percent }) => (
+        <span
+          className="basis-0"
+          key={id}
+          style={{ backgroundColor, flexGrow: percent }}
+        />
+      ))}
+      {open > 0 && (
+        <span
+          className="basis-0 border border-dashed border-base-content/50 bg-base-300"
+          style={{ flexGrow: open }}
+        />
+      )}
+    </div>
+  );
+}
+
 export function AllocationEditor({
   anchorDate,
   appointment,
-  defaultRange = 'dates',
   forecastWindow,
   month,
   onApply,
   onClose,
+  period,
   plan,
   ref,
 }: {
   anchorDate?: string | null;
   appointment: ProjectionAppointment;
-  defaultRange?: 'dates' | 'entire';
   forecastWindow: { endMonth: string; startMonth: string };
   month: string;
   onApply: (
@@ -80,15 +136,21 @@ export function AllocationEditor({
     shares: AllocationShare[]
   ) => { error: string; ok: false } | { ok: true };
   onClose: () => void;
+  period?: FundingPeriod;
   plan: ProjectionDraft;
   ref?: Ref<AllocationEditorHandle>;
 }) {
   const [seed] = useState(() =>
-    getAllocationEditorSeed(appointment, month, anchorDate)
+    period
+      ? {
+          mixed: false,
+          range: { endDate: period.endDate, startDate: period.startDate },
+          shares: period.shares,
+        }
+      : getAllocationEditorSeed(appointment, month, anchorDate)
   );
   const [applyError, setApplyError] = useState<string | null>(null);
   const startRef = useRef<HTMLButtonElement>(null);
-  const entireRef = useRef<HTMLButtonElement>(null);
   const errorId = useId();
   const selectedMonthRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -98,18 +160,24 @@ export function AllocationEditor({
     });
   }, []);
   const returnFocusTo = useCallback(
-    () =>
-      document.getElementById(
-        defaultRange === 'entire'
-          ? `edit-funding-${appointment.id}`
-          : `funding-${appointment.id}-${month}`
-      ) ?? document.getElementById(`edit-funding-${appointment.id}`),
-    [appointment.id, defaultRange, month]
+    (opener: HTMLElement | null) => {
+      const timeline = document.getElementById(`funding-${appointment.id}`);
+      if (opener && timeline?.contains(opener)) {
+        return opener;
+      }
+      // An edit can merge bars and remove the original trigger.
+      return (
+        timeline?.querySelector<HTMLElement>(
+          'button[aria-haspopup="dialog"]'
+        ) ?? timeline
+      );
+    },
+    [appointment.id]
   );
   // Stable row IDs prevent repeated default-value resets while the form is untouched.
   const [initialValues] = useState(() => ({
     end: seed.range.endDate ?? fundingMonthRange(month).endDate!,
-    mode: defaultRange as 'dates' | 'entire' | 'throughEnd',
+    mode: 'dates' as 'dates' | 'entire' | 'throughEnd',
     shares: seed.shares.map(shareInput),
     start: seed.range.startDate ?? fundingMonthRange(month).startDate!,
   }));
@@ -135,7 +203,9 @@ export function AllocationEditor({
     percent:
       share.originalPercent !== null && share.percent === share.originalText
         ? share.originalPercent
-        : Number(share.percent) / 100,
+        : /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(share.percent.trim())
+          ? Number(share.percent) / 100
+          : Number.NaN,
   }));
   const validationMessage = values.shares.some(
     (share) => !share.source || !share.percent.trim()
@@ -143,6 +213,10 @@ export function AllocationEditor({
     ? 'Choose a funding source and enter an appointment percentage for every allocation.'
     : validateFundingReplacement(plan, appointment.id, range, shares);
   const total = shares.reduce((sum, share) => sum + share.percent, 0);
+  const overAllocated = total > 1 && !isBalanced(total);
+  const DistributionIcon = overAllocated
+    ? ExclamationTriangleIcon
+    : InformationCircleIcon;
   const remainingShare = values.shares.every(
     (share, index) =>
       share.percent.trim() &&
@@ -229,6 +303,28 @@ export function AllocationEditor({
       ),
     }))
     .filter(({ sources }) => sources.length > 0);
+  const previewRows = values.shares.map(({ id, source }, index) => {
+    const selected = plan.content.fundingSources.find(
+      (item) => String(item.id) === source
+    );
+    const outside = source === 'outside';
+    return {
+      backgroundColor:
+        selected || outside
+          ? fundingColor(
+              plan.content.fundingSources,
+              shares[index].fundingSourceId
+            )
+          : undefined,
+      id,
+      label: selected
+        ? sourceLabel(selected)
+        : outside
+          ? 'Outside this plan'
+          : 'Choose a source',
+      percent: shares[index].percent,
+    };
+  });
   const limitedSources = validCoverageRange
     ? plan.content.fundingSources.filter(
         (source) =>
@@ -290,7 +386,7 @@ export function AllocationEditor({
             <div className="flex items-center gap-3">
               <span
                 aria-live="polite"
-                className={`badge badge-soft gap-2 p-3 ${total > 1 ? 'badge-error' : datesLimitFunding ? 'badge-warning text-base-content' : 'badge-primary'}`}
+                className={`badge badge-soft gap-2 p-3 ${overAllocated ? 'badge-error' : datesLimitFunding ? 'badge-warning text-base-content' : 'badge-primary'}`}
               >
                 <CalendarDaysIcon aria-hidden="true" className="size-4" />
                 {Number.isFinite(total)
@@ -308,10 +404,11 @@ export function AllocationEditor({
             </div>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-base-content/85">
-            {defaultRange === 'entire' ? (
+            {period ? (
               <>
-                Starting shares are from {fundingMonthLabel(month)}. Choose the
-                period to replace with this funding distribution.
+                Editing {periodLabel(period)}. Dates removed from this period
+                become open time. Extending it replaces funding on the added
+                dates.
               </>
             ) : (
               <>
@@ -322,7 +419,7 @@ export function AllocationEditor({
           </p>
         </header>
       )}
-      initialFocusRef={defaultRange === 'entire' ? entireRef : startRef}
+      initialFocusRef={startRef}
       onClose={onClose}
       returnFocusTo={returnFocusTo}
       title={`${appointment.name} funding`}
@@ -355,7 +452,6 @@ export function AllocationEditor({
                     aria-pressed={values.mode === 'entire'}
                     className={`btn btn-xs ${values.mode === 'entire' ? 'btn-primary' : ''}`}
                     onClick={() => form.setFieldValue('mode', 'entire')}
-                    ref={entireRef}
                     type="button"
                   >
                     Entire appointment
@@ -440,6 +536,10 @@ export function AllocationEditor({
                 const selected =
                   (!range.startDate || range.startDate <= bounds.endDate!) &&
                   (!range.endDate || range.endDate >= bounds.startDate!);
+                const inOriginalPeriod =
+                  period &&
+                  period.startDate <= bounds.endDate &&
+                  period.endDate >= bounds.startDate;
                 const intersection = {
                   endDate:
                     range.endDate && range.endDate < bounds.endDate!
@@ -450,7 +550,15 @@ export function AllocationEditor({
                       ? range.startDate
                       : bounds.startDate,
                 };
+                const losesDays =
+                  inOriginalPeriod &&
+                  period.shares.length > 0 &&
+                  ((intersection.startDate > bounds.startDate &&
+                    intersection.startDate > period.startDate) ||
+                    (intersection.endDate < bounds.endDate &&
+                      intersection.endDate < period.endDate));
                 const same =
+                  !losesDays &&
                   !validationMessage &&
                   allocationRangeMatches(
                     appointment,
@@ -472,7 +580,10 @@ export function AllocationEditor({
                       );
                       form.setFieldValue(
                         'end',
-                        value > month ? bounds.endDate! : seed.range.endDate!
+                        value < month ||
+                          value === seed.range.endDate?.slice(0, 7)
+                          ? seed.range.endDate!
+                          : bounds.endDate
                       );
                     }}
                     ref={value === month ? selectedMonthRef : undefined}
@@ -480,15 +591,17 @@ export function AllocationEditor({
                   >
                     <span className="block font-semibold">
                       {fundingMonthLabel(value)}
-                    </span>
+                    </span>{' '}
                     <span className="mt-1 block text-xs">
                       {!active
                         ? 'Not active'
-                        : same
-                          ? 'Same allocation'
-                          : selected
-                            ? 'Will change'
-                            : 'Different allocation'}
+                        : !selected && inOriginalPeriod
+                          ? 'Open time'
+                          : same
+                            ? 'Same allocation'
+                            : selected
+                              ? 'Will change'
+                              : 'Different allocation'}
                     </span>
                   </button>
                 );
@@ -549,9 +662,10 @@ export function AllocationEditor({
                 allocation
               </button>
             </div>
+            <AllocationBar rows={previewRows} />
             <form.Field mode="array" name="shares">
               {(field) => (
-                <div className="mt-3 space-y-3">
+                <div className="space-y-6">
                   {field.state.value.map((share, index) => (
                     <div
                       className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]"
@@ -561,47 +675,62 @@ export function AllocationEditor({
                         {(source) => (
                           <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                             Funding source
-                            <select
-                              aria-label={`Funding source ${index + 1}`}
-                              className="select min-w-0 w-full"
-                              onBlur={source.handleBlur}
-                              onChange={(event) =>
-                                source.handleChange(event.target.value)
-                              }
-                              value={source.state.value}
-                            >
-                              <option value="">Choose a source</option>
-                              <option value="outside">Outside this plan</option>
-                              {coverageGroups.map(({ label, sources }) => (
-                                <optgroup key={label} label={label}>
-                                  {sources.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                      {sourceLabel(item)}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              ))}
-                            </select>
+                            <span className="relative min-w-0">
+                              <select
+                                aria-label={`Funding source ${index + 1}`}
+                                className={`select block w-full min-w-0 appearance-none truncate pr-10 ${previewRows[index].backgroundColor ? 'pl-9' : ''}`}
+                                onBlur={source.handleBlur}
+                                onChange={(event) =>
+                                  source.handleChange(event.target.value)
+                                }
+                                title={previewRows[index].label}
+                                value={share.source}
+                              >
+                                <option value="">Choose a source</option>
+                                <option value="outside">
+                                  Outside this plan
+                                </option>
+                                {coverageGroups.map(({ label, sources }) => (
+                                  <optgroup key={label} label={label}>
+                                    {sources.map((item) => (
+                                      <option key={item.id} value={item.id}>
+                                        {sourceLabel(item)}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ))}
+                              </select>
+                              {previewRows[index].backgroundColor && (
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute top-1/2 left-3 size-3 -translate-y-1/2 rounded-sm"
+                                  style={{
+                                    backgroundColor:
+                                      previewRows[index].backgroundColor,
+                                  }}
+                                />
+                              )}
+                            </span>
                           </label>
                         )}
                       </form.Field>
                       <form.Field name={`shares[${index}].percent`}>
                         {(percent) => (
-                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                            Share %
+                          <label className="grid min-w-0 gap-1.5 text-sm font-medium sm:items-baseline">
+                            Dist %
                             <input
                               aria-label={`Appointment share ${index + 1} (%)`}
-                              className="input min-w-0 w-full"
+                              className="input min-w-0 w-full sm:col-span-2"
                               inputMode="decimal"
                               onBlur={percent.handleBlur}
                               onChange={(event) =>
                                 percent.handleChange(event.target.value)
                               }
-                              value={percent.state.value}
+                              value={share.percent}
                             />
                             {share.percent.trim() &&
                               Number.isFinite(shares[index].percent) && (
-                                <span className="text-xs">
+                                <span className="text-xs font-normal text-base-content/85 sm:col-start-2 sm:row-start-1 sm:text-right">
                                   {Number(
                                     (
                                       shares[index].percent *
@@ -628,23 +757,28 @@ export function AllocationEditor({
                 </div>
               )}
             </form.Field>
-            {values.shares.length === 0 ? (
-              <p className="mt-3 text-sm">
-                Applying will leave the selected period unallocated.
-              </p>
-            ) : (
-              Number.isFinite(total) &&
-              total !== 1 && (
-                <p className="mt-3 text-sm">
-                  Total: {percentText(total)}% of appointment ·{' '}
-                  {percentText(total * appointment.fte)}% full-time FTE.{' '}
-                  {total < 1
-                    ? 'Some funding is unallocated.'
-                    : total > 1
-                      ? 'Funding exceeds 100% of the appointment.'
-                      : ''}
-                </p>
-              )
+            {Number.isFinite(total) && !isBalanced(total) && (
+              <div
+                className={`alert alert-soft mt-3 ${overAllocated ? 'alert-warning' : 'alert-info'}`}
+                role="status"
+              >
+                <DistributionIcon aria-hidden="true" className="size-5" />
+                {values.shares.length === 0 ? (
+                  <p>Applying will leave the selected period unallocated.</p>
+                ) : (
+                  <div>
+                    <p>
+                      {overAllocated
+                        ? `Funding exceeds the appointment by ${percentText(total - 1)}%.`
+                        : `${percentText(1 - total)}% of the appointment remains unallocated.`}
+                    </p>
+                    <p className="font-normal">
+                      Total distribution: {percentText(total)}% ·{' '}
+                      {percentText(total * appointment.fte)}% FTE
+                    </p>
+                  </div>
+                )}
+              </div>
             )}
             {!outsideAppointment && limitedSources.length > 0 && (
               <div

@@ -16,6 +16,7 @@ import { DatePicker } from '@/shared/DatePicker.tsx';
 import { formatProjectionCurrency as formatCurrency } from '@/components/projections/projectionFormatting.ts';
 import { getAppointmentSalaryBaseMonth } from '@/lib/piProjection.ts';
 import {
+  isValidAnnualSalary,
   validateAppointmentInputs,
   type AppointmentInputs,
 } from '@/lib/projectionAppointments.ts';
@@ -273,9 +274,7 @@ function AppointmentForm({
   }
   const inputs = inputsFrom(values);
   const salaryError =
-    values.annual.trim() &&
-    (!/^\d+(\.\d{1,2})?$/.test(values.annual.trim()) ||
-      numeric(values.annual) > Number.MAX_SAFE_INTEGER)
+    values.annual.trim() && !isValidAnnualSalary(values.annual)
       ? 'Enter a salary of zero or more, with up to two decimal places.'
       : null;
   const validationMessage =

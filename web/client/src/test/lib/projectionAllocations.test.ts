@@ -86,6 +86,63 @@ describe('replacing an appointment funding period', () => {
     ]);
   });
 
+  it('moves a split across other funding without clearing intervening or off-chart dates', () => {
+    const middle = allocation(null, 1, '2026-02-01', '2026-02-28');
+    const session = initial([
+      allocation(1, 0.6, null, '2026-01-31'),
+      allocation(2, 0.4, null, '2026-01-31'),
+      middle,
+      allocation(1, 1, '2026-03-01', null),
+    ]);
+    const shares = [
+      { fundingSourceId: 1, percent: 0.6 },
+      { fundingSourceId: 2, percent: 0.4 },
+    ];
+    const updated = applied(
+      replaceAppointmentFunding(
+        session,
+        101,
+        { endDate: '2026-03-15', startDate: '2026-03-10' },
+        shares,
+        { endDate: '2026-01-31', shares, startDate: '2026-01-01' }
+      )
+    );
+    expect(updated.draft.content.appointments[0].allocations).toEqual([
+      allocation(1, 0.6, null, '2025-12-31'),
+      allocation(2, 0.4, null, '2025-12-31'),
+      middle,
+      allocation(1, 1, '2026-03-01', '2026-03-09'),
+      allocation(1, 1, '2026-03-16', null),
+      allocation(1, 0.6, '2026-03-10', '2026-03-15'),
+      allocation(2, 0.4, '2026-03-10', '2026-03-15'),
+    ]);
+    expect(updated.revision).toBe(1);
+  });
+
+  it('joins matching adjacent rows only when a bar is extended across them', () => {
+    const session = initial([
+      allocation(2, 1, '2026-07-01', '2026-07-31'),
+      allocation(2, 1, '2026-08-01', '2026-09-30'),
+    ]);
+    const july = {
+      endDate: '2026-07-31',
+      shares: shareB,
+      startDate: '2026-07-01',
+    };
+    expect(
+      applied(replaceAppointmentFunding(session, 101, july, shareB, july))
+    ).toBe(session);
+    expect(
+      applied(replaceAppointmentFunding(session, 101, summer, shareB))
+    ).toBe(session);
+    const extended = applied(
+      replaceAppointmentFunding(session, 101, summer, shareB, july)
+    );
+    expect(extended.draft.content.appointments[0].allocations).toEqual([
+      allocation(2, 1, '2026-07-01', '2026-09-30'),
+    ]);
+  });
+
   it('splits at exact inclusive day boundaries and preserves unrelated allocation objects', () => {
     const unrelated = allocation(null, 0.2, '2027-01-01', null);
     const session = initial([allocation(1, 1), unrelated]);
