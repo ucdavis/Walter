@@ -1,5 +1,7 @@
 import {
   CalendarDaysIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
   PlusIcon,
   TrashIcon,
   XMarkIcon,
@@ -211,6 +213,10 @@ export function AllocationEditor({
     ? 'Choose a funding source and enter an appointment percentage for every allocation.'
     : validateFundingReplacement(plan, appointment.id, range, shares);
   const total = shares.reduce((sum, share) => sum + share.percent, 0);
+  const overAllocated = total > 1 && !isBalanced(total);
+  const DistributionIcon = overAllocated
+    ? ExclamationTriangleIcon
+    : InformationCircleIcon;
   const remainingShare = values.shares.every(
     (share, index) =>
       share.percent.trim() &&
@@ -380,7 +386,7 @@ export function AllocationEditor({
             <div className="flex items-center gap-3">
               <span
                 aria-live="polite"
-                className={`badge badge-soft gap-2 p-3 ${total > 1 ? 'badge-error' : datesLimitFunding ? 'badge-warning text-base-content' : 'badge-primary'}`}
+                className={`badge badge-soft gap-2 p-3 ${overAllocated ? 'badge-error' : datesLimitFunding ? 'badge-warning text-base-content' : 'badge-primary'}`}
               >
                 <CalendarDaysIcon aria-hidden="true" className="size-4" />
                 {Number.isFinite(total)
@@ -659,7 +665,7 @@ export function AllocationEditor({
             <AllocationBar rows={previewRows} />
             <form.Field mode="array" name="shares">
               {(field) => (
-                <div className="space-y-3">
+                <div className="space-y-6">
                   {field.state.value.map((share, index) => (
                     <div
                       className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]"
@@ -710,11 +716,11 @@ export function AllocationEditor({
                       </form.Field>
                       <form.Field name={`shares[${index}].percent`}>
                         {(percent) => (
-                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                            Share %
+                          <label className="grid min-w-0 gap-1.5 text-sm font-medium sm:items-baseline">
+                            Dist %
                             <input
                               aria-label={`Appointment share ${index + 1} (%)`}
-                              className="input min-w-0 w-full"
+                              className="input min-w-0 w-full sm:col-span-2"
                               inputMode="decimal"
                               onBlur={percent.handleBlur}
                               onChange={(event) =>
@@ -724,7 +730,7 @@ export function AllocationEditor({
                             />
                             {share.percent.trim() &&
                               Number.isFinite(shares[index].percent) && (
-                                <span className="text-xs">
+                                <span className="text-xs font-normal text-base-content/85 sm:col-start-2 sm:row-start-1 sm:text-right">
                                   {Number(
                                     (
                                       shares[index].percent *
@@ -751,23 +757,28 @@ export function AllocationEditor({
                 </div>
               )}
             </form.Field>
-            {values.shares.length === 0 ? (
-              <p className="mt-3 text-sm">
-                Applying will leave the selected period unallocated.
-              </p>
-            ) : (
-              Number.isFinite(total) &&
-              total !== 1 && (
-                <p className="mt-3 text-sm">
-                  Total: {percentText(total)}% of appointment ·{' '}
-                  {percentText(total * appointment.fte)}% full-time FTE.{' '}
-                  {total < 1
-                    ? 'Some funding is unallocated.'
-                    : total > 1
-                      ? 'Funding exceeds 100% of the appointment.'
-                      : ''}
-                </p>
-              )
+            {Number.isFinite(total) && !isBalanced(total) && (
+              <div
+                className={`alert alert-soft mt-3 ${overAllocated ? 'alert-warning' : 'alert-info'}`}
+                role="status"
+              >
+                <DistributionIcon aria-hidden="true" className="size-5" />
+                {values.shares.length === 0 ? (
+                  <p>Applying will leave the selected period unallocated.</p>
+                ) : (
+                  <div>
+                    <p>
+                      {overAllocated
+                        ? `Funding exceeds the appointment by ${percentText(total - 1)}%.`
+                        : `${percentText(1 - total)}% of the appointment remains unallocated.`}
+                    </p>
+                    <p className="font-normal">
+                      Total distribution: {percentText(total)}% ·{' '}
+                      {percentText(total * appointment.fte)}% FTE
+                    </p>
+                  </div>
+                )}
+              </div>
             )}
             {!outsideAppointment && limitedSources.length > 0 && (
               <div

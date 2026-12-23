@@ -362,7 +362,7 @@ export async function scanPmStates(page, journey, scan) {
           await page.getByLabel('Search appointments', { exact: true }).waitFor();
           const fundingBar = role('region', 'Taylor Sample monthly funding').getByRole('button', { name: /Sky Garden.*edit funding/ }).first();
           await fundingBar.hover();
-          await page.getByText(/Select any bar to open the editor with all funds/).waitFor();
+          await page.getByText('Select any bar to edit distributions for this date range', { exact: true }).waitFor();
           await scan('Staffing: highlighted funding date range');
           await fundingBar.click();
           const optionDistribution = role('dialog', 'Taylor Sample funding');
@@ -404,7 +404,16 @@ export async function scanPmStates(page, journey, scan) {
           await source.selectOption('outside');
           await share.fill('50');
           await openDistribution.getByRole('img', { name: 'Allocation preview: 50% Outside this plan, 50% Open time', exact: true }).waitFor();
+          const unallocated = openDistribution.getByText('50% of the appointment remains unallocated.', { exact: true });
+          await unallocated.waitFor();
           await scan('Staffing: live allocation preview with outside funding and open time');
+          await openDistribution.getByRole('button', { name: 'Add allocation', exact: true }).click();
+          await openDistribution.getByLabel('Funding source 2', { exact: true }).selectOption(await source.getByRole('option', { name: /Sky Garden/ }).getAttribute('value'));
+          await openDistribution.getByLabel('Appointment share 2 (%)', { exact: true }).fill('75');
+          await openDistribution.getByText('Funding exceeds the appointment by 25%.', { exact: true }).waitFor();
+          await scan('Staffing: distribution above 100%');
+          await openDistribution.getByRole('button', { name: 'Remove allocation 2', exact: true }).click();
+          await unallocated.waitFor();
           await openDistribution.getByRole('button', { name: /^Replace / }).click();
           await openDistribution.waitFor({ state: 'hidden' });
           await openTime.click();

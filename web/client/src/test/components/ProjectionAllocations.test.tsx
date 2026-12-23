@@ -123,6 +123,12 @@ describe('appointment allocation period editor', () => {
       flexGrow: '0.35',
     });
     expect(preview.lastElementChild).toHaveClass('border-dashed');
+    const info = split.getByRole('status');
+    expect(info).toHaveClass('alert-info');
+    expect(info).toHaveTextContent(
+      '15% of the appointment remains unallocated.'
+    );
+    expect(info).toHaveTextContent('Total distribution: 85% · 42.5% FTE');
 
     await user.click(split.getByRole('button', { name: 'Add allocation' }));
     const added = split.getByLabelText('Funding source 3');
@@ -132,6 +138,7 @@ describe('appointment allocation period editor', () => {
     expect(preview).toHaveAccessibleName(
       'Allocation preview: 50% Project A, 35% Outside this plan, 15% Project B'
     );
+    expect(split.queryByRole('status')).not.toBeInTheDocument();
     expect(preview.lastElementChild).toHaveStyle({
       backgroundColor: projectB.style.backgroundColor,
     });
@@ -729,7 +736,14 @@ describe('appointment allocation period editor', () => {
     );
     await user.type(screen.getByLabelText('Appointment share 2 (%)'), '50');
     expect(screen.getByRole('button', { name: /^Replace / })).toBeEnabled();
-    expect(screen.getByText(/Total: 150% of appointment/)).toBeInTheDocument();
+    const warning = within(
+      screen.getByRole('region', { name: 'Funding split' })
+    ).getByRole('status');
+    expect(warning).toHaveClass('alert-warning');
+    expect(warning).toHaveTextContent(
+      'Funding exceeds the appointment by 50%.'
+    );
+    expect(warning).toHaveTextContent('Total distribution: 150% · 0% FTE');
     expect(
       screen.getByRole('img', { name: /^Allocation preview: .*150% assigned$/ })
     ).toHaveClass('outline-error');

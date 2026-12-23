@@ -364,7 +364,7 @@ describe('staffing appointment workspace', () => {
     expect(
       screen.getByRole('region', { name: 'Alex Example funding timeline' })
     ).toHaveAccessibleDescription(
-      'Select any bar to open the editor with all funds for that date range.'
+      'Select any bar to edit distributions for this date range'
     );
     await user.click(open[2]);
     const editor = within(

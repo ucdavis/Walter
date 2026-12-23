@@ -93,8 +93,7 @@ export function AppointmentFundingCharts({
               aria-hidden="true"
               className="size-4 shrink-0"
             />
-            Select any bar to open the editor with all funds for that date
-            range.
+            Select any bar to edit distributions for this date range
           </p>
         )}
       </div>
