@@ -116,7 +116,7 @@ function RefreshPreview({
     ]
       .filter(({ amount }) => amount !== 0)
       .map(({ amount, expenditureCategory }) => ({
-        after: 'Source budget',
+        after: 'PPM budget',
         before: (amount > 0 ? '+' : '') + formatCurrency(amount),
         label: expenditureCategory ?? 'Available balance',
       }));

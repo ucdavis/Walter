@@ -137,7 +137,7 @@ describe('restoreSourceValue', () => {
     ] satisfies SourceValueTarget[]) {
       expect(restoreSourceValue(createProjectionSession(plan), target)).toEqual(
         {
-          error: `${'appointmentId' in target ? 'UCPath' : 'The source'} has no value to use.`,
+          error: `${'appointmentId' in target ? 'UCPath' : 'PPM'} has no value to use.`,
           ok: false,
         }
       );

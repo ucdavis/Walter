@@ -48,11 +48,11 @@ const UseSourceContext = createContext<{
 }>({ failure: null, restore: () => {} });
 
 function UseSourceButton({
-  label = 'Use source',
+  label,
   target,
   what,
 }: {
-  label?: string;
+  label: string;
   target: SourceValueTarget;
   what: string;
 }) {
@@ -93,7 +93,7 @@ function Assumptions({
   label,
   rows,
   subject,
-  system = 'Source',
+  system = 'PPM',
 }: {
   added: boolean;
   /** Supplied when each value can be put back on its own. */
@@ -346,7 +346,7 @@ function FundingEntry({
               .join(' · ')}
           </p>
         </div>
-        {missing && <MissingBadge system="source data" />}
+        {missing && <MissingBadge system="PPM" />}
         {plannedSource && (
           <span className="badge badge-soft badge-primary badge-sm">
             New planned funding source
@@ -355,7 +355,7 @@ function FundingEntry({
       </div>
       {!plannedSource && captureDate !== planCaptureDate && (
         <p className="mt-1 text-sm text-base-content/70">
-          Source inputs captured {captureDate}
+          PPM data captured {captureDate}
         </p>
       )}
       <p className="mt-3 text-sm font-medium text-base-content/85">
@@ -378,7 +378,7 @@ function FundingEntry({
               </th>
               {!plannedSource && (
                 <th className="text-right" scope="col">
-                  Source budget
+                  PPM budget
                 </th>
               )}
               <th className="text-right" scope="col">
@@ -437,6 +437,7 @@ function FundingEntry({
       {comparable && budgetChanged && (
         <div className="mt-2 text-right">
           <UseSourceButton
+            label="Use PPM"
             target={{ fundingSourceId: source.id, kind: 'budget' }}
             what={`budget for ${source.name}`}
           />
@@ -446,6 +447,7 @@ function FundingEntry({
       {comparable && datesChanged && (
         <div className="mt-2 text-right">
           <UseSourceButton
+            label="Use PPM"
             target={{ fundingSourceId: source.id, kind: 'dates' }}
             what={`dates for ${source.name}`}
           />

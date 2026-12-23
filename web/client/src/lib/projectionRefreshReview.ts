@@ -97,7 +97,7 @@ export function refreshReviewItems(
     ),
     ...summary.missingSourceIds.map(
       (id) =>
-        `${source(id)} is not in the current source data. Its last known balance stays in the plan.`
+        `${source(id)} is not in the current PPM data. Its last known balance stays in the plan.`
     ),
     ...summary.returnedAppointmentIds.map(
       (id) =>
@@ -105,7 +105,7 @@ export function refreshReviewItems(
     ),
     ...summary.missingFundingIds.map(
       (id) =>
-        `${person(id).name} is paid from a project that is not in the current source data. The plan's split stays.`
+        `${person(id).name} is paid from a project that is not in the current PPM data. The plan's split stays.`
     ),
     ...summary.unavailablePayIds.map(
       (id) =>

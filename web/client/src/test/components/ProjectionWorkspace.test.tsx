@@ -160,8 +160,8 @@ describe('plan changes against source data', () => {
     const { region, report, user } = await openChanges(plan);
     for (const name of [
       'Use UCPath: funding split for Alex Example',
-      'Use source: budget for Project A',
-      'Use source: dates for Project A',
+      'Use PPM: budget for Project A',
+      'Use PPM: dates for Project A',
     ]) {
       await user.click(report.getByRole('button', { name }));
     }
@@ -181,10 +181,10 @@ describe('plan changes against source data', () => {
     plan.content.fundingSources[0].capturedAt = '2025-12-01T00:00:00Z';
     const { report } = await openChanges(plan);
     expect(report.getByText('Not in UCPath')).toBeVisible();
-    expect(report.getByText('Not in source data')).toBeVisible();
+    expect(report.getByText('Not in PPM')).toBeVisible();
     expect(report.getByText('Excluded from this plan')).toBeVisible();
     expect(
-      report.queryByRole('button', { name: /^Use (source|UCPath)/ })
+      report.queryByRole('button', { name: /^Use (PPM|UCPath)/ })
     ).toBeNull();
   });
 
@@ -194,7 +194,7 @@ describe('plan changes against source data', () => {
     const { report } = await openChanges(plan);
     expect(report.getByRole('row', { name: /base salary/ })).toBeVisible();
     expect(
-      report.queryByRole('button', { name: /^Use (source|UCPath)/ })
+      report.queryByRole('button', { name: /^Use (PPM|UCPath)/ })
     ).toBeNull();
   });
 
@@ -414,18 +414,16 @@ describe('projection plan header', () => {
     const [first, second] = report
       .getAllByRole('article')
       .map((card) => within(card));
-    expect(
-      first.getByText('Source inputs captured Feb 12, 2026')
-    ).toBeVisible();
+    expect(first.getByText('PPM data captured Feb 12, 2026')).toBeVisible();
     expect(
       first.getByRole('table', { name: 'Overall funding decreased' })
-    ).toHaveTextContent('Source total$2,600.00$2,599.999-$0.001');
+    ).toHaveTextContent('Total$2,600.00$2,599.999-$0.001');
     expect(
       first.getByRole('table', { name: 'Funding dates' })
     ).toHaveTextContent('Funding end dateJun 30, 2026Jun 30, 2026');
     expect(
       second.getByRole('table', { name: 'Available funding' })
-    ).toHaveTextContent('Source total$18,500.00$18,500.00$0.00');
+    ).toHaveTextContent('Total$18,500.00$18,500.00$0.00');
     expect(
       second.getByRole('table', { name: 'Funding dates' })
     ).toHaveTextContent('Funding end dateJun 30, 2026Jul 31, 2026');

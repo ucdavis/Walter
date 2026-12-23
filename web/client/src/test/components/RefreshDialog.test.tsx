@@ -92,7 +92,7 @@ describe('RefreshDialog', () => {
     await refreshButton();
     expect(
       screen.getByRole('table', { name: 'Budget adjustments for Project A' })
-    ).toHaveTextContent('Available balance+$10,000.00Source budget');
+    ).toHaveTextContent('Available balance+$10,000.00PPM budget');
   });
 
   it('lists what needs review', async () => {
@@ -114,7 +114,7 @@ describe('RefreshDialog', () => {
       'Gone Person is not in the current UCPath data. Their last known values stay in the plan.'
     );
     expect(review).toHaveTextContent(
-      'Project B is not in the current source data. Its last known balance stays in the plan.'
+      'Project B is not in the current PPM data. Its last known balance stays in the plan.'
     );
     expect(review).toHaveTextContent(
       "Alex Example's edited salary goes from $144,000.00 to $148,320.00 a year to include a raise since the last refresh."
@@ -141,7 +141,7 @@ describe('RefreshDialog', () => {
       'Alex Example is back in the UCPath data. Any values that differ stay in the plan and are listed in Plan changes.'
     );
     expect(review).toHaveTextContent(
-      "Alex Example is paid from a project that is not in the current source data. The plan's split stays."
+      "Alex Example is paid from a project that is not in the current PPM data. The plan's split stays."
     );
   });
 

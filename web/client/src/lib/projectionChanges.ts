@@ -210,7 +210,7 @@ function compareFunding(
     source,
     total: {
       adjustment,
-      category: 'Source total',
+      category: 'Total',
       original: original + used(),
       revised: revised + used(),
     },

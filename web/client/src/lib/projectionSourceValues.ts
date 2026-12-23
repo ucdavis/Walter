@@ -65,7 +65,7 @@ export function restoreSourceValue<T extends ProjectionDraft>(
       ({ id }) => id === target.fundingSourceId
     );
     if (!source || source.sourceKind !== 'Task') {
-      return noValue('The source');
+      return noValue('PPM');
     }
     const restored = {
       ...source,
