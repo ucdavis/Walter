@@ -59,7 +59,8 @@ public class DbInitializer : IDbInitializer
             Role.Names.AccrualViewer,
             Role.Names.FinancialViewer,
             Role.Names.ProjectManager,
-            Role.Names.DepartmentViewer
+            Role.Names.DepartmentViewer,
+            Role.Names.AssistantUser
         };
 
         foreach (var roleName in rolesToEnsure)
