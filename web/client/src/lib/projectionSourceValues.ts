@@ -18,13 +18,11 @@ export type SourceValueTarget =
   | { fundingSourceId: number; kind: 'budget' }
   | { fundingSourceId: number; kind: 'dates' };
 
-const NO_VALUE = {
-  error: 'The source has no value to use.',
-  ok: false,
-} as const;
+const noValue = (system: string) =>
+  ({ error: `${system} has no value to use.`, ok: false }) as const;
 
 export const SPLIT_OUTSIDE_PLAN =
-  'The source split uses a project that is not in this plan.';
+  'The UCPath split uses a project that is not in this plan.';
 
 /** The source split with the plan's project IDs, or null if it needs a project outside the plan. */
 export function sourceSplit(
@@ -67,7 +65,7 @@ export function restoreSourceValue<T extends ProjectionDraft>(
       ({ id }) => id === target.fundingSourceId
     );
     if (!source || source.sourceKind !== 'Task') {
-      return NO_VALUE;
+      return noValue('The source');
     }
     const restored = {
       ...source,
@@ -98,7 +96,7 @@ export function restoreSourceValue<T extends ProjectionDraft>(
       ? original.allocations === null
       : target.field === 'monthlySalary' && original.monthlySalary === null)
   ) {
-    return NO_VALUE;
+    return noValue('UCPath');
   }
   let restored = person;
   if (target.kind === 'allocations') {

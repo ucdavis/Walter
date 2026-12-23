@@ -155,12 +155,12 @@ function RefreshPreview({
       <div>
         <p>
           Funding splits you edited in this plan don&apos;t change. To use the
-          source split instead, go to Plan changes after refreshing.
+          UCPath split instead, go to Staffing after refreshing.
         </p>
         {differentSplits.length > 0 && (
           <>
             <p className="mt-2 text-sm font-semibold" id={`${id}-splits`}>
-              Still different from the source
+              Still different from UCPath
             </p>
             <ul
               aria-labelledby={`${id}-splits`}
@@ -234,7 +234,7 @@ function RefreshPreview({
               <ChangeTable {...columns} label={person.name} rows={rows} />
               {splitChanged && (
                 <p className="mt-1 text-sm">
-                  Funding split will be updated from the source.
+                  Funding split will be updated from UCPath.
                 </p>
               )}
             </div>

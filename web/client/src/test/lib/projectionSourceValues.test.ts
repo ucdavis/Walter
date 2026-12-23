@@ -91,7 +91,7 @@ describe('restoreSourceValue', () => {
         kind: 'allocations',
       })
     ).toEqual({
-      error: 'The source split uses a project that is not in this plan.',
+      error: 'The UCPath split uses a project that is not in this plan.',
       ok: false,
     });
   });
@@ -136,7 +136,10 @@ describe('restoreSourceValue', () => {
       { fundingSourceId: 999, kind: 'budget' },
     ] satisfies SourceValueTarget[]) {
       expect(restoreSourceValue(createProjectionSession(plan), target)).toEqual(
-        { error: 'The source has no value to use.', ok: false }
+        {
+          error: `${'appointmentId' in target ? 'UCPath' : 'The source'} has no value to use.`,
+          ok: false,
+        }
       );
     }
   });

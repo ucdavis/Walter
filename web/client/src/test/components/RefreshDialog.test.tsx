@@ -111,7 +111,7 @@ describe('RefreshDialog', () => {
     await refreshButton();
     const review = screen.getByRole('list', { name: 'Needs review' });
     expect(review).toHaveTextContent(
-      'Gone Person is not in the current source data. Their last known values stay in the plan.'
+      'Gone Person is not in the current UCPath data. Their last known values stay in the plan.'
     );
     expect(review).toHaveTextContent(
       'Project B is not in the current source data. Its last known balance stays in the plan.'
@@ -138,7 +138,7 @@ describe('RefreshDialog', () => {
     await refreshButton();
     const review = screen.getByRole('list', { name: 'Needs review' });
     expect(review).toHaveTextContent(
-      'Alex Example is back in the source data. Any values that differ stay in the plan and are listed in Plan changes.'
+      'Alex Example is back in the UCPath data. Any values that differ stay in the plan and are listed in Plan changes.'
     );
     expect(review).toHaveTextContent(
       "Alex Example is paid from a project that is not in the current source data. The plan's split stays."
@@ -156,7 +156,7 @@ describe('RefreshDialog', () => {
       "Funding splits you edited in this plan don't change."
     );
     expect(
-      screen.getByRole('list', { name: 'Still different from the source' })
+      screen.getByRole('list', { name: 'Still different from UCPath' })
     ).toHaveTextContent('Alex Example');
   });
 
@@ -167,7 +167,7 @@ describe('RefreshDialog', () => {
       "Funding splits you edited in this plan don't change."
     );
     expect(
-      screen.queryByRole('list', { name: 'Still different from the source' })
+      screen.queryByRole('list', { name: 'Still different from UCPath' })
     ).toBeNull();
   });
 

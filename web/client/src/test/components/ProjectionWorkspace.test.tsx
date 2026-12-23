@@ -69,9 +69,28 @@ describe('plan changes against source data', () => {
     });
     const { report, user } = await openChanges(plan);
     await user.click(
-      report.getByRole('button', { name: /^Use source: Appointment FTE/ })
+      report.getByRole('button', { name: /^Use UCPath: Appointment FTE/ })
     );
     expect(report.getByRole('heading', { name: 'Alex Example' })).toHaveFocus();
+  });
+
+  it('labels planning values that UCPath does not have as Walter defaults', async () => {
+    const plan = createSalaryExample();
+    plan.content.appointments[0].colaRate = 0.04;
+    const { report, user } = await openChanges(plan);
+    expect(
+      report.getByRole('row', { name: /^Annual salary adjustment/ })
+    ).toHaveTextContent('0% (Walter default)4%');
+    await user.click(
+      report.getByRole('button', {
+        name: 'Use default: Annual salary adjustment for Alex Example',
+      })
+    );
+    expect(
+      screen.getByRole('heading', {
+        name: 'This plan matches its source data',
+      })
+    ).toBeVisible();
   });
 
   it('does not offer a split that uses a removed project', async () => {
@@ -80,7 +99,7 @@ describe('plan changes against source data', () => {
     plan.content.appointments[0].allocations.pop();
     const { region, report } = await openChanges(plan);
     expect(region).toHaveTextContent(
-      'The source split uses a project that is not in this plan.'
+      'The UCPath split uses a project that is not in this plan.'
     );
     expect(report.queryByRole('button', { name: /funding split/ })).toBeNull();
   });
@@ -101,7 +120,9 @@ describe('plan changes against source data', () => {
       'Plan refreshed'
     );
     const list = () => report.queryByRole('list', { name: 'Needs review' });
-    expect(list()).toHaveTextContent('Alex Example is not in the current');
+    expect(list()).toHaveTextContent(
+      'Alex Example is not in the current UCPath data'
+    );
     await user.click(screen.getByRole('button', { name: 'Staffing' }));
     await user.click(screen.getByRole('button', { name: 'Plan changes' }));
     const again = await screen.findByRole('list', { name: 'Needs review' });
@@ -121,10 +142,10 @@ describe('plan changes against source data', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((heading) => heading.textContent)
-    ).toEqual(['Assumption', 'Source', 'Your plan', 'Action']);
+    ).toEqual(['Assumption', 'UCPath', 'Your plan', 'Action']);
     await user.click(
       report.getByRole('button', {
-        name: 'Use source: Appointment FTE for Alex Example',
+        name: 'Use UCPath: Appointment FTE for Alex Example',
       })
     );
     expect(read().draft.content.appointments[0].fte).toBe(0.5);
@@ -142,7 +163,7 @@ describe('plan changes against source data', () => {
     });
     const { region, report, user } = await openChanges(plan);
     for (const name of [
-      'Use source: funding split for Alex Example',
+      'Use UCPath: funding split for Alex Example',
       'Use source: budget for Project A',
       'Use source: dates for Project A',
     ]) {
@@ -163,9 +184,12 @@ describe('plan changes against source data', () => {
     plan.content.lastAppointmentId = 103;
     plan.content.fundingSources[0].capturedAt = '2025-12-01T00:00:00Z';
     const { report } = await openChanges(plan);
-    expect(report.getAllByText('Not in source data')).toHaveLength(2);
+    expect(report.getByText('Not in UCPath')).toBeVisible();
+    expect(report.getByText('Not in source data')).toBeVisible();
     expect(report.getByText('Excluded from this plan')).toBeVisible();
-    expect(report.queryByRole('button', { name: /^Use source/ })).toBeNull();
+    expect(
+      report.queryByRole('button', { name: /^Use (source|UCPath)/ })
+    ).toBeNull();
   });
 
   it('offers no source value when the source has no salary', async () => {
@@ -173,7 +197,9 @@ describe('plan changes against source data', () => {
     plan.content.comparison.appointments[0].monthlySalary = null;
     const { report } = await openChanges(plan);
     expect(report.getByRole('row', { name: /base salary/ })).toBeVisible();
-    expect(report.queryByRole('button', { name: /^Use source/ })).toBeNull();
+    expect(
+      report.queryByRole('button', { name: /^Use (source|UCPath)/ })
+    ).toBeNull();
   });
 
   it('explains a source date that would cross the other date', async () => {
@@ -185,7 +211,7 @@ describe('plan changes against source data', () => {
     const { report, user } = await openChanges(plan);
     await user.click(
       report.getByRole('button', {
-        name: 'Use source: Appointment end date for Alex Example',
+        name: 'Use UCPath: Appointment end date for Alex Example',
       })
     );
     const row = report.getByRole('row', { name: /Appointment end date/ });
@@ -201,7 +227,7 @@ describe('plan changes against source data', () => {
     const { report, user } = await openChanges(plan);
     expect(refreshButton()).toBeEnabled();
     await user.click(
-      report.getByRole('button', { name: /^Use source: Appointment FTE/ })
+      report.getByRole('button', { name: /^Use UCPath: Appointment FTE/ })
     );
     expect(refreshButton()).toBeDisabled();
     expect(refreshButton()).toHaveAccessibleDescription(

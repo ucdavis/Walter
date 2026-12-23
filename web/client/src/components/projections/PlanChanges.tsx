@@ -26,6 +26,7 @@ import {
   type AssumptionChange,
   type FundingChange,
   type StaffingChange,
+  WALTER_DEFAULT_FIELDS,
 } from '@/lib/projectionChanges.ts';
 import type { SourceOperationResult } from '@/lib/projectionSources.ts';
 import {
@@ -48,9 +49,11 @@ const UseSourceContext = createContext<{
 }>({ failure: null, restore: () => {} });
 
 function UseSourceButton({
+  label = 'Use source',
   target,
   what,
 }: {
+  label?: string;
   target: SourceValueTarget;
   what: string;
 }) {
@@ -58,12 +61,12 @@ function UseSourceButton({
   return (
     <>
       <button
-        aria-label={`Use source: ${what}`}
+        aria-label={`${label}: ${what}`}
         className="btn btn-sm"
         onClick={() => restore(target)}
         type="button"
       >
-        Use source
+        {label}
       </button>
       {failure?.target === JSON.stringify(target) && (
         <p
@@ -77,10 +80,10 @@ function UseSourceButton({
   );
 }
 
-function MissingBadge() {
+function MissingBadge({ system }: { system: string }) {
   return (
     <span className="badge badge-soft badge-warning badge-sm">
-      Not in source data
+      Not in {system}
     </span>
   );
 }
@@ -91,6 +94,7 @@ function Assumptions({
   label,
   rows,
   subject,
+  system = 'Source',
 }: {
   added: boolean;
   /** Supplied when each value can be put back on its own. */
@@ -98,6 +102,7 @@ function Assumptions({
   label: string;
   rows: AssumptionChange[];
   subject?: string;
+  system?: string;
 }) {
   if (!rows.length) {
     return null;
@@ -106,26 +111,34 @@ function Assumptions({
     <div className="mt-3">
       <ChangeTable
         afterHeading="Your plan"
-        beforeHeading={added ? undefined : 'Source'}
+        beforeHeading={added ? undefined : system}
         label={label}
-        rows={rows.map((row) => ({
-          // A missing salary is unknown, while a missing date is a real source value.
-          action: appointmentId !== undefined &&
-            row.field &&
-            !(row.field === 'monthlySalary' && row.original === null) && (
-              <UseSourceButton
-                target={{
-                  appointmentId,
-                  field: row.field,
-                  kind: 'appointment',
-                }}
-                what={`${row.label} for ${subject}`}
-              />
-            ),
-          after: row.planned,
-          before: row.original,
-          label: row.label,
-        }))}
+        rows={rows.map((row) => {
+          const isDefault =
+            row.field !== undefined && WALTER_DEFAULT_FIELDS.has(row.field);
+          return {
+            // A missing salary is unknown, while a missing date is a real source value.
+            action: appointmentId !== undefined &&
+              row.field &&
+              !(row.field === 'monthlySalary' && row.original === null) && (
+                <UseSourceButton
+                  label={isDefault ? 'Use default' : 'Use UCPath'}
+                  target={{
+                    appointmentId,
+                    field: row.field,
+                    kind: 'appointment',
+                  }}
+                  what={`${row.label} for ${subject}`}
+                />
+              ),
+            after: row.planned,
+            before:
+              isDefault && row.original !== null
+                ? `${row.original} (Walter default)`
+                : row.original,
+            label: row.label,
+          };
+        })}
       />
     </div>
   );
@@ -178,7 +191,7 @@ function StaffingEntry({
             New appointment
           </span>
         )}
-        {kind === 'missing' && <MissingBadge />}
+        {kind === 'missing' && <MissingBadge system="UCPath" />}
         {kind === 'excluded' && (
           <span className="badge badge-ghost badge-sm">
             Excluded from this plan
@@ -191,6 +204,7 @@ function StaffingEntry({
         label="Assumption"
         rows={assumptions}
         subject={name}
+        system="UCPath"
       />
       {allocationCaptureUnavailable && (
         <p className="mt-3 text-sm text-base-content/70">
@@ -209,7 +223,7 @@ function StaffingEntry({
               </p>
               <ChangeTable
                 afterHeading="Your plan"
-                beforeHeading={kind === 'added' ? undefined : 'Source'}
+                beforeHeading={kind === 'added' ? undefined : 'UCPath'}
                 label={allocationPeriodLabel(period)}
                 regionLabel={`Funding allocation ${allocationPeriodLabel(period)}`}
                 rowHeading="Funding source"
@@ -234,12 +248,13 @@ function StaffingEntry({
         appointment.allocations && (
           <div className="mt-3 flex items-center justify-between gap-3">
             <p className="text-sm">
-              Funding split differs from the source.
+              Funding split differs from UCPath.
               {!splitFits && ` ${SPLIT_OUTSIDE_PLAN}`}
             </p>
             {splitFits && (
               <div className="text-right">
                 <UseSourceButton
+                  label="Use UCPath"
                   target={{
                     appointmentId: appointment.id,
                     kind: 'allocations',
@@ -339,7 +354,7 @@ function FundingEntry({
               .join(' · ')}
           </p>
         </div>
-        {missing && <MissingBadge />}
+        {missing && <MissingBadge system="source data" />}
         {plannedSource && (
           <span className="badge badge-soft badge-primary badge-sm">
             New planned funding source

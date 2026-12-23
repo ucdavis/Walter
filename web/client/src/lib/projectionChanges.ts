@@ -57,6 +57,10 @@ export interface AssumptionChange {
   planned: string | null;
 }
 
+/** Planning values UCPath does not supply; imported people start with Walter's defaults. */
+export const WALTER_DEFAULT_FIELDS: ReadonlySet<keyof CapturedAppointment> =
+  new Set(['colaMonth', 'colaRate', 'feeRemissionMonthly'] as const);
+
 export function appointmentAssumptions(
   original: CapturedAppointment | undefined,
   planned: CapturedAppointment

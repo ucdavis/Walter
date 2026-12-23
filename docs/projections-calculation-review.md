@@ -75,7 +75,7 @@ passed; then the plan gets the default 12 months.
   the first month may already be in the source's spending, so the user is asked
   to check it.
 - Funding splits edited in the plan stay. The preview names people whose split
-  still differs from the source, and Staffing marks them.
+  still differs from UCPath. Staffing marks them and offers the UCPath split.
 - Planned hires stay. If people are added and a planned hire has started, the
   user is asked whether they are the same person.
 - Planned funding keeps its full amount after it starts, because Walter has no

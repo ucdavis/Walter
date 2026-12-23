@@ -195,10 +195,11 @@ export function StaffingEditor<T extends ProjectionDraft>({
                     sources={draft.content.fundingSources}
                   />
                   <FundingDifferenceBadge
-                    change={differences.people.find(
-                      (change) => change.appointment.id === item.id
-                    )}
-                    sourceNames={differences.sourceNames}
+                    appointmentId={item.id}
+                    content={draft.content}
+                    differences={differences}
+                    focusAfterUseId={`edit-funding-${item.id}`}
+                    onOperation={onOperation}
                   />
                 </div>
                 {(item.title ||

@@ -88,12 +88,12 @@ export function refreshReviewItems(
       .filter(({ id }) => captured.get(id)?.allocations === null)
       .map(
         ({ name }) =>
-          `The source has no funding split for ${name}, who is new to this plan. Assign funding in Staffing, or their cost is not counted.`
+          `UCPath has no funding split for ${name}, who is new to this plan. Assign funding in Staffing, or their cost is not counted.`
       ),
     ...summary.missingAppointmentIds.map((id) =>
       changedPosition(id)
-        ? `${person(id).name} has a new position in the source, so a new appointment is added. If it replaces the old one, remove the old appointment so the cost is not counted twice.`
-        : `${person(id).name} is not in the current source data. Their last known values stay in the plan.`
+        ? `${person(id).name} has a new position in UCPath, so a new appointment is added. If it replaces the old one, remove the old appointment so the cost is not counted twice.`
+        : `${person(id).name} is not in the current UCPath data. Their last known values stay in the plan.`
     ),
     ...summary.missingSourceIds.map(
       (id) =>
@@ -101,7 +101,7 @@ export function refreshReviewItems(
     ),
     ...summary.returnedAppointmentIds.map(
       (id) =>
-        `${person(id).name} is back in the source data. Any values that differ stay in the plan and are listed in Plan changes.`
+        `${person(id).name} is back in the UCPath data. Any values that differ stay in the plan and are listed in Plan changes.`
     ),
     ...summary.missingFundingIds.map(
       (id) =>
@@ -109,19 +109,19 @@ export function refreshReviewItems(
     ),
     ...summary.unavailablePayIds.map(
       (id) =>
-        `The source has no salary for ${person(id).name}. The plan's salary stays.`
+        `UCPath has no salary for ${person(id).name}. The plan's salary stays.`
     ),
     ...summary.unavailableFundingIds.map(
       (id) =>
-        `The source has no funding split for ${person(id).name}. The plan's split stays.`
+        `UCPath has no funding split for ${person(id).name}. The plan's split stays.`
     ),
     ...newPay.map(
       ({ now }) =>
-        `The source now has a salary for ${now.name}. The plan's salary stays; compare them in Plan changes.`
+        `UCPath now has a salary for ${now.name}. The plan's salary stays; compare them in Plan changes.`
     ),
     ...newSplits.map(
       ({ now }) =>
-        `The source now has a different funding split for ${now.name}. The plan's split stays; compare them in Plan changes.`
+        `UCPath now has a different funding split for ${now.name}. The plan's split stays; compare them in Plan changes.`
     ),
     ...summary.raisedSalaries.map((raise) => {
       const { id, isSeeded, name } = person(raise.appointmentId);

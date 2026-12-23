@@ -105,7 +105,7 @@ describe('refreshReviewItems', () => {
     seed.draft.content.appointments[1].allocations = [];
     seed.draft.content.comparison.appointments[1].allocations = null;
     expect(review(createRefreshExample(), seed)).toEqual([
-      'The source has no funding split for Person E2, who is new to this plan. Assign funding in Staffing, or their cost is not counted.',
+      'UCPath has no funding split for Person E2, who is new to this plan. Assign funding in Staffing, or their cost is not counted.',
     ]);
   });
 
@@ -123,7 +123,7 @@ describe('refreshReviewItems', () => {
     seed.draft.content.appointments[0].positionNumber = 'PROMOTED';
     seed.draft.content.comparison.appointments[0].positionNumber = 'PROMOTED';
     expect(review(createRefreshExample(), seed)).toEqual([
-      'Alex Example has a new position in the source, so a new appointment is added. If it replaces the old one, remove the old appointment so the cost is not counted twice.',
+      'Alex Example has a new position in UCPath, so a new appointment is added. If it replaces the old one, remove the old appointment so the cost is not counted twice.',
     ]);
   });
 
@@ -139,8 +139,8 @@ describe('refreshReviewItems', () => {
     captured.monthlySalary = 11_000;
     captured.allocations![0].percent = 0.2;
     expect(review(plan, seed)).toEqual([
-      "The source now has a salary for Alex Example. The plan's salary stays; compare them in Plan changes.",
-      "The source now has a different funding split for Alex Example. The plan's split stays; compare them in Plan changes.",
+      "UCPath now has a salary for Alex Example. The plan's salary stays; compare them in Plan changes.",
+      "UCPath now has a different funding split for Alex Example. The plan's split stays; compare them in Plan changes.",
     ]);
   });
 
@@ -153,7 +153,7 @@ describe('refreshReviewItems', () => {
     const seed = seedFor(createRefreshExample());
     seed.draft.content.comparison.appointments[0].allocations![0].percent = 0.2;
     expect(review(plan, seed)).toEqual([
-      "The source now has a different funding split for Alex Example. The plan's split stays; compare them in Plan changes.",
+      "UCPath now has a different funding split for Alex Example. The plan's split stays; compare them in Plan changes.",
     ]);
   });
 });
