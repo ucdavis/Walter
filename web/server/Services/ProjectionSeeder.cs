@@ -54,7 +54,7 @@ public sealed class ProjectionSeeder(IProjectionDataSource data, TimeProvider? t
             Comparison = new()
             {
                 Appointments = captures,
-                FundingSources = prepared.FundingSources.Select(s => new ProjectionCapturedSource(s.Id, s.Name, s.ProjectNumber, s.TaskNumber)).ToList(),
+                FundingSources = prepared.FundingSources.Select(s => new ProjectionCapturedSource(s.Id, s.Name, s.ProjectNumber, s.TaskNumber, s.ProjectOwningOrgCode)).ToList(),
             },
             LastAppointmentId = appointments.Select(a => a.Id).DefaultIfEmpty().Max(),
             LastFundingSourceId = prepared.FundingSources.Select(s => s.Id).DefaultIfEmpty().Max(),

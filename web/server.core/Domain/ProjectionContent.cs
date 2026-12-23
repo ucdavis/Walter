@@ -66,4 +66,5 @@ public sealed record ProjectionCapturedAppointment
     public List<ProjectionFundingAllocation>? Allocations { get; init; } = [];
 }
 
-public sealed record ProjectionCapturedSource(int Id, string Name, string? ProjectNumber, string? TaskNumber);
+public sealed record ProjectionCapturedSource(int Id, string Name, string? ProjectNumber, string? TaskNumber,
+    string? ProjectOwningOrgCode = null);
