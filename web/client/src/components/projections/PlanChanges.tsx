@@ -26,7 +26,6 @@ import {
   type AssumptionChange,
   type FundingChange,
   type StaffingChange,
-  WALTER_DEFAULT_FIELDS,
 } from '@/lib/projectionChanges.ts';
 import type { SourceOperationResult } from '@/lib/projectionSources.ts';
 import {
@@ -113,32 +112,25 @@ function Assumptions({
         afterHeading="Your plan"
         beforeHeading={added ? undefined : system}
         label={label}
-        rows={rows.map((row) => {
-          const isDefault =
-            row.field !== undefined && WALTER_DEFAULT_FIELDS.has(row.field);
-          return {
-            // A missing salary is unknown, while a missing date is a real source value.
-            action: appointmentId !== undefined &&
-              row.field &&
-              !(row.field === 'monthlySalary' && row.original === null) && (
-                <UseSourceButton
-                  label={isDefault ? 'Use default' : 'Use UCPath'}
-                  target={{
-                    appointmentId,
-                    field: row.field,
-                    kind: 'appointment',
-                  }}
-                  what={`${row.label} for ${subject}`}
-                />
-              ),
-            after: row.planned,
-            before:
-              isDefault && row.original !== null
-                ? `${row.original} (Walter default)`
-                : row.original,
-            label: row.label,
-          };
-        })}
+        rows={rows.map((row) => ({
+          // A missing salary is unknown, while a missing date is a real source value.
+          action: appointmentId !== undefined &&
+            row.field &&
+            !(row.field === 'monthlySalary' && row.original === null) && (
+              <UseSourceButton
+                label="Use UCPath"
+                target={{
+                  appointmentId,
+                  field: row.field,
+                  kind: 'appointment',
+                }}
+                what={`${row.label} for ${subject}`}
+              />
+            ),
+          after: row.planned,
+          before: row.original,
+          label: row.label,
+        }))}
       />
     </div>
   );
@@ -582,7 +574,7 @@ export function PlanChanges({
           <div className="rounded-lg border border-main-border bg-base-200 px-6 py-10 text-center">
             <h3 className="font-semibold">This plan matches its source data</h3>
             <p className="mt-2 text-sm text-base-content/80">
-              Edits to staffing and funding will appear here.
+              Staffing and funding that differ from the source will appear here.
             </p>
           </div>
         )}

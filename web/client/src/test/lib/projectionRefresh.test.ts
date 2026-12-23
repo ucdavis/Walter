@@ -156,9 +156,7 @@ describe('mergeRefresh', () => {
     const { draft, summary } = mergeRefresh(plan, seed);
     expect(person(draft).monthlySalary).toBe(8333.3333);
     expect(summary.raisedSalaries).toEqual([]);
-    expect(buildPlanChanges(draft).staffing[0].assumptions).not.toContainEqual(
-      expect.objectContaining({ field: 'monthlySalary' })
-    );
+    expect(buildPlanChanges(draft).staffing).toEqual([]);
   });
 
   it('keeps edits when a missing person returns to the source', () => {

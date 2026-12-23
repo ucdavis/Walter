@@ -27,11 +27,6 @@ const calendar = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 });
 export const changeDate = (date: string) => calendar.format(new Date(date));
-const monthName = (month: number) =>
-  new Date(Date.UTC(2000, month - 1)).toLocaleDateString('en-US', {
-    month: 'long',
-    timeZone: 'UTC',
-  });
 
 export function allocationPeriodLabel({
   endDate,
@@ -57,10 +52,7 @@ export interface AssumptionChange {
   planned: string | null;
 }
 
-/** Planning values UCPath does not supply; imported people start with Walter's defaults. */
-export const WALTER_DEFAULT_FIELDS: ReadonlySet<keyof CapturedAppointment> =
-  new Set(['colaMonth', 'colaRate', 'feeRemissionMonthly'] as const);
-
+/** Leaves out annual adjustments and fee remission, which only Walter has. */
 export function appointmentAssumptions(
   original: CapturedAppointment | undefined,
   planned: CapturedAppointment
@@ -94,9 +86,6 @@ export function appointmentAssumptions(
   add('fte', 'Appointment FTE', changePercent);
   add('cbrRate', 'Composite benefit rate', changePercent);
   add('vacationAccrualRate', 'Vacation accrual rate', changePercent);
-  add('feeRemissionMonthly', 'Monthly fee remission', (n) => formatCurrency(n));
-  add('colaRate', 'Annual salary adjustment', changePercent);
-  add('colaMonth', 'Annual adjustment month', monthName);
   add('rateSet', 'Benefit rate set', (value) => value);
   return rows;
 }

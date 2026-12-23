@@ -74,20 +74,16 @@ describe('plan changes against source data', () => {
     expect(report.getByRole('heading', { name: 'Alex Example' })).toHaveFocus();
   });
 
-  it('labels planning values that UCPath does not have as Walter defaults', async () => {
+  it('leaves out planning values that only Walter has', async () => {
     const plan = createSalaryExample();
-    plan.content.appointments[0].colaRate = 0.04;
-    const { report, user } = await openChanges(plan);
+    Object.assign(plan.content.appointments[0], {
+      colaMonth: 10,
+      colaRate: 0.04,
+      feeRemissionMonthly: 500,
+    });
+    const { report } = await openChanges(plan);
     expect(
-      report.getByRole('row', { name: /^Annual salary adjustment/ })
-    ).toHaveTextContent('0% (Walter default)4%');
-    await user.click(
-      report.getByRole('button', {
-        name: 'Use default: Annual salary adjustment for Alex Example',
-      })
-    );
-    expect(
-      screen.getByRole('heading', {
+      report.getByRole('heading', {
         name: 'This plan matches its source data',
       })
     ).toBeVisible();
