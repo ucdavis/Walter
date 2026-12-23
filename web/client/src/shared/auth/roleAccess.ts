@@ -55,6 +55,9 @@ export const canAccessAdminDashboard = (roles: readonly string[]) =>
 export const canAccessAdminUsers = (roles: readonly string[]) =>
   hasManagerRole(roles);
 
+export const canAccessSupplyChain = (roles: readonly string[]) =>
+  roles.includes(ROLE_NAMES.financialViewer);
+
 export const canAccessProjectsNav = (roles: readonly string[]) =>
   isDefaultNavUser(roles);
 

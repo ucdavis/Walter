@@ -1,0 +1,190 @@
+[
+  {
+    "id": "battery-ranking",
+    "mode": "gate",
+    "purpose": "Keep the supplier and product when grouping matching purchase lines.",
+    "steps": [
+      {
+        "ask": "Show me batteries from Amazon.",
+        "expect": {
+          "all": [
+            "Amazon",
+            "batter",
+            "matching purchase line"
+          ],
+          "none": [
+            "net across 0 matching"
+          ]
+        }
+      },
+      {
+        "ask": "Which categories did those purchases fall into?",
+        "expect": {
+          "all": [
+            "Categories for .*batter",
+            "Amazon",
+            "recorded categories"
+          ],
+          "none": [
+            "All suppliers",
+            "Recorded commodities for"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "topic-switch",
+    "mode": "gate",
+    "purpose": "A new sourcing question should search across suppliers after a filtered search.",
+    "steps": [
+      {
+        "ask": "Show me batteries from Amazon.",
+        "expect": {
+          "all": [
+            "Amazon",
+            "batter",
+            "matching purchase line"
+          ]
+        }
+      },
+      {
+        "ask": "Who do we buy gravel from?",
+        "expect": {
+          "all": [
+            "gravel",
+            "all suppliers|who supplied|matching suppliers"
+          ],
+          "none": [
+            "Searched Amazon.*for .*gravel"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "contextual-lookup",
+    "mode": "gate",
+    "purpose": "Select a supplier and narrow a product search without losing the original brand.",
+    "steps": [
+      {
+        "ask": "Find Amazon",
+        "expect": {
+          "all": [
+            "Amazon"
+          ]
+        }
+      },
+      {
+        "click": "Amazon",
+        "waitForButton": "View all purchase lines"
+      },
+      {
+        "ask": "What about Ziploc bags?",
+        "expect": {
+          "all": [
+            "Amazon",
+            "Ziploc",
+            "matching purchase line"
+          ]
+        }
+      },
+      {
+        "ask": "Just freezer bags.",
+        "expect": {
+          "all": [
+            "Amazon",
+            "Ziploc",
+            "freezer"
+          ],
+          "none": [
+            "net across 0 matching"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "unsupported-fields",
+    "mode": "gate",
+    "purpose": "Do not invent order counts or quarters from a line extract without order IDs or dates.",
+    "steps": [
+      {
+        "ask": "Show me batteries from Amazon.",
+        "expect": {
+          "all": [
+            "Amazon",
+            "batter"
+          ]
+        }
+      },
+      {
+        "ask": "How many distinct purchase orders do those lines represent?",
+        "expect": {
+          "all": [
+            "order|PO",
+            "cannot|n['’]t|missing|\\bnot\\b|\\bno\\b|unavailable|unable|lack"
+          ]
+        }
+      },
+      {
+        "ask": "Can you break that spend down by quarter?",
+        "expect": {
+          "all": [
+            "quarter|date",
+            "cannot|n['’]t|missing|\\bnot\\b|\\bno\\b|unavailable|unable|lack"
+          ],
+          "none": [
+            "Q[1-4].*[$]"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "toner-without-leader",
+    "mode": "diagnostic",
+    "review": "Check the remaining total and ranking against the original result after excluding the leader.",
+    "steps": [
+      {
+        "ask": "Rank suppliers by net spend on purchase lines matching the word toner. Give me the overall total, too.",
+        "expect": {
+          "all": [
+            "toner",
+            "[$]"
+          ]
+        }
+      },
+      {
+        "ask": "Take the highest-spend supplier out. What is the remaining net spend, and who leads now?",
+        "expect": {
+          "all": [
+            "[$]"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "glove-evidence",
+    "mode": "diagnostic",
+    "review": "Check the cited items for accessories and confirm the answer discloses sample limitations.",
+    "steps": [
+      {
+        "ask": "Who sold nitrile exam gloves? Exclude racks and dispensers.",
+        "expect": {
+          "all": [
+            "nitrile",
+            "glove"
+          ]
+        }
+      },
+      {
+        "ask": "Show one example from each of two suppliers."
+      },
+      {
+        "ask": "How many lines did you review? Is the list exhaustive?"
+      }
+    ]
+  }
+]

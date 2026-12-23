@@ -11,6 +11,7 @@ using Server.Demo;
 using Server.Services;
 using server.core.Services;
 using server.Services;
+using UCDavis.CaesAi.AppSdk;
 
 var builder = WebApplication.CreateBuilder(args);
 var sandbox = builder.Environment.IsEnvironment("Sandbox");
@@ -93,6 +94,12 @@ builder.Services.Configure<DatamartOptions>(options =>
 });
 
 builder.Services.AddControllersWithViews();
+
+var caesAi = builder.Configuration.GetSection(CaesAiAppOptions.SectionName);
+if (!string.IsNullOrWhiteSpace(caesAi["ServerUrl"]))
+{
+    builder.Services.AddCaesAiAppSdk(caesAi);
+}
 
 // add response caching for pages that opt-in
 // https://learn.microsoft.com/en-us/aspnet/core/performance/caching/middleware?view=aspnetcore-9.0

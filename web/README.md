@@ -102,6 +102,12 @@ Use the native `Microsoft.Targeting` filter for an IAM allowlist or exclusions. 
 
 The example IDs are placeholders. Walter resolves the authenticated user's `ucdPersonIAMID` claim, falling back to that user's stored IAM ID. During emulation it uses the emulated user's stored IAM ID. It never accepts targeting identity from a query parameter or the project page's IAM ID. If IAM cannot be resolved, global flags still work, targeted flags return off even with a default of `100`, and Walter logs a warning. Group membership and percentage rollouts other than the `0`/`100` defaults are outside this workflow.
 
+### Supply chain chat spike
+
+Use the [supply chain sandbox instructions](../docs/SANDBOX.md#supply-chain-chat) for Docker setup, workbook import and chat examples. The page at `/supply-chain` and its API require `FinancialViewer`.
+
+For a local server outside Docker, set the four `CaesAi__` values from `server/.env.example` in `server/.env` and restart Walter. Generate the signing key with `openssl rand -base64 48`. Use a [CAES AI test registration](https://github.com/ucdavis/caes-ai#application-administration) that allows the exact browser origin, including the port (for Vite, `http://localhost:5174`). Without a server URL, Walter starts with chat unavailable.
+
 ### Health check
 
 The health check endpoint (`/health`) is configured to return the status of the application and its dependencies. It includes a database health check to ensure the SQL Server connection is healthy. See [Health Checks](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0#entity-framework-core-dbcontext-probe).
