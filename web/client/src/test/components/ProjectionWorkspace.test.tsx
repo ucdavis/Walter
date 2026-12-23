@@ -52,6 +52,238 @@ const salaryInput = () =>
 const editButton = () =>
   screen.getByRole('button', { name: 'Edit appointment for Alex Example' });
 
+const openChanges = async (plan = createSalaryExample()) => {
+  const opened = openWorkspace('?section=changes', plan);
+  const region = await screen.findByRole('region', { name: 'Plan changes' });
+  return { ...opened, region, report: within(region) };
+};
+const refreshButton = () =>
+  screen.getByRole('button', { name: 'Refresh from source' });
+
+describe('plan changes against source data', () => {
+  it('keeps focus on the entry while it still has differences', async () => {
+    const plan = createSalaryExample();
+    Object.assign(plan.content.appointments[0], {
+      fte: 0.75,
+      monthlySalary: 12_000,
+    });
+    const { report, user } = await openChanges(plan);
+    await user.click(
+      report.getByRole('button', { name: /^Use UCPath: Appointment FTE/ })
+    );
+    expect(report.getByRole('heading', { name: 'Alex Example' })).toHaveFocus();
+  });
+
+  it('leaves out planning values that only Walter has', async () => {
+    const plan = createSalaryExample();
+    Object.assign(plan.content.appointments[0], {
+      colaMonth: 10,
+      colaRate: 0.04,
+      feeRemissionMonthly: 500,
+    });
+    const { report } = await openChanges(plan);
+    expect(
+      report.getByRole('heading', {
+        name: 'This plan matches its source data',
+      })
+    ).toBeVisible();
+  });
+
+  it('does not offer a split that uses a removed project', async () => {
+    const plan = createSalaryExample();
+    plan.content.fundingSources.pop();
+    plan.content.appointments[0].allocations.pop();
+    const { region, report } = await openChanges(plan);
+    expect(region).toHaveTextContent(
+      'The UCPath split uses a project that is not in this plan.'
+    );
+    expect(report.queryByRole('button', { name: /funding split/ })).toBeNull();
+  });
+
+  it('keeps the review list after a refresh until it is dismissed', async () => {
+    const plan = createSalaryExample();
+    const { report, user } = await openChanges(plan);
+    const source = await workspace.server.loadSource(3);
+    source.draft.content.appointments = [];
+    source.draft.content.comparison.appointments = [];
+    source.roster = [];
+    workspace.server.setSource(source);
+    await user.click(refreshButton());
+    await user.click(
+      await screen.findByRole('button', { name: 'Refresh plan' })
+    );
+    expect(await report.findByRole('status')).toHaveTextContent(
+      'Plan refreshed'
+    );
+    const list = () => report.queryByRole('list', { name: 'Needs review' });
+    expect(list()).toHaveTextContent(
+      'Alex Example is not in the current UCPath data'
+    );
+    await user.click(screen.getByRole('button', { name: 'Staffing' }));
+    await user.click(screen.getByRole('button', { name: 'Plan changes' }));
+    const again = await screen.findByRole('list', { name: 'Needs review' });
+    expect(again).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('list', { name: 'Needs review' })).toBeNull();
+    expect(screen.queryByText('Plan refreshed')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Plan changes' })).toHaveFocus();
+  });
+
+  it('puts one value back to the source and moves focus to the heading', async () => {
+    const plan = createSalaryExample();
+    plan.content.appointments[0].fte = 0.75;
+    const { region, report, user } = await openChanges(plan);
+    const table = report.getByRole('table', { name: 'Assumption' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((heading) => heading.textContent)
+    ).toEqual(['Assumption', 'UCPath', 'Your plan', 'Action']);
+    await user.click(
+      report.getByRole('button', {
+        name: 'Use UCPath: Appointment FTE for Alex Example',
+      })
+    );
+    expect(read().draft.content.appointments[0].fte).toBe(0.5);
+    expect(region).toHaveTextContent('This plan matches its source data');
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    expect(report.getByRole('heading', { name: 'Plan changes' })).toHaveFocus();
+  });
+
+  it('puts a funding split, a budget and dates back to the source', async () => {
+    const plan = createSalaryExample();
+    plan.content.appointments[0].allocations[0].percent = 0.4;
+    Object.assign(plan.content.fundingSources[0], {
+      balanceAdjustment: 500,
+      endDate: '2026-07-31',
+    });
+    const { region, report, user } = await openChanges(plan);
+    for (const name of [
+      'Use UCPath: funding split for Alex Example',
+      'Use PPM: budget for Project A',
+      'Use PPM: dates for Project A',
+    ]) {
+      await user.click(report.getByRole('button', { name }));
+    }
+    expect(region).toHaveTextContent('This plan matches its source data');
+  });
+
+  it('offers no source value for new, missing or excluded entries', async () => {
+    const plan = createSalaryExample();
+    const [person] = plan.content.appointments;
+    const [original] = plan.content.comparison.appointments;
+    plan.content.appointments = [
+      { ...person, id: 102, name: 'Missing Person' },
+      { ...person, id: 103, isSeeded: false, name: 'New Hire' },
+    ];
+    plan.content.comparison.appointments = [{ ...original }];
+    plan.content.lastAppointmentId = 103;
+    plan.content.fundingSources[0].capturedAt = '2025-12-01T00:00:00Z';
+    const { report } = await openChanges(plan);
+    expect(report.getByText('Not in UCPath')).toBeVisible();
+    expect(report.getByText('Not in PPM')).toBeVisible();
+    expect(report.getByText('Excluded from this plan')).toBeVisible();
+    expect(
+      report.queryByRole('button', { name: /^Use (PPM|UCPath)/ })
+    ).toBeNull();
+  });
+
+  it('offers no source value when the source has no salary', async () => {
+    const plan = createSalaryExample();
+    plan.content.comparison.appointments[0].monthlySalary = null;
+    const { report } = await openChanges(plan);
+    expect(report.getByRole('row', { name: /base salary/ })).toBeVisible();
+    expect(
+      report.queryByRole('button', { name: /^Use (PPM|UCPath)/ })
+    ).toBeNull();
+  });
+
+  it('explains a source date that would cross the other date', async () => {
+    const plan = createSalaryExample();
+    Object.assign(plan.content.appointments[0], {
+      endDate: '2026-12-31',
+      startDate: '2026-08-01',
+    });
+    const { report, user } = await openChanges(plan);
+    await user.click(
+      report.getByRole('button', {
+        name: 'Use UCPath: Appointment end date for Alex Example',
+      })
+    );
+    const row = report.getByRole('row', { name: /Appointment end date/ });
+    expect(within(row).getByRole('alert')).toHaveTextContent(
+      'Choose valid dates with the end on or after the start.'
+    );
+    expect(read().dirty).toBe(false);
+  });
+
+  it('requires saved changes before refreshing', async () => {
+    const plan = createSalaryExample();
+    plan.content.appointments[0].fte = 0.75;
+    const { report, user } = await openChanges(plan);
+    expect(refreshButton()).toBeEnabled();
+    await user.click(
+      report.getByRole('button', { name: /^Use UCPath: Appointment FTE/ })
+    );
+    expect(refreshButton()).toBeDisabled();
+    expect(refreshButton()).toHaveAccessibleDescription(
+      'Save your changes before refreshing.'
+    );
+  });
+
+  it('explains how to continue after a refresh conflict', async () => {
+    const { user } = await openChanges();
+    await user.click(refreshButton());
+    const refresh = await screen.findByRole('button', { name: 'Refresh plan' });
+    workspace.server.editRemotely();
+    await user.click(refresh);
+    await user.click(await screen.findByText('Close'));
+    expect(refreshButton()).toBeDisabled();
+    expect(refreshButton()).toHaveAccessibleDescription(
+      'The saved plan has changed. Select Save plan to see your options.'
+    );
+    await user.click(screen.getByRole('button', { name: 'Save plan' }));
+    expect(
+      screen.getByRole('dialog', { name: 'This plan has changed' })
+    ).toBeVisible();
+  });
+
+  it('shows a kept edit against new source values after a refresh', async () => {
+    const plan = createSalaryExample();
+    plan.content.appointments[0].fte = 0.75;
+    const { report, user } = await openChanges(plan);
+    const source = await workspace.server.loadSource(3);
+    source.draft.seededAt = '2026-03-10T00:00:00Z';
+    source.draft.content.comparison.appointments[0].fte = 0.6;
+    for (const project of source.draft.content.fundingSources) {
+      project.capturedAt = source.draft.seededAt;
+    }
+    workspace.server.setSource(source);
+    await user.click(refreshButton());
+    await user.click(
+      await screen.findByRole('button', { name: 'Refresh plan' })
+    );
+    expect(
+      await report.findByText('Source data as of Mar 10, 2026')
+    ).toBeVisible();
+    expect(
+      report.getByRole('row', { name: /Appointment FTE/ })
+    ).toHaveTextContent('Appointment FTE60%75%');
+    expect(read().dirty).toBe(false);
+    expect(refreshButton()).toHaveFocus();
+  });
+
+  it('opens Plan changes from the source date in the header', async () => {
+    const { user } = openWorkspace('?section=overview');
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Source data as of Jan 1, 2026',
+      })
+    );
+    expect(screen.getByRole('region', { name: 'Plan changes' })).toBeVisible();
+  });
+});
+
 describe('projection plan header', () => {
   it('reports applied salary edits and clears a reversion across plan sections and history', async () => {
     const plan = createSalaryExample();
@@ -69,7 +301,7 @@ describe('projection plan header', () => {
     });
     await user.click(changes);
     const report = () => screen.getByRole('region', { name: 'Plan changes' });
-    expect(report()).toHaveTextContent('No changes from captured inputs');
+    expect(report()).toHaveTextContent('This plan matches its source data');
     expect(changes).toHaveAttribute('aria-current', 'page');
     expect(history.location.search).toBe('?section=changes');
     expect(
@@ -105,7 +337,7 @@ describe('projection plan header', () => {
     expect(report()).toHaveTextContent(
       '0 appointments and 0 funding sources affected'
     );
-    expect(report()).toHaveTextContent('No changes from captured inputs');
+    expect(report()).toHaveTextContent('This plan matches its source data');
   });
 
   it('clears overlapping allocation changes when both original displayed shares are reapplied', async () => {
@@ -163,7 +395,7 @@ describe('projection plan header', () => {
 
     await applyShares(await openAllocations(), originals);
     expect(await openReport()).toHaveTextContent(
-      'No changes from captured inputs'
+      'This plan matches its source data'
     );
   });
 
@@ -178,22 +410,20 @@ describe('projection plan header', () => {
     const report = within(
       await screen.findByRole('region', { name: 'Plan changes' })
     );
-    expect(report.getByText('Plan inputs captured Jan 1, 2026')).toBeVisible();
+    expect(report.getByText('Source data as of Jan 1, 2026')).toBeVisible();
     const [first, second] = report
       .getAllByRole('article')
       .map((card) => within(card));
-    expect(
-      first.getByText('Source inputs captured Feb 12, 2026')
-    ).toBeVisible();
+    expect(first.getByText('PPM data captured Feb 12, 2026')).toBeVisible();
     expect(
       first.getByRole('table', { name: 'Overall funding decreased' })
-    ).toHaveTextContent('Source total$2,600.00$2,599.999-$0.001');
+    ).toHaveTextContent('Total$2,600.00$2,599.999-$0.001');
     expect(
       first.getByRole('table', { name: 'Funding dates' })
     ).toHaveTextContent('Funding end dateJun 30, 2026Jun 30, 2026');
     expect(
       second.getByRole('table', { name: 'Available funding' })
-    ).toHaveTextContent('Source total$18,500.00$18,500.00$0.00');
+    ).toHaveTextContent('Total$18,500.00$18,500.00$0.00');
     expect(
       second.getByRole('table', { name: 'Funding dates' })
     ).toHaveTextContent('Funding end dateJun 30, 2026Jul 31, 2026');
@@ -254,7 +484,7 @@ describe('projection plan header', () => {
       report.queryByText('Plan has unsaved edits')
     ).not.toBeInTheDocument();
     expect(
-      report.getByRole('heading', { name: 'No changes from captured inputs' })
+      report.getByRole('heading', { name: 'This plan matches its source data' })
     ).toBeVisible();
   });
 

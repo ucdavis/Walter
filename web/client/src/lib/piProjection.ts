@@ -585,3 +585,12 @@ function colaFactor(
   }
   return (1 + appointment.colaRate) ** n;
 }
+
+/** Raises after one month through another, so moving a kept salary's base month does not drop them. */
+export function salaryRaiseFactor(
+  appointment: ProjectionAppointment,
+  fromMonth: string,
+  toMonth: string
+) {
+  return colaFactor(appointment, toIndex(fromMonth), toIndex(toMonth));
+}

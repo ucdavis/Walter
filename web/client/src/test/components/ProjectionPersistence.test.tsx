@@ -5,6 +5,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -21,7 +22,10 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProjectionSessionProvider } from '@/components/projections/ProjectionSession.tsx';
+import {
+  ProjectionSessionProvider,
+  useProjectionSession,
+} from '@/components/projections/ProjectionSession.tsx';
 import {
   ProjectionWorkspace,
   type ProjectionWorkspaceHandle,
@@ -389,7 +393,9 @@ describe('projection saving through the workspace', () => {
       await user.click(saveButton());
       await screen.findByRole('dialog', {
         name:
-          change === 'reset' ? 'This plan was reset' : 'This plan was deleted',
+          change === 'reset'
+            ? 'This plan was refreshed'
+            : 'This plan was deleted',
       });
       expect(
         screen.queryByRole('button', { name: 'Overwrite' })
@@ -555,5 +561,63 @@ describe('projection saving through the workspace', () => {
     await screen.findByRole('dialog', { name: 'This plan has changed' });
     expect(server.read().requests[0].expectedUpdatedAt).toBe(plan.updatedAt);
     client.clear();
+  });
+});
+
+function openSession() {
+  const server = createProjectionPersistenceDouble(example());
+  const { result } = renderHook(() => useProjectionSession(), {
+    wrapper: ({ children }) => (
+      <ProjectionSessionProvider initialPlan={example()} persistence={server}>
+        {children}
+      </ProjectionSessionProvider>
+    ),
+  });
+  const refresh = async () => {
+    const { draft } = await result.current.loadSource();
+    draft.content.appointments[0].fte = 0.75;
+    const saved = await act(() => result.current.refresh(draft));
+    return { draft, saved };
+  };
+  return { read: () => result.current, refresh, server };
+}
+
+describe('refreshing through the plan session', () => {
+  it('saves the merged plan and replaces the session', async () => {
+    const { read, refresh, server } = openSession();
+    const { updatedAt } = read().session.baseline;
+    expect(read().canRefresh).toBe(true);
+    const { draft, saved } = await refresh();
+    expect(saved).toBe('saved');
+    expect(server.read().refreshes).toEqual([
+      {
+        content: draft.content,
+        expectedUpdatedAt: updatedAt,
+        seededAt: draft.seededAt,
+      },
+    ]);
+    expect(read().session.draft).toEqual(server.read().stored);
+    expect(read().session.baseline).toEqual(read().session.draft);
+    expect(read().reloadVersion).toBe(1);
+  });
+
+  it('reports a conflict and keeps the draft', async () => {
+    const { read, refresh, server } = openSession();
+    server.editRemotely();
+    const before = read().session.draft;
+    expect((await refresh()).saved).toBe('conflict');
+    expect(read()).toMatchObject({ conflict: 'conflict', conflictOpen: true });
+    expect(read().session.draft).toBe(before);
+  });
+
+  it('returns a failed request without a plan error and keeps the draft', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { read, refresh, server } = openSession();
+    server.setOutcome('failure');
+    const before = read().session.draft;
+    expect((await refresh()).saved).toBe('failed');
+    expect(read().error).toBeNull();
+    expect(read().session.draft).toBe(before);
+    expect(read().refreshing).toBe(false);
   });
 });

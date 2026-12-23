@@ -60,6 +60,42 @@ outside funding. Adding the source again captures fresh financial inputs and
 expense estimates without restoring old edits or importing staffing. Opening or
 saving an existing plan preserves its captured inputs without refreshing them.
 
+## Refreshing a saved plan
+
+Refresh moves the plan's snapshot to the current capture. The first forecast
+month and the salary base month move with it. The end month stays, unless it has
+passed; then the plan gets the default 12 months.
+
+- A kept salary, including a hire who has already started, is increased by any
+  annual adjustment between the old and new snapshot months. Without this, moving
+  the base month would drop the raise.
+- Budget adjustments on imported projects are removed, because a change made in
+  AE would otherwise count twice.
+- One-time expenses dated before the new first month leave the forecast. One in
+  the first month may already be in the source's spending, so the user is asked
+  to check it.
+- Funding splits edited in the plan stay. The preview names people whose split
+  still differs from UCPath. Staffing marks them and offers the UCPath split.
+- Planned hires stay. If people are added and a planned hire has started, the
+  user is asked whether they are the same person.
+- Planned funding keeps its full amount after it starts, because Walter has no
+  record of spending against it. The preview asks the user to check it.
+- Pay that already matches the new source value takes the source value, with no
+  raise added.
+- People and projects missing from the source keep their last captured values. A
+  person paid from a missing project keeps the plan's split, so its cost stays in
+  the forecast. If a missing person returns, values that differ from the source
+  stay in the plan.
+- Unedited pay takes the source value even when a raise month has passed and the
+  source has not changed. The base month still moves, so the next raise is the
+  following year's.
+- A new person without a source funding split is added with no funding, and a
+  changed position is added beside the old appointment. The user is asked to
+  check both.
+- A project takes its new source name or nickname unless it was renamed in the
+  plan. Task names stay, because the plan does not record whether they were
+  edited.
+
 ## Salary and benefits
 
 Salary is required as an explicit full-time rate before saving; zero is valid.

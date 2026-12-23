@@ -88,7 +88,7 @@ export function ProjectionSaveFeedback({
           }}
           title={
             conflict === 'snapshotChanged'
-              ? 'This plan was reset'
+              ? 'This plan was refreshed'
               : conflict === 'deleted'
                 ? 'This plan was deleted'
                 : 'This plan has changed'
@@ -98,7 +98,7 @@ export function ProjectionSaveFeedback({
             {conflict === 'conflict'
               ? 'Another edit was saved. Reload the saved plan to save again. Close keeps your draft here.'
               : conflict === 'snapshotChanged'
-                ? 'The saved plan has a new snapshot. Reload it to save again. Close keeps your draft here.'
+                ? 'The saved plan has newer source data. Reload it to save again. Close keeps your draft here.'
                 : 'This saved plan no longer exists. Close keeps your draft here.'}
           </p>
           {error && (

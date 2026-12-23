@@ -1,6 +1,8 @@
 import { HttpError } from '@/lib/api.ts';
 import type {
   Projection,
+  ProjectionSeedResponse,
+  RefreshProjectionRequest,
   SaveProjectionRequest,
 } from '@/queries/projections.ts';
 
@@ -12,12 +14,33 @@ function nextTimestamp(timestamp: string) {
   return `${seconds}.${String(ticks).padStart(7, '0')}Z`;
 }
 
+/** By default the source still holds what the plan first captured, read a moment later. */
+function defaultSource(plan: Projection): ProjectionSeedResponse {
+  const { content } = structuredClone(plan);
+  const seededAt = nextTimestamp(plan.seededAt);
+  for (const source of content.fundingSources) {
+    source.capturedAt = seededAt;
+  }
+  return {
+    draft: { content, name: plan.name, seededAt },
+    roster: content.appointments.map(({ allocations, id }) => ({
+      appointmentId: id,
+      fundingSourceIds: allocations.flatMap(
+        ({ fundingSourceId }) => fundingSourceId ?? []
+      ),
+    })),
+  };
+}
+
 /** Controllable persistence for component tests of delayed and conflicting saves. */
 export function createProjectionPersistenceDouble(initialPlan: Projection) {
   let stored: Projection | null = structuredClone(initialPlan);
   let hold = false;
   let outcome: SaveOutcome = 'success';
   let reloads = 0;
+  let source = defaultSource(initialPlan);
+  let sourceFails = false;
+  const refreshes: RefreshProjectionRequest[] = [];
   const requests: SaveProjectionRequest[] = [];
   const pending: (() => void)[] = [];
   const url = `/api/projections/${initialPlan.id}`;
@@ -38,8 +61,48 @@ export function createProjectionPersistenceDouble(initialPlan: Projection) {
       }
     },
     finishNextSave: () => pending.shift()?.(),
+    loadSource: async (_historyMonths: number) => {
+      if (sourceFails) {
+        throw new TypeError('Source request failed.');
+      }
+      return structuredClone(source);
+    },
     read: () =>
-      structuredClone({ pending: pending.length, reloads, requests, stored }),
+      structuredClone({
+        pending: pending.length,
+        refreshes,
+        reloads,
+        requests,
+        stored,
+      }),
+    refresh: async (request: RefreshProjectionRequest) => {
+      refreshes.push(structuredClone(request));
+      const nextOutcome = outcome;
+      outcome = 'success';
+      if (hold) {
+        await new Promise<void>((resolve) => pending.push(resolve));
+      }
+      if (nextOutcome === 'failure') {
+        throw new TypeError('Refresh request failed.');
+      }
+      if (!stored) {
+        throw missing();
+      }
+      if (stored.updatedAt !== request.expectedUpdatedAt) {
+        throw new HttpError(409, url, {
+          code: 'conflict',
+          message: 'Someone else changed this plan.',
+        });
+      }
+      stored = {
+        ...stored,
+        content: structuredClone(request.content),
+        seededAt: request.seededAt,
+        updatedAt: nextTimestamp(stored.updatedAt),
+        updatedBy: 'Test user',
+      };
+      return structuredClone(stored);
+    },
     reload: async () => {
       reloads++;
       if (!stored) {
@@ -112,6 +175,12 @@ export function createProjectionPersistenceDouble(initialPlan: Projection) {
     },
     setOutcome: (value: SaveOutcome) => {
       outcome = value;
+    },
+    setSource: (value: ProjectionSeedResponse) => {
+      source = structuredClone(value);
+    },
+    setSourceFails: (value: boolean) => {
+      sourceFails = value;
     },
   };
 }

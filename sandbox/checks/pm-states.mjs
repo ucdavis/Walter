@@ -154,11 +154,18 @@ export async function scanPmStates(page, journey, scan) {
         ['Funding', button('Add funding source')],
         ['Staffing', button(/Edit allocations/).first()],
         ['Other direct costs', button('Change history window')],
-        ['Plan changes', heading('No changes from captured inputs')],
+        ['Plan changes', heading('This plan matches its source data')],
       ]) {
         await nav.getByRole('button', { name, exact: true }).click();
         await ready.waitFor();
         await scan('Saved projection: ' + name);
+        if (name === 'Plan changes') {
+          await button('Refresh from source').click();
+          const refresh = role('dialog', 'Refresh from source');
+          await refresh.getByRole('button', { name: 'Refresh plan', exact: true }).waitFor();
+          await scan('Projection refresh preview');
+          await refresh.getByRole('button', { name: 'Cancel', exact: true }).click();
+        }
         const dialogs = {
           Funding: [['Add funding source', 'Add funding sources'], ['Add planned source', 'Add planned funding']],
           Staffing: [[/Edit allocations/, 'Taylor Sample funding']],
@@ -218,7 +225,20 @@ export async function scanPmStates(page, journey, scan) {
           await dialog.getByRole('button', { name: 'Entire appointment', exact: true, pressed: true }).waitFor();
           await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).waitFor();
           await scan('Projection distribution editor: entire appointment');
-          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+          const share = dialog.getByLabel('Appointment share 1 (%)', { exact: true });
+          await share.fill('10');
+          await dialog.getByRole('button', { name: 'Replace entire appointment', exact: true }).click();
+          await button('Funding differs from UCPath').click();
+          const difference = role('dialog', 'Funding differs from UCPath');
+          await difference.getByRole('button', { name: 'Use UCPath', exact: true }).waitFor();
+          await scan('Projection staffing: funding differs from UCPath');
+          await difference.getByRole('button', { name: 'Keep plan', exact: true }).click();
+          await nav.getByRole('button', { name: 'Plan changes', exact: true }).click();
+          const useSource = button('Use UCPath: funding split for Taylor Sample');
+          await useSource.waitFor();
+          await scan('Saved projection: Plan changes with a funding split difference');
+          await useSource.click();
+          await heading('This plan matches its source data').waitFor();
         }
         if (name === 'Other direct costs') {
           await button('Add new expense').first().click();

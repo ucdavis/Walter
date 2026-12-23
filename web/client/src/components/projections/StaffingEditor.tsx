@@ -10,7 +10,9 @@ import {
   type AllocationEditorHandle,
 } from '@/components/projections/AllocationEditor.tsx';
 import { AppointmentBudgetWarnings } from '@/components/projections/AppointmentBudgetWarnings.tsx';
+import { FundingDifferenceBadge } from '@/components/projections/FundingDifferenceBadge.tsx';
 import { FundingTimeline } from '@/components/projections/FundingTimeline.tsx';
+import { buildFundingDifferences } from '@/lib/projectionChanges.ts';
 import { replaceAppointmentFunding } from '@/lib/projectionAllocations.ts';
 import {
   AppointmentFundingBadges,
@@ -90,6 +92,7 @@ export function StaffingEditor<T extends ProjectionDraft>({
     draft.content.fundingSources,
     results.rows
   );
+  const differences = buildFundingDifferences(draft);
   const appointment = draft.content.appointments.find(
     ({ id }) =>
       id ===
@@ -190,6 +193,13 @@ export function StaffingEditor<T extends ProjectionDraft>({
                     onViewSource={onViewSource}
                     sourceBalances={sourceBalances}
                     sources={draft.content.fundingSources}
+                  />
+                  <FundingDifferenceBadge
+                    appointmentId={item.id}
+                    content={draft.content}
+                    differences={differences}
+                    focusAfterUseId={`edit-funding-${item.id}`}
+                    onOperation={onOperation}
                   />
                 </div>
                 {(item.title ||

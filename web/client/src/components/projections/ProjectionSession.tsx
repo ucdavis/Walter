@@ -20,6 +20,9 @@ import {
 } from '@/lib/projectionWorkspace.ts';
 import type {
   Projection,
+  ProjectionDraft,
+  ProjectionSeedResponse,
+  RefreshProjectionRequest,
   SaveProjectionRequest,
 } from '@/queries/projections.ts';
 import {
@@ -33,10 +36,13 @@ import {
 import type { SourceOperation } from '@/lib/projectionSources.ts';
 
 export interface ProjectionPersistence {
+  loadSource?: (historyMonths: number) => Promise<ProjectionSeedResponse>;
+  refresh?: (request: RefreshProjectionRequest) => Promise<Projection>;
   reload: () => Promise<Projection>;
   save: (request: SaveProjectionRequest) => Promise<Projection>;
 }
 
+export type RefreshOutcome = 'conflict' | 'failed' | 'saved';
 type Conflict = 'conflict' | 'snapshotChanged' | 'deleted';
 
 function conflictCode(error: unknown): Conflict | null {
@@ -57,7 +63,7 @@ function conflictCode(error: unknown): Conflict | null {
     : 'conflict';
 }
 
-function logFailure(operation: 'save' | 'reload', error: unknown) {
+function logFailure(operation: 'save' | 'refresh' | 'reload', error: unknown) {
   // Do not log the exception body or draft: both can contain personnel and salary information.
   // eslint-disable-next-line no-console
   console.error('Projection request failed', {
@@ -77,6 +83,7 @@ function useSession(
     'idle'
   );
   const [reloading, setReloading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [conflictOpen, setConflictOpen] = useState(false);
@@ -170,6 +177,63 @@ function useSession(
     }
   };
 
+  /** Replaces the session with a saved plan, so open editors must remount. */
+  const replaceSession = (saved: Projection) => {
+    updateSession({
+      ...createProjectionSession(saved),
+      revision: currentSession.current.revision + 1,
+    });
+    setReloadVersion((version) => version + 1);
+    setConflict(null);
+    setConflictOpen(false);
+    setSaveStatus('idle');
+  };
+
+  const loadSource = () => {
+    if (!persistence?.loadSource) {
+      throw new Error('This plan cannot load source data.');
+    }
+    return persistence.loadSource(
+      currentSession.current.draft.content.historyMonths
+    );
+  };
+
+  /** Saves a merge of the saved plan, never of unsaved edits. */
+  const refresh = async ({
+    content,
+    seededAt,
+  }: ProjectionDraft): Promise<RefreshOutcome> => {
+    if (!persistence?.refresh || requestPending.current) {
+      return 'failed';
+    }
+    requestPending.current = true;
+    setRefreshing(true);
+    setError(null);
+    try {
+      const saved = await persistence.refresh({
+        content,
+        expectedUpdatedAt: currentSession.current.baseline.updatedAt,
+        seededAt,
+      });
+      if (mounted.current) {
+        replaceSession(saved);
+      }
+      return 'saved';
+    } catch (error_) {
+      const nextConflict = conflictCode(error_);
+      if (nextConflict) {
+        setConflict(nextConflict);
+        setConflictOpen(true);
+        return 'conflict';
+      }
+      logFailure('refresh', error_);
+      return 'failed';
+    } finally {
+      requestPending.current = false;
+      setRefreshing(false);
+    }
+  };
+
   const discardSaved = async () => {
     if (!persistence || requestPending.current) {
       return null;
@@ -183,14 +247,7 @@ function useSession(
       if (!mounted.current) {
         return null;
       }
-      updateSession({
-        ...createProjectionSession(saved),
-        revision: currentSession.current.revision + 1,
-      });
-      setReloadVersion((version) => version + 1);
-      setConflict(null);
-      setConflictOpen(false);
-      setSaveStatus('idle');
+      replaceSession(saved);
       return saved;
     } catch (error_) {
       logFailure('reload', error_);
@@ -217,12 +274,14 @@ function useSession(
       applyOperation(operation),
     applySourceOperation: (operation: SourceOperation) =>
       applyOperation(operation),
+    canRefresh: Boolean(persistence?.loadSource && persistence.refresh),
     canSave: Boolean(persistence),
     conflict,
     conflictOpen,
     discardSaved,
     dismissConflict: () => setConflictOpen(false),
     error,
+    loadSource,
     persistenceStatus: persistence
       ? {
           conflict,
@@ -233,6 +292,8 @@ function useSession(
           saving: saveStatus === 'saving',
         }
       : null,
+    refresh,
+    refreshing,
     reloading,
     reloadVersion,
     results,
