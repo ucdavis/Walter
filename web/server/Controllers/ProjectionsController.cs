@@ -37,6 +37,9 @@ public sealed class ProjectionsController(
     public sealed record DuplicateProjectionRequest(string Name, Guid CreationKey);
     public sealed record SaveProjectionRequest(string Name, [property: JsonRequired] ProjectionContent Content,
         DateTime? ExpectedUpdatedAt = null, DateTime? ExpectedSeededAt = null);
+    /// <summary>A reviewed merge of the saved plan with a later source capture, including the new comparison.</summary>
+    public sealed record RefreshProjectionRequest([property: JsonRequired] ProjectionContent Content,
+        DateTime? SeededAt = null, DateTime? ExpectedUpdatedAt = null);
     public sealed record HistoryMonthsRequest(int HistoryMonths, DateTime? ExpectedUpdatedAt = null);
     public sealed record ProjectionConflict(string Code, string Message);
     public sealed record ProjectionLookups(IReadOnlyList<JobCodeRecord> JobCodes, IReadOnlyList<string> ExpenditureCategories,
@@ -258,18 +261,11 @@ public sealed class ProjectionsController(
         var content = request.Content is null ? null : request.Content with { Comparison = stored.Comparison };
         if (content is null || !ValidDraft(new(request.Name, projection.SeededAt, content)))
             return BadRequest("The plan requires valid sources, appointments, and expenses, including a nonnegative salary for every appointment, unique positive IDs within their counters, and valid allocation references.");
-        if (ReusesRetiredId(content.Appointments.Select(a => a.Id), stored.Appointments.Select(a => a.Id), stored.LastAppointmentId)
-            || ReusesRetiredId(content.FundingSources.Select(s => s.Id), stored.FundingSources.Select(s => s.Id), stored.LastFundingSourceId))
+        if (ReusesRetiredId(content, stored))
             return BadRequest("A removed appointment or funding source ID cannot be reused.");
 
-        // Keep the tracked plan independent of the mutable request document.
-        content = JsonSerializer.Deserialize<ProjectionContent>(JsonSerializer.Serialize(content))!;
         projection.Name = request.Name;
-        projection.Content = content with
-        {
-            LastAppointmentId = Math.Max(stored.LastAppointmentId, content.LastAppointmentId),
-            LastFundingSourceId = Math.Max(stored.LastFundingSourceId, content.LastFundingSourceId),
-        };
+        ReplaceContent(projection, content);
         Touch(projection);
         try
         {
@@ -281,6 +277,41 @@ public sealed class ProjectionsController(
         {
             db.Entry(projection).State = EntityState.Detached;
             return await ConcurrentChangeAsync(id, request.ExpectedSeededAt, ct);
+        }
+    }
+
+    /// <summary>
+    /// Saves a reviewed refresh: scenario content, its comparison, and a later capture time in one write.
+    /// The caller merged and previewed the content, so no source data is read here.
+    /// </summary>
+    [HttpPost("{id:int}/refresh")]
+    public async Task<IActionResult> Refresh(int id, RefreshProjectionRequest request, CancellationToken ct)
+    {
+        if (!ValidToken(request.ExpectedUpdatedAt) || !ValidToken(request.SeededAt))
+            return BadRequest("ExpectedUpdatedAt and SeededAt must be exact UTC timestamps.");
+        var (projection, error) = await LoadAsync(id, ct);
+        if (error is not null) return error;
+        if (projection!.UpdatedAt != request.ExpectedUpdatedAt) return Changed();
+        if (request.SeededAt <= projection.SeededAt) return BadRequest("SeededAt must be later than the plan's current capture.");
+
+        if (request.Content is null || !ValidDraft(new(projection.Name, request.SeededAt!.Value, request.Content)))
+            return BadRequest("The refreshed plan has incomplete or invalid inputs. The saved plan was not changed.");
+        if (ReusesRetiredId(request.Content, projection.Content))
+            return BadRequest("A removed appointment or funding source ID cannot be reused.");
+
+        projection.SeededAt = request.SeededAt.Value;
+        ReplaceContent(projection, request.Content);
+        Touch(projection);
+        try
+        {
+            // EF checks the loaded version again as part of the write.
+            await db.SaveChangesAsync(ct);
+            return Ok(projection);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.Entry(projection).State = EntityState.Detached;
+            return await ConcurrentChangeAsync(id, null, ct);
         }
     }
 
@@ -366,6 +397,21 @@ public sealed class ProjectionsController(
     private static bool ValidForecastWindow(DateTime seededAt, int forecastMonths) =>
         forecastMonths is >= ProjectionPlanDefaults.MinimumForecastMonths and <= ProjectionPlanDefaults.MaximumForecastMonths
         && seededAt.Year * 12 + seededAt.Month + forecastMonths - 1 <= 9999 * 12 + 12;
+
+    /// <summary>Copies the request so the tracked plan stays independent of it, and never lowers an ID counter.</summary>
+    private static void ReplaceContent(Projection projection, ProjectionContent content)
+    {
+        var stored = projection.Content;
+        projection.Content = JsonSerializer.Deserialize<ProjectionContent>(JsonSerializer.Serialize(content))! with
+        {
+            LastAppointmentId = Math.Max(stored.LastAppointmentId, content.LastAppointmentId),
+            LastFundingSourceId = Math.Max(stored.LastFundingSourceId, content.LastFundingSourceId),
+        };
+    }
+
+    private static bool ReusesRetiredId(ProjectionContent content, ProjectionContent stored) =>
+        ReusesRetiredId(content.Appointments.Select(a => a.Id), stored.Appointments.Select(a => a.Id), stored.LastAppointmentId)
+        || ReusesRetiredId(content.FundingSources.Select(s => s.Id), stored.FundingSources.Select(s => s.Id), stored.LastFundingSourceId);
 
     /// <summary>Protect the original comparison from pairing a retired ID with a new row.</summary>
     private static bool ReusesRetiredId(IEnumerable<int> submitted, IEnumerable<int> current, int lastId)

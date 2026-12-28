@@ -46,6 +46,13 @@ function fullYearPlan() {
   }
   return plan;
 }
+function differentSplitPlan() {
+  const plan = createSalaryExample();
+  plan.content.appointments[0].allocations = [
+    { endDate: null, fundingSourceId: 2, percent: 1, startDate: null },
+  ];
+  return plan;
+}
 function openWorkspace(
   plan = fullYearPlan(),
   search = '?section=staffing',
@@ -74,6 +81,90 @@ async function openJuly(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('appointment allocation period editor', () => {
+  it('warns when funding differs from UCPath and can use the UCPath split', async () => {
+    const plan = differentSplitPlan();
+    const { user } = openWorkspace(plan);
+    const badge = await screen.findByRole('button', {
+      name: 'Funding differs from UCPath',
+    });
+    await user.hover(badge);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /Project B.*UCPath 0%.*Your plan 100%/
+    );
+    await user.click(badge);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Funding differs from UCPath',
+    });
+    expect(dialog).toHaveTextContent('Alex Example');
+    expect(dialog).toHaveTextContent(/Project B.*UCPath 0%.*Your plan 100%/);
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Use UCPath' })
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(badge).not.toBeInTheDocument();
+    expect(read().draft.content.appointments[0].allocations).toEqual(
+      plan.content.comparison.appointments[0].allocations
+    );
+    expect(
+      screen.getByRole('button', { name: 'Edit distribution for Alex Example' })
+    ).toHaveFocus();
+  });
+
+  it('keeps the plan split when the UCPath warning is closed', async () => {
+    const { user } = openWorkspace(differentSplitPlan());
+    const badge = await screen.findByRole('button', {
+      name: 'Funding differs from UCPath',
+    });
+    await user.click(badge);
+    await user.click(await screen.findByRole('button', { name: 'Keep plan' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(badge).toHaveFocus();
+    expect(read()).toMatchObject({ dirty: false, revision: 0 });
+  });
+
+  it('does not offer a UCPath split that needs a project outside the plan', async () => {
+    const plan = differentSplitPlan();
+    plan.content.fundingSources = plan.content.fundingSources.filter(
+      ({ id }) => id !== 1
+    );
+    const { user } = openWorkspace(plan);
+    await user.click(
+      await screen.findByRole('button', { name: 'Funding differs from UCPath' })
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Funding differs from UCPath',
+    });
+    expect(dialog).toHaveTextContent(
+      'The UCPath split uses a project that is not in this plan.'
+    );
+    expect(
+      within(dialog).queryByRole('button', { name: 'Use UCPath' })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each(['matching', 'unavailable', 'planned hire'])(
+    'does not warn when the source split is %s',
+    async (kind) => {
+      const plan = createSalaryExample();
+      const [person] = plan.content.appointments;
+      const [original] = plan.content.comparison.appointments;
+      if (kind === 'unavailable') {
+        original.allocations = null;
+      }
+      if (kind === 'planned hire') {
+        person.isSeeded = false;
+        plan.content.comparison.appointments = [];
+      }
+      openWorkspace(plan);
+      await screen.findByRole('button', {
+        name: 'Edit distribution for Alex Example',
+      });
+      expect(
+        screen.queryByRole('button', { name: 'Funding differs from UCPath' })
+      ).not.toBeInTheDocument();
+    }
+  );
+
   it('opens and edits the row distribution dialog under StrictMode without resetting the form', async () => {
     const { user } = openWorkspace(
       fullYearPlan(),

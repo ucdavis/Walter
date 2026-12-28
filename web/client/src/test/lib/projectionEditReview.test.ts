@@ -205,4 +205,37 @@ describe('buildProposalReview', () => {
       },
     ]);
   });
+
+  it('shows a change to fee remission and the annual adjustment', () => {
+    const { edits } = review([
+      {
+        appointmentId: 101,
+        cbrRate: null,
+        clearEndDate: false,
+        colaMonth: 9,
+        colaRate: 0.04,
+        endDate: null,
+        feeRemissionMonthly: 1900,
+        fte: null,
+        monthlySalary: null,
+        startDate: null,
+        type: 'changeAppointment',
+      },
+    ]);
+    expect(edits.map(({ rows }) => rows)).toEqual([
+      [
+        {
+          after: formatCurrency(1900),
+          before: formatCurrency(0),
+          label: 'Monthly fee remission',
+        },
+        { after: '4%', before: '0%', label: 'Annual salary adjustment' },
+        {
+          after: 'September',
+          before: 'July',
+          label: 'Annual adjustment month',
+        },
+      ],
+    ]);
+  });
 });

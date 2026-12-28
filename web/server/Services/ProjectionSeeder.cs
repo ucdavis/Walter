@@ -62,8 +62,8 @@ public sealed class ProjectionSeeder(IProjectionDataSource data, TimeProvider? t
     }
 
     /// <summary>
-    /// Copies current shared nicknames into newly captured sources. Plans keep the copy: later nickname
-    /// changes do not reach existing plans, and renames made in a plan stay in that plan.
+    /// Copies current shared nicknames into newly captured sources. Plans keep the copy until a refresh: later
+    /// nickname changes do not reach existing plans before then, and renames made in a plan stay in that plan.
     /// </summary>
     public async Task ApplyNicknamesAsync(IReadOnlyCollection<ProjectionFundingSource> sources, CancellationToken ct)
     {

@@ -106,15 +106,37 @@ function periodLabel({ endDate, startDate }: AllocationRange) {
   return endDate ? `through ${changeDate(endDate)}` : 'all dates';
 }
 
+const monthName = (month: number) =>
+  new Date(Date.UTC(2000, month - 1)).toLocaleString('en-US', {
+    month: 'long',
+    timeZone: 'UTC',
+  });
+
 function assumptionRows(
   original: ProjectionAppointment | undefined,
   planned: ProjectionAppointment
 ): ReviewRow[] {
-  return appointmentAssumptions(original, planned).map((row) => ({
-    after: row.planned,
-    before: row.original,
-    label: row.label,
-  }));
+  const rows: ReviewRow[] = appointmentAssumptions(original, planned).map(
+    (row) => ({ after: row.planned, before: row.original, label: row.label })
+  );
+  // Plan changes leaves these out because only Walter has them; a proposal must show every change.
+  function add(
+    label: string,
+    key: 'colaMonth' | 'colaRate' | 'feeRemissionMonthly',
+    format: (value: number) => string
+  ) {
+    const text = (value: number | null | undefined) =>
+      value == null ? null : format(value);
+    const before = text(original?.[key]);
+    const after = text(planned[key]);
+    if (before !== after) {
+      rows.push({ after, before, label });
+    }
+  }
+  add('Monthly fee remission', 'feeRemissionMonthly', (n) => formatCurrency(n));
+  add('Annual salary adjustment', 'colaRate', changePercent);
+  add('Annual adjustment month', 'colaMonth', monthName);
+  return rows;
 }
 
 function newAppointmentRows(
