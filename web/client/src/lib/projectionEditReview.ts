@@ -143,7 +143,8 @@ function newAppointmentRows(
   edit: AddAppointmentEdit,
   added: ProjectionAppointment
 ): ReviewRow[] {
-  return assumptionRows(undefined, added)
+  const title = { after: added.title, before: null, label: 'Job title' };
+  return [...(added.title ? [title] : []), ...assumptionRows(undefined, added)]
     .filter(({ after }) => after !== '')
     .map((row) => {
       const field = DEFAULT_FIELDS[row.label];

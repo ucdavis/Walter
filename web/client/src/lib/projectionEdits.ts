@@ -41,6 +41,11 @@ export interface AdjustBudgetEdit {
   fundingSourceId: number;
   type: 'adjustBudget';
 }
+/** Full-time pay as the user said it; Walter does the conversion. */
+export interface EditSalary {
+  amount: number;
+  period: 'Annual' | 'Monthly';
+}
 /** A null rate, month or FTE takes the lookup default for new appointments. */
 export interface AddAppointmentEdit {
   cbrRate: number | null;
@@ -51,9 +56,8 @@ export interface AddAppointmentEdit {
   fte: number | null;
   /** Applied from startDate to endDate. */
   funding: AllocationShare[];
-  /** Full-time monthly rate. */
-  monthlySalary: number;
   name: string;
+  salary: EditSalary;
   startDate: string;
   title: string | null;
   type: 'addAppointment';
@@ -69,7 +73,7 @@ export interface ChangeAppointmentEdit {
   endDate: string | null;
   feeRemissionMonthly: number | null;
   fte: number | null;
-  monthlySalary: number | null;
+  salary: EditSalary | null;
   startDate: string | null;
   type: 'changeAppointment';
 }
@@ -199,6 +203,9 @@ function changeBudget<T extends ProjectionDraft>(
   };
 }
 
+const toMonthlySalary = ({ amount, period }: EditSalary) =>
+  period === 'Annual' ? amount / 12 : amount;
+
 function addAppointment<T extends ProjectionDraft>(
   session: ProjectionSession<T>,
   edit: AddAppointmentEdit,
@@ -213,7 +220,7 @@ function addAppointment<T extends ProjectionDraft>(
     feeRemissionMonthly: edit.feeRemissionMonthly,
     fte: edit.fte ?? defaults.fte,
     jobCode: null,
-    monthlySalary: edit.monthlySalary,
+    monthlySalary: toMonthlySalary(edit.salary),
     name: edit.name,
     rateSet: '',
     startDate: edit.startDate,
@@ -254,7 +261,9 @@ function changeAppointment<T extends ProjectionDraft>(
         edit.feeRemissionMonthly ?? appointment.feeRemissionMonthly,
       fte: edit.fte ?? appointment.fte,
       jobCode: appointment.jobCode,
-      monthlySalary: edit.monthlySalary ?? appointment.monthlySalary,
+      monthlySalary: edit.salary
+        ? toMonthlySalary(edit.salary)
+        : appointment.monthlySalary,
       name: appointment.name,
       rateSet: appointment.rateSet,
       startDate: edit.startDate ?? appointment.startDate,

@@ -45,13 +45,13 @@ function Thread({
   const assistant = useAssistant();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
-  const { canUndo } = proposal;
-  // Apply removes the button that had focus, so move it to the one that replaces it.
+  const { appliedDraft, canUndo } = proposal;
+  // Apply removes the button that had focus, so move it to Undo. A second apply counts too.
   useEffect(() => {
-    if (canUndo) {
+    if (appliedDraft) {
       undoRef.current?.focus();
     }
-  }, [canUndo]);
+  }, [appliedDraft]);
 
   return (
     <ProjectionAssistantConversation

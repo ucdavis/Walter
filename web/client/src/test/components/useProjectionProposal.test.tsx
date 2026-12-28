@@ -101,6 +101,20 @@ describe('useProjectionProposal', () => {
     expect(people()).toBe(0);
   });
 
+  it('keeps Undo while the draft is unchanged, whatever is proposed next', () => {
+    const { people, proposal } = setup();
+    act(() => proposal().propose([removeAlex]));
+    act(() => proposal().apply());
+    // A rejected proposal, then one that is discarded.
+    act(() => proposal().propose(null));
+    expect(proposal().canUndo).toBe(true);
+    act(() => proposal().propose([removeAlex]));
+    act(() => proposal().discard());
+    expect(proposal().canUndo).toBe(true);
+    act(() => proposal().undo());
+    expect(people()).toBe(1);
+  });
+
   it('keeps a hand edit made while the proposal was pending', () => {
     const { hook, people, proposal, renamePlan } = setup();
     act(() => proposal().propose([removeAlex]));

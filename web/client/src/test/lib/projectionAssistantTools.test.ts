@@ -75,8 +75,8 @@ const postdoc: ProjectionEdit = {
   feeRemissionMonthly: 1900,
   fte: null,
   funding: [{ fundingSourceId: 1, percent: 1 }],
-  monthlySalary: 8000,
   name: 'Postdoc',
+  salary: { amount: 8000, period: 'Monthly' },
   startDate: '2026-03-01',
   title: null,
   type: 'addAppointment',
@@ -90,7 +90,7 @@ const keepEverything: ProjectionEdit = {
   endDate: null,
   feeRemissionMonthly: null,
   fte: null,
-  monthlySalary: null,
+  salary: null,
   startDate: null,
   type: 'changeAppointment',
 };
@@ -137,6 +137,10 @@ describe('runProposeChanges', () => {
     ['a budget move', move],
     ['a postdoc with only what the user said', postdoc],
     ['a change with every optional value null', keepEverything],
+    [
+      'yearly pay',
+      { ...postdoc, salary: { amount: 95_000, period: 'Annual' } },
+    ],
   ])('takes %s as valid arguments', (_, edit) => {
     expect(errors('propose_changes', 'inputSchema', { edits: [edit] })).toEqual(
       []

@@ -8,6 +8,8 @@ import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import type { Projection, ProjectionLookups } from '@/queries/projections.ts';
 
 export interface ProjectionProposal {
+  /** The draft that Undo would replace; null when there is nothing to undo. */
+  appliedDraft: Projection | null;
   apply: () => void;
   blockedReason: string | null;
   canUndo: boolean;
@@ -60,11 +62,11 @@ export function useProjectionProposal({
   const propose = (next: ProjectionEdit[] | null) => {
     setEdits(next);
     setRefusal(null);
-    setApplied(null);
     setRestored(null);
   };
 
   return {
+    appliedDraft: canUndo ? session.draft : null,
     apply: () => {
       if (!edits || blockedReason) {
         return;

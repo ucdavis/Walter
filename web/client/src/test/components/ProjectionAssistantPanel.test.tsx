@@ -9,6 +9,7 @@ import {
   ProjectionSessionProvider,
   useProjectionSession,
 } from '@/components/projections/ProjectionSession.tsx';
+import { EQUIPMENT_CATEGORY } from '@/lib/piProjection.ts';
 import { projectionLookupsQueryOptions } from '@/queries/projections.ts';
 import {
   createAppointmentLookupsExample,
@@ -107,6 +108,32 @@ describe('ProjectionAssistantPanel', () => {
     });
     expect(result).toMatchObject({ readyForReview: false });
     expect(screen.queryByText('Proposed changes (not applied)')).toBeNull();
+  });
+
+  it('moves to Undo after a second apply', async () => {
+    setup();
+    await call('propose_changes', removeAlex);
+    await userEvent.click(button('Apply to draft'));
+    await call('propose_changes', {
+      edits: [
+        {
+          amount: 500,
+          description: 'Lab supplies',
+          endMonth: null,
+          expenditureCategory: EQUIPMENT_CATEGORY,
+          fundingSourceId: 1,
+          kind: 'OneTime',
+          startMonth: '2026-04-01',
+          type: 'addExpense',
+        },
+      ],
+    });
+    button('Undo');
+    await userEvent.click(button('Apply to draft'));
+    expect(button('Undo')).toHaveFocus();
+    // Only the latest apply is undone.
+    await userEvent.click(button('Undo'));
+    screen.getByText('0 people');
   });
 
   it('does not apply over an editor with unapplied changes', async () => {

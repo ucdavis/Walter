@@ -92,10 +92,10 @@ describe('buildProposalReview', () => {
         feeRemissionMonthly: 1900,
         fte: null,
         funding: [{ fundingSourceId: 1, percent: 1 }],
-        monthlySalary: 8000,
         name: 'Postdoc',
+        salary: { amount: 8000, period: 'Monthly' },
         startDate: '2026-03-01',
-        title: null,
+        title: 'Postdoctoral scholar',
         type: 'addAppointment',
       },
     ]);
@@ -105,6 +105,7 @@ describe('buildProposalReview', () => {
     });
     expect(edits[0].rows).toEqual(
       expect.arrayContaining([
+        { after: 'Postdoctoral scholar', before: null, label: 'Job title' },
         { after: 'Mar 1, 2026', before: null, label: 'Appointment start date' },
         {
           after: formatCurrency(96_000) + ' / year',
@@ -175,7 +176,7 @@ describe('buildProposalReview', () => {
           endDate: null,
           feeRemissionMonthly: null,
           fte: null,
-          monthlySalary: null,
+          salary: null,
           startDate: null,
           type: 'changeAppointment',
         },
@@ -217,7 +218,7 @@ describe('buildProposalReview', () => {
         endDate: null,
         feeRemissionMonthly: 1900,
         fte: null,
-        monthlySalary: null,
+        salary: null,
         startDate: null,
         type: 'changeAppointment',
       },

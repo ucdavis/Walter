@@ -23,7 +23,7 @@ const endInApril: ProjectionEdit = {
   endDate: '2026-04-30',
   feeRemissionMonthly: null,
   fte: null,
-  monthlySalary: null,
+  salary: null,
   startDate: null,
   type: 'changeAppointment',
 };
@@ -45,8 +45,8 @@ const postdoc: ProjectionEdit = {
   feeRemissionMonthly: 1900,
   fte: null,
   funding: [{ fundingSourceId: 1, percent: 1 }],
-  monthlySalary: 8000,
   name: 'Postdoc',
+  salary: { amount: 8000, period: 'Monthly' },
   startDate: '2026-03-01',
   title: null,
   type: 'addAppointment',
