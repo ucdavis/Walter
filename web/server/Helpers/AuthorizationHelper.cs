@@ -12,6 +12,7 @@ public static class AuthorizationHelper
         public const string IsManager = nameof(IsManager);
         public const string IsSystem = nameof(IsSystem);
         public const string CanViewDepartmentBalances = nameof(CanViewDepartmentBalances);
+        public const string CanUseAssistant = nameof(CanUseAssistant);
     }
 
     /// <summary>
@@ -36,6 +37,9 @@ public static class AuthorizationHelper
 
             options.AddPolicy(Policies.CanViewDepartmentBalances, policy =>
                 policy.RequireRole(Role.Names.DepartmentViewer));
+
+            options.AddPolicy(Policies.CanUseAssistant, policy =>
+                policy.RequireRole(Role.Names.AssistantUser));
         });
 
         services.AddSingleton<IAuthorizationHandler, AdminBypassHandler>();
