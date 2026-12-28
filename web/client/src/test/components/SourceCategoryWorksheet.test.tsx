@@ -23,9 +23,9 @@ function row(category: string) {
   return screen.getByRole('row', { name: new RegExp(category) });
 }
 
-function budgetAndBalance(category: string) {
+function budgetToBalance(category: string) {
   return [...row(category).children]
-    .slice(1, 3)
+    .slice(1, 5)
     .map((cell) => cell.textContent);
 }
 
@@ -49,17 +49,17 @@ describe('source category worksheet', () => {
       (r) =>
         r.fundingSourceId === 1 && r.expenditureCategory === SALARY_CATEGORY
     )!;
-    expect(row(SALARY_CATEGORY).children[3]).toHaveTextContent(
+    expect(row(SALARY_CATEGORY).children[5]).toHaveTextContent(
       money(salary.projectedAmount)
     );
     await user.click(
       screen.getByRole('button', { name: 'Month-end balances' })
     );
-    expect(row(SALARY_CATEGORY).children[3]).toHaveTextContent(
+    expect(row(SALARY_CATEGORY).children[5]).toHaveTextContent(
       money(salary.remaining)
     );
     expect(row('Source overall')).toHaveTextContent(money(outlook.endBalance));
-    expect(row('Planning balance adjustment').children[3]).toHaveTextContent(
+    expect(row('Planning balance adjustment').children[5]).toHaveTextContent(
       '$500'
     );
     await user.click(screen.getByRole('button', { name: 'Expand table' }));
@@ -73,7 +73,7 @@ describe('source category worksheet', () => {
     expect(
       screen.getByRole('button', { name: 'Month-end balances' })
     ).toHaveAttribute('aria-pressed', 'true');
-    expect(row(SALARY_CATEGORY).children[3]).toHaveTextContent(
+    expect(row(SALARY_CATEGORY).children[5]).toHaveTextContent(
       money(salary.remaining)
     );
     await user.keyboard('{Escape}');
@@ -84,12 +84,12 @@ describe('source category worksheet', () => {
     await user.click(
       screen.getByRole('button', { name: 'Net forecast costs' })
     );
-    expect(row(SALARY_CATEGORY).children[3]).toHaveTextContent(
+    expect(row(SALARY_CATEGORY).children[5]).toHaveTextContent(
       money(salary.projectedAmount)
     );
   });
 
-  it('shows how an edited budget sits beside the current balance when the category has booked costs', () => {
+  it('shows how expenses and commitments bridge an edited budget to the current balance when the category has booked costs', () => {
     const contracts = '05 - Contracts (Subrecipients)';
     const plan = createBookedSalaryExample();
     const source = plan.content.fundingSources[0];
@@ -107,12 +107,28 @@ describe('source category worksheet', () => {
     expect(
       screen
         .getAllByRole('columnheader')
-        .slice(0, 3)
+        .slice(0, 5)
         .map((header) => header.textContent)
-    ).toEqual(['Category', 'Budget', 'Current balance']);
-    expect(budgetAndBalance('Contracts')).toEqual(['$312,691', '$50,000']);
+    ).toEqual([
+      'Category',
+      'Budget',
+      'Expenses',
+      'Commitments',
+      'Current balance',
+    ]);
+    expect(budgetToBalance('Contracts')).toEqual([
+      '$312,691',
+      '$62,691',
+      '$200,000',
+      '$50,000',
+    ]);
     // Salary 20,000 and fringe 8,000 with 1,400 booked, plus contracts.
-    expect(budgetAndBalance('Source overall')).toEqual(['$340,691', '$76,600']);
+    expect(budgetToBalance('Source overall')).toEqual([
+      '$340,691',
+      '$64,091',
+      '$200,000',
+      '$76,600',
+    ]);
   });
 
   it.each(['Internal', null])(
@@ -172,17 +188,17 @@ describe('source category worksheet', () => {
     ];
     source.actuals = [];
     const { user } = open(plan);
-    expect(screen.getAllByRole('columnheader')).toHaveLength(23);
-    expect(row(SALARY_CATEGORY).children[2]).toHaveTextContent('$0');
+    expect(screen.getAllByRole('columnheader')).toHaveLength(25);
+    expect(row(SALARY_CATEGORY).children[4]).toHaveTextContent('$0');
     expect(row(FRINGE_CATEGORY)).toHaveTextContent('No budget recorded');
-    expect(row(FRINGE_CATEGORY).children[2]).toHaveTextContent('—');
-    expect(row(SALARY_CATEGORY).children[3]).toHaveTextContent('—');
-    expect(row(SALARY_CATEGORY).children[4]).toHaveTextContent('—');
+    expect(row(FRINGE_CATEGORY).children[4]).toHaveTextContent('—');
+    expect(row(SALARY_CATEGORY).children[5]).toHaveTextContent('—');
+    expect(row(SALARY_CATEGORY).children[6]).toHaveTextContent('—');
     await user.click(
       screen.getByRole('button', { name: 'Month-end balances' })
     );
-    expect(row(SALARY_CATEGORY).children[3]).toHaveTextContent('—');
-    expect(row(SALARY_CATEGORY).children[5]).not.toHaveTextContent('—');
+    expect(row(SALARY_CATEGORY).children[5]).toHaveTextContent('—');
+    expect(row(SALARY_CATEGORY).children[7]).not.toHaveTextContent('—');
   });
 
   it('explains a source beyond the forecast instead of creating zero months', () => {

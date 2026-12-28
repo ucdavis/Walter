@@ -42,6 +42,7 @@ internal static class ProjectionSeedPolicy
                     Name = task.ProjectName ?? task.ProjectNumber,
                     ProjectName = task.ProjectName,
                     ProjectType = task.ProjectType,
+                    ProjectOwningOrgCode = task.ProjectOwningOrgCode,
                     AwardNumber = task.AwardNumber,
                     AwardName = task.AwardName,
                     SourceKind = ProjectionSourceKind.Task,

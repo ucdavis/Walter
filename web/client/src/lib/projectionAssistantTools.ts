@@ -101,10 +101,13 @@ export function buildProjectionView(
           fundingBasis === 'categories'
             ? categories
                 .filter(({ isBalanceAdjustment }) => !isBalanceAdjustment)
-                .map(({ booked, expenditureCategory, revisedAvailable }) => ({
-                  available: revisedAvailable,
-                  budget: revisedAvailable + booked,
-                  name: expenditureCategory,
+                .map((category) => ({
+                  available: category.revisedAvailable,
+                  budget:
+                    category.revisedAvailable +
+                    category.expenses +
+                    category.commitments,
+                  name: category.expenditureCategory,
                 }))
             : [],
         endDate: source.endDate,

@@ -86,7 +86,14 @@ export function SourceCategoryWorksheet({
     rowsByCategory.set(row.expenditureCategory, rows);
   }
   const totals = new Map(outlook.months.map((month) => [month.month, month]));
-  const booked = balance.categories.reduce((sum, row) => sum + row.booked, 0);
+  const expenses = balance.categories.reduce(
+    (sum, row) => sum + row.expenses,
+    0
+  );
+  const commitments = balance.categories.reduce(
+    (sum, row) => sum + row.commitments,
+    0
+  );
   const columns: ColumnDef<SourceCategoryBalance>[] = [
     {
       cell: ({ row: { original: row } }) => (
@@ -117,15 +124,47 @@ export function SourceCategoryWorksheet({
               <Amount
                 value={
                   row.hasBudget || row.isBalanceAdjustment
-                    ? row.revisedAvailable + row.booked
+                    ? row.revisedAvailable + row.expenses + row.commitments
                     : null
                 }
               />
             ),
-            footer: () => <Amount value={outlook.planningBalance + booked} />,
+            footer: () => (
+              <Amount
+                value={outlook.planningBalance + expenses + commitments}
+              />
+            ),
             header: 'Budget',
             id: 'budget',
             size: 115,
+          } satisfies ColumnDef<SourceCategoryBalance>,
+          {
+            cell: ({ row: { original: row } }) => (
+              <Amount
+                value={
+                  row.hasBudget || row.isBalanceAdjustment ? row.expenses : null
+                }
+              />
+            ),
+            footer: () => <Amount value={expenses} />,
+            header: 'Expenses',
+            id: 'expenses',
+            size: 115,
+          } satisfies ColumnDef<SourceCategoryBalance>,
+          {
+            cell: ({ row: { original: row } }) => (
+              <Amount
+                value={
+                  row.hasBudget || row.isBalanceAdjustment
+                    ? row.commitments
+                    : null
+                }
+              />
+            ),
+            footer: () => <Amount value={commitments} />,
+            header: 'Commitments',
+            id: 'commitments',
+            size: 125,
           } satisfies ColumnDef<SourceCategoryBalance>,
           {
             cell: ({ row: { original: row } }) => (

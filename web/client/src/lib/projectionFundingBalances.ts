@@ -19,12 +19,14 @@ import type { ProjectionFundingSource } from '@/queries/projections.ts';
 
 export interface SourceCategoryBalance {
   adjustment: number;
-  /** Captured spending plus commitments; already excluded from the available amounts. */
-  booked: number;
   budgetRecorded: boolean;
   capturedAvailable: number;
+  /** Captured commitments; already excluded from the available amounts. */
+  commitments: number;
   endRemaining: number | null;
   expenditureCategory: string;
+  /** Captured spending to date; already excluded from the available amounts. */
+  expenses: number;
   firstDeficitMonth: string | null;
   forecast: number;
   hasBudget: boolean;
@@ -120,9 +122,12 @@ export function buildSourceFundingBalance(
       ].sort((a, b) => a.month.localeCompare(b.month));
       const isBalanceAdjustment =
         expenditureCategory === BALANCE_ADJUSTMENT_CATEGORY;
-      const booked = budget ? budget.spentToDate + budget.committed : 0;
+      const expenses = budget?.spentToDate ?? 0;
+      const commitments = budget?.committed ?? 0;
       const capturedAvailable =
-        (budget ? budget.budget - budget.spentToDate - budget.committed : 0) +
+        (budget?.budget ?? 0) -
+        expenses -
+        commitments +
         (isBalanceAdjustment ? source.initialPlannedBalance : 0);
       const adjustment = isBalanceAdjustment
         ? source.balanceAdjustment
@@ -132,15 +137,16 @@ export function buildSourceFundingBalance(
       const revisedAvailable = capturedAvailable + adjustment;
       return {
         adjustment,
-        booked,
         budgetRecorded:
           budget !== undefined ||
           (isBalanceAdjustment && source.plannedBudgetMode === 'GeneralPool'),
         capturedAvailable,
+        commitments,
         endRemaining:
           categoryRows.at(-1)?.remaining ??
           (totals.length > 0 ? revisedAvailable : null),
         expenditureCategory,
+        expenses,
         firstDeficitMonth:
           categoryRows.find(({ remaining }) => remaining < 0)?.month ?? null,
         forecast: categoryRows.reduce(

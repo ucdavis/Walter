@@ -325,6 +325,7 @@ export function buildPlanChanges(plan: ProjectionDraft) {
     funding,
     fundingSourceCount: affectedSources.size,
     sourceNames,
+    sources: new Map([...sourcesByKey.values()].map((s) => [s.id, s])),
     staffing,
   };
 }

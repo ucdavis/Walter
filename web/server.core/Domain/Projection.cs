@@ -84,6 +84,8 @@ public class ProjectionFundingSource
     public string Name { get; set; } = "";
     public string? ProjectName { get; set; }
     public string? ProjectType { get; set; }
+    /// <summary>Org segment of the Finjector chart string; null for planned funding and sources captured before it was recorded.</summary>
+    public string? ProjectOwningOrgCode { get; set; }
     public string? AwardNumber { get; set; }
     public string? AwardName { get; set; }
     [JsonRequired]
