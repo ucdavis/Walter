@@ -5,6 +5,8 @@ export interface ChangeRow {
   after: string | null;
   before: string | null;
   label: string;
+  /** Links or buttons shown beside the label. */
+  labelActions?: ReactNode;
   note?: string;
 }
 
@@ -64,7 +66,14 @@ export function ChangeTable({
               key={index}
             >
               <th className="font-normal wrap-anywhere" scope="row">
-                {row.label}
+                {row.labelActions ? (
+                  <span className="flex flex-wrap items-center gap-x-1">
+                    {row.label}
+                    {row.labelActions}
+                  </span>
+                ) : (
+                  row.label
+                )}
                 {row.note && (
                   <span className="mt-0.5 block text-sm text-base-content/70">
                     {row.note}

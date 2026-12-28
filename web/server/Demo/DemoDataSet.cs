@@ -171,7 +171,7 @@ public static class DemoDataSet
             Projects = rows.GroupBy(r => r.ProjectNumber).Select(g => g.First()).Select(r => new ProjectionSeedProject
             {
                 ProjectNumber = r.ProjectNumber, TaskNumber = r.TaskNum, TaskName = r.TaskName,
-                ProjectName = r.ProjectName, ProjectType = r.ProjectType,
+                ProjectName = r.ProjectName, ProjectType = r.ProjectType, ProjectOwningOrgCode = r.ProjectOwningOrgCode,
                 AwardNumber = r.AwardNumber, AwardName = r.AwardName,
                 StartDate = r.ProjectStartDate, EndDate = r.ProjectEndDate,
             }).ToList(),

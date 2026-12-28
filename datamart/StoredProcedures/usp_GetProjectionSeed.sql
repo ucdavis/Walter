@@ -1,7 +1,7 @@
 -- Seed data for a PI projection, at project/task x expenditure category grain, for active projects
 -- where the employee is the project-level PI.
 -- Returns four result sets:
---   1. Projects: names, award, and dates (project dates from dbo.PpmProjects, else award dates).
+--   1. Projects: names, owning org, award, and dates (project dates from dbo.PpmProjects, else award dates).
 --   2. Budgets: budget, spent, committed from dbo.FacultyDeptPortfolio.
 --   3. Actuals: monthly burdened cost from dbo.PPMProjectCosts, 12 full months plus the snapshot month.
 --   4. RunRates: trailing non-personnel monthly averages for 3, 6, and 12 month windows.
@@ -65,6 +65,7 @@ BEGIN
                MAX(f.TaskStatus) AS TaskStatus,
                MAX(f.ProjectName) AS ProjectName,
                MAX(f.ProjectType) AS ProjectType,
+               MAX(f.ProjectOwningOrgCode) AS ProjectOwningOrgCode,
                MAX(f.AwardNumber) AS AwardNumber,
                MAX(f.AwardName) AS AwardName,
                MAX(f.AwardEndDate) AS AwardEndDate,

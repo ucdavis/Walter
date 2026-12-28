@@ -199,6 +199,47 @@ describe('projection plan header', () => {
     ).toHaveTextContent('Funding end dateJun 30, 2026Jul 31, 2026');
   });
 
+  it('links funding allocation sources to Finjector when their chart string is known', async () => {
+    const plan = createSalaryExample();
+    const { comparison, fundingSources } = plan.content;
+    fundingSources[0].taskNumber = 'T1';
+    fundingSources[0].projectOwningOrgCode = 'ORG001';
+    // Captured before the org was recorded.
+    fundingSources[1].taskNumber = 'T2';
+    // Removed from the plan, so only the comparison copy identifies it.
+    comparison.fundingSources.push({
+      id: 9,
+      name: 'Removed project',
+      projectNumber: 'SYNTHETIC-9',
+      projectOwningOrgCode: 'ORG009',
+      taskNumber: 'T9',
+    });
+    const [allocation] = comparison.appointments[0].allocations!;
+    comparison.appointments[0].allocations = [
+      { ...allocation, fundingSourceId: 9, percent: 1 },
+    ];
+    const { user } = openWorkspace('?section=changes', plan);
+    const report = within(
+      await screen.findByRole('region', { name: 'Plan changes' })
+    );
+    await user.click(report.getByText('Funding allocation'));
+
+    const hrefIn = (name: RegExp) =>
+      within(report.getByRole('rowheader', { name }))
+        .queryByRole('link', { name: 'Open in Finjector' })
+        ?.getAttribute('href');
+    expect(hrefIn(/Project A/)).toBe(
+      'https://finjector.ucdavis.edu/details/SYNTHETIC-1-T1-ORG001-522201/'
+    );
+    expect(hrefIn(/Removed project/)).toBe(
+      'https://finjector.ucdavis.edu/details/SYNTHETIC-9-T9-ORG009-522201/'
+    );
+    expect(hrefIn(/Project B/)).toBeUndefined();
+    expect(
+      report.getAllByRole('button', { name: 'Copy chartstring' })
+    ).toHaveLength(2);
+  });
+
   it('shows unavailable original allocations for retained and excluded appointments', async () => {
     const plan = createSalaryExample();
     const original = plan.content.comparison.appointments[0];

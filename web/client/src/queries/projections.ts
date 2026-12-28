@@ -75,6 +75,8 @@ export interface ProjectionFundingSource {
   plannedBudgetMode: 'GeneralPool' | 'Categories' | null;
   projectName: string | null;
   projectNumber: string | null;
+  /** Null for planned funding and sources captured before the org was recorded. */
+  projectOwningOrgCode?: string | null;
   projectType: string | null;
   runRates: ProjectionRunRate[];
   sourceKind: 'Task' | 'Planned';
@@ -119,7 +121,7 @@ export interface ProjectionAppointment {
 
 export type CapturedFundingSource = Pick<
   ProjectionFundingSource,
-  'id' | 'name' | 'projectNumber' | 'taskNumber'
+  'id' | 'name' | 'projectNumber' | 'projectOwningOrgCode' | 'taskNumber'
 >;
 
 export type CapturedAppointment = Omit<

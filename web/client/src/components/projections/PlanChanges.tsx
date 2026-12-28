@@ -4,8 +4,12 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { useId, useMemo, type CSSProperties } from 'react';
-import { ChangeTable } from '@/components/projections/ChangeTable.tsx';
+import {
+  ChartStringCopyButton,
+  FinjectorLink,
+} from '@/components/project/FinjectorLink.tsx';
 import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
+import { ChangeTable } from '@/components/projections/ChangeTable.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import { getSourceFundingBasis } from '@/lib/projectionBudgets.ts';
 import {
@@ -17,7 +21,10 @@ import {
   type StaffingChange,
 } from '@/lib/projectionChanges.ts';
 import type { AllocationChangePeriod } from '@/lib/projectionAllocations.ts';
-import type { ProjectionDraft } from '@/queries/projections.ts';
+import type {
+  CapturedFundingSource,
+  ProjectionDraft,
+} from '@/queries/projections.ts';
 
 function Assumptions({
   added,
@@ -60,12 +67,28 @@ function periodLabel({ endDate, startDate }: AllocationChangePeriod) {
   return 'All appointment dates';
 }
 
+function ChartStringActions({ source }: { source?: CapturedFundingSource }) {
+  const segments = {
+    org: source?.projectOwningOrgCode,
+    project: source?.projectNumber,
+    task: source?.taskNumber,
+  };
+  return (
+    <>
+      <FinjectorLink {...segments} />
+      <ChartStringCopyButton {...segments} />
+    </>
+  );
+}
+
 function StaffingEntry({
   change,
   sourceNames,
+  sources,
 }: {
   change: StaffingChange;
   sourceNames: Map<number, string>;
+  sources: Map<number, CapturedFundingSource>;
 }) {
   const {
     allocationCaptureUnavailable,
@@ -139,6 +162,11 @@ function StaffingEntry({
                     share.fundingSourceId === null
                       ? 'Outside this plan'
                       : sourceNames.get(share.fundingSourceId)!,
+                  labelActions: share.fundingSourceId !== null && (
+                    <ChartStringActions
+                      source={sources.get(share.fundingSourceId)}
+                    />
+                  ),
                 }))}
               />
             </div>
@@ -365,6 +393,7 @@ export function PlanChanges({ draft }: { draft: ProjectionDraft }) {
                 change={change}
                 key={change.appointment.id}
                 sourceNames={report.sourceNames}
+                sources={report.sources}
               />
             ))}
           </div>

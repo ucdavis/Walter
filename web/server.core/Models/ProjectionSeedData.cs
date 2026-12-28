@@ -18,6 +18,7 @@ public sealed class ProjectionSeedProject
     public string? TaskStatus { get; set; }
     public string? ProjectName { get; set; }
     public string? ProjectType { get; set; }
+    public string? ProjectOwningOrgCode { get; set; }
     public string? AwardNumber { get; set; }
     public string? AwardName { get; set; }
     /// <summary>Award expiry controls sponsored-project visibility independently of project dates.</summary>
