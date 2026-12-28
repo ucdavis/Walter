@@ -22,7 +22,7 @@ export interface ProposedChangesProps {
   blockedReason?: string | null;
   edits: ProjectionEdit[];
   lookups: ProjectionLookups;
-  onApply: (next: ProjectionSession) => void;
+  onApply: () => void;
   onDiscard: () => void;
   session: ProjectionSession;
 }
@@ -90,7 +90,7 @@ function EditEntry({ edit }: { edit: EditReview }) {
   );
 }
 
-/** Shows what a proposal would change; the draft is untouched until Apply hands back the trial session. */
+/** Shows what a proposal would change. The caller applies the edits to the session current at that moment. */
 export function ProposedChanges({
   blockedReason,
   edits,
@@ -196,11 +196,7 @@ export function ProposedChanges({
           aria-describedby={canApply ? undefined : reasonId}
           className="btn btn-primary"
           disabled={!canApply}
-          onClick={() => {
-            if (trial.ok) {
-              onApply(trial.session);
-            }
-          }}
+          onClick={onApply}
           type="button"
         >
           Apply to draft

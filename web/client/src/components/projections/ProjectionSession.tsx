@@ -42,6 +42,11 @@ export interface ProjectionPersistence {
   save: (request: SaveProjectionRequest) => Promise<Projection>;
 }
 
+/** A whole assistant proposal, or its undo, as one change to the draft. */
+export type ProposalOperation = (
+  session: ProjectionSession
+) => { ok: false } | { ok: true; session: ProjectionSession };
+
 export type RefreshOutcome = 'conflict' | 'failed' | 'saved';
 type Conflict = 'conflict' | 'snapshotChanged' | 'deleted';
 
@@ -271,6 +276,8 @@ function useSession(
     applyDetailsOperation: (operation: PlanDetailsOperation) =>
       applyOperation(operation),
     applyExpenseOperation: (operation: ExpenseOperation) =>
+      applyOperation(operation),
+    applyProposalOperation: (operation: ProposalOperation) =>
       applyOperation(operation),
     applySourceOperation: (operation: SourceOperation) =>
       applyOperation(operation),

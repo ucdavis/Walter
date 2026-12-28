@@ -103,9 +103,6 @@ describe('ProposedChanges', () => {
     ).toEqual(['Jun 30, 2026', 'Apr 30, 2026']);
     await userEvent.click(apply());
     expect(onApply).toHaveBeenCalledTimes(1);
-    expect(onApply.mock.calls[0][0].draft.content.appointments[0].endDate).toBe(
-      '2026-04-30'
-    );
     await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
