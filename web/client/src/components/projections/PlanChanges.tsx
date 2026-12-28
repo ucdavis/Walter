@@ -4,6 +4,10 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { useId, useMemo, type CSSProperties } from 'react';
+import {
+  ChartStringCopyButton,
+  FinjectorLink,
+} from '@/components/project/FinjectorLink.tsx';
 import { projectExpenditureCategoryColor } from '@/components/project/projectChartColors.ts';
 import { formatCurrency } from '@/lib/currency.ts';
 import { getSourceFundingBasis } from '@/lib/projectionBudgets.ts';
@@ -16,7 +20,10 @@ import {
   type StaffingChange,
 } from '@/lib/projectionChanges.ts';
 import type { AllocationChangePeriod } from '@/lib/projectionAllocations.ts';
-import type { ProjectionDraft } from '@/queries/projections.ts';
+import type {
+  CapturedFundingSource,
+  ProjectionDraft,
+} from '@/queries/projections.ts';
 
 function Assumptions({
   added,
@@ -91,12 +98,28 @@ function periodLabel({ endDate, startDate }: AllocationChangePeriod) {
   return 'All appointment dates';
 }
 
+function ChartStringActions({ source }: { source?: CapturedFundingSource }) {
+  const segments = {
+    org: source?.projectOwningOrgCode,
+    project: source?.projectNumber,
+    task: source?.taskNumber,
+  };
+  return (
+    <>
+      <FinjectorLink {...segments} />
+      <ChartStringCopyButton {...segments} />
+    </>
+  );
+}
+
 function StaffingEntry({
   change,
   sourceNames,
+  sources,
 }: {
   change: StaffingChange;
   sourceNames: Map<number, string>;
+  sources: Map<number, CapturedFundingSource>;
 }) {
   const {
     allocationCaptureUnavailable,
@@ -186,9 +209,16 @@ function StaffingEntry({
                         key={share.fundingSourceId ?? 'outside'}
                       >
                         <th className="font-normal wrap-anywhere" scope="row">
-                          {share.fundingSourceId === null
-                            ? 'Outside this plan'
-                            : sourceNames.get(share.fundingSourceId)}
+                          {share.fundingSourceId === null ? (
+                            'Outside this plan'
+                          ) : (
+                            <span className="flex flex-wrap items-center gap-x-1">
+                              {sourceNames.get(share.fundingSourceId)}
+                              <ChartStringActions
+                                source={sources.get(share.fundingSourceId)}
+                              />
+                            </span>
+                          )}
                         </th>
                         {kind !== 'added' && (
                           <td className="text-right whitespace-nowrap">
@@ -429,6 +459,7 @@ export function PlanChanges({ draft }: { draft: ProjectionDraft }) {
                 change={change}
                 key={change.appointment.id}
                 sourceNames={report.sourceNames}
+                sources={report.sources}
               />
             ))}
           </div>

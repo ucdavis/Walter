@@ -39,6 +39,19 @@ public sealed class ProjectionSeedPolicyTests
     private static async Task<ProjectionDraft> SeedAsync(FakeProjectionDataSource data) =>
         (await new ProjectionSeeder(data, new FixedClock()).CaptureDraftAsync("PI", 6, null, null, default)).Draft;
 
+    [Fact]
+    public async Task Captures_the_owning_org_on_each_source_and_its_comparison_copy()
+    {
+        var task = TaskRow("P1", "T1");
+        task.ProjectOwningOrgCode = "ORG001";
+        var data = new FakeProjectionDataSource { Seed = new ProjectionSeedData { Projects = [task] } };
+
+        var content = (await SeedAsync(data)).Content;
+
+        content.FundingSources.Single().ProjectOwningOrgCode.Should().Be("ORG001");
+        content.Comparison.FundingSources.Single().ProjectOwningOrgCode.Should().Be("ORG001");
+    }
+
     [Theory]
     [InlineData("Internal", "Active", true)]
     [InlineData("Internal", "Inactive", false)]
