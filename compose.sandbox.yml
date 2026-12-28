@@ -37,6 +37,11 @@ services:
       ASPNETCORE_ENVIRONMENT: Sandbox
       ASPNETCORE_HTTP_PORTS: "8080"
       Auth__LocalCookieSuffix: ${COMPOSE_PROJECT_NAME}
+      # Optional: with no server URL, Describe a change stays hidden. See docs/SANDBOX.md.
+      CaesAi__ApplicationApiKey: ${CaesAi__ApplicationApiKey:-}
+      CaesAi__ApplicationId: ${CaesAi__ApplicationId:-}
+      CaesAi__ContextSigningKey: ${CaesAi__ContextSigningKey:-}
+      CaesAi__ServerUrl: ${CaesAi__ServerUrl:-}
       DB_CONNECTION: Server=sql,1433;Database=AppDb;User ID=WalterSandbox;Password=SandboxAppOnly123!;Encrypt=True;TrustServerCertificate=True;
       DM_CONNECTION: Server=sql,1433;Database=WalterDatamart;User ID=WalterSandbox;Password=SandboxAppOnly123!;Encrypt=True;TrustServerCertificate=True;
     ports:

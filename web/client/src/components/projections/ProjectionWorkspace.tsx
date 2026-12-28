@@ -38,6 +38,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type ComponentType,
   type Ref,
 } from 'react';
 import {
@@ -68,6 +69,7 @@ export interface ProjectionWorkspaceHandle {
 }
 
 export function ProjectionWorkspace({
+  Assistant,
   iamId,
   onDeleted,
   onDuplicated,
@@ -76,6 +78,8 @@ export function ProjectionWorkspace({
   ref,
   search,
 }: {
+  /** Given a check for an editor with unapplied changes. */
+  Assistant?: ComponentType<{ hasOpenEdit: () => boolean }>;
   iamId?: string;
   onDeleted?: () => Promise<void>;
   onDuplicated?: (saved: Projection) => Promise<void>;
@@ -134,6 +138,13 @@ export function ProjectionWorkspace({
   const editorRef = useRef<StaffingEditorHandle>(null);
   const expenseEditorRef = useRef<ExpensesEditorHandle>(null);
   const sourceEditorRef = useRef<FundingSourcesEditorHandle>(null);
+  const hasOpenEdit = () =>
+    [
+      detailsEditorRef.current?.read(),
+      editorRef.current?.read(),
+      sourceEditorRef.current?.read(),
+      expenseEditorRef.current?.read(),
+    ].some((editor) => editor?.hasChanges);
   const outlookRef = useRef<FundingOutlookHandle>(null);
   const categoryFocus = useRef(false);
   const pendingSourceFocus = useRef<number | null>(null);
@@ -292,14 +303,7 @@ export function ProjectionWorkspace({
             <ProjectionSaveControls />
             {iamId && onDuplicated && (
               <DuplicateProjectionButton
-                canDuplicate={() =>
-                  ![
-                    detailsEditorRef.current?.read(),
-                    editorRef.current?.read(),
-                    sourceEditorRef.current?.read(),
-                    expenseEditorRef.current?.read(),
-                  ].some((editor) => editor?.hasChanges)
-                }
+                canDuplicate={() => !hasOpenEdit()}
                 disabled={duplicateDisabled}
                 iamId={iamId}
                 onBusyChange={setDuplicating}
@@ -340,6 +344,8 @@ export function ProjectionWorkspace({
           />
         )}
         <ProjectionSaveFeedback onNavigate={onNavigate} search={search} />
+
+        {Assistant && <Assistant hasOpenEdit={hasOpenEdit} />}
 
         <nav aria-label="Plan sections" className="mb-6 overflow-x-auto">
           <div className="join flex w-full min-w-max">
