@@ -63,7 +63,7 @@ export function ProjectionAssistantConversation({
       </h2>
       <p className="mt-1 text-sm text-base-content/80">
         Describe a change to this plan in your own words. Nothing changes until
-        you select Apply to draft.
+        you select Apply.
       </p>
       <div aria-label="Conversation" className="mt-4" role="log">
         <ul className="space-y-3">

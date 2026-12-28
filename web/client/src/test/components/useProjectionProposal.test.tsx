@@ -66,53 +66,15 @@ function setup(
 }
 
 describe('useProjectionProposal', () => {
-  it('applies a proposal to the draft and offers Undo', () => {
+  it('applies a proposal to the draft', () => {
     const { people, proposal } = setup();
     act(() => proposal().propose([removeAlex]));
     expect(proposal().edits).toEqual([removeAlex]);
     expect(people()).toBe(1);
-    act(() => proposal().apply());
+    act(() => expect(proposal().apply()).toBe(true));
     expect(people()).toBe(0);
     expect(proposal().edits).toBeNull();
-    expect(proposal().canUndo).toBe(true);
-    expect(proposal().notice).toBe('Applied to draft. Not saved yet.');
-  });
-
-  it('puts the earlier draft back on Undo, as a new revision', () => {
-    const { hook, proposal } = setup();
-    const before = hook.result.current.session;
-    act(() => proposal().propose([removeAlex]));
-    act(() => proposal().apply());
-    act(() => proposal().undo());
-    expect(hook.result.current.session.draft).toBe(before.draft);
-    expect(hook.result.current.session.revision).toBe(before.revision + 2);
-    expect(proposal().canUndo).toBe(false);
-    expect(proposal().notice).toBe('Undone. The draft is back to how it was.');
-  });
-
-  it('withdraws Undo and its message after another change to the draft', () => {
-    const { people, proposal, renamePlan } = setup();
-    act(() => proposal().propose([removeAlex]));
-    act(() => proposal().apply());
-    renamePlan();
-    expect(proposal().canUndo).toBe(false);
-    expect(proposal().notice).toBeNull();
-    act(() => proposal().undo());
-    expect(people()).toBe(0);
-  });
-
-  it('keeps Undo while the draft is unchanged, whatever is proposed next', () => {
-    const { people, proposal } = setup();
-    act(() => proposal().propose([removeAlex]));
-    act(() => proposal().apply());
-    // A rejected proposal, then one that is discarded.
-    act(() => proposal().propose(null));
-    expect(proposal().canUndo).toBe(true);
-    act(() => proposal().propose([removeAlex]));
-    act(() => proposal().discard());
-    expect(proposal().canUndo).toBe(true);
-    act(() => proposal().undo());
-    expect(people()).toBe(1);
+    expect(proposal().refusal).toBeNull();
   });
 
   it('keeps a hand edit made while the proposal was pending', () => {
@@ -130,7 +92,7 @@ describe('useProjectionProposal', () => {
     act(() => proposal().apply());
     expect(people()).toBe(1);
     expect(proposal().edits).toEqual([removeAlex]);
-    expect(proposal().notice).toBe(
+    expect(proposal().refusal).toBe(
       'Apply or cancel the edit you have open, then try again.'
     );
   });
@@ -141,7 +103,6 @@ describe('useProjectionProposal', () => {
     act(() => proposal().propose([{ ...removeAlex, appointmentId: 999 }]));
     act(() => proposal().apply());
     expect(hook.result.current.session.draft).toBe(draft);
-    expect(proposal().canUndo).toBe(false);
     expect(proposal().edits).not.toBeNull();
   });
 
@@ -157,12 +118,12 @@ describe('useProjectionProposal', () => {
     expect(people()).toBe(1);
   });
 
-  it('forgets a discarded proposal', () => {
+  it('forgets a cancelled proposal', () => {
     const { people, proposal } = setup();
     act(() => proposal().propose([removeAlex]));
-    act(() => proposal().discard());
+    act(() => proposal().cancel());
     expect(proposal().edits).toBeNull();
-    expect(proposal().notice).toBeNull();
+    expect(proposal().refusal).toBeNull();
     expect(people()).toBe(1);
   });
 });

@@ -23,7 +23,7 @@ export interface ProposedChangesProps {
   edits: ProjectionEdit[];
   lookups: ProjectionLookups;
   onApply: () => void;
-  onDiscard: () => void;
+  onCancel: () => void;
   session: ProjectionSession;
 }
 
@@ -96,7 +96,7 @@ export function ProposedChanges({
   edits,
   lookups,
   onApply,
-  onDiscard,
+  onCancel,
   session,
 }: ProposedChangesProps) {
   const headingId = useId();
@@ -189,8 +189,8 @@ export function ProposedChanges({
         )}
       </div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button className="btn btn-ghost" onClick={onDiscard} type="button">
-          Discard
+        <button className="btn btn-ghost" onClick={onCancel} type="button">
+          Cancel
         </button>
         <button
           aria-describedby={canApply ? undefined : reasonId}
@@ -199,7 +199,7 @@ export function ProposedChanges({
           onClick={onApply}
           type="button"
         >
-          Apply to draft
+          Apply
         </button>
       </div>
     </section>

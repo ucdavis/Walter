@@ -5,20 +5,17 @@ import {
   type ProjectionEdit,
 } from '@/lib/projectionEdits.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
-import type { Projection, ProjectionLookups } from '@/queries/projections.ts';
+import type { ProjectionLookups } from '@/queries/projections.ts';
 
 export interface ProjectionProposal {
-  /** The draft that Undo would replace; null when there is nothing to undo. */
-  appliedDraft: Projection | null;
-  apply: () => void;
+  /** True when the draft changed. */
+  apply: () => boolean;
   blockedReason: string | null;
-  canUndo: boolean;
-  discard: () => void;
+  cancel: () => void;
   edits: ProjectionEdit[] | null;
-  /** The result of the last apply or undo, or why an apply was refused. */
-  notice: string | null;
   propose: (edits: ProjectionEdit[] | null) => void;
-  undo: () => void;
+  /** Why the last apply was refused. */
+  refusal: string | null;
 }
 
 /** Holds the one pending proposal. The edits are kept, not a resulting draft, so hand edits survive. */
@@ -43,13 +40,6 @@ export function useProjectionProposal({
 }): ProjectionProposal {
   const [edits, setEdits] = useState<ProjectionEdit[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const [applied, setApplied] = useState<{
-    after: Projection;
-    before: Projection;
-  } | null>(null);
-  const [restored, setRestored] = useState<Projection | null>(null);
-  // Any later change to the draft, including a save, replaces it and withdraws Undo.
-  const canUndo = applied?.after === session.draft;
   const busy = saving
     ? 'saving'
     : reloading
@@ -62,62 +52,29 @@ export function useProjectionProposal({
   const propose = (next: ProjectionEdit[] | null) => {
     setEdits(next);
     setRefusal(null);
-    setRestored(null);
   };
 
   return {
-    appliedDraft: canUndo ? session.draft : null,
     apply: () => {
       if (!edits || blockedReason) {
-        return;
+        return false;
       }
       if (hasOpenEdit()) {
         setRefusal('Apply or cancel the edit you have open, then try again.');
-        return;
+        return false;
       }
-      let before = session.draft;
-      const result = applyProposalOperation((current) => {
-        before = current.draft;
-        return applyProjectionEdits(current, edits, lookups);
-      });
-      if (result.ok) {
+      const { ok } = applyProposalOperation((current) =>
+        applyProjectionEdits(current, edits, lookups)
+      );
+      if (ok) {
         propose(null);
-        setApplied({ after: result.session.draft, before });
       }
+      return ok;
     },
     blockedReason,
-    canUndo,
-    discard: () => propose(null),
+    cancel: () => propose(null),
     edits,
-    notice:
-      refusal ??
-      (canUndo
-        ? 'Applied to draft. Not saved yet.'
-        : restored === session.draft
-          ? 'Undone. The draft is back to how it was.'
-          : null),
     propose,
-    undo: () => {
-      if (!applied || !canUndo) {
-        return;
-      }
-      const { after, before } = applied;
-      const result = applyProposalOperation((current) =>
-        current.draft === after
-          ? {
-              ok: true,
-              session: {
-                ...current,
-                draft: before,
-                revision: current.revision + 1,
-              },
-            }
-          : { ok: false }
-      );
-      if (result.ok) {
-        setApplied(null);
-        setRestored(before);
-      }
-    },
+    refusal,
   };
 }

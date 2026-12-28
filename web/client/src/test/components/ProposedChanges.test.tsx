@@ -57,7 +57,7 @@ const cells = (table: HTMLElement, label: string) =>
     .map((cell) => cell.textContent);
 function setup(edits: ProjectionEdit[], blockedReason: string | null = null) {
   const onApply = vi.fn();
-  const onDiscard = vi.fn();
+  const onCancel = vi.fn();
   const session = createProjectionSession(createSalaryExample());
   const view = (current = session) => (
     <ProposedChanges
@@ -65,17 +65,17 @@ function setup(edits: ProjectionEdit[], blockedReason: string | null = null) {
       edits={edits}
       lookups={lookups}
       onApply={onApply}
-      onDiscard={onDiscard}
+      onCancel={onCancel}
       session={current}
     />
   );
-  return { onApply, onDiscard, session, view, ...render(view()) };
+  return { onApply, onCancel, session, view, ...render(view()) };
 }
-const apply = () => screen.getByRole('button', { name: 'Apply to draft' });
+const apply = () => screen.getByRole('button', { name: 'Apply' });
 
 describe('ProposedChanges', () => {
   it('shows the edit, the effect and both actions', async () => {
-    const { onApply, onDiscard } = setup([endInApril]);
+    const { onApply, onCancel } = setup([endInApril]);
     screen.getByRole('heading', { name: 'Proposed changes (not applied)' });
     const edit = within(
       screen.getByRole('article', { name: 'Change Alex Example' })
@@ -103,8 +103,8 @@ describe('ProposedChanges', () => {
     ).toEqual(['Jun 30, 2026', 'Apr 30, 2026']);
     await userEvent.click(apply());
     expect(onApply).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(onDiscard).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('shows something new without a Now column', () => {

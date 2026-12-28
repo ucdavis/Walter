@@ -9,7 +9,6 @@ import {
   ProjectionSessionProvider,
   useProjectionSession,
 } from '@/components/projections/ProjectionSession.tsx';
-import { EQUIPMENT_CATEGORY } from '@/lib/piProjection.ts';
 import { projectionLookupsQueryOptions } from '@/queries/projections.ts';
 import {
   createAppointmentLookupsExample,
@@ -75,27 +74,22 @@ const removeAlex = {
 const button = (name: string) => screen.getByRole('button', { name });
 
 describe('ProjectionAssistantPanel', () => {
-  it('shows a proposal for review, applies it, and undoes it', async () => {
+  it('shows a proposal for review and applies it', async () => {
     setup();
     await call('propose_changes', removeAlex);
     screen.getByRole('article', { name: 'Remove Alex Example' });
     screen.getByText('1 people');
 
-    await userEvent.click(button('Apply to draft'));
+    await userEvent.click(button('Apply'));
     screen.getByText('0 people');
-    screen.getByText('Applied to draft. Not saved yet.');
-    expect(button('Undo')).toHaveFocus();
-
-    await userEvent.click(button('Undo'));
-    screen.getByText('1 people');
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(screen.queryByText('Proposed changes (not applied)')).toBeNull();
     expect(screen.getByRole('textbox')).toHaveFocus();
   });
 
   it('lets the assistant read the draft as it is after an apply', async () => {
     setup();
     await call('propose_changes', removeAlex);
-    await userEvent.click(button('Apply to draft'));
+    await userEvent.click(button('Apply'));
     const view = await call('read_projection');
     expect(view).toMatchObject({ appointments: [] });
   });
@@ -110,44 +104,18 @@ describe('ProjectionAssistantPanel', () => {
     expect(screen.queryByText('Proposed changes (not applied)')).toBeNull();
   });
 
-  it('moves to Undo after a second apply', async () => {
-    setup();
-    await call('propose_changes', removeAlex);
-    await userEvent.click(button('Apply to draft'));
-    await call('propose_changes', {
-      edits: [
-        {
-          amount: 500,
-          description: 'Lab supplies',
-          endMonth: null,
-          expenditureCategory: EQUIPMENT_CATEGORY,
-          fundingSourceId: 1,
-          kind: 'OneTime',
-          startMonth: '2026-04-01',
-          type: 'addExpense',
-        },
-      ],
-    });
-    button('Undo');
-    await userEvent.click(button('Apply to draft'));
-    expect(button('Undo')).toHaveFocus();
-    // Only the latest apply is undone.
-    await userEvent.click(button('Undo'));
-    screen.getByText('0 people');
-  });
-
   it('does not apply over an editor with unapplied changes', async () => {
     setup(true);
     await call('propose_changes', removeAlex);
-    await userEvent.click(button('Apply to draft'));
+    await userEvent.click(button('Apply'));
     screen.getByText('1 people');
     screen.getByText('Apply or cancel the edit you have open, then try again.');
   });
 
-  it('discards a proposal', async () => {
+  it('cancels a proposal', async () => {
     setup();
     await call('propose_changes', removeAlex);
-    await userEvent.click(button('Discard'));
+    await userEvent.click(button('Cancel'));
     expect(screen.queryByText('Proposed changes (not applied)')).toBeNull();
     expect(screen.getByRole('textbox')).toHaveFocus();
   });

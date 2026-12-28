@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   AssistantProvider,
@@ -44,14 +44,6 @@ function Thread({
 }) {
   const assistant = useAssistant();
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const undoRef = useRef<HTMLButtonElement>(null);
-  const { appliedDraft, canUndo } = proposal;
-  // Apply removes the button that had focus, so move it to Undo. A second apply counts too.
-  useEffect(() => {
-    if (appliedDraft) {
-      undoRef.current?.focus();
-    }
-  }, [appliedDraft]);
 
   return (
     <ProjectionAssistantConversation
@@ -82,33 +74,22 @@ function Thread({
             blockedReason={proposal.blockedReason}
             edits={proposal.edits}
             lookups={lookups}
-            onApply={proposal.apply}
-            onDiscard={() => {
-              proposal.discard();
+            onApply={() => {
+              if (proposal.apply()) {
+                inputRef.current?.focus();
+              }
+            }}
+            onCancel={() => {
+              proposal.cancel();
               inputRef.current?.focus();
             }}
             session={session}
           />
         </div>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <p className="font-medium" role="status">
-          {proposal.notice}
-        </p>
-        {canUndo && (
-          <button
-            className="btn btn-outline btn-sm"
-            onClick={() => {
-              proposal.undo();
-              inputRef.current?.focus();
-            }}
-            ref={undoRef}
-            type="button"
-          >
-            Undo
-          </button>
-        )}
-      </div>
+      <p className="mt-3 font-medium" role="status">
+        {proposal.refusal}
+      </p>
     </ProjectionAssistantConversation>
   );
 }

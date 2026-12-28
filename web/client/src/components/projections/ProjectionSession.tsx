@@ -42,7 +42,7 @@ export interface ProjectionPersistence {
   save: (request: SaveProjectionRequest) => Promise<Projection>;
 }
 
-/** A whole assistant proposal, or its undo, as one change to the draft. */
+/** A whole assistant proposal as one change to the draft. */
 export type ProposalOperation = (
   session: ProjectionSession
 ) => { ok: false } | { ok: true; session: ProjectionSession };
