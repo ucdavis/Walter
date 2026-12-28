@@ -1,0 +1,821 @@
+[
+  {
+    "name": "read_projection",
+    "description": "Returns the plan as it stands now, including edits that are not saved: today's date, the months the plan covers, the expenditure categories, each funding source with its budget and available balance by category and its added expenses, and each appointment with its pay, rates, dates and funding shares. Call it before proposing changes, and again after the user says the plan changed. Amounts are US dollars; monthlySalary is the full-time monthly rate. Rates, FTE and shares are fractions, so 0.2 means 20%. A null fundingSourceId means funding from outside this plan.",
+    "execution": "client",
+    "risk": "read",
+    "needsApproval": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "dataSchema": {
+      "type": "object",
+      "properties": {
+        "today": {
+          "type": "string"
+        },
+        "startMonth": {
+          "type": "string"
+        },
+        "endMonth": {
+          "type": "string"
+        },
+        "expenditureCategories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fundingSources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              },
+              "projectNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "taskNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "Task",
+                  "Planned"
+                ]
+              },
+              "fundingBasis": {
+                "type": "string",
+                "enum": [
+                  "categories",
+                  "general",
+                  "unknown"
+                ]
+              },
+              "startDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "budget": {
+                      "type": "number"
+                    },
+                    "available": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "budget",
+                    "available"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "expenses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "expenditureCategory": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "number"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "Monthly",
+                        "OneTime"
+                      ]
+                    },
+                    "startMonth": {
+                      "type": "string"
+                    },
+                    "endMonth": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "description",
+                    "expenditureCategory",
+                    "amount",
+                    "kind",
+                    "startMonth",
+                    "endMonth"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "projectNumber",
+              "taskNumber",
+              "kind",
+              "fundingBasis",
+              "startDate",
+              "endDate",
+              "categories",
+              "expenses"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "appointments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "jobCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "startDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fte": {
+                "type": "number"
+              },
+              "monthlySalary": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "cbrRate": {
+                "type": "number"
+              },
+              "colaRate": {
+                "type": "number"
+              },
+              "colaMonth": {
+                "type": "integer"
+              },
+              "feeRemissionMonthly": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "funding": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fundingSourceId": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "percent": {
+                      "type": "number"
+                    },
+                    "startDate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "endDate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fundingSourceId",
+                    "percent",
+                    "startDate",
+                    "endDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "title",
+              "jobCode",
+              "startDate",
+              "endDate",
+              "fte",
+              "monthlySalary",
+              "cbrRate",
+              "colaRate",
+              "colaMonth",
+              "feeRemissionMonthly",
+              "funding"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "today",
+        "startMonth",
+        "endMonth",
+        "expenditureCategories",
+        "fundingSources",
+        "appointments"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "propose_changes",
+    "description": "Shows the user a list of proposed edits to review. It replaces any earlier proposal and changes nothing in the plan. All edits are checked together: if any is rejected, none are shown. Use the ids from read_projection. Send null for any value the user did not give. Dates are YYYY-MM-DD and months are YYYY-MM-01. Amounts are US dollars; monthlySalary is the full-time monthly rate. Rates, FTE and shares are fractions, so 0.2 means 20%. A null fundingSourceId in a share means funding from outside this plan. In a change, null keeps the current value; clearEndDate or clearEndMonth removes an end. replaceFunding covers startDate to endDate; null for either leaves that side open. A negative adjustBudget amount removes budget.",
+    "execution": "client",
+    "risk": "ui",
+    "needsApproval": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "edits": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "moveBudget"
+                    ]
+                  },
+                  "fundingSourceId": {
+                    "type": "integer"
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "type",
+                  "fundingSourceId",
+                  "from",
+                  "to",
+                  "amount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "adjustBudget"
+                    ]
+                  },
+                  "fundingSourceId": {
+                    "type": "integer"
+                  },
+                  "expenditureCategory": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "type",
+                  "fundingSourceId",
+                  "expenditureCategory",
+                  "amount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "addAppointment"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "startDate": {
+                    "type": "string"
+                  },
+                  "endDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "monthlySalary": {
+                    "type": "number"
+                  },
+                  "fte": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cbrRate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "colaRate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "colaMonth": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "feeRemissionMonthly": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "funding": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "fundingSourceId": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "percent": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "fundingSourceId",
+                        "percent"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "name",
+                  "title",
+                  "startDate",
+                  "endDate",
+                  "monthlySalary",
+                  "fte",
+                  "cbrRate",
+                  "colaRate",
+                  "colaMonth",
+                  "feeRemissionMonthly",
+                  "funding"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "changeAppointment"
+                    ]
+                  },
+                  "appointmentId": {
+                    "type": "integer"
+                  },
+                  "startDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "endDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "clearEndDate": {
+                    "type": "boolean"
+                  },
+                  "monthlySalary": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fte": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cbrRate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "colaRate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "colaMonth": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "feeRemissionMonthly": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "appointmentId",
+                  "startDate",
+                  "endDate",
+                  "clearEndDate",
+                  "monthlySalary",
+                  "fte",
+                  "cbrRate",
+                  "colaRate",
+                  "colaMonth",
+                  "feeRemissionMonthly"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "removeAppointment"
+                    ]
+                  },
+                  "appointmentId": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "type",
+                  "appointmentId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "replaceFunding"
+                    ]
+                  },
+                  "appointmentId": {
+                    "type": "integer"
+                  },
+                  "startDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "endDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "shares": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "fundingSourceId": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "percent": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "fundingSourceId",
+                        "percent"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "appointmentId",
+                  "startDate",
+                  "endDate",
+                  "shares"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "addExpense"
+                    ]
+                  },
+                  "fundingSourceId": {
+                    "type": "integer"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "expenditureCategory": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "Monthly",
+                      "OneTime"
+                    ]
+                  },
+                  "startMonth": {
+                    "type": "string"
+                  },
+                  "endMonth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "fundingSourceId",
+                  "description",
+                  "expenditureCategory",
+                  "amount",
+                  "kind",
+                  "startMonth",
+                  "endMonth"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "changeExpense"
+                    ]
+                  },
+                  "fundingSourceId": {
+                    "type": "integer"
+                  },
+                  "expenseId": {
+                    "type": "integer"
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "expenditureCategory": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "Monthly",
+                      "OneTime",
+                      null
+                    ]
+                  },
+                  "startMonth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "endMonth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "clearEndMonth": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "fundingSourceId",
+                  "expenseId",
+                  "description",
+                  "expenditureCategory",
+                  "amount",
+                  "kind",
+                  "startMonth",
+                  "endMonth",
+                  "clearEndMonth"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "removeExpense"
+                    ]
+                  },
+                  "fundingSourceId": {
+                    "type": "integer"
+                  },
+                  "expenseId": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "type",
+                  "fundingSourceId",
+                  "expenseId"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "edits"
+      ],
+      "additionalProperties": false
+    },
+    "dataSchema": {
+      "type": "object",
+      "properties": {
+        "readyForReview": {
+          "type": "boolean"
+        },
+        "changesNothing": {
+          "type": "boolean"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "rejected"
+                ]
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "index",
+              "status",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "readyForReview",
+        "changesNothing",
+        "results"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

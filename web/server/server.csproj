@@ -53,4 +53,8 @@
     <EmbeddedResource Include="Queries\*.sql" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Assistant\projection-assistant-tools.json" LogicalName="projection-assistant-tools.json" />
+  </ItemGroup>
+
 </Project>
