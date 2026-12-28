@@ -1,0 +1,148 @@
+import { useId, type ReactNode, type Ref } from 'react';
+import type { AssistantMessage } from '@ucdavis/caes-ai-assistant-react';
+
+export interface ConversationLine {
+  id: string;
+  role: 'assistant' | 'user';
+  text: string;
+}
+
+export interface ProjectionAssistantConversationProps {
+  busy: boolean;
+  /** The review area and its messages. */
+  children?: ReactNode;
+  draft: string;
+  inputRef?: Ref<HTMLTextAreaElement>;
+  lines: ConversationLine[];
+  onDraftChange: (text: string) => void;
+  onRetry: () => void;
+  onSend: () => void;
+  onStop: () => void;
+  problem: 'failed' | 'unavailable' | null;
+  ready: boolean;
+}
+
+/** Text only: a tool call carries plan data and must not reach the screen. */
+export function toConversation(messages: AssistantMessage[]) {
+  return messages.flatMap(({ id, parts, role }): ConversationLine[] => {
+    if (role !== 'assistant' && role !== 'user') {
+      return [];
+    }
+    const text = parts
+      .map((part) => (part.type === 'text' ? part.content : ''))
+      .join('')
+      .trim();
+    return text ? [{ id, role, text }] : [];
+  });
+}
+
+export function ProjectionAssistantConversation({
+  busy,
+  children,
+  draft,
+  inputRef,
+  lines,
+  onDraftChange,
+  onRetry,
+  onSend,
+  onStop,
+  problem,
+  ready,
+}: ProjectionAssistantConversationProps) {
+  const headingId = useId();
+  const inputId = useId();
+  const canSend = ready && !busy && draft.trim() !== '';
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="rounded-lg border border-main-border bg-base-100 p-4 sm:p-6"
+    >
+      <h2 className="text-xl font-bold" id={headingId}>
+        Describe a change
+      </h2>
+      <p className="mt-1 text-sm text-base-content/80">
+        Describe a change to this plan in your own words. Nothing changes until
+        you select Apply to draft.
+      </p>
+      <div aria-label="Conversation" className="mt-4" role="log">
+        <ul className="space-y-3">
+          {lines.map(({ id, role, text }) => (
+            <li key={id}>
+              <span className="block text-sm font-semibold">
+                {role === 'user' ? 'You' : 'Assistant'}
+              </span>{' '}
+              <span className="wrap-anywhere whitespace-pre-wrap">{text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-3 text-sm text-base-content/80" role="status">
+        {busy && 'Working on it'}
+      </p>
+      {children}
+      {problem && (
+        <div className="mt-4 text-sm text-error" role="alert">
+          <p>
+            {problem === 'unavailable'
+              ? 'The assistant is not available right now. You can still edit the plan by hand.'
+              : 'That did not go through. Send it again, or edit the plan by hand.'}
+          </p>
+        </div>
+      )}
+      {problem === 'unavailable' && (
+        <button
+          className="btn btn-outline btn-sm mt-2"
+          onClick={onRetry}
+          type="button"
+        >
+          Try again
+        </button>
+      )}
+      <form
+        className="mt-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canSend) {
+            onSend();
+          }
+        }}
+      >
+        <label className="font-medium" htmlFor={inputId}>
+          What would you like to change?
+        </label>
+        <textarea
+          className="textarea mt-1 w-full"
+          id={inputId}
+          onChange={(event) => onDraftChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              if (canSend) {
+                onSend();
+              }
+            }
+          }}
+          placeholder="For example: move 10,000 from fringe to salary"
+          ref={inputRef}
+          rows={2}
+          value={draft}
+        />
+        <div className="mt-2 flex justify-end gap-2">
+          {busy && (
+            <button className="btn btn-ghost" onClick={onStop} type="button">
+              Stop
+            </button>
+          )}
+          <button className="btn btn-primary" disabled={!canSend} type="submit">
+            Send
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

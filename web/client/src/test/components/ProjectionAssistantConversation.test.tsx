@@ -1,0 +1,138 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ProjectionAssistantConversation,
+  toConversation,
+  type ProjectionAssistantConversationProps,
+} from '@/components/projections/ProjectionAssistantConversation.tsx';
+
+afterEach(cleanup);
+
+function setup(props: Partial<ProjectionAssistantConversationProps> = {}) {
+  const handlers = {
+    onDraftChange: vi.fn(),
+    onRetry: vi.fn(),
+    onSend: vi.fn(),
+    onStop: vi.fn(),
+  };
+  render(
+    <ProjectionAssistantConversation
+      busy={false}
+      draft=""
+      lines={[]}
+      problem={null}
+      ready
+      {...handlers}
+      {...props}
+    />
+  );
+  return handlers;
+}
+const input = () =>
+  screen.getByRole('textbox', { name: 'What would you like to change?' });
+const send = () => screen.getByRole('button', { name: 'Send' });
+
+describe('toConversation', () => {
+  it('keeps what was said and drops tool calls and empty messages', () => {
+    expect(
+      toConversation([
+        { id: '1', parts: [{ content: 'Hi', type: 'text' }], role: 'user' },
+        {
+          id: '2',
+          parts: [
+            {
+              id: 'c',
+              name: 'read_projection',
+              state: 'done',
+              type: 'tool-call',
+            },
+          ],
+          role: 'assistant',
+        },
+        {
+          id: '3',
+          parts: [
+            { content: 'Which source', type: 'text' },
+            {
+              id: 'd',
+              name: 'propose_changes',
+              state: 'done',
+              type: 'tool-call',
+            },
+            { content: ' pays?', type: 'text' },
+          ],
+          role: 'assistant',
+        },
+        { id: '4', parts: [{ content: '{}', type: 'text' }], role: 'tool' },
+      ])
+    ).toEqual([
+      { id: '1', role: 'user', text: 'Hi' },
+      { id: '3', role: 'assistant', text: 'Which source pays?' },
+    ]);
+  });
+});
+
+describe('ProjectionAssistantConversation', () => {
+  it('shows each line with its speaker', () => {
+    setup({
+      lines: [
+        { id: '1', role: 'user', text: 'Add a postdoc' },
+        { id: '2', role: 'assistant', text: 'Which source pays?' },
+      ],
+    });
+    const lines = screen.getByRole('log').querySelectorAll('li');
+    expect(lines[0]).toHaveTextContent('You Add a postdoc');
+    expect(lines[1]).toHaveTextContent('Assistant Which source pays?');
+  });
+
+  it('sends only when there is text and the assistant is ready', () => {
+    setup({ draft: '   ' });
+    expect(send()).toBeDisabled();
+    cleanup();
+    setup({ draft: 'Add a postdoc', ready: false });
+    expect(send()).toBeDisabled();
+    cleanup();
+    setup({ draft: 'Add a postdoc' });
+    expect(send()).toBeEnabled();
+  });
+
+  it('sends on Enter but not on Shift+Enter, or before it is ready', async () => {
+    const { onSend } = setup({ draft: 'Add a postdoc' });
+    await userEvent.type(input(), '{Shift>}{Enter}{/Shift}');
+    expect(onSend).not.toHaveBeenCalled();
+    await userEvent.type(input(), '{Enter}');
+    expect(onSend).toHaveBeenCalledTimes(1);
+    cleanup();
+    const notReady = setup({ draft: 'Add a postdoc', ready: false });
+    await userEvent.type(input(), '{Enter}');
+    expect(notReady.onSend).not.toHaveBeenCalled();
+  });
+
+  it('offers Stop while working and holds back another message', async () => {
+    const { onSend, onStop } = setup({ busy: true, draft: 'And another' });
+    expect(screen.getByRole('status')).toHaveTextContent('Working on it');
+    expect(send()).toBeDisabled();
+    await userEvent.type(input(), '{Enter}');
+    expect(onSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when the assistant is unavailable and offers another try', async () => {
+    const { onRetry } = setup({ problem: 'unavailable', ready: false });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The assistant is not available right now. You can still edit the plan by hand.'
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the form usable after one message fails', () => {
+    setup({ draft: 'Add a postdoc', problem: 'failed' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'That did not go through. Send it again, or edit the plan by hand.'
+    );
+    expect(send()).toBeEnabled();
+  });
+});

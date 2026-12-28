@@ -1,0 +1,187 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  AssistantProvider,
+  useAssistant,
+  type AssistantClientTool,
+  type AssistantSession,
+} from '@ucdavis/caes-ai-assistant-react';
+import { format } from 'date-fns';
+import {
+  ProjectionAssistantConversation,
+  toConversation,
+} from '@/components/projections/ProjectionAssistantConversation.tsx';
+import { useProjectionSession } from '@/components/projections/ProjectionSession.tsx';
+import { ProposedChanges } from '@/components/projections/ProposedChanges.tsx';
+import {
+  useProjectionProposal,
+  type ProjectionProposal,
+} from '@/components/projections/useProjectionProposal.ts';
+import { fetchJson } from '@/lib/api.ts';
+import {
+  buildProjectionView,
+  runProposeChanges,
+} from '@/lib/projectionAssistantTools.ts';
+import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
+import {
+  projectionLookupsQueryOptions,
+  type ProjectionLookups,
+} from '@/queries/projections.ts';
+
+const createSession = () =>
+  fetchJson<AssistantSession>('/api/assistant/projection-session', {
+    method: 'POST',
+  });
+
+function Thread({
+  lookups,
+  proposal,
+  session,
+}: {
+  lookups: ProjectionLookups;
+  proposal: ProjectionProposal;
+  session: ProjectionSession;
+}) {
+  const assistant = useAssistant();
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const { canUndo } = proposal;
+  // Apply removes the button that had focus, so move it to the one that replaces it.
+  useEffect(() => {
+    if (canUndo) {
+      undoRef.current?.focus();
+    }
+  }, [canUndo]);
+
+  return (
+    <ProjectionAssistantConversation
+      busy={assistant.isLoading}
+      draft={assistant.draft}
+      inputRef={inputRef}
+      lines={toConversation(assistant.messages)}
+      onDraftChange={assistant.setDraft}
+      onRetry={() => void assistant.ensureSession().catch(() => undefined)}
+      onSend={() => {
+        const message = assistant.draft;
+        assistant.setDraft('');
+        void assistant.send(message);
+      }}
+      onStop={assistant.stop}
+      problem={
+        assistant.sessionError
+          ? 'unavailable'
+          : assistant.error
+            ? 'failed'
+            : null
+      }
+      ready={Boolean(assistant.session) && !assistant.sessionError}
+    >
+      {proposal.edits && (
+        <div className="mt-4 rounded-lg border border-main-border p-4">
+          <ProposedChanges
+            blockedReason={proposal.blockedReason}
+            edits={proposal.edits}
+            lookups={lookups}
+            onApply={proposal.apply}
+            onDiscard={() => {
+              proposal.discard();
+              inputRef.current?.focus();
+            }}
+            session={session}
+          />
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <p className="font-medium" role="status">
+          {proposal.notice}
+        </p>
+        {canUndo && (
+          <button
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              proposal.undo();
+              inputRef.current?.focus();
+            }}
+            ref={undoRef}
+            type="button"
+          >
+            Undo
+          </button>
+        )}
+      </div>
+    </ProjectionAssistantConversation>
+  );
+}
+
+function LoadedPanel({
+  hasOpenEdit,
+  lookups,
+}: {
+  hasOpenEdit: () => boolean;
+  lookups: ProjectionLookups;
+}) {
+  const { applyProposalOperation, refreshing, reloading, saving, session } =
+    useProjectionSession();
+  const proposal = useProjectionProposal({
+    applyProposalOperation,
+    hasOpenEdit,
+    lookups,
+    refreshing,
+    reloading,
+    saving,
+    session,
+  });
+  // The tools outlive a render, so they read the draft as it is when the model calls them.
+  const current = useRef({ lookups, proposal, session });
+  useLayoutEffect(() => {
+    current.current = { lookups, proposal, session };
+  });
+  const [tools] = useState<AssistantClientTool[]>(() => [
+    {
+      execute: () =>
+        buildProjectionView(
+          current.current.session.draft,
+          current.current.lookups,
+          format(new Date(), 'yyyy-MM-dd')
+        ),
+      name: 'read_projection',
+    },
+    {
+      execute: (args) => {
+        const { edits, result } = runProposeChanges(
+          current.current.session,
+          args,
+          current.current.lookups
+        );
+        current.current.proposal.propose(edits);
+        return result;
+      },
+      name: 'propose_changes',
+    },
+  ]);
+
+  return (
+    <AssistantProvider clientTools={tools} createSession={createSession} eager>
+      <Thread lookups={lookups} proposal={proposal} session={session} />
+    </AssistantProvider>
+  );
+}
+
+/** Loaded on first open; the chat runtime is a large bundle. */
+export default function ProjectionAssistantPanel({
+  hasOpenEdit,
+}: {
+  hasOpenEdit: () => boolean;
+}) {
+  const { data: lookups, isError } = useQuery(projectionLookupsQueryOptions());
+  if (lookups) {
+    return <LoadedPanel hasOpenEdit={hasOpenEdit} lookups={lookups} />;
+  }
+  return (
+    <p role={isError ? 'alert' : 'status'}>
+      {isError
+        ? 'The assistant is not available right now. You can still edit the plan by hand.'
+        : 'Loading'}
+    </p>
+  );
+}
