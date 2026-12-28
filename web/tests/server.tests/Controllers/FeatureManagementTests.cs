@@ -22,6 +22,7 @@ using server.Helpers;
 using Server.Controllers;
 using Server.Services;
 using Server.Tests;
+using UCDavis.CaesAi.AppSdk;
 
 namespace server.tests.Controllers;
 
@@ -46,6 +47,7 @@ public class FeatureManagementTests
             ["FeatureManagement:walter.ProjectionsEnabled"] = "false",
             ["FeatureManagement:walter.NicknamesEnabled"] = "true",
             ["FeatureManagement:walter.StaffingListEnabled"] = "false",
+            ["FeatureManagement:walter.ProjectionAssistantEnabled"] = "true",
         });
         host.SignIn();
         var response = await host.Client.GetAsync("/api/system/features");
@@ -61,6 +63,7 @@ public class FeatureManagementTests
             ["projectionsEnabled"] = false,
             ["nicknamesEnabled"] = true,
             ["staffingListEnabled"] = false,
+            ["projectionAssistantEnabled"] = true,
         });
         (await host.Client.GetAsync("/api/system/emulate/someone")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         host.Client.DefaultRequestHeaders.Add("X-Test-Role", "System");
@@ -75,6 +78,7 @@ public class FeatureManagementTests
     [InlineData("walter.ProjectionsEnabled", "projectionsEnabled")]
     [InlineData("walter.NicknamesEnabled", "nicknamesEnabled")]
     [InlineData("walter.StaffingListEnabled", "staffingListEnabled")]
+    [InlineData("walter.ProjectionAssistantEnabled", "projectionAssistantEnabled")]
     public async Task Each_native_id_controls_only_its_contract_property(string feature, string property)
     {
         await using var host = await FeatureHost.Start(new Dictionary<string, string?>
@@ -87,6 +91,19 @@ public class FeatureManagementTests
         var flags = await host.Flags();
         flags![property].Should().BeTrue();
         flags.Where(flag => flag.Key != property).Should().OnlyContain(flag => !flag.Value);
+    }
+
+    [Fact]
+    public async Task Projection_assistant_is_off_when_the_service_is_not_configured()
+    {
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["FeatureManagement:walter.ProjectionAssistantEnabled"] = "true",
+        });
+        await using var host = await FeatureHost.Start(configuration, assistantConfigured: false);
+        host.SignIn();
+        (await host.Flags())["projectionAssistantEnabled"].Should().BeFalse();
     }
 
     [Fact]
@@ -197,6 +214,7 @@ public class FeatureManagementTests
             ["FeatureFlags:ProjectionsEnabled"] = "true",
             ["FeatureFlags:NicknamesEnabled"] = "true",
             ["FeatureFlags:StaffingListEnabled"] = "false",
+            ["FeatureFlags:ProjectionAssistantEnabled"] = "true",
         };
         var nativeOverrides = new Dictionary<string, bool>
         {
@@ -206,6 +224,7 @@ public class FeatureManagementTests
             ["walter.ProjectionsEnabled"] = false,
             ["walter.NicknamesEnabled"] = false,
             ["walter.StaffingListEnabled"] = true,
+            ["walter.ProjectionAssistantEnabled"] = false,
         };
         var index = 0;
         foreach (var flag in nativeOverrides)
@@ -226,6 +245,7 @@ public class FeatureManagementTests
             ["burndownEnabled"] = true, ["expenditureProgressEnabled"] = false,
             ["projectCostsEnabled"] = false, ["projectionsEnabled"] = true,
             ["nicknamesEnabled"] = true, ["staffingListEnabled"] = false,
+            ["projectionAssistantEnabled"] = true,
         });
     }
 
@@ -286,7 +306,8 @@ public class FeatureManagementTests
             return Start(configuration);
         }
 
-        public static async Task<FeatureHost> Start(ConfigurationManager configuration, bool useLegacyFallback = false)
+        public static async Task<FeatureHost> Start(ConfigurationManager configuration, bool useLegacyFallback = false,
+            bool assistantConfigured = true)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Test" });
             builder.WebHost.UseTestServer();
@@ -296,6 +317,8 @@ public class FeatureManagementTests
             var database = TestDbContextFactory.CreateInMemory();
             builder.Services.AddSingleton(database);
             builder.Services.AddScoped<IUserService, UserService>();
+            if (assistantConfigured)
+                builder.Services.AddSingleton<ICaesAiSessionService, StubSessionService>();
             builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("Test", _ => { });
             builder.Services.AddAuthorizationPolicies();
             if (useLegacyFallback)
@@ -349,6 +372,12 @@ public class FeatureManagementTests
             if (Request.Headers.TryGetValue("X-Test-Emulating", out var emulating)) claims.Add(new("emulating_user", emulating.ToString()));
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
         }
+    }
+
+    private sealed class StubSessionService : ICaesAiSessionService
+    {
+        public Task<BrowserAssistantSessionResponse> CreateSessionAsync(
+            CaesAiSessionDefinition definition, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class TestLogs : ILoggerProvider

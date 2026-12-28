@@ -8,6 +8,7 @@ public static class UiFeatureNames
     public const string Projections = "walter.ProjectionsEnabled";
     public const string Nicknames = "walter.NicknamesEnabled";
     public const string StaffingList = "walter.StaffingListEnabled";
+    public const string ProjectionAssistant = "walter.ProjectionAssistantEnabled";
 
     public static readonly IReadOnlyDictionary<string, string> LegacyNames = new Dictionary<string, string>
     {
@@ -17,5 +18,6 @@ public static class UiFeatureNames
         [nameof(FeatureFlagOptions.ProjectionsEnabled)] = Projections,
         [nameof(FeatureFlagOptions.NicknamesEnabled)] = Nicknames,
         [nameof(FeatureFlagOptions.StaffingListEnabled)] = StaffingList,
+        [nameof(FeatureFlagOptions.ProjectionAssistantEnabled)] = ProjectionAssistant,
     };
 }

@@ -19,6 +19,7 @@ const defaultHandlers = [
       expenditureProgressEnabled: true,
       nicknamesEnabled: false,
       projectCostsEnabled: true,
+      projectionAssistantEnabled: false,
       projectionsEnabled: true,
       staffingListEnabled: true,
     })

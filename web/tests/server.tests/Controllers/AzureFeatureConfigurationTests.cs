@@ -76,6 +76,7 @@ public class AzureFeatureConfigurationTests
             "walter.BurndownEnabled", "walter.ExpenditureProgressEnabled",
             "walter.ProjectCostsEnabled", "walter.ProjectionsEnabled",
             "walter.NicknamesEnabled", "walter.StaffingListEnabled",
+            "walter.ProjectionAssistantEnabled",
         ];
         var client = new StoreClient(names.Select(name => Flag(name, "Test")).ToArray())
         {

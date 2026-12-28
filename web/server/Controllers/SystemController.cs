@@ -10,6 +10,7 @@ using server.core.Domain;
 using server.core.Services;
 using server.Helpers;
 using Server.Services;
+using UCDavis.CaesAi.AppSdk;
 
 namespace Server.Controllers;
 
@@ -67,7 +68,10 @@ public class SystemController : ApiControllerBase
             await IsFeatureEnabledAsync(UiFeatureNames.ProjectCosts),
             await IsFeatureEnabledAsync(UiFeatureNames.Projections),
             await IsFeatureEnabledAsync(UiFeatureNames.Nicknames),
-            await IsFeatureEnabledAsync(UiFeatureNames.StaffingList)));
+            await IsFeatureEnabledAsync(UiFeatureNames.StaffingList),
+            // The session service is registered only when CaesAi:ServerUrl is set.
+            await IsFeatureEnabledAsync(UiFeatureNames.ProjectionAssistant) &&
+                HttpContext.RequestServices.GetService<ICaesAiSessionService>() is not null));
     }
 
     /// <summary>Missing definitions are off and visible in operational logs, including after a live deletion.</summary>
@@ -257,4 +261,5 @@ public sealed record ClientFeatures(
     bool ProjectCostsEnabled,
     bool ProjectionsEnabled,
     bool NicknamesEnabled,
-    bool StaffingListEnabled);
+    bool StaffingListEnabled,
+    bool ProjectionAssistantEnabled);
