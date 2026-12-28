@@ -1,7 +1,7 @@
 [
   {
     "name": "read_projection",
-    "description": "Returns the plan as it stands now, including edits that are not saved: today's date, the months the plan covers, the expenditure categories, each funding source with its budget and available balance by category and its added expenses, and each appointment with its pay, rates, dates and funding shares. Call it before proposing changes, and again after the user says the plan changed. Amounts are US dollars; monthlySalary is the full-time monthly rate. Rates, FTE and shares are fractions, so 0.2 means 20%. A null fundingSourceId means funding from outside this plan.",
+    "description": "Returns the plan as it stands now, including edits that are not saved: today's date, the months the plan covers, the expenditure categories, each funding source with its available balance, its budget and available balance by category, and its added expenses, and each appointment with its pay, rates, dates and funding shares. Call it before proposing changes, and again after the user says the plan changed. Amounts are US dollars; monthlySalary is the full-time monthly rate. Rates, FTE and shares are fractions, so 0.2 means 20%. A null fundingSourceId means funding from outside this plan. Categories are empty for a source whose budget is not split by category; its budget cannot be moved or adjusted.",
     "execution": "client",
     "risk": "read",
     "needsApproval": false,
@@ -78,6 +78,9 @@
                   "string",
                   "null"
                 ]
+              },
+              "available": {
+                "type": "number"
               },
               "categories": {
                 "type": "array",
@@ -158,6 +161,7 @@
               "fundingBasis",
               "startDate",
               "endDate",
+              "available",
               "categories",
               "expenses"
             ],
