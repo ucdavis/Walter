@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { applyPlanEdits, type PlanEdit } from '@/lib/planEdits.ts';
+import {
+  applyProjectionEdits,
+  type ProjectionEdit,
+} from '@/lib/projectionEdits.ts';
 import {
   EQUIPMENT_CATEGORY,
   FRINGE_CATEGORY,
@@ -24,39 +27,41 @@ function sponsored() {
   });
   return createProjectionSession(plan);
 }
-const move: PlanEdit = {
+const move: ProjectionEdit = {
   amount: 10_000,
   from: FRINGE_CATEGORY,
   fundingSourceId: 1,
   to: SALARY_CATEGORY,
   type: 'moveBudget',
 };
-const adjustments = (result: ReturnType<typeof applyPlanEdits>) =>
+const adjustments = (result: ReturnType<typeof applyProjectionEdits>) =>
   result.ok &&
   result.session.draft.content.fundingSources[0].categoryAdjustments;
 
-describe('applyPlanEdits budgets', () => {
+describe('applyProjectionEdits budgets', () => {
   it('moves 10000 from fringe to salary', () => {
-    expect(adjustments(applyPlanEdits(sponsored(), [move], lookups))).toEqual([
+    expect(
+      adjustments(applyProjectionEdits(sponsored(), [move], lookups))
+    ).toEqual([
       { amount: 10_000, expenditureCategory: SALARY_CATEGORY },
       { amount: -10_000, expenditureCategory: FRINGE_CATEGORY },
     ]);
   });
 
   it('adds or removes budget in one category', () => {
-    const edit: PlanEdit = {
+    const edit: ProjectionEdit = {
       amount: -500,
       expenditureCategory: SALARY_CATEGORY,
       fundingSourceId: 1,
       type: 'adjustBudget',
     };
-    expect(adjustments(applyPlanEdits(sponsored(), [edit], lookups))).toEqual([
-      { amount: -500, expenditureCategory: SALARY_CATEGORY },
-    ]);
+    expect(
+      adjustments(applyProjectionEdits(sponsored(), [edit], lookups))
+    ).toEqual([{ amount: -500, expenditureCategory: SALARY_CATEGORY }]);
   });
 
   it('applies two edits on one source in order', () => {
-    const result = applyPlanEdits(
+    const result = applyProjectionEdits(
       sponsored(),
       [move, { ...move, amount: 2500 }],
       lookups
@@ -70,7 +75,7 @@ describe('applyPlanEdits budgets', () => {
   it('rejects a move on a general-pool source', () => {
     const session = sponsored();
     session.draft.content.fundingSources[0].projectType = 'Internal';
-    expect(applyPlanEdits(session, [move], lookups)).toEqual({
+    expect(applyProjectionEdits(session, [move], lookups)).toEqual({
       errors: [
         {
           index: 0,
@@ -83,7 +88,7 @@ describe('applyPlanEdits budgets', () => {
 
   it('rejects a loosely named category', () => {
     expect(
-      applyPlanEdits(sponsored(), [{ ...move, from: 'Fringe' }], lookups)
+      applyProjectionEdits(sponsored(), [{ ...move, from: 'Fringe' }], lookups)
     ).toEqual({
       errors: [{ index: 0, message: 'Choose a known financial category.' }],
       ok: false,
@@ -94,7 +99,11 @@ describe('applyPlanEdits budgets', () => {
     const session = sponsored();
     const before = JSON.stringify(session);
     expect(
-      applyPlanEdits(session, [move, { ...move, fundingSourceId: 99 }], lookups)
+      applyProjectionEdits(
+        session,
+        [move, { ...move, fundingSourceId: 99 }],
+        lookups
+      )
     ).toEqual({
       errors: [
         { index: 1, message: 'This funding source is no longer in the plan.' },
@@ -106,7 +115,7 @@ describe('applyPlanEdits budgets', () => {
 
   it('returns the same session for an empty list', () => {
     const session = sponsored();
-    expect(applyPlanEdits(session, [], lookups)).toEqual({
+    expect(applyProjectionEdits(session, [], lookups)).toEqual({
       drafts: [],
       ok: true,
       outcomes: [],
@@ -115,7 +124,7 @@ describe('applyPlanEdits budgets', () => {
   });
 
   it('returns the draft after each edit', () => {
-    const result = applyPlanEdits(
+    const result = applyProjectionEdits(
       sponsored(),
       [move, { ...move, amount: 2500 }],
       lookups
@@ -135,7 +144,7 @@ describe('applyPlanEdits budgets', () => {
 });
 
 const plain = () => createProjectionSession(createSalaryExample());
-const postdoc: PlanEdit = {
+const postdoc: ProjectionEdit = {
   cbrRate: null,
   colaMonth: null,
   colaRate: null,
@@ -160,7 +169,7 @@ const keep = {
   monthlySalary: null,
   startDate: null,
 } as const;
-const sequencer: PlanEdit = {
+const sequencer: ProjectionEdit = {
   amount: 40_000,
   description: 'Sequencer',
   endMonth: null,
@@ -171,9 +180,9 @@ const sequencer: PlanEdit = {
   type: 'addExpense',
 };
 
-describe('applyPlanEdits appointments', () => {
+describe('applyProjectionEdits appointments', () => {
   it('adds a postdoc at 8000 a month with Walter defaults and funding', () => {
-    const result = applyPlanEdits(plain(), [postdoc], lookups);
+    const result = applyProjectionEdits(plain(), [postdoc], lookups);
     expect(result.ok && result.outcomes).toEqual([{ appointmentId: 102 }]);
     expect(
       result.ok && result.session.draft.content.appointments[1]
@@ -203,7 +212,7 @@ describe('applyPlanEdits appointments', () => {
   });
 
   it('changes only the fields an edit sets', () => {
-    const result = applyPlanEdits(
+    const result = applyProjectionEdits(
       plain(),
       [
         {
@@ -225,7 +234,7 @@ describe('applyPlanEdits appointments', () => {
   });
 
   it('clears an end date', () => {
-    const result = applyPlanEdits(
+    const result = applyProjectionEdits(
       plain(),
       [
         {
@@ -244,7 +253,7 @@ describe('applyPlanEdits appointments', () => {
 
   it('leaves the draft alone when a change sets nothing', () => {
     const session = plain();
-    const result = applyPlanEdits(
+    const result = applyProjectionEdits(
       session,
       [{ ...keep, appointmentId: 101, type: 'changeAppointment' }],
       lookups
@@ -253,7 +262,7 @@ describe('applyPlanEdits appointments', () => {
   });
 
   it('removes an appointment and rejects an unknown one', () => {
-    const removed = applyPlanEdits(
+    const removed = applyProjectionEdits(
       plain(),
       [{ appointmentId: 101, type: 'removeAppointment' }],
       lookups
@@ -262,7 +271,7 @@ describe('applyPlanEdits appointments', () => {
       []
     );
     expect(
-      applyPlanEdits(
+      applyProjectionEdits(
         plain(),
         [{ appointmentId: 999, type: 'removeAppointment' }],
         lookups
@@ -276,7 +285,7 @@ describe('applyPlanEdits appointments', () => {
   });
 
   it('replaces funding from a date and keeps earlier funding', () => {
-    const result = applyPlanEdits(
+    const result = applyProjectionEdits(
       plain(),
       [
         {
@@ -314,14 +323,14 @@ describe('applyPlanEdits appointments', () => {
   });
 });
 
-describe('applyPlanEdits expenses', () => {
+describe('applyProjectionEdits expenses', () => {
   it('adds, changes and removes an expense', () => {
-    const added = applyPlanEdits(plain(), [sequencer], lookups);
+    const added = applyProjectionEdits(plain(), [sequencer], lookups);
     if (!added.ok) {
       throw new Error('add failed');
     }
     expect(added.outcomes).toEqual([{ expenseId: 1 }]);
-    const changed = applyPlanEdits(
+    const changed = applyProjectionEdits(
       added.session,
       [
         {
@@ -353,7 +362,7 @@ describe('applyPlanEdits expenses', () => {
         startMonth: '2026-04-01',
       },
     ]);
-    const removed = applyPlanEdits(
+    const removed = applyProjectionEdits(
       changed.session,
       [{ expenseId: 1, fundingSourceId: 1, type: 'removeExpense' }],
       lookups
@@ -365,7 +374,7 @@ describe('applyPlanEdits expenses', () => {
 
   it('rejects a salary expense', () => {
     expect(
-      applyPlanEdits(
+      applyProjectionEdits(
         plain(),
         [{ ...sequencer, expenditureCategory: SALARY_CATEGORY }],
         lookups
@@ -383,7 +392,7 @@ describe('applyPlanEdits expenses', () => {
   });
 });
 
-describe('applyPlanEdits expense rules the editor enforces', () => {
+describe('applyProjectionEdits expense rules the editor enforces', () => {
   const planEnded =
     'This plan ends Dec 2026. Choose a start month on or before then.';
   const unknownCategory = 'Choose a known financial category.';
@@ -402,7 +411,7 @@ describe('applyPlanEdits expense rules the editor enforces', () => {
 
   it('rejects a new expense in a category the plan does not offer', () => {
     expect(
-      applyPlanEdits(
+      applyProjectionEdits(
         plain(),
         [{ ...sequencer, expenditureCategory: 'Travel' }],
         lookups
@@ -412,7 +421,7 @@ describe('applyPlanEdits expense rules the editor enforces', () => {
 
   it('rejects a new expense that starts after the plan ends', () => {
     expect(
-      applyPlanEdits(
+      applyProjectionEdits(
         plain(),
         [{ ...sequencer, startMonth: '2029-04-01' }],
         lookups
@@ -421,19 +430,19 @@ describe('applyPlanEdits expense rules the editor enforces', () => {
   });
 
   it('holds a changed expense to the same rules', () => {
-    const added = applyPlanEdits(plain(), [sequencer], lookups);
+    const added = applyProjectionEdits(plain(), [sequencer], lookups);
     if (!added.ok) {
       throw new Error('add failed');
     }
     expect(
-      applyPlanEdits(
+      applyProjectionEdits(
         added.session,
         [{ ...change, expenditureCategory: 'Travel' }],
         lookups
       )
     ).toEqual({ errors: [{ index: 0, message: unknownCategory }], ok: false });
     expect(
-      applyPlanEdits(
+      applyProjectionEdits(
         added.session,
         [{ ...change, startMonth: '2029-04-01' }],
         lookups

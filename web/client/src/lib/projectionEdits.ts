@@ -113,7 +113,7 @@ export interface RemoveExpenseEdit {
   fundingSourceId: number;
   type: 'removeExpense';
 }
-export type PlanEdit =
+export type ProjectionEdit =
   | AddAppointmentEdit
   | AddExpenseEdit
   | AdjustBudgetEdit
@@ -125,27 +125,27 @@ export type PlanEdit =
   | ReplaceFundingEdit;
 
 /** IDs created by the edit at the same index; empty for edits that create nothing. */
-export interface PlanEditOutcome {
+export interface ProjectionEditOutcome {
   appointmentId?: number;
   expenseId?: number;
 }
-export interface PlanEditError {
+export interface ProjectionEditError {
   index: number;
   message: string;
 }
-export type PlanEditResult<T extends ProjectionDraft> =
+export type ProjectionEditResult<T extends ProjectionDraft> =
   | {
       /** The draft after the edit at the same index. */
       drafts: T[];
       ok: true;
-      outcomes: PlanEditOutcome[];
+      outcomes: ProjectionEditOutcome[];
       session: ProjectionSession<T>;
     }
-  | { errors: PlanEditError[]; ok: false };
+  | { errors: ProjectionEditError[]; ok: false };
 
 type EditStep<T extends ProjectionDraft> =
   | { error: string; ok: false }
-  | { ok: true; outcome: PlanEditOutcome; session: ProjectionSession<T> };
+  | { ok: true; outcome: ProjectionEditOutcome; session: ProjectionSession<T> };
 
 const missingSource = {
   error: 'This funding source is no longer in the plan.',
@@ -154,7 +154,7 @@ const missingSource = {
 
 function toStep<T extends ProjectionDraft>(
   result: AppointmentOperationResult<T> | ExpenseOperationResult<T>,
-  outcome: PlanEditOutcome = {}
+  outcome: ProjectionEditOutcome = {}
 ): EditStep<T> {
   return result.ok ? { ok: true, outcome, session: result.session } : result;
 }
@@ -342,7 +342,7 @@ function changeExpense<T extends ProjectionDraft>(
 
 function applyEdit<T extends ProjectionDraft>(
   session: ProjectionSession<T>,
-  edit: PlanEdit,
+  edit: ProjectionEdit,
   lookups: ProjectionLookups
 ): EditStep<T> {
   switch (edit.type) {
@@ -391,14 +391,14 @@ function applyEdit<T extends ProjectionDraft>(
 }
 
 /** All or nothing: if any edit is rejected, every rejection is reported and no session is returned. */
-export function applyPlanEdits<T extends ProjectionDraft>(
+export function applyProjectionEdits<T extends ProjectionDraft>(
   session: ProjectionSession<T>,
-  edits: PlanEdit[],
+  edits: ProjectionEdit[],
   lookups: ProjectionLookups
-): PlanEditResult<T> {
+): ProjectionEditResult<T> {
   const drafts: T[] = [];
-  const errors: PlanEditError[] = [];
-  const outcomes: PlanEditOutcome[] = [];
+  const errors: ProjectionEditError[] = [];
+  const outcomes: ProjectionEditOutcome[] = [];
   let current = session;
   edits.forEach((edit, index) => {
     const step = applyEdit(current, edit, lookups);

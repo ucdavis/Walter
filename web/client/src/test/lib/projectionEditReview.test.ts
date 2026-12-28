@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { formatCurrency } from '@/lib/currency.ts';
-import { applyPlanEdits, type PlanEdit } from '@/lib/planEdits.ts';
-import { buildProposalReview } from '@/lib/planEditReview.ts';
+import {
+  applyProjectionEdits,
+  type ProjectionEdit,
+} from '@/lib/projectionEdits.ts';
+import { buildProposalReview } from '@/lib/projectionEditReview.ts';
 import { FRINGE_CATEGORY, SALARY_CATEGORY } from '@/lib/piProjection.ts';
 import { createProjectionSession } from '@/lib/projectionWorkspace.ts';
 import {
@@ -10,7 +13,7 @@ import {
 } from '@/test/fixtures/projections.ts';
 
 const lookups = createAppointmentLookupsExample();
-function review(edits: PlanEdit[], sponsored = false) {
+function review(edits: ProjectionEdit[], sponsored = false) {
   const plan = createSalaryExample();
   if (sponsored) {
     plan.content.fundingSources[0].projectType = 'Sponsored';
@@ -22,7 +25,7 @@ function review(edits: PlanEdit[], sponsored = false) {
     });
   }
   const session = createProjectionSession(plan);
-  const result = applyPlanEdits(session, edits, lookups);
+  const result = applyProjectionEdits(session, edits, lookups);
   if (!result.ok) {
     throw new Error(result.errors[0].message);
   }
