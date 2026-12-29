@@ -12,7 +12,25 @@ import {
 const monthLabel = (month: string) =>
   changeDate(`${month}-01`).replace(/ \d+,/, '');
 
-/** One line for each thing a refresh cannot settle by itself. */
+/** Projects PPM no longer returns. Their balance is old, while the plan now starts later. */
+export function oldBalanceWarnings(
+  before: ProjectionDraft,
+  { missingSourceIds }: RefreshSummary
+) {
+  return before.content.fundingSources
+    .filter(({ id }) => missingSourceIds.includes(id))
+    .map((source) => {
+      const date = changeDate(source.capturedAt);
+      return {
+        note: `Balance from ${date}; may be too high`,
+        sourceId: source.id,
+        text: `PPM has no current data for this project, so its balance is still from ${date}. Any spending since then is not included.`,
+        title: `Balance may be too high: ${sourceLabel(source)}`,
+      };
+    });
+}
+
+/** One line for each other thing a refresh cannot settle by itself. */
 export function refreshReviewItems(
   before: ProjectionDraft,
   after: ProjectionDraft,
@@ -94,10 +112,6 @@ export function refreshReviewItems(
       changedPosition(id)
         ? `${person(id).name} has a new position in UCPath, so a new appointment is added. If it replaces the old one, remove the old appointment so the cost is not counted twice.`
         : `${person(id).name} is not in the current UCPath data. Their last known values stay in the plan.`
-    ),
-    ...summary.missingSourceIds.map(
-      (id) =>
-        `${source(id)} is not in the current PPM data. Its last known balance stays in the plan.`
     ),
     ...summary.returnedAppointmentIds.map(
       (id) =>

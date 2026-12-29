@@ -18,7 +18,10 @@ import {
   changeDate,
 } from '@/lib/projectionChanges.ts';
 import { mergeRefresh } from '@/lib/projectionRefresh.ts';
-import { refreshReviewItems } from '@/lib/projectionRefreshReview.ts';
+import {
+  oldBalanceWarnings,
+  refreshReviewItems,
+} from '@/lib/projectionRefreshReview.ts';
 import { sourceLabel } from '@/lib/projectionSources.ts';
 import { getFundingSourceOutlook } from '@/lib/projectionWorkspace.ts';
 import type { ProjectionSeedResponse } from '@/queries/projections.ts';
@@ -69,6 +72,10 @@ function RefreshPreview({
     }),
     [merged, salaries]
   );
+  const oldBalances = useMemo(
+    () => oldBalanceWarnings(before, summary),
+    [before, summary]
+  );
   const balances = useMemo(() => {
     const rowsBefore = computePiProjection(before).rows;
     const rowsAfter = computePiProjection(after).rows;
@@ -80,8 +87,9 @@ function RefreshPreview({
       after: end(rowsAfter, source.id),
       before: end(rowsBefore, source.id),
       label: sourceLabel(source),
+      note: oldBalances.find(({ sourceId }) => sourceId === source.id)?.note,
     }));
-  }, [after, before]);
+  }, [after, before, oldBalances]);
 
   const review = refreshReviewItems(before, after, summary);
   const differentSplits = buildFundingDifferences(after).people;
@@ -138,13 +146,25 @@ function RefreshPreview({
       return;
     }
     if (outcome === 'saved') {
-      onRefreshed(review);
+      onRefreshed([
+        ...oldBalances.map(({ text, title }) => `${title}. ${text}`),
+        ...review,
+      ]);
     }
     onClose();
   }
 
   return (
     <div className="grid grid-cols-1 gap-6">
+      {oldBalances.map(({ sourceId, text, title }) => (
+        <section
+          className="rounded-lg border border-error bg-error/10 p-4"
+          key={sourceId}
+        >
+          <h3 className="font-semibold text-error">{title}</h3>
+          <p className="mt-1 text-sm">{text}</p>
+        </section>
+      ))}
       <p>
         Source data as of {changeDate(after.seededAt)}. The plan will run from{' '}
         {fundingMonthLabel(window.startMonth)} through{' '}

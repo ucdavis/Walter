@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectionSaveFeedback } from '@/components/projections/ProjectionSaveControls.tsx';
@@ -114,13 +120,38 @@ describe('RefreshDialog', () => {
       'Gone Person is not in the current UCPath data. Their last known values stay in the plan.'
     );
     expect(review).toHaveTextContent(
-      'Project B is not in the current PPM data. Its last known balance stays in the plan.'
-    );
-    expect(review).toHaveTextContent(
       "Alex Example's edited salary goes from $144,000.00 to $148,320.00 a year to include a raise since the last refresh."
     );
     expect(review).toHaveTextContent(
       "Gone Person's salary goes from $144,000.00 to $148,320.00 a year"
+    );
+  });
+
+  it('warns that a missing project keeps an old balance', async () => {
+    const plan = createRefreshExample();
+    plan.content.fundingSources[1].projectNumber = 'GONE';
+    const { user } = openDialog(plan);
+    const refresh = await refreshButton();
+    const text =
+      'PPM has no current data for this project, so its balance is still from Jan 1, 2026. Any spending since then is not included.';
+    const warning = screen.getByRole('heading', {
+      name: 'Balance may be too high: Project B',
+    });
+    expect(warning.parentElement).toHaveTextContent(text);
+    expect(
+      screen.queryByRole('list', { name: 'Needs review' })
+    ).not.toHaveTextContent('PPM has no current data');
+    const table = screen.getByRole('table', { name: 'Balance at end of plan' });
+    expect(
+      within(table).getByRole('row', { name: /Project B/ })
+    ).toHaveTextContent('Balance from Jan 1, 2026; may be too high');
+    expect(
+      within(table).getByRole('row', { name: /Project A/ })
+    ).not.toHaveTextContent('may be too high');
+
+    await user.click(refresh);
+    await screen.findByText(
+      new RegExp(`Balance may be too high: Project B. ${text}`)
     );
   });
 
