@@ -2,7 +2,10 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import type { AssistantClientTool } from '@ucdavis/caes-ai-assistant-react';
+import type {
+  AssistantClientTool,
+  AssistantMessage,
+} from '@ucdavis/caes-ai-assistant-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ProjectionAssistantPanel from '@/components/projections/ProjectionAssistantPanel.tsx';
 import {
@@ -17,7 +20,11 @@ import {
 
 // Only the library is replaced: tools run as the model would call them, with no service behind them.
 const library = vi.hoisted(() => ({
+  draft: '',
+  messages: [] as AssistantMessage[],
   reset: vi.fn(),
+  send: vi.fn(() => Promise.resolve()),
+  setDraft: vi.fn(),
   tools: [] as readonly AssistantClientTool[],
 }));
 vi.mock('@ucdavis/caes-ai-assistant-react', () => ({
@@ -32,21 +39,23 @@ vi.mock('@ucdavis/caes-ai-assistant-react', () => ({
     return children;
   },
   useAssistant: () => ({
-    draft: '',
+    draft: library.draft,
     ensureSession: () => Promise.resolve({}),
     isLoading: false,
-    messages: [],
+    messages: library.messages,
     reset: library.reset,
-    send: vi.fn(),
+    send: library.send,
     session: {},
-    setDraft: vi.fn(),
+    setDraft: library.setDraft,
     stop: vi.fn(),
   }),
 }));
 
 afterEach(() => {
   cleanup();
-  library.reset.mockClear();
+  library.draft = '';
+  library.messages = [];
+  vi.clearAllMocks();
 });
 
 function People() {
@@ -124,6 +133,70 @@ describe('ProjectionAssistantPanel', () => {
     });
     expect(screen.queryByText('Changes applied')).toBeNull();
     screen.getByRole('textbox');
+  });
+
+  it('shows replies below the proposal, next to the text box', async () => {
+    library.messages = [
+      {
+        id: '1',
+        parts: [{ content: 'Remove Alex', type: 'text' }],
+        role: 'user',
+      },
+      {
+        id: '2',
+        parts: [
+          {
+            id: 'c',
+            name: 'propose_changes',
+            state: 'complete',
+            type: 'tool-call',
+          },
+        ],
+        role: 'assistant',
+      },
+      {
+        id: '3',
+        parts: [{ content: 'Ready to review', type: 'text' }],
+        role: 'assistant',
+      },
+      {
+        id: '4',
+        parts: [{ content: 'Balance it', type: 'text' }],
+        role: 'user',
+      },
+      {
+        id: '5',
+        parts: [{ content: 'By how much?', type: 'text' }],
+        role: 'assistant',
+      },
+    ];
+    setup();
+    await call('propose_changes', removeAlex);
+    const review = screen.getByRole('article', { name: 'Remove Alex Example' });
+    const follows = (text: string) =>
+      Boolean(
+        review.compareDocumentPosition(screen.getByText(text)) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    expect(follows('Remove Alex')).toBe(false);
+    expect(follows('Ready to review')).toBe(true);
+    expect(follows('Balance it')).toBe(true);
+    expect(follows('By how much?')).toBe(true);
+  });
+
+  it('says so when a message cannot be sent, and keeps its text', async () => {
+    library.draft = 'Balance it';
+    library.send.mockRejectedValueOnce(new Error('pending interrupts'));
+    setup();
+    await userEvent.click(button('Send'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This conversation cannot continue.'
+    );
+    await userEvent.click(button('New change'));
+    expect(library.reset).toHaveBeenCalledTimes(1);
+    expect(library.setDraft).toHaveBeenLastCalledWith('Balance it');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveFocus();
   });
 
   it('lets the assistant read the draft as it is after an apply', async () => {

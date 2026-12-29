@@ -11,17 +11,19 @@ export interface ProjectionAssistantConversationProps {
   busy: boolean;
   /** The review area and its messages. */
   children?: ReactNode;
+  /** How many lines come before the review area, so newer lines stay beside the text box. */
+  childrenAt?: number;
   draft: string;
   inputRef?: Ref<HTMLTextAreaElement>;
   lines: ConversationLine[];
   newChangeRef?: Ref<HTMLButtonElement>;
   onDraftChange: (text: string) => void;
-  /** Set once a proposal is applied; New change then takes the place of the text box. */
+  /** Set once a proposal is applied or the chat is stuck; New change then takes the place of the text box. */
   onNewChange?: () => void;
   onRetry: () => void;
   onSend: () => void;
   onStop: () => void;
-  problem: 'failed' | 'unavailable' | null;
+  problem: 'failed' | 'stuck' | 'unavailable' | null;
   ready: boolean;
 }
 
@@ -39,9 +41,17 @@ export function toConversation(messages: AssistantMessage[]) {
   });
 }
 
+const PROBLEMS = {
+  failed: 'That did not go through. Send it again, or edit the plan by hand.',
+  stuck: 'This conversation cannot continue. Select New change to start again.',
+  unavailable:
+    'The assistant is not available right now. You can still edit the plan by hand.',
+};
+
 export function ProjectionAssistantConversation({
   busy,
   children,
+  childrenAt,
   draft,
   inputRef,
   lines,
@@ -56,6 +66,24 @@ export function ProjectionAssistantConversation({
 }: ProjectionAssistantConversationProps) {
   const headingId = useId();
   const inputId = useId();
+  const items = lines.map(({ id, role, text }) => (
+    <li key={id}>
+      <span className="block text-sm font-semibold">
+        {role === 'user' ? 'You' : 'Assistant'}
+      </span>{' '}
+      <span className="wrap-anywhere whitespace-pre-wrap">{text}</span>
+    </li>
+  ));
+  if (children) {
+    // Not read out in full when it appears; the assistant's reply says it is ready.
+    items.splice(
+      childrenAt ?? items.length,
+      0,
+      <li aria-live="off" key="review">
+        {children}
+      </li>
+    );
+  }
   const canSend = ready && !busy && draft.trim() !== '';
 
   return (
@@ -71,28 +99,14 @@ export function ProjectionAssistantConversation({
         you select Apply.
       </p>
       <div aria-label="Conversation" className="mt-4" role="log">
-        <ul className="space-y-3">
-          {lines.map(({ id, role, text }) => (
-            <li key={id}>
-              <span className="block text-sm font-semibold">
-                {role === 'user' ? 'You' : 'Assistant'}
-              </span>{' '}
-              <span className="wrap-anywhere whitespace-pre-wrap">{text}</span>
-            </li>
-          ))}
-        </ul>
+        <ul className="space-y-3">{items}</ul>
       </div>
       <p className="mt-3 text-sm text-base-content/80" role="status">
         {busy && 'Working on it'}
       </p>
-      {children}
       {problem && (
         <div className="mt-4 text-sm text-error" role="alert">
-          <p>
-            {problem === 'unavailable'
-              ? 'The assistant is not available right now. You can still edit the plan by hand.'
-              : 'That did not go through. Send it again, or edit the plan by hand.'}
-          </p>
+          <p>{PROBLEMS[problem]}</p>
         </div>
       )}
       {problem === 'unavailable' && (
@@ -143,7 +157,7 @@ export function ProjectionAssistantConversation({
               }
             }
           }}
-          placeholder="Create a new GSR position funded on project XYZ"
+          placeholder="Create a new GSR position funded on award SP012345"
           ref={inputRef}
           rows={2}
           value={draft}

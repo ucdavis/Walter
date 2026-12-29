@@ -86,11 +86,37 @@ describe('ProjectionAssistantConversation', () => {
     expect(lines[1]).toHaveTextContent('Assistant Which source pays?');
   });
 
+  it('keeps a proposal where it was made, with later lines below it', () => {
+    setup({
+      children: <p>Review</p>,
+      childrenAt: 1,
+      lines: [
+        { id: '1', role: 'user', text: 'Add a postdoc' },
+        { id: '2', role: 'assistant', text: 'Ready to review' },
+      ],
+    });
+    const items = [...screen.getByRole('log').querySelectorAll('li')];
+    expect(items.map((item) => item.textContent)).toEqual([
+      'You Add a postdoc',
+      'Review',
+      'Assistant Ready to review',
+    ]);
+  });
+
+  it('says when the conversation cannot continue', () => {
+    setup({ onNewChange: vi.fn(), problem: 'stuck' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This conversation cannot continue. Select New change to start again.'
+    );
+    screen.getByRole('button', { name: 'New change' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
   it('suggests a request', () => {
     setup();
     expect(input()).toHaveAttribute(
       'placeholder',
-      'Create a new GSR position funded on project XYZ'
+      'Create a new GSR position funded on award SP012345'
     );
   });
 

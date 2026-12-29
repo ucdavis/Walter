@@ -47,21 +47,32 @@ function Thread({
   const assistant = useAssistant();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const newChangeRef = useRef<HTMLButtonElement>(null);
+  // The library refuses every message after a tool call it could not finish; this holds the refused one.
+  const [unsent, setUnsent] = useState<string | null>(null);
+  const { messages } = assistant;
+  const proposedAt = messages.findLastIndex(({ parts }) =>
+    parts.some(
+      (part) => part.type === 'tool-call' && part.name === 'propose_changes'
+    )
+  );
 
   return (
     <ProjectionAssistantConversation
       busy={assistant.isLoading}
+      childrenAt={toConversation(messages.slice(0, proposedAt + 1)).length}
       draft={assistant.draft}
       inputRef={inputRef}
-      lines={toConversation(assistant.messages)}
+      lines={toConversation(messages)}
       newChangeRef={newChangeRef}
       onDraftChange={assistant.setDraft}
       onNewChange={
-        proposal.applied
+        proposal.applied || unsent !== null
           ? () => {
               // The text box must be back on screen before it can take focus.
               flushSync(() => {
                 assistant.reset();
+                assistant.setDraft(unsent ?? '');
+                setUnsent(null);
                 proposal.cancel();
               });
               inputRef.current?.focus();
@@ -72,42 +83,48 @@ function Thread({
       onSend={() => {
         const message = assistant.draft;
         assistant.setDraft('');
-        void assistant.send(message);
+        assistant.send(message).catch(() => setUnsent(message));
       }}
       onStop={assistant.stop}
       problem={
         assistant.sessionError
           ? 'unavailable'
-          : assistant.error
-            ? 'failed'
-            : null
+          : unsent !== null
+            ? 'stuck'
+            : assistant.error
+              ? 'failed'
+              : null
       }
       ready={Boolean(assistant.session) && !assistant.sessionError}
     >
-      {proposal.edits && (
-        <div className="mt-4 rounded-lg border border-main-border p-4">
-          <ProposedChanges
-            blockedReason={proposal.blockedReason}
-            edits={proposal.edits}
-            lookups={lookups}
-            onApply={() => {
-              flushSync(() => proposal.apply());
-              newChangeRef.current?.focus();
-            }}
-            onCancel={() => {
-              proposal.cancel();
-              inputRef.current?.focus();
-            }}
-            session={session}
-          />
-        </div>
+      {(proposal.edits || proposal.applied) && (
+        <>
+          {proposal.edits && (
+            <div className="mt-4 rounded-lg border border-main-border p-4">
+              <ProposedChanges
+                blockedReason={proposal.blockedReason}
+                edits={proposal.edits}
+                lookups={lookups}
+                onApply={() => {
+                  flushSync(() => proposal.apply());
+                  newChangeRef.current?.focus();
+                }}
+                onCancel={() => {
+                  proposal.cancel();
+                  inputRef.current?.focus();
+                }}
+                session={session}
+              />
+            </div>
+          )}
+          <div role="status">
+            {proposal.applied && <AppliedChanges changes={proposal.applied} />}
+            {proposal.refusal && (
+              <p className="mt-3 font-medium">{proposal.refusal}</p>
+            )}
+          </div>
+        </>
       )}
-      <div role="status">
-        {proposal.applied && <AppliedChanges changes={proposal.applied} />}
-        {proposal.refusal && (
-          <p className="mt-3 font-medium">{proposal.refusal}</p>
-        )}
-      </div>
     </ProjectionAssistantConversation>
   );
 }
