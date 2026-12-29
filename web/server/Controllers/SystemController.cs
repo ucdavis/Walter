@@ -70,7 +70,7 @@ public class SystemController : ApiControllerBase
             await IsFeatureEnabledAsync(UiFeatureNames.Nicknames),
             await IsFeatureEnabledAsync(UiFeatureNames.StaffingList),
             // The session service is registered only when CaesAi:ServerUrl is set.
-            await IsFeatureEnabledAsync(UiFeatureNames.ProjectionAssistant) &&
+            await IsFeatureEnabledAsync(UiFeatureNames.PlanAssistant) &&
                 HttpContext.RequestServices.GetService<ICaesAiSessionService>() is not null));
     }
 
@@ -262,4 +262,4 @@ public sealed record ClientFeatures(
     bool ProjectionsEnabled,
     bool NicknamesEnabled,
     bool StaffingListEnabled,
-    bool ProjectionAssistantEnabled);
+    bool PlanAssistantEnabled);

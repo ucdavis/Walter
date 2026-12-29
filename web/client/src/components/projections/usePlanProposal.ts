@@ -1,31 +1,25 @@
 import { useState } from 'react';
 import type { ProposalOperation } from '@/components/projections/ProjectionSession.tsx';
-import {
-  applyProjectionEdits,
-  type ProjectionEdit,
-} from '@/lib/projectionEdits.ts';
-import {
-  buildProposalReview,
-  type EditReview,
-} from '@/lib/projectionEditReview.ts';
+import { applyPlanEdits, type PlanEdit } from '@/lib/planEdits.ts';
+import { buildProposalReview, type EditReview } from '@/lib/planEditReview.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import type { ProjectionLookups } from '@/queries/projections.ts';
 
-export interface ProjectionProposal {
+export interface PlanProposal {
   /** What the last apply changed, until the next proposal or cancel. */
   applied: EditReview[] | null;
   /** True when the draft changed. */
   apply: () => boolean;
   blockedReason: string | null;
   cancel: () => void;
-  edits: ProjectionEdit[] | null;
-  propose: (edits: ProjectionEdit[] | null) => void;
+  edits: PlanEdit[] | null;
+  propose: (edits: PlanEdit[] | null) => void;
   /** Why the last apply was refused. */
   refusal: string | null;
 }
 
 /** Holds the one pending proposal. The edits are kept, not a resulting draft, so hand edits survive. */
-export function useProjectionProposal({
+export function usePlanProposal({
   applyProposalOperation,
   hasOpenEdit,
   lookups,
@@ -43,8 +37,8 @@ export function useProjectionProposal({
   reloading: boolean;
   saving: boolean;
   session: ProjectionSession;
-}): ProjectionProposal {
-  const [edits, setEdits] = useState<ProjectionEdit[] | null>(null);
+}): PlanProposal {
+  const [edits, setEdits] = useState<PlanEdit[] | null>(null);
   const [applied, setApplied] = useState<EditReview[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const busy = saving
@@ -56,7 +50,7 @@ export function useProjectionProposal({
         : null;
   const blockedReason = busy && `The plan is ${busy}. Try again in a moment.`;
 
-  const propose = (next: ProjectionEdit[] | null) => {
+  const propose = (next: PlanEdit[] | null) => {
     setEdits(next);
     setApplied(null);
     setRefusal(null);
@@ -74,7 +68,7 @@ export function useProjectionProposal({
       }
       let changes: EditReview[] = [];
       const { ok } = applyProposalOperation((current) => {
-        const result = applyProjectionEdits(current, edits, lookups);
+        const result = applyPlanEdits(current, edits, lookups);
         if (result.ok) {
           const { drafts, outcomes } = result;
           changes = buildProposalReview(

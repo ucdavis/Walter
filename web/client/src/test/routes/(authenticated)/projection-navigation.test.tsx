@@ -261,7 +261,7 @@ describe('projection navigation', () => {
       server.use(
         http.get('/api/system/features', () =>
           HttpResponse.json({
-            projectionAssistantEnabled: assistantEnabled,
+            planAssistantEnabled: assistantEnabled,
             projectionsEnabled: true,
           })
         ),

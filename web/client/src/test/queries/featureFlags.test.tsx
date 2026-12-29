@@ -11,8 +11,8 @@ const flags = (enabled: boolean) => ({
   burndownEnabled: enabled,
   expenditureProgressEnabled: enabled,
   nicknamesEnabled: enabled,
+  planAssistantEnabled: enabled,
   projectCostsEnabled: enabled,
-  projectionAssistantEnabled: enabled,
   projectionsEnabled: enabled,
   staffingListEnabled: enabled,
 });

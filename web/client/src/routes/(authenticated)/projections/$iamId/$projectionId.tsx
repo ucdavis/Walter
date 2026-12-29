@@ -6,7 +6,7 @@ import {
   Link,
   type ErrorComponentProps,
 } from '@tanstack/react-router';
-import { ProjectionAssistant } from '@/components/projections/ProjectionAssistant.tsx';
+import { PlanAssistant } from '@/components/projections/PlanAssistant.tsx';
 import { ProjectionSessionProvider } from '@/components/projections/ProjectionSession.tsx';
 import { ProjectionWorkspace } from '@/components/projections/ProjectionWorkspace.tsx';
 import {
@@ -150,7 +150,7 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
           </Link>
         </div>
         <ProjectionWorkspace
-          Assistant={ProjectionAssistant}
+          Assistant={PlanAssistant}
           iamId={iamId}
           onDeleted={async () => {
             await navigate({

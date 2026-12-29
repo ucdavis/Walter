@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProjectionAssistant } from '@/components/projections/ProjectionAssistant.tsx';
+import { PlanAssistant } from '@/components/projections/PlanAssistant.tsx';
 
 const state = vi.hoisted(() => ({
   enabled: true as boolean | undefined,
@@ -16,10 +16,10 @@ vi.mock('@/queries/featureFlags.ts', () => ({
     data:
       state.enabled === undefined
         ? undefined
-        : { projectionAssistantEnabled: state.enabled },
+        : { planAssistantEnabled: state.enabled },
   }),
 }));
-vi.mock('@/components/projections/ProjectionAssistantPanel.tsx', () => ({
+vi.mock('@/components/projections/PlanAssistantPanel.tsx', () => ({
   default: function Panel() {
     const [text, setText] = useState('');
     return (
@@ -40,9 +40,9 @@ afterEach(() => {
 
 const toggle = () =>
   screen.queryByRole('button', { name: 'Describe a change' });
-const setup = () => render(<ProjectionAssistant hasOpenEdit={() => false} />);
+const setup = () => render(<PlanAssistant hasOpenEdit={() => false} />);
 
-describe('ProjectionAssistant', () => {
+describe('PlanAssistant', () => {
   it.each([false, undefined])('is absent when the flag is %s', (enabled) => {
     state.enabled = enabled;
     setup();

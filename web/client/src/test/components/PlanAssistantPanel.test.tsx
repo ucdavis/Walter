@@ -7,7 +7,7 @@ import type {
   AssistantMessage,
 } from '@ucdavis/caes-ai-assistant-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import ProjectionAssistantPanel from '@/components/projections/ProjectionAssistantPanel.tsx';
+import PlanAssistantPanel from '@/components/projections/PlanAssistantPanel.tsx';
 import {
   ProjectionSessionProvider,
   useProjectionSession,
@@ -73,7 +73,7 @@ function setup(hasOpenEdit = false) {
     <QueryClientProvider client={client}>
       <ProjectionSessionProvider initialPlan={createSalaryExample()}>
         <People />
-        <ProjectionAssistantPanel hasOpenEdit={() => hasOpenEdit} />
+        <PlanAssistantPanel hasOpenEdit={() => hasOpenEdit} />
       </ProjectionSessionProvider>
     </QueryClientProvider>
   );
@@ -87,7 +87,7 @@ const removeAlex = {
 };
 const button = (name: string) => screen.getByRole('button', { name });
 
-describe('ProjectionAssistantPanel', () => {
+describe('PlanAssistantPanel', () => {
   it('shows a proposal for review and applies it', async () => {
     setup();
     await call('propose_changes', removeAlex);
@@ -203,7 +203,7 @@ describe('ProjectionAssistantPanel', () => {
     setup();
     await call('propose_changes', removeAlex);
     await userEvent.click(button('Apply'));
-    const view = await call('read_projection');
+    const view = await call('read_plan');
     expect(view).toMatchObject({ appointments: [] });
   });
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProposedChanges } from '@/components/projections/ProposedChanges.tsx';
 import { formatCurrency } from '@/lib/currency.ts';
 import { EQUIPMENT_CATEGORY } from '@/lib/piProjection.ts';
-import type { ProjectionEdit } from '@/lib/projectionEdits.ts';
+import type { PlanEdit } from '@/lib/planEdits.ts';
 import { createProjectionSession } from '@/lib/projectionWorkspace.ts';
 import {
   createAppointmentLookupsExample,
@@ -14,7 +14,7 @@ import {
 afterEach(cleanup);
 
 const lookups = createAppointmentLookupsExample();
-const endInApril: ProjectionEdit = {
+const endInApril: PlanEdit = {
   appointmentId: 101,
   cbrRate: null,
   clearEndDate: false,
@@ -27,7 +27,7 @@ const endInApril: ProjectionEdit = {
   startDate: null,
   type: 'changeAppointment',
 };
-const sequencer: ProjectionEdit = {
+const sequencer: PlanEdit = {
   amount: 40_000,
   description: 'Sequencer',
   endMonth: null,
@@ -37,7 +37,7 @@ const sequencer: ProjectionEdit = {
   startMonth: '2026-04-01',
   type: 'addExpense',
 };
-const postdoc: ProjectionEdit = {
+const postdoc: PlanEdit = {
   cbrRate: null,
   colaMonth: null,
   colaRate: null,
@@ -55,7 +55,7 @@ const cells = (table: HTMLElement, label: string) =>
   within(within(table).getByRole('row', { name: new RegExp(`^${label}`) }))
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
-function setup(edits: ProjectionEdit[], blockedReason: string | null = null) {
+function setup(edits: PlanEdit[], blockedReason: string | null = null) {
   const onApply = vi.fn();
   const onCancel = vi.fn();
   const session = createProjectionSession(createSalaryExample());

@@ -181,7 +181,7 @@ public class SystemControllerTests
                 projectionsEnabled,
                 nicknamesEnabled,
                 staffingListEnabled,
-                ProjectionAssistantEnabled: false));
+                PlanAssistantEnabled: false));
     }
 
     [Fact]

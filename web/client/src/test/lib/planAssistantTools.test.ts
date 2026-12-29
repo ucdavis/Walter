@@ -3,11 +3,8 @@ import path from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import { FRINGE_CATEGORY, SALARY_CATEGORY } from '@/lib/piProjection.ts';
-import {
-  buildProjectionView,
-  runProposeChanges,
-} from '@/lib/projectionAssistantTools.ts';
-import type { ProjectionEdit } from '@/lib/projectionEdits.ts';
+import { buildPlanView, runProposeChanges } from '@/lib/planAssistantTools.ts';
+import type { PlanEdit } from '@/lib/planEdits.ts';
 import { createProjectionSession } from '@/lib/projectionWorkspace.ts';
 import {
   createAppointmentLookupsExample,
@@ -22,7 +19,7 @@ interface ToolManifest {
 // The file the server sends to caes-ai, compiled with the options caes-ai uses.
 const manifest = JSON.parse(
   readFileSync(
-    path.resolve('../server/Assistant/projection-assistant-tools.json'),
+    path.resolve('../server/Assistant/plan-assistant-tools.json'),
     'utf8'
   )
 ) as ToolManifest[];
@@ -60,14 +57,14 @@ function sponsored() {
   });
   return createProjectionSession(plan);
 }
-const move: ProjectionEdit = {
+const move: PlanEdit = {
   amount: 10_000,
   from: FRINGE_CATEGORY,
   fundingSourceId: 1,
   to: SALARY_CATEGORY,
   type: 'moveBudget',
 };
-const postdoc: ProjectionEdit = {
+const postdoc: PlanEdit = {
   cbrRate: null,
   colaMonth: null,
   colaRate: null,
@@ -81,7 +78,7 @@ const postdoc: ProjectionEdit = {
   title: null,
   type: 'addAppointment',
 };
-const keepEverything: ProjectionEdit = {
+const keepEverything: PlanEdit = {
   appointmentId: 101,
   cbrRate: null,
   clearEndDate: false,
@@ -95,14 +92,13 @@ const keepEverything: ProjectionEdit = {
   type: 'changeAppointment',
 };
 
-const view = () =>
-  buildProjectionView(sponsored().draft, lookups, '2026-01-15');
-const run = (...edits: ProjectionEdit[]) =>
+const view = () => buildPlanView(sponsored().draft, lookups, '2026-01-15');
+const run = (...edits: PlanEdit[]) =>
   runProposeChanges(sponsored(), { edits }, lookups);
 
-describe('buildProjectionView', () => {
+describe('buildPlanView', () => {
   it('matches the manifest', () => {
-    expect(errors('read_projection', 'dataSchema', view())).toEqual([]);
+    expect(errors('read_plan', 'dataSchema', view())).toEqual([]);
   });
 
   it('gives the budget and available balance the workspace shows', () => {

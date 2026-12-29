@@ -14,11 +14,11 @@ public sealed class AssistantController(
     ILogger<AssistantController> logger) : ApiControllerBase
 {
     /// <summary>Opens a caes-ai session for changing a projection plan. The plan itself is never sent here.</summary>
-    [HttpPost("projection-session")]
-    public async Task<IActionResult> CreateProjectionSession(CancellationToken cancellationToken)
+    [HttpPost("plan-session")]
+    public async Task<IActionResult> CreatePlanSession(CancellationToken cancellationToken)
     {
         // The flag also gates data use, so the endpoint must refuse and not only hide the button.
-        if (!await features.IsEnabledAsync(UiFeatureNames.ProjectionAssistant))
+        if (!await features.IsEnabledAsync(UiFeatureNames.PlanAssistant))
         {
             return NotFound();
         }
@@ -32,8 +32,8 @@ public sealed class AssistantController(
 
         var definition = new CaesAiSessionDefinition(
             User.GetUserId().ToString(),
-            ProjectionAssistant.Instructions,
-            ProjectionAssistant.Tools());
+            PlanAssistant.Instructions,
+            PlanAssistant.Tools());
 
         try
         {

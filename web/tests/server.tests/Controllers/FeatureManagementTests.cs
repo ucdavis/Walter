@@ -47,7 +47,7 @@ public class FeatureManagementTests
             ["FeatureManagement:walter.ProjectionsEnabled"] = "false",
             ["FeatureManagement:walter.NicknamesEnabled"] = "true",
             ["FeatureManagement:walter.StaffingListEnabled"] = "false",
-            ["FeatureManagement:walter.ProjectionAssistantEnabled"] = "true",
+            ["FeatureManagement:walter.PlanAssistantEnabled"] = "true",
         });
         host.SignIn();
         var response = await host.Client.GetAsync("/api/system/features");
@@ -63,7 +63,7 @@ public class FeatureManagementTests
             ["projectionsEnabled"] = false,
             ["nicknamesEnabled"] = true,
             ["staffingListEnabled"] = false,
-            ["projectionAssistantEnabled"] = true,
+            ["planAssistantEnabled"] = true,
         });
         (await host.Client.GetAsync("/api/system/emulate/someone")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         host.Client.DefaultRequestHeaders.Add("X-Test-Role", "System");
@@ -78,7 +78,7 @@ public class FeatureManagementTests
     [InlineData("walter.ProjectionsEnabled", "projectionsEnabled")]
     [InlineData("walter.NicknamesEnabled", "nicknamesEnabled")]
     [InlineData("walter.StaffingListEnabled", "staffingListEnabled")]
-    [InlineData("walter.ProjectionAssistantEnabled", "projectionAssistantEnabled")]
+    [InlineData("walter.PlanAssistantEnabled", "planAssistantEnabled")]
     public async Task Each_native_id_controls_only_its_contract_property(string feature, string property)
     {
         await using var host = await FeatureHost.Start(new Dictionary<string, string?>
@@ -99,11 +99,11 @@ public class FeatureManagementTests
         var configuration = new ConfigurationManager();
         configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["FeatureManagement:walter.ProjectionAssistantEnabled"] = "true",
+            ["FeatureManagement:walter.PlanAssistantEnabled"] = "true",
         });
         await using var host = await FeatureHost.Start(configuration, assistantConfigured: false);
         host.SignIn();
-        (await host.Flags())["projectionAssistantEnabled"].Should().BeFalse();
+        (await host.Flags())["planAssistantEnabled"].Should().BeFalse();
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class FeatureManagementTests
             ["FeatureFlags:ProjectionsEnabled"] = "true",
             ["FeatureFlags:NicknamesEnabled"] = "true",
             ["FeatureFlags:StaffingListEnabled"] = "false",
-            ["FeatureFlags:ProjectionAssistantEnabled"] = "true",
+            ["FeatureFlags:PlanAssistantEnabled"] = "true",
         };
         var nativeOverrides = new Dictionary<string, bool>
         {
@@ -224,7 +224,7 @@ public class FeatureManagementTests
             ["walter.ProjectionsEnabled"] = false,
             ["walter.NicknamesEnabled"] = false,
             ["walter.StaffingListEnabled"] = true,
-            ["walter.ProjectionAssistantEnabled"] = false,
+            ["walter.PlanAssistantEnabled"] = false,
         };
         var index = 0;
         foreach (var flag in nativeOverrides)
@@ -245,7 +245,7 @@ public class FeatureManagementTests
             ["burndownEnabled"] = true, ["expenditureProgressEnabled"] = false,
             ["projectCostsEnabled"] = false, ["projectionsEnabled"] = true,
             ["nicknamesEnabled"] = true, ["staffingListEnabled"] = false,
-            ["projectionAssistantEnabled"] = true,
+            ["planAssistantEnabled"] = true,
         });
     }
 

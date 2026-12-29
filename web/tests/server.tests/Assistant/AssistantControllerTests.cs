@@ -34,7 +34,7 @@ public sealed class AssistantControllerTests
         var sessions = new CapturingSessionService();
         var controller = CreateController(sessions, enabled: false);
 
-        var result = await controller.CreateProjectionSession(default);
+        var result = await controller.CreatePlanSession(default);
 
         result.Should().BeOfType<NotFoundResult>();
         sessions.Definition.Should().BeNull();
@@ -43,7 +43,7 @@ public sealed class AssistantControllerTests
     [Fact]
     public async Task Returns_503_when_the_assistant_is_not_configured()
     {
-        var result = await CreateController(sessions: null).CreateProjectionSession(default);
+        var result = await CreateController(sessions: null).CreatePlanSession(default);
 
         result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
     }
@@ -53,14 +53,14 @@ public sealed class AssistantControllerTests
     {
         var sessions = new CapturingSessionService();
 
-        var result = await CreateController(sessions).CreateProjectionSession(default);
+        var result = await CreateController(sessions).CreatePlanSession(default);
 
         result.Should().BeOfType<OkObjectResult>();
         sessions.Definition!.UserReference.Should().Be(UserId.ToString());
-        sessions.Definition.Instructions.Should().Be(ProjectionAssistant.Instructions);
+        sessions.Definition.Instructions.Should().Be(PlanAssistant.Instructions);
         sessions.Definition.Tools.Select(t => (t.Name, t.Execution, t.Risk, t.NeedsApproval)).Should().Equal(
-            (ProjectionAssistant.ReadProjection, CaesAiToolExecution.Client, CaesAiToolRisk.Read, false),
-            (ProjectionAssistant.ProposeChanges, CaesAiToolExecution.Client, CaesAiToolRisk.Ui, false));
+            (PlanAssistant.ReadPlan, CaesAiToolExecution.Client, CaesAiToolRisk.Read, false),
+            (PlanAssistant.ProposeChanges, CaesAiToolExecution.Client, CaesAiToolRisk.Ui, false));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class AssistantControllerTests
     {
         var sessions = new CapturingSessionService { Error = new HttpRequestException("down") };
 
-        var result = await CreateController(sessions).CreateProjectionSession(default);
+        var result = await CreateController(sessions).CreatePlanSession(default);
 
         result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
     }
@@ -76,15 +76,15 @@ public sealed class AssistantControllerTests
     [Fact]
     public void Every_tool_fits_the_limits_caes_ai_enforces()
     {
-        ProjectionAssistant.Instructions.Length.Should().BeLessThanOrEqualTo(16_384);
-        ProjectionAssistant.Tools().Should().OnlyContain(t => t.Description.Length <= 1_024);
+        PlanAssistant.Instructions.Length.Should().BeLessThanOrEqualTo(16_384);
+        PlanAssistant.Tools().Should().OnlyContain(t => t.Description.Length <= 1_024);
     }
 
     /// <summary>OpenAI strict mode sends every property, so an optional one must be required and nullable.</summary>
     [Fact]
     public void Every_object_schema_requires_all_of_its_properties()
     {
-        var objects = ProjectionAssistant.Tools()
+        var objects = PlanAssistant.Tools()
             .SelectMany(t => Objects(t.InputSchema).Concat(Objects(t.DataSchema)))
             .ToList();
 
@@ -126,7 +126,7 @@ public sealed class AssistantControllerTests
     private sealed class FakeFeatureManager(bool enabled) : IFeatureManager
     {
         public Task<bool> IsEnabledAsync(string feature) =>
-            Task.FromResult(enabled && feature == UiFeatureNames.ProjectionAssistant);
+            Task.FromResult(enabled && feature == UiFeatureNames.PlanAssistant);
 
         public Task<bool> IsEnabledAsync<TContext>(string feature, TContext context) => IsEnabledAsync(feature);
 

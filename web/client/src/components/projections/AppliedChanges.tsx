@@ -1,4 +1,4 @@
-import type { EditReview, ReviewRow } from '@/lib/projectionEditReview.ts';
+import type { EditReview, ReviewRow } from '@/lib/planEditReview.ts';
 
 function rowText({ after, before, label }: ReviewRow) {
   return before === null

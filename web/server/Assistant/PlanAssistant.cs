@@ -4,9 +4,9 @@ using UCDavis.CaesAi.AppSdk;
 namespace Server.Assistant;
 
 /// <summary>The session definition for "Describe a change" on a projection plan.</summary>
-public static class ProjectionAssistant
+public static class PlanAssistant
 {
-    public const string ReadProjection = "read_projection";
+    public const string ReadPlan = "read_plan";
     public const string ProposeChanges = "propose_changes";
 
     public const string Instructions = """
@@ -15,7 +15,7 @@ public static class ProjectionAssistant
         You can do one thing: propose changes to the plan for the user to review. Walter shows each proposed change and its effect, and nothing changes until the user approves it.
 
         How to work:
-        - Call read_projection before every proposal, not only the first. The user may have applied, cancelled or edited something since, and Walter does not tell you. Refer to funding sources, appointments and expenses by the ids it returns.
+        - Call read_plan before every proposal, not only the first. The user may have applied, cancelled or edited something since, and Walter does not tell you. Refer to funding sources, appointments and expenses by the ids it returns.
         - Turn the request into edits and call propose_changes once with all of them.
         - A new proposal replaces the last one. If the user is adjusting a proposal that is not in the plan yet, propose all of its edits again with the adjustment. If it is already in the plan, change what is there instead of adding it again.
         - If the result says the proposal is ready for review, tell the user in one sentence that the changes are ready to review. Do not describe their effect.
@@ -44,8 +44,8 @@ public static class ProjectionAssistant
 
     private static byte[] ReadToolsJson()
     {
-        using var stream = typeof(ProjectionAssistant).Assembly
-            .GetManifestResourceStream("projection-assistant-tools.json")!;
+        using var stream = typeof(PlanAssistant).Assembly
+            .GetManifestResourceStream("plan-assistant-tools.json")!;
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
         return buffer.ToArray();

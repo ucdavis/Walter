@@ -5,23 +5,20 @@ import {
 } from '@/components/projections/ChangeTable.tsx';
 import { fundingMonthLabel } from '@/components/projections/fundingTimelineDates.ts';
 import { formatCurrency } from '@/lib/currency.ts';
-import {
-  applyProjectionEdits,
-  type ProjectionEdit,
-} from '@/lib/projectionEdits.ts';
+import { applyPlanEdits, type PlanEdit } from '@/lib/planEdits.ts';
 import {
   buildProposalReview,
   type EditReview,
   type ProposalReview,
   type SourceEffect,
-} from '@/lib/projectionEditReview.ts';
+} from '@/lib/planEditReview.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import type { ProjectionLookups } from '@/queries/projections.ts';
 
 export interface ProposedChangesProps {
   /** Shown beside a disabled Apply, such as an open editor with unapplied changes. */
   blockedReason?: string | null;
-  edits: ProjectionEdit[];
+  edits: PlanEdit[];
   lookups: ProjectionLookups;
   onApply: () => void;
   onCancel: () => void;
@@ -133,7 +130,7 @@ export function ProposedChanges({
   const reasonId = useId();
   // Derived on every session change, so a pending proposal never outlives the draft it was checked against.
   const trial = useMemo(() => {
-    const result = applyProjectionEdits(session, edits, lookups);
+    const result = applyPlanEdits(session, edits, lookups);
     return result.ok
       ? {
           ...result,

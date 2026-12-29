@@ -1,6 +1,6 @@
 [
   {
-    "name": "read_projection",
+    "name": "read_plan",
     "description": "Returns the plan as it stands now, including edits that are not saved: today's date, the months the plan covers, the expenditure categories, each funding source with its available balance, its budget and available balance by category, and its added expenses, and each appointment with its pay, rates, dates and funding shares. Call it before every proposal; the user may have changed the plan since the last call. Amounts are US dollars; monthlySalary is the full-time monthly rate. Rates, FTE and shares are fractions, so 0.2 means 20%. A null fundingSourceId means funding from outside this plan. Categories are empty for a source whose budget is not split by category; its budget cannot be moved or adjusted.",
     "execution": "client",
     "risk": "read",
@@ -296,7 +296,7 @@
   },
   {
     "name": "propose_changes",
-    "description": "Shows the user a list of proposed edits to review. It replaces any earlier proposal and changes nothing in the plan. All edits are checked together: if any is rejected, none are shown. Use the ids from read_projection. Send null for any value the user did not give. Dates are YYYY-MM-DD and months are YYYY-MM-01. Amounts are US dollars; salary is the full-time rate as the user said it, with period Monthly or Annual; never convert it. Rates, FTE and shares are fractions, so 0.2 means 20%. A null fundingSourceId in a share means funding from outside this plan. In a change, null keeps the current value; clearEndDate or clearEndMonth removes an end. replaceFunding covers startDate to endDate; null for either leaves that side open. A negative adjustBudget amount removes budget.",
+    "description": "Shows the user a list of proposed edits to review. It replaces any earlier proposal and changes nothing in the plan. All edits are checked together: if any is rejected, none are shown. Use the ids from read_plan. Send null for any value the user did not give. Dates are YYYY-MM-DD and months are YYYY-MM-01. Amounts are US dollars; salary is the full-time rate as the user said it, with period Monthly or Annual; never convert it. Rates, FTE and shares are fractions, so 0.2 means 20%. A null fundingSourceId in a share means funding from outside this plan. In a change, null keeps the current value; clearEndDate or clearEndMonth removes an end. replaceFunding covers startDate to endDate; null for either leaves that side open. A negative adjustBudget amount removes budget.",
     "execution": "client",
     "risk": "ui",
     "needsApproval": false,

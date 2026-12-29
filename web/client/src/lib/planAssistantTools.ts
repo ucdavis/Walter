@@ -3,11 +3,8 @@ import {
   getSourceFundingBasis,
   type SourceFundingBasis,
 } from '@/lib/projectionBudgets.ts';
-import { buildProposalReview } from '@/lib/projectionEditReview.ts';
-import {
-  applyProjectionEdits,
-  type ProjectionEdit,
-} from '@/lib/projectionEdits.ts';
+import { buildProposalReview } from '@/lib/planEditReview.ts';
+import { applyPlanEdits, type PlanEdit } from '@/lib/planEdits.ts';
 import { buildSourceFundingBalance } from '@/lib/projectionFundingBalances.ts';
 import { sourceLabel } from '@/lib/projectionSources.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
@@ -20,8 +17,8 @@ import type {
   ProjectionLookups,
 } from '@/queries/projections.ts';
 
-/** What the model reads. Mirrors read_projection in the server's projection-assistant-tools.json. */
-export interface ProjectionView {
+/** What the model reads. Mirrors read_plan in the server's plan-assistant-tools.json. */
+export interface PlanView {
   appointments: (Pick<
     ProjectionAppointment,
     | 'cbrRate'
@@ -59,11 +56,11 @@ export interface ProjectionView {
 }
 
 /** Fields are listed one by one so employee IDs and position numbers never reach the model. */
-export function buildProjectionView(
+export function buildPlanView(
   draft: ProjectionDraft,
   lookups: ProjectionLookups,
   today: string
-): ProjectionView {
+): PlanView {
   return {
     ...getProjectionForecastWindow(draft),
     appointments: draft.content.appointments.map((appointment) => ({
@@ -152,9 +149,9 @@ export function runProposeChanges(
   session: ProjectionSession,
   args: unknown,
   lookups: ProjectionLookups
-): { edits: ProjectionEdit[] | null; result: ProposeChangesResult } {
-  const { edits } = args as { edits: ProjectionEdit[] };
-  const trial = applyProjectionEdits(session, edits, lookups);
+): { edits: PlanEdit[] | null; result: ProposeChangesResult } {
+  const { edits } = args as { edits: PlanEdit[] };
+  const trial = applyPlanEdits(session, edits, lookups);
   const changesNothing =
     trial.ok &&
     buildProposalReview(session.draft, trial.drafts, edits, trial.outcomes)

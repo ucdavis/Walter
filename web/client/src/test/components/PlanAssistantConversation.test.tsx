@@ -2,14 +2,14 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  ProjectionAssistantConversation,
+  PlanAssistantConversation,
   toConversation,
-  type ProjectionAssistantConversationProps,
-} from '@/components/projections/ProjectionAssistantConversation.tsx';
+  type PlanAssistantConversationProps,
+} from '@/components/projections/PlanAssistantConversation.tsx';
 
 afterEach(cleanup);
 
-function setup(props: Partial<ProjectionAssistantConversationProps> = {}) {
+function setup(props: Partial<PlanAssistantConversationProps> = {}) {
   const handlers = {
     onDraftChange: vi.fn(),
     onRetry: vi.fn(),
@@ -17,7 +17,7 @@ function setup(props: Partial<ProjectionAssistantConversationProps> = {}) {
     onStop: vi.fn(),
   };
   render(
-    <ProjectionAssistantConversation
+    <PlanAssistantConversation
       busy={false}
       draft=""
       lines={[]}
@@ -43,7 +43,7 @@ describe('toConversation', () => {
           parts: [
             {
               id: 'c',
-              name: 'read_projection',
+              name: 'read_plan',
               state: 'done',
               type: 'tool-call',
             },
@@ -73,7 +73,7 @@ describe('toConversation', () => {
   });
 });
 
-describe('ProjectionAssistantConversation', () => {
+describe('PlanAssistantConversation', () => {
   it('shows each line with its speaker', () => {
     setup({
       lines: [

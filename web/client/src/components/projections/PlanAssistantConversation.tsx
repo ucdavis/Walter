@@ -7,7 +7,7 @@ export interface ConversationLine {
   text: string;
 }
 
-export interface ProjectionAssistantConversationProps {
+export interface PlanAssistantConversationProps {
   busy: boolean;
   /** The review area and its messages. */
   children?: ReactNode;
@@ -48,7 +48,7 @@ const PROBLEMS = {
     'The assistant is not available right now. You can still edit the plan by hand.',
 };
 
-export function ProjectionAssistantConversation({
+export function PlanAssistantConversation({
   busy,
   children,
   childrenAt,
@@ -63,7 +63,7 @@ export function ProjectionAssistantConversation({
   onStop,
   problem,
   ready,
-}: ProjectionAssistantConversationProps) {
+}: PlanAssistantConversationProps) {
   const headingId = useId();
   const inputId = useId();
   const items = lines.map(({ id, role, text }) => (

@@ -10,20 +10,17 @@ import {
 import { format } from 'date-fns';
 import { AppliedChanges } from '@/components/projections/AppliedChanges.tsx';
 import {
-  ProjectionAssistantConversation,
+  PlanAssistantConversation,
   toConversation,
-} from '@/components/projections/ProjectionAssistantConversation.tsx';
+} from '@/components/projections/PlanAssistantConversation.tsx';
 import { useProjectionSession } from '@/components/projections/ProjectionSession.tsx';
 import { ProposedChanges } from '@/components/projections/ProposedChanges.tsx';
 import {
-  useProjectionProposal,
-  type ProjectionProposal,
-} from '@/components/projections/useProjectionProposal.ts';
+  usePlanProposal,
+  type PlanProposal,
+} from '@/components/projections/usePlanProposal.ts';
 import { fetchJson } from '@/lib/api.ts';
-import {
-  buildProjectionView,
-  runProposeChanges,
-} from '@/lib/projectionAssistantTools.ts';
+import { buildPlanView, runProposeChanges } from '@/lib/planAssistantTools.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import {
   projectionLookupsQueryOptions,
@@ -31,7 +28,7 @@ import {
 } from '@/queries/projections.ts';
 
 const createSession = () =>
-  fetchJson<AssistantSession>('/api/assistant/projection-session', {
+  fetchJson<AssistantSession>('/api/assistant/plan-session', {
     method: 'POST',
   });
 
@@ -41,7 +38,7 @@ function Thread({
   session,
 }: {
   lookups: ProjectionLookups;
-  proposal: ProjectionProposal;
+  proposal: PlanProposal;
   session: ProjectionSession;
 }) {
   const assistant = useAssistant();
@@ -57,7 +54,7 @@ function Thread({
   );
 
   return (
-    <ProjectionAssistantConversation
+    <PlanAssistantConversation
       busy={assistant.isLoading}
       childrenAt={toConversation(messages.slice(0, proposedAt + 1)).length}
       draft={assistant.draft}
@@ -125,7 +122,7 @@ function Thread({
           </div>
         </>
       )}
-    </ProjectionAssistantConversation>
+    </PlanAssistantConversation>
   );
 }
 
@@ -138,7 +135,7 @@ function LoadedPanel({
 }) {
   const { applyProposalOperation, refreshing, reloading, saving, session } =
     useProjectionSession();
-  const proposal = useProjectionProposal({
+  const proposal = usePlanProposal({
     applyProposalOperation,
     hasOpenEdit,
     lookups,
@@ -155,12 +152,12 @@ function LoadedPanel({
   const [tools] = useState<AssistantClientTool[]>(() => [
     {
       execute: () =>
-        buildProjectionView(
+        buildPlanView(
           current.current.session.draft,
           current.current.lookups,
           format(new Date(), 'yyyy-MM-dd')
         ),
-      name: 'read_projection',
+      name: 'read_plan',
     },
     {
       execute: (args) => {
@@ -184,7 +181,7 @@ function LoadedPanel({
 }
 
 /** Loaded on first open; the chat runtime is a large bundle. */
-export default function ProjectionAssistantPanel({
+export default function PlanAssistantPanel({
   hasOpenEdit,
 }: {
   hasOpenEdit: () => boolean;

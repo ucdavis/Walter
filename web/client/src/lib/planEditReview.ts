@@ -3,9 +3,9 @@ import { formatCurrency } from '@/lib/currency.ts';
 import { computePiProjection } from '@/lib/piProjection.ts';
 import type {
   AddAppointmentEdit,
-  ProjectionEdit,
-  ProjectionEditOutcome,
-} from '@/lib/projectionEdits.ts';
+  PlanEdit,
+  PlanEditOutcome,
+} from '@/lib/planEdits.ts';
 import {
   compareAllocationSchedules,
   type AllocationRange,
@@ -187,8 +187,8 @@ function availableBudget(
 function reviewEdit(
   before: ProjectionDraft,
   after: ProjectionDraft,
-  edit: ProjectionEdit,
-  outcome: ProjectionEditOutcome
+  edit: PlanEdit,
+  outcome: PlanEditOutcome
 ): EditReview {
   const sources = new Map(
     [...before.content.fundingSources, ...after.content.fundingSources].map(
@@ -419,8 +419,8 @@ function warningTexts({ draft, outlook, results }: Forecast) {
 export function buildProposalReview(
   before: ProjectionDraft,
   drafts: ProjectionDraft[],
-  edits: ProjectionEdit[],
-  outcomes: ProjectionEditOutcome[]
+  edits: PlanEdit[],
+  outcomes: PlanEditOutcome[]
 ): ProposalReview {
   const was = forecast(before);
   const now = forecast(drafts.at(-1) ?? before);

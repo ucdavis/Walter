@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProposalOperation } from '@/components/projections/ProjectionSession.tsx';
-import { useProjectionProposal } from '@/components/projections/useProjectionProposal.ts';
-import type { ProjectionEdit } from '@/lib/projectionEdits.ts';
+import { usePlanProposal } from '@/components/projections/usePlanProposal.ts';
+import type { PlanEdit } from '@/lib/planEdits.ts';
 import {
   createProjectionSession,
   type ProjectionSession,
@@ -16,7 +16,7 @@ import {
 afterEach(cleanup);
 
 const lookups = createAppointmentLookupsExample();
-const removeAlex: ProjectionEdit = {
+const removeAlex: PlanEdit = {
   appointmentId: 101,
   type: 'removeAppointment',
 };
@@ -40,7 +40,7 @@ function setup(
       }
       return result;
     };
-    const proposal = useProjectionProposal({
+    const proposal = usePlanProposal({
       applyProposalOperation,
       hasOpenEdit: () => options.hasOpenEdit ?? false,
       lookups,
@@ -65,7 +65,7 @@ function setup(
   return { hook, people, proposal, renamePlan };
 }
 
-describe('useProjectionProposal', () => {
+describe('usePlanProposal', () => {
   it('applies a proposal to the draft', () => {
     const { people, proposal } = setup();
     act(() => proposal().propose([removeAlex]));
