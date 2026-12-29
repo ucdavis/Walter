@@ -4,10 +4,16 @@ import {
   applyProjectionEdits,
   type ProjectionEdit,
 } from '@/lib/projectionEdits.ts';
+import {
+  buildProposalReview,
+  type EditReview,
+} from '@/lib/projectionEditReview.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
 import type { ProjectionLookups } from '@/queries/projections.ts';
 
 export interface ProjectionProposal {
+  /** What the last apply changed, until the next proposal or cancel. */
+  applied: EditReview[] | null;
   /** True when the draft changed. */
   apply: () => boolean;
   blockedReason: string | null;
@@ -39,6 +45,7 @@ export function useProjectionProposal({
   session: ProjectionSession;
 }): ProjectionProposal {
   const [edits, setEdits] = useState<ProjectionEdit[] | null>(null);
+  const [applied, setApplied] = useState<EditReview[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const busy = saving
     ? 'saving'
@@ -51,10 +58,12 @@ export function useProjectionProposal({
 
   const propose = (next: ProjectionEdit[] | null) => {
     setEdits(next);
+    setApplied(null);
     setRefusal(null);
   };
 
   return {
+    applied,
     apply: () => {
       if (!edits || blockedReason) {
         return false;
@@ -63,11 +72,23 @@ export function useProjectionProposal({
         setRefusal('Apply or cancel the edit you have open, then try again.');
         return false;
       }
-      const { ok } = applyProposalOperation((current) =>
-        applyProjectionEdits(current, edits, lookups)
-      );
+      let changes: EditReview[] = [];
+      const { ok } = applyProposalOperation((current) => {
+        const result = applyProjectionEdits(current, edits, lookups);
+        if (result.ok) {
+          const { drafts, outcomes } = result;
+          changes = buildProposalReview(
+            current.draft,
+            drafts,
+            edits,
+            outcomes
+          ).edits;
+        }
+        return result;
+      });
       if (ok) {
         propose(null);
+        setApplied(changes);
       }
       return ok;
     },

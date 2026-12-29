@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   AssistantProvider,
@@ -7,6 +8,7 @@ import {
   type AssistantSession,
 } from '@ucdavis/caes-ai-assistant-react';
 import { format } from 'date-fns';
+import { AppliedChanges } from '@/components/projections/AppliedChanges.tsx';
 import {
   ProjectionAssistantConversation,
   toConversation,
@@ -44,6 +46,7 @@ function Thread({
 }) {
   const assistant = useAssistant();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const newChangeRef = useRef<HTMLButtonElement>(null);
 
   return (
     <ProjectionAssistantConversation
@@ -51,7 +54,20 @@ function Thread({
       draft={assistant.draft}
       inputRef={inputRef}
       lines={toConversation(assistant.messages)}
+      newChangeRef={newChangeRef}
       onDraftChange={assistant.setDraft}
+      onNewChange={
+        proposal.applied
+          ? () => {
+              // The text box must be back on screen before it can take focus.
+              flushSync(() => {
+                assistant.reset();
+                proposal.cancel();
+              });
+              inputRef.current?.focus();
+            }
+          : undefined
+      }
       onRetry={() => void assistant.ensureSession().catch(() => undefined)}
       onSend={() => {
         const message = assistant.draft;
@@ -75,9 +91,8 @@ function Thread({
             edits={proposal.edits}
             lookups={lookups}
             onApply={() => {
-              if (proposal.apply()) {
-                inputRef.current?.focus();
-              }
+              flushSync(() => proposal.apply());
+              newChangeRef.current?.focus();
             }}
             onCancel={() => {
               proposal.cancel();
@@ -87,9 +102,12 @@ function Thread({
           />
         </div>
       )}
-      <p className="mt-3 font-medium" role="status">
-        {proposal.refusal}
-      </p>
+      <div role="status">
+        {proposal.applied && <AppliedChanges changes={proposal.applied} />}
+        {proposal.refusal && (
+          <p className="mt-3 font-medium">{proposal.refusal}</p>
+        )}
+      </div>
     </ProjectionAssistantConversation>
   );
 }

@@ -17,6 +17,7 @@ import {
 
 // Only the library is replaced: tools run as the model would call them, with no service behind them.
 const library = vi.hoisted(() => ({
+  reset: vi.fn(),
   tools: [] as readonly AssistantClientTool[],
 }));
 vi.mock('@ucdavis/caes-ai-assistant-react', () => ({
@@ -35,6 +36,7 @@ vi.mock('@ucdavis/caes-ai-assistant-react', () => ({
     ensureSession: () => Promise.resolve({}),
     isLoading: false,
     messages: [],
+    reset: library.reset,
     send: vi.fn(),
     session: {},
     setDraft: vi.fn(),
@@ -42,7 +44,10 @@ vi.mock('@ucdavis/caes-ai-assistant-react', () => ({
   }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  library.reset.mockClear();
+});
 
 function People() {
   const { session } = useProjectionSession();
@@ -83,7 +88,42 @@ describe('ProjectionAssistantPanel', () => {
     await userEvent.click(button('Apply'));
     screen.getByText('0 people');
     expect(screen.queryByText('Proposed changes (not applied)')).toBeNull();
+  });
+
+  it('sums up what was applied and offers a new change', async () => {
+    setup();
+    await call('propose_changes', removeAlex);
+    expect(screen.queryByRole('button', { name: 'New change' })).toBeNull();
+    await userEvent.click(button('Apply'));
+    const summary = screen.getByText('Changes applied').closest('div')!;
+    expect(summary).toHaveTextContent('Remove Alex Example');
+    expect(summary).toHaveTextContent('Select Save plan to save them.');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(button('New change')).toHaveFocus();
+
+    await userEvent.click(button('New change'));
+    expect(library.reset).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Changes applied')).toBeNull();
+    screen.getByText('0 people');
     expect(screen.getByRole('textbox')).toHaveFocus();
+  });
+
+  it('replaces the summary when another proposal arrives', async () => {
+    setup();
+    await call('propose_changes', removeAlex);
+    await userEvent.click(button('Apply'));
+    await call('propose_changes', {
+      edits: [
+        {
+          amount: 500,
+          expenditureCategory: 'Fringe Benefits',
+          fundingSourceId: 1,
+          type: 'adjustBudget',
+        },
+      ],
+    });
+    expect(screen.queryByText('Changes applied')).toBeNull();
+    screen.getByRole('textbox');
   });
 
   it('lets the assistant read the draft as it is after an apply', async () => {

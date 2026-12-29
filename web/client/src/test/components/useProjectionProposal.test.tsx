@@ -75,6 +75,11 @@ describe('useProjectionProposal', () => {
     expect(people()).toBe(0);
     expect(proposal().edits).toBeNull();
     expect(proposal().refusal).toBeNull();
+    expect(proposal().applied).toEqual([
+      { kind: 'removed', rows: [], title: 'Remove Alex Example' },
+    ]);
+    act(() => proposal().cancel());
+    expect(proposal().applied).toBeNull();
   });
 
   it('keeps a hand edit made while the proposal was pending', () => {
@@ -92,6 +97,7 @@ describe('useProjectionProposal', () => {
     act(() => proposal().apply());
     expect(people()).toBe(1);
     expect(proposal().edits).toEqual([removeAlex]);
+    expect(proposal().applied).toBeNull();
     expect(proposal().refusal).toBe(
       'Apply or cancel the edit you have open, then try again.'
     );

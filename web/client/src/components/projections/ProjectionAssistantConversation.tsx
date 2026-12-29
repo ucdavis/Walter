@@ -14,7 +14,10 @@ export interface ProjectionAssistantConversationProps {
   draft: string;
   inputRef?: Ref<HTMLTextAreaElement>;
   lines: ConversationLine[];
+  newChangeRef?: Ref<HTMLButtonElement>;
   onDraftChange: (text: string) => void;
+  /** Set once a proposal is applied; New change then takes the place of the text box. */
+  onNewChange?: () => void;
   onRetry: () => void;
   onSend: () => void;
   onStop: () => void;
@@ -42,7 +45,9 @@ export function ProjectionAssistantConversation({
   draft,
   inputRef,
   lines,
+  newChangeRef,
   onDraftChange,
+  onNewChange,
   onRetry,
   onSend,
   onStop,
@@ -99,8 +104,19 @@ export function ProjectionAssistantConversation({
           Try again
         </button>
       )}
+      {onNewChange && (
+        <button
+          className="btn btn-primary mt-4"
+          onClick={onNewChange}
+          ref={newChangeRef}
+          type="button"
+        >
+          New change
+        </button>
+      )}
       <form
         className="mt-4"
+        hidden={Boolean(onNewChange)}
         onSubmit={(event) => {
           event.preventDefault();
           if (canSend) {
