@@ -110,7 +110,9 @@ describe('ProposedChanges', () => {
   it('shows something new without a Now column', () => {
     setup([sequencer]);
     const edit = within(
-      screen.getByRole('article', { name: 'New expense: Sequencer' })
+      screen.getByRole('article', {
+        name: 'New expense on Project A: Sequencer',
+      })
     );
     edit.getByRole('rowheader', { name: 'Amount' });
     edit.getByRole('columnheader', { name: 'Proposed' });
@@ -125,7 +127,9 @@ describe('ProposedChanges', () => {
     expect(problems).toHaveTextContent('Project A: Runs short from Apr 2026');
     expect(
       problems.compareDocumentPosition(
-        screen.getByRole('article', { name: 'New expense: Sequencer' })
+        screen.getByRole('article', {
+          name: 'New expense on Project A: Sequencer',
+        })
       )
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 

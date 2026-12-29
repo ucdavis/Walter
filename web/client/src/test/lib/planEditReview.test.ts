@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { formatCurrency } from '@/lib/currency.ts';
 import { applyPlanEdits, type PlanEdit } from '@/lib/planEdits.ts';
 import { buildProposalReview } from '@/lib/planEditReview.ts';
-import { FRINGE_CATEGORY, SALARY_CATEGORY } from '@/lib/piProjection.ts';
+import {
+  FRINGE_CATEGORY,
+  SALARY_CATEGORY,
+  SUPPLIES_CATEGORY,
+} from '@/lib/piProjection.ts';
 import { createProjectionSession } from '@/lib/projectionWorkspace.ts';
 import {
   createAppointmentLookupsExample,
@@ -235,5 +239,104 @@ describe('buildProposalReview', () => {
         },
       ],
     ]);
+  });
+});
+
+describe('open-ended items', () => {
+  const expense = {
+    amount: 50,
+    description: 'Gas',
+    endMonth: '2026-06-01',
+    expenditureCategory: SUPPLIES_CATEGORY,
+    fundingSourceId: 1,
+    kind: 'Monthly',
+    startMonth: '2026-03-01',
+    type: 'addExpense',
+  } as const;
+
+  it('says when an expense or appointment has no end', () => {
+    const { edits } = review([
+      { ...expense, endMonth: null },
+      { ...expense, endMonth: null, kind: 'OneTime' },
+      {
+        cbrRate: null,
+        colaMonth: null,
+        colaRate: null,
+        endDate: null,
+        feeRemissionMonthly: null,
+        fte: null,
+        funding: [],
+        name: 'Postdoc',
+        salary: { amount: 8000, period: 'Monthly' },
+        startDate: '2026-03-01',
+        title: null,
+        type: 'addAppointment',
+      },
+    ]);
+    expect(edits[0].rows).toContainEqual({
+      after: 'Through source end',
+      before: null,
+      label: 'Ends',
+    });
+    expect(edits[1].rows.map(({ label }) => label)).not.toContain('Ends');
+    expect(edits[2].rows.slice(0, 2)).toEqual([
+      { after: 'Mar 1, 2026', before: null, label: 'Appointment start date' },
+      { after: 'No end date', before: null, label: 'Appointment end date' },
+    ]);
+  });
+
+  it('says when a change takes the end away', () => {
+    const { edits } = review([
+      {
+        appointmentId: 101,
+        cbrRate: null,
+        clearEndDate: true,
+        colaMonth: null,
+        colaRate: null,
+        endDate: null,
+        feeRemissionMonthly: null,
+        fte: null,
+        salary: null,
+        startDate: null,
+        type: 'changeAppointment',
+      },
+    ]);
+    expect(edits[0].rows).toEqual([
+      {
+        after: 'No end date',
+        before: 'Jun 30, 2026',
+        label: 'Appointment end date',
+      },
+    ]);
+  });
+
+  it('names the funding source of an expense', () => {
+    const change = {
+      amount: 60,
+      clearEndMonth: true,
+      description: null,
+      endMonth: null,
+      expenditureCategory: null,
+      expenseId: 1,
+      fundingSourceId: 1,
+      kind: null,
+      startMonth: null,
+      type: 'changeExpense',
+    } as const;
+    const { edits } = review([
+      expense,
+      change,
+      { expenseId: 1, fundingSourceId: 1, type: 'removeExpense' },
+    ]);
+    expect(edits.map(({ title }) => title)).toEqual([
+      'New expense on Project A: Gas',
+      'Change expense on Project A: Gas',
+      'Remove expense on Project A: Gas',
+    ]);
+    expect(edits[1].rows).toContainEqual({
+      after: 'Through source end',
+      before: 'Jun 2026',
+      label: 'Ends',
+    });
   });
 });
