@@ -3,12 +3,17 @@ import type { ReactNode } from 'react';
 export interface ChangeRow {
   action?: ReactNode;
   after: string | null;
+  /** Highlights the value in red. */
+  afterBad?: boolean;
   before: string | null;
+  beforeBad?: boolean;
   label: string;
   /** Links or buttons shown beside the label. */
   labelActions?: ReactNode;
   note?: string;
 }
+
+const BAD = 'bg-error/10 text-error';
 
 /** One look for every before and after comparison in a projection. */
 export function ChangeTable({
@@ -81,11 +86,15 @@ export function ChangeTable({
                 )}
               </th>
               {beforeHeading && (
-                <td className="text-right whitespace-nowrap">
+                <td
+                  className={`text-right whitespace-nowrap ${row.beforeBad ? BAD : ''}`}
+                >
                   {row.before ?? '—'}
                 </td>
               )}
-              <td className="text-right font-semibold whitespace-nowrap">
+              <td
+                className={`text-right font-semibold whitespace-nowrap ${row.afterBad ? BAD : ''}`}
+              >
                 {row.after ?? '—'}
               </td>
               {hasActions && (

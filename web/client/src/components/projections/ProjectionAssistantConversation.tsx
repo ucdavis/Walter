@@ -143,7 +143,7 @@ export function ProjectionAssistantConversation({
               }
             }
           }}
-          placeholder="For example: move 10,000 from fringe to salary"
+          placeholder="Create a new GSR position funded on project XYZ"
           ref={inputRef}
           rows={2}
           value={draft}

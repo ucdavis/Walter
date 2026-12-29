@@ -117,6 +117,38 @@ describe('ProposedChanges', () => {
     expect(edit.queryByRole('columnheader', { name: 'Now' })).toBeNull();
   });
 
+  it('puts funding problems first and highlights them with negative amounts', () => {
+    setup([sequencer]);
+    const problems = screen.getByRole('list', {
+      name: 'Funding problems to check',
+    });
+    expect(problems).toHaveTextContent('Project A: Runs short from Apr 2026');
+    expect(
+      problems.compareDocumentPosition(
+        screen.getByRole('article', { name: 'New expense: Sequencer' })
+      )
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const effect = within(
+      screen.getByRole('table', { name: 'Effect on Project A' })
+    );
+    const [, first, second] = effect.getAllByRole('row');
+    expect(first).toHaveTextContent('Runs short');
+    expect(second).toHaveTextContent('Balance at end of plan');
+    for (const row of [first, second]) {
+      const [before, after] = within(row).getAllByRole('cell');
+      expect(before).not.toHaveClass('text-error');
+      expect(after).toHaveClass('text-error');
+    }
+  });
+
+  it('shows no problems when the changes cause none', () => {
+    setup([endInApril]);
+    expect(screen.queryByText('Funding problems to check')).toBeNull();
+    const effect = screen.getByRole('table', { name: 'Effect on Project A' });
+    expect(effect.querySelector('.text-error')).toBeNull();
+  });
+
   it('disables Apply and shows the reason when blocked', () => {
     setup([endInApril], 'Apply or cancel your open editor first.');
     expect(apply()).toBeDisabled();
@@ -162,9 +194,9 @@ describe('ProposedChanges', () => {
     expect(
       edit.getByRole('row', { name: /^Appointment start date/ })
     ).not.toHaveTextContent('Walter default');
-    expect(screen.getByText('New warning:').closest('li')).toHaveTextContent(
-      'New warning: Postdoc: Unallocated'
-    );
+    expect(
+      screen.getByRole('list', { name: 'Funding problems to check' })
+    ).toHaveTextContent('Postdoc: Unallocated');
     expect(screen.queryByText('Cleared:')).toBeNull();
   });
 

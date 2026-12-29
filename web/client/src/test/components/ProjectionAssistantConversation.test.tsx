@@ -86,6 +86,14 @@ describe('ProjectionAssistantConversation', () => {
     expect(lines[1]).toHaveTextContent('Assistant Which source pays?');
   });
 
+  it('suggests a request', () => {
+    setup();
+    expect(input()).toHaveAttribute(
+      'placeholder',
+      'Create a new GSR position funded on project XYZ'
+    );
+  });
+
   it('sends only when there is text and the assistant is ready', () => {
     setup({ draft: '   ' });
     expect(send()).toBeDisabled();

@@ -12,6 +12,7 @@ import {
 import {
   buildProposalReview,
   type EditReview,
+  type ProposalReview,
   type SourceEffect,
 } from '@/lib/projectionEditReview.ts';
 import type { ProjectionSession } from '@/lib/projectionWorkspace.ts';
@@ -38,23 +39,50 @@ const money = (amount: number | null) =>
 const runsShort = (month: string | null) =>
   month === null ? 'Never' : fundingMonthLabel(month);
 
+const isNegative = (value: string | null) => value?.startsWith('-') ?? false;
+const flagNegative = (row: ChangeRow): ChangeRow => ({
+  ...row,
+  afterBad: isNegative(row.after),
+  beforeBad: isNegative(row.before),
+});
+
 function effectRows(effect: SourceEffect): ChangeRow[] {
-  return [
+  const { firstShortfallMonth } = effect;
+  const amounts: ChangeRow[] = [
     {
       after: money(effect.endBalance.after),
       before: money(effect.endBalance.before),
       label: 'Balance at end of plan',
-    },
-    {
-      after: runsShort(effect.firstShortfallMonth.after),
-      before: runsShort(effect.firstShortfallMonth.before),
-      label: 'Runs short',
     },
     ...effect.categories.map(({ endRemaining, expenditureCategory }) => ({
       after: money(endRemaining.after),
       before: money(endRemaining.before),
       label: `${expenditureCategory} at end of plan`,
     })),
+  ];
+  return [
+    {
+      after: runsShort(firstShortfallMonth.after),
+      afterBad: firstShortfallMonth.after !== null,
+      before: runsShort(firstShortfallMonth.before),
+      beforeBad: firstShortfallMonth.before !== null,
+      label: 'Runs short',
+    },
+    ...amounts.map(flagNegative),
+  ];
+}
+
+/** What the proposal would leave wrong with funding: when money runs out, and months nobody pays for. */
+function fundingProblems({ sources, warnings }: ProposalReview) {
+  return [
+    ...sources.flatMap(({ firstShortfallMonth: { after }, label }) =>
+      after === null
+        ? []
+        : [`${label}: Runs short from ${fundingMonthLabel(after)}`]
+    ),
+    ...warnings.flatMap(({ change, text }) =>
+      change === 'added' ? [text] : []
+    ),
   ];
 }
 
@@ -82,7 +110,7 @@ function EditEntry({ edit }: { edit: EditReview }) {
             beforeHeading={edit.kind === 'added' ? undefined : 'Now'}
             label={edit.title}
             rowHeading="Detail"
-            rows={edit.rows}
+            rows={edit.rows.map(flagNegative)}
           />
         </div>
       )}
@@ -101,6 +129,7 @@ export function ProposedChanges({
 }: ProposedChangesProps) {
   const headingId = useId();
   const effectId = useId();
+  const problemsId = useId();
   const reasonId = useId();
   // Derived on every session change, so a pending proposal never outlives the draft it was checked against.
   const trial = useMemo(() => {
@@ -118,6 +147,9 @@ export function ProposedChanges({
       : result;
   }, [edits, lookups, session]);
   const review = trial.ok ? trial.review : null;
+  const problems = review ? fundingProblems(review) : [];
+  const cleared =
+    review?.warnings.filter(({ change }) => change === 'cleared') ?? [];
   const nothingToReview = review?.edits.length === 0;
   const canApply = trial.ok && !nothingToReview && !blockedReason;
 
@@ -126,6 +158,21 @@ export function ProposedChanges({
       <h2 className="text-lg font-semibold" id={headingId}>
         Proposed changes (not applied)
       </h2>
+      {problems.length > 0 && (
+        <div className="mt-4 rounded-lg border border-error/30 bg-error/10 p-4 text-error">
+          <h3 className="font-semibold" id={problemsId}>
+            Funding problems to check
+          </h3>
+          <ul
+            aria-labelledby={problemsId}
+            className="mt-1 list-disc space-y-1 pl-5 text-sm"
+          >
+            {problems.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {review && review.edits.length > 0 && (
         <div className="mt-4 divide-y divide-main-border">
           {review.edits.map((edit, index) => (
@@ -154,14 +201,11 @@ export function ProposedChanges({
               />
             </div>
           ))}
-          {review.warnings.length > 0 && (
+          {cleared.length > 0 && (
             <ul className="mt-3 space-y-1 text-sm">
-              {review.warnings.map(({ change, text }) => (
-                <li key={change + text}>
-                  <span className="font-semibold">
-                    {change === 'added' ? 'New warning:' : 'Cleared:'}
-                  </span>{' '}
-                  {text}
+              {cleared.map(({ text }) => (
+                <li key={text}>
+                  <span className="font-semibold">Cleared:</span> {text}
                 </li>
               ))}
             </ul>
