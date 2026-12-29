@@ -106,22 +106,59 @@ function periodLabel({ endDate, startDate }: AllocationRange) {
   return endDate ? `through ${changeDate(endDate)}` : 'all dates';
 }
 
+const monthName = (month: number) =>
+  new Date(Date.UTC(2000, month - 1)).toLocaleString('en-US', {
+    month: 'long',
+    timeZone: 'UTC',
+  });
+
+const NO_END = 'No end date';
+
 function assumptionRows(
   original: ProjectionAppointment | undefined,
   planned: ProjectionAppointment
 ): ReviewRow[] {
-  return appointmentAssumptions(original, planned).map((row) => ({
-    after: row.planned,
-    before: row.original,
-    label: row.label,
-  }));
+  const rows: ReviewRow[] = appointmentAssumptions(original, planned).map(
+    ({ field, label, original: before, planned: after }) =>
+      field === 'endDate' && original
+        ? { after: after ?? NO_END, before: before ?? NO_END, label }
+        : { after, before, label }
+  );
+  // Plan changes leaves these out because only Walter has them; a proposal must show every change.
+  function add(
+    label: string,
+    key: 'colaMonth' | 'colaRate' | 'feeRemissionMonthly',
+    format: (value: number) => string
+  ) {
+    const text = (value: number | null | undefined) =>
+      value == null ? null : format(value);
+    const before = text(original?.[key]);
+    const after = text(planned[key]);
+    if (before !== after) {
+      rows.push({ after, before, label });
+    }
+  }
+  add('Monthly fee remission', 'feeRemissionMonthly', (n) => formatCurrency(n));
+  add('Annual salary adjustment', 'colaRate', changePercent);
+  add('Annual adjustment month', 'colaMonth', monthName);
+  return rows;
 }
 
 function newAppointmentRows(
   edit: AddAppointmentEdit,
   added: ProjectionAppointment
 ): ReviewRow[] {
-  return assumptionRows(undefined, added)
+  const title = { after: added.title, before: null, label: 'Job title' };
+  const rows = assumptionRows(undefined, added);
+  if (added.endDate === null) {
+    // Second, below the start date every new appointment has.
+    rows.splice(1, 0, {
+      after: NO_END,
+      before: null,
+      label: 'Appointment end date',
+    });
+  }
+  return [...(added.title ? [title] : []), ...rows]
     .filter(({ after }) => after !== '')
     .map((row) => {
       const field = DEFAULT_FIELDS[row.label];
@@ -137,13 +174,27 @@ const expenseAmount = ({ amount, kind }: ProjectionExpense) =>
 const expenseMonth = (month: string | null) =>
   month === null ? null : fundingMonthLabel(month.slice(0, 7));
 
-function expenseValues(expense: ProjectionExpense): [string, string | null][] {
+/** Open-ended expenses use the expense editor's words. */
+function expenseEnd(
+  { endMonth, kind }: ProjectionExpense,
+  source: ProjectionFundingSource | undefined
+) {
+  if (kind === 'OneTime' || endMonth !== null) {
+    return expenseMonth(endMonth);
+  }
+  return source?.endDate ? 'Through source end' : 'Through forecast end';
+}
+
+function expenseValues(
+  expense: ProjectionExpense,
+  source: ProjectionFundingSource | undefined
+): [string, string | null][] {
   return [
     ['Description', expense.description],
     ['Category', expense.expenditureCategory],
     ['Amount', expenseAmount(expense)],
     ['Starts', expenseMonth(expense.startMonth)],
-    ['Ends', expenseMonth(expense.endMonth)],
+    ['Ends', expenseEnd(expense, source)],
   ];
 }
 
@@ -257,36 +308,37 @@ function reviewEdit(
       return {
         kind: 'added',
         rows: added
-          ? expenseValues(added)
+          ? expenseValues(added, sources.get(edit.fundingSourceId))
               .slice(1)
               .filter(([, value]) => value !== null)
               .map(([label, value]) => ({ after: value, before: null, label }))
           : [],
-        title: `New expense: ${added?.description ?? edit.description}`,
+        title: `New expense on ${sourceName(edit.fundingSourceId)}: ${added?.description ?? edit.description}`,
       };
     }
     case 'changeExpense': {
       const from = findExpense(before, edit.fundingSourceId, edit.expenseId);
       const to = findExpense(after, edit.fundingSourceId, edit.expenseId);
-      const was = from ? expenseValues(from) : [];
+      const source = sources.get(edit.fundingSourceId);
+      const was = from ? expenseValues(from, source) : [];
       return {
         kind: 'changed',
         rows:
           from && to
-            ? expenseValues(to).map(([label, value], index) => ({
+            ? expenseValues(to, source).map(([label, value], index) => ({
                 after: value,
                 before: was[index][1],
                 label,
               }))
             : [],
-        title: `Change expense: ${(from ?? to)?.description ?? 'expense'}`,
+        title: `Change expense on ${sourceName(edit.fundingSourceId)}: ${(from ?? to)?.description ?? 'expense'}`,
       };
     }
     case 'removeExpense':
       return {
         kind: 'removed',
         rows: [],
-        title: `Remove expense: ${findExpense(before, edit.fundingSourceId, edit.expenseId)?.description ?? 'expense'}`,
+        title: `Remove expense on ${sourceName(edit.fundingSourceId)}: ${findExpense(before, edit.fundingSourceId, edit.expenseId)?.description ?? 'expense'}`,
       };
   }
 }

@@ -56,6 +56,16 @@ The PM scan uses axe's WCAG 2.0 and 2.1 Level A and AA tags. When a scan complet
 
 For manual review, take a PM through finding an investigator, interpreting a project and creating and reopening a projection. Use the keyboard to check focus order, visibility, dialog entry and focus return. With a screen reader, check chart alternatives, table header associations, alerts and form errors. Check text resizing and reflow at 320 CSS pixels, including access to wide tables. Record the build, state, browser and assistive technology, applicable criterion, result and reproduction steps. Review every applicable A and AA criterion before making a conformance claim.
 
+## Describe a change
+
+The projection plan's **Describe a change** panel needs a running [caes-ai](https://github.com/ucdavis/caes-ai) service and is hidden without one. To use it, set all four variables before starting the sandbox, then sign in as the principal investigator:
+
+- `CaesAi__ServerUrl`: for a service on your own machine, `http://host.docker.internal:4310`
+- `CaesAi__ApplicationId` and `CaesAi__ApplicationApiKey`: Walter's registration in that service
+- `CaesAi__ContextSigningKey`: any value of at least 32 characters
+
+The app does not start if the URL is set and another value is missing. The accessibility scan does not reach the panel, so check changes to it by keyboard and with a screen reader.
+
 ## Restart, isolate, or reset
 
 This stops the containers and preserves both databases and the login keys.

@@ -30,6 +30,12 @@ public sealed class FeatureFlagOptions
     /// <summary>Shows the Staffing List card on the Reports page. Does not gate the route or API.</summary>
     public bool StaffingListEnabled { get; set; }
 
+    /// <summary>
+    /// Shows "Describe a change" on a projection plan and opens its session endpoint. It sends names,
+    /// salaries and balances to a model, so keep it off with real data until that use is approved.
+    /// </summary>
+    public bool PlanAssistantEnabled { get; set; }
+
     /// <summary>Enables the in-memory fictional portfolios at startup.</summary>
     public bool DemoDataEnabled { get; set; }
 

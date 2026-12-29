@@ -180,7 +180,8 @@ public class SystemControllerTests
                 projectCostsEnabled,
                 projectionsEnabled,
                 nicknamesEnabled,
-                staffingListEnabled));
+                staffingListEnabled,
+                PlanAssistantEnabled: false));
     }
 
     [Fact]

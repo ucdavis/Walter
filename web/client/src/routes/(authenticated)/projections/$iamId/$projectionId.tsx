@@ -6,6 +6,7 @@ import {
   Link,
   type ErrorComponentProps,
 } from '@tanstack/react-router';
+import { PlanAssistant } from '@/components/projections/PlanAssistant.tsx';
 import { ProjectionSessionProvider } from '@/components/projections/ProjectionSession.tsx';
 import { ProjectionWorkspace } from '@/components/projections/ProjectionWorkspace.tsx';
 import {
@@ -23,8 +24,10 @@ import { PageLoading } from '@/components/states/PageLoading.tsx';
 import { HttpError } from '@/lib/api.ts';
 import { getErrorPresentation } from '@/lib/errorPresentation.ts';
 import {
+  fetchProjectionSeed,
   projectionListQueryOptions,
   projectionQueryOptions,
+  useRefreshProjection,
   useSaveProjection,
   type ProjectionSummary,
 } from '@/queries/projections.ts';
@@ -107,12 +110,16 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
     refetchOnMount: false,
   });
   const save = useSaveProjection(Number(projectionId));
+  const refresh = useRefreshProjection(Number(projectionId));
 
   return (
     <ProjectionSessionProvider
       initialPlan={projection}
       key={`${iamId}:${projectionId}`}
       persistence={{
+        loadSource: (historyMonths) =>
+          fetchProjectionSeed(iamId, historyMonths),
+        refresh: refresh.mutateAsync,
         reload: async () => {
           await queryClient.cancelQueries({
             exact: true,
@@ -143,6 +150,7 @@ function ProjectionEditor({ featureEnabled }: { featureEnabled: boolean }) {
           </Link>
         </div>
         <ProjectionWorkspace
+          Assistant={PlanAssistant}
           iamId={iamId}
           onDeleted={async () => {
             await navigate({

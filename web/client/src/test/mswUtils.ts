@@ -18,6 +18,7 @@ const defaultHandlers = [
       burndownEnabled: true,
       expenditureProgressEnabled: true,
       nicknamesEnabled: false,
+      planAssistantEnabled: false,
       projectCostsEnabled: true,
       projectionsEnabled: true,
       staffingListEnabled: true,

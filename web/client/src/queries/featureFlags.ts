@@ -6,6 +6,7 @@ export type FeatureFlags = {
   burndownEnabled: boolean;
   expenditureProgressEnabled: boolean;
   nicknamesEnabled: boolean;
+  planAssistantEnabled: boolean;
   projectCostsEnabled: boolean;
   projectionsEnabled: boolean;
   staffingListEnabled: boolean;

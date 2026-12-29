@@ -143,8 +143,8 @@ const postdoc: PlanEdit = {
   feeRemissionMonthly: 1900,
   fte: null,
   funding: [{ fundingSourceId: 1, percent: 1 }],
-  monthlySalary: 8000,
   name: 'Postdoc',
+  salary: { amount: 8000, period: 'Monthly' },
   startDate: '2026-03-01',
   title: null,
   type: 'addAppointment',
@@ -157,7 +157,7 @@ const keep = {
   endDate: null,
   feeRemissionMonthly: null,
   fte: null,
-  monthlySalary: null,
+  salary: null,
   startDate: null,
 } as const;
 const sequencer: PlanEdit = {
@@ -200,6 +200,24 @@ describe('applyPlanEdits appointments', () => {
       rateSet: '',
       startDate: '2026-03-01',
     });
+  });
+
+  it('converts yearly pay itself, at full precision', () => {
+    const salary = { amount: 95_000, period: 'Annual' } as const;
+    const result = applyPlanEdits(
+      plain(),
+      [
+        { ...postdoc, salary },
+        { ...keep, appointmentId: 101, salary, type: 'changeAppointment' },
+      ],
+      lookups
+    );
+    expect(
+      result.ok &&
+        result.session.draft.content.appointments.map(
+          ({ monthlySalary }) => monthlySalary
+        )
+    ).toEqual([95_000 / 12, 95_000 / 12]);
   });
 
   it('changes only the fields an edit sets', () => {

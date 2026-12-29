@@ -1,4 +1,7 @@
 import { PlanChanges } from '@/components/projections/PlanChanges.tsx';
+import { RefreshDialog } from '@/components/projections/RefreshDialog.tsx';
+import { changeDate } from '@/lib/projectionChanges.ts';
+import { restoreSourceValue } from '@/lib/projectionSourceValues.ts';
 import { DuplicateProjectionButton } from '@/components/projections/DuplicateProjectionButton.tsx';
 import type { Projection } from '@/queries/projections.ts';
 import { useFundingSummaryMotion } from '@/components/projections/useFundingSummaryMotion.ts';
@@ -35,6 +38,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type ComponentType,
   type Ref,
 } from 'react';
 import {
@@ -65,6 +69,7 @@ export interface ProjectionWorkspaceHandle {
 }
 
 export function ProjectionWorkspace({
+  Assistant,
   iamId,
   onDeleted,
   onDuplicated,
@@ -73,6 +78,8 @@ export function ProjectionWorkspace({
   ref,
   search,
 }: {
+  /** Given a check for an editor with unapplied changes. */
+  Assistant?: ComponentType<{ hasOpenEdit: () => boolean }>;
   iamId?: string;
   onDeleted?: () => Promise<void>;
   onDuplicated?: (saved: Projection) => Promise<void>;
@@ -86,6 +93,7 @@ export function ProjectionWorkspace({
     applyDetailsOperation,
     applyExpenseOperation,
     applySourceOperation,
+    canRefresh,
     conflict,
     error,
     persistenceStatus,
@@ -96,6 +104,8 @@ export function ProjectionWorkspace({
     session,
   } = useProjectionSession();
   const [duplicating, setDuplicating] = useState(false);
+  const [refreshOpen, setRefreshOpen] = useState(false);
+  const [refreshReview, setRefreshReview] = useState<string[] | null>(null);
   const summaryId = useId();
   const deletionConfirmed = useRef(false);
   const duplicateDisabled =
@@ -128,6 +138,13 @@ export function ProjectionWorkspace({
   const editorRef = useRef<StaffingEditorHandle>(null);
   const expenseEditorRef = useRef<ExpensesEditorHandle>(null);
   const sourceEditorRef = useRef<FundingSourcesEditorHandle>(null);
+  const hasOpenEdit = () =>
+    [
+      detailsEditorRef.current?.read(),
+      editorRef.current?.read(),
+      sourceEditorRef.current?.read(),
+      expenseEditorRef.current?.read(),
+    ].some((editor) => editor?.hasChanges);
   const outlookRef = useRef<FundingOutlookHandle>(null);
   const categoryFocus = useRef(false);
   const pendingSourceFocus = useRef<number | null>(null);
@@ -264,6 +281,13 @@ export function ProjectionWorkspace({
                     ? 'Unsaved changes'
                     : 'Saved in Walter'}
               </span>
+              <button
+                className="link mt-1 block text-sm xl:ms-4 xl:mt-0 xl:inline"
+                onClick={() => onNavigate({ section: 'changes' })}
+                type="button"
+              >
+                Source data as of {changeDate(draft.seededAt)}
+              </button>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -279,14 +303,7 @@ export function ProjectionWorkspace({
             <ProjectionSaveControls />
             {iamId && onDuplicated && (
               <DuplicateProjectionButton
-                canDuplicate={() =>
-                  ![
-                    detailsEditorRef.current?.read(),
-                    editorRef.current?.read(),
-                    sourceEditorRef.current?.read(),
-                    expenseEditorRef.current?.read(),
-                  ].some((editor) => editor?.hasChanges)
-                }
+                canDuplicate={() => !hasOpenEdit()}
                 disabled={duplicateDisabled}
                 iamId={iamId}
                 onBusyChange={setDuplicating}
@@ -320,7 +337,15 @@ export function ProjectionWorkspace({
           />
         )}
 
+        {refreshOpen && (
+          <RefreshDialog
+            onClose={() => setRefreshOpen(false)}
+            onRefreshed={setRefreshReview}
+          />
+        )}
         <ProjectionSaveFeedback onNavigate={onNavigate} search={search} />
+
+        {Assistant && <Assistant hasOpenEdit={hasOpenEdit} />}
 
         <nav aria-label="Plan sections" className="mb-6 overflow-x-auto">
           <div className="join flex w-full min-w-max">
@@ -455,7 +480,24 @@ export function ProjectionWorkspace({
             />
           </section>
         ) : location.section === 'changes' ? (
-          <PlanChanges draft={draft} />
+          <PlanChanges
+            draft={draft}
+            onDismissReview={() => setRefreshReview(null)}
+            onRefresh={canRefresh ? () => setRefreshOpen(true) : undefined}
+            onUseSource={(target) =>
+              applySources((current) => restoreSourceValue(current, target))
+            }
+            refreshDisabledReason={
+              saving || reloading || duplicating
+                ? 'Wait for the current save to finish.'
+                : conflict
+                  ? 'The saved plan has changed. Select Save plan to see your options.'
+                  : isProjectionDirty(session)
+                    ? 'Save your changes before refreshing.'
+                    : null
+            }
+            review={refreshReview}
+          />
         ) : (
           <section>
             <ExpensesEditor

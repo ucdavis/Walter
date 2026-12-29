@@ -250,6 +250,45 @@ describe('projection navigation', () => {
     }
   );
 
+  it.each([
+    [true, ['Admin']],
+    [false, ['Admin']],
+    [true, ['FinancialViewer']],
+  ])(
+    'offers Describe a change on a plan with flag %s and roles %s',
+    async (assistantEnabled, roles) => {
+      setup(roles);
+      server.use(
+        http.get('/api/system/features', () =>
+          HttpResponse.json({
+            planAssistantEnabled: assistantEnabled,
+            projectionsEnabled: true,
+          })
+        ),
+        http.get('/api/projections/by-iam/:iamId', () =>
+          HttpResponse.json([createSalaryExample()])
+        ),
+        http.get('/api/projections/:id', () =>
+          HttpResponse.json(createSalaryExample())
+        )
+      );
+      const route = renderRoute({ initialPath: '/projections/PI-2/1' });
+      try {
+        await screen.findByRole('navigation', { name: 'Plan sections' });
+        const button = screen.queryByRole('button', {
+          name: 'Describe a change',
+        });
+        if (assistantEnabled && roles.includes('Admin')) {
+          expect(button).toBeInTheDocument();
+        } else {
+          expect(button).not.toBeInTheDocument();
+        }
+      } finally {
+        route.cleanup();
+      }
+    }
+  );
+
   it('removes chooser and global entry when the flag turns off', async () => {
     setup(['FinancialViewer']);
     const route = renderRoute({ initialPath: '/projections' });

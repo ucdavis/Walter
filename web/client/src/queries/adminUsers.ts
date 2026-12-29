@@ -5,7 +5,8 @@ export type AssignableRole =
   | 'Manager'
   | 'AccrualViewer'
   | 'FinancialViewer'
-  | 'DepartmentViewer';
+  | 'DepartmentViewer'
+  | 'AssistantUser';
 
 export type AdminUserSearchResult = {
   email?: string | null;

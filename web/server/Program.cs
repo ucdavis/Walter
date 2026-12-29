@@ -11,6 +11,7 @@ using Server.Demo;
 using Server.Services;
 using server.core.Services;
 using server.Services;
+using UCDavis.CaesAi.AppSdk;
 
 var builder = WebApplication.CreateBuilder(args);
 var sandbox = builder.Environment.IsEnvironment("Sandbox");
@@ -113,6 +114,14 @@ else
 }
 builder.Services.AddScoped<PpmPortfolioService>();
 builder.Services.AddScoped<ProjectNicknameService>();
+
+// The assistant is optional; without CaesAi:ServerUrl its button is hidden and its endpoint returns 503.
+var caesAi = builder.Configuration.GetSection(CaesAiAppOptions.SectionName);
+if (!string.IsNullOrWhiteSpace(caesAi["ServerUrl"]))
+{
+    builder.Services.AddCaesAiAppSdk(caesAi);
+}
+
 builder.Services.AddScoped<ProjectionSeeder>();
 
 // add scoped services here

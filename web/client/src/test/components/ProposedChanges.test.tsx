@@ -23,7 +23,7 @@ const endInApril: PlanEdit = {
   endDate: '2026-04-30',
   feeRemissionMonthly: null,
   fte: null,
-  monthlySalary: null,
+  salary: null,
   startDate: null,
   type: 'changeAppointment',
 };
@@ -45,8 +45,8 @@ const postdoc: PlanEdit = {
   feeRemissionMonthly: 1900,
   fte: null,
   funding: [{ fundingSourceId: 1, percent: 1 }],
-  monthlySalary: 8000,
   name: 'Postdoc',
+  salary: { amount: 8000, period: 'Monthly' },
   startDate: '2026-03-01',
   title: null,
   type: 'addAppointment',
@@ -57,7 +57,7 @@ const cells = (table: HTMLElement, label: string) =>
     .map((cell) => cell.textContent);
 function setup(edits: PlanEdit[], blockedReason: string | null = null) {
   const onApply = vi.fn();
-  const onDiscard = vi.fn();
+  const onCancel = vi.fn();
   const session = createProjectionSession(createSalaryExample());
   const view = (current = session) => (
     <ProposedChanges
@@ -65,17 +65,17 @@ function setup(edits: PlanEdit[], blockedReason: string | null = null) {
       edits={edits}
       lookups={lookups}
       onApply={onApply}
-      onDiscard={onDiscard}
+      onCancel={onCancel}
       session={current}
     />
   );
-  return { onApply, onDiscard, session, view, ...render(view()) };
+  return { onApply, onCancel, session, view, ...render(view()) };
 }
-const apply = () => screen.getByRole('button', { name: 'Apply to draft' });
+const apply = () => screen.getByRole('button', { name: 'Apply' });
 
 describe('ProposedChanges', () => {
   it('shows the edit, the effect and both actions', async () => {
-    const { onApply, onDiscard } = setup([endInApril]);
+    const { onApply, onCancel } = setup([endInApril]);
     screen.getByRole('heading', { name: 'Proposed changes (not applied)' });
     const edit = within(
       screen.getByRole('article', { name: 'Change Alex Example' })
@@ -103,21 +103,54 @@ describe('ProposedChanges', () => {
     ).toEqual(['Jun 30, 2026', 'Apr 30, 2026']);
     await userEvent.click(apply());
     expect(onApply).toHaveBeenCalledTimes(1);
-    expect(onApply.mock.calls[0][0].draft.content.appointments[0].endDate).toBe(
-      '2026-04-30'
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(onDiscard).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('shows something new without a Now column', () => {
     setup([sequencer]);
     const edit = within(
-      screen.getByRole('article', { name: 'New expense: Sequencer' })
+      screen.getByRole('article', {
+        name: 'New expense on Project A: Sequencer',
+      })
     );
     edit.getByRole('rowheader', { name: 'Amount' });
     edit.getByRole('columnheader', { name: 'Proposed' });
     expect(edit.queryByRole('columnheader', { name: 'Now' })).toBeNull();
+  });
+
+  it('puts funding problems first and highlights them with negative amounts', () => {
+    setup([sequencer]);
+    const problems = screen.getByRole('list', {
+      name: 'Funding problems to check',
+    });
+    expect(problems).toHaveTextContent('Project A: Runs short from Apr 2026');
+    expect(
+      problems.compareDocumentPosition(
+        screen.getByRole('article', {
+          name: 'New expense on Project A: Sequencer',
+        })
+      )
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const effect = within(
+      screen.getByRole('table', { name: 'Effect on Project A' })
+    );
+    const [, first, second] = effect.getAllByRole('row');
+    expect(first).toHaveTextContent('Runs short');
+    expect(second).toHaveTextContent('Balance at end of plan');
+    for (const row of [first, second]) {
+      const [before, after] = within(row).getAllByRole('cell');
+      expect(before).not.toHaveClass('text-error');
+      expect(after).toHaveClass('text-error');
+    }
+  });
+
+  it('shows no problems when the changes cause none', () => {
+    setup([endInApril]);
+    expect(screen.queryByText('Funding problems to check')).toBeNull();
+    const effect = screen.getByRole('table', { name: 'Effect on Project A' });
+    expect(effect.querySelector('.text-error')).toBeNull();
   });
 
   it('disables Apply and shows the reason when blocked', () => {
@@ -165,9 +198,9 @@ describe('ProposedChanges', () => {
     expect(
       edit.getByRole('row', { name: /^Appointment start date/ })
     ).not.toHaveTextContent('Walter default');
-    expect(screen.getByText('New warning:').closest('li')).toHaveTextContent(
-      'New warning: Postdoc: Unallocated'
-    );
+    expect(
+      screen.getByRole('list', { name: 'Funding problems to check' })
+    ).toHaveTextContent('Postdoc: Unallocated');
     expect(screen.queryByText('Cleared:')).toBeNull();
   });
 
