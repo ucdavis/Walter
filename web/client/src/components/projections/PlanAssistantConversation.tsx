@@ -18,7 +18,7 @@ export interface PlanAssistantConversationProps {
   lines: ConversationLine[];
   newChangeRef?: Ref<HTMLButtonElement>;
   onDraftChange: (text: string) => void;
-  /** Set once a proposal is applied or the chat is stuck; New change then takes the place of the text box. */
+  /** Set once a proposal is applied or a message fails. It replaces the text box unless sending again may work. */
   onNewChange?: () => void;
   onRetry: () => void;
   onSend: () => void;
@@ -42,7 +42,8 @@ export function toConversation(messages: AssistantMessage[]) {
 }
 
 const PROBLEMS = {
-  failed: 'That did not go through. Send it again, or edit the plan by hand.',
+  failed:
+    'That did not go through. Send it again, or select New change to start over.',
   stuck: 'This conversation cannot continue. Select New change to start again.',
   unavailable:
     'The assistant is not available right now. You can still edit the plan by hand.',
@@ -102,7 +103,9 @@ export function PlanAssistantConversation({
         <ul className="space-y-3">{items}</ul>
       </div>
       <p className="mt-3 text-sm text-base-content/80" role="status">
-        {busy && 'Working on it'}
+        {busy
+          ? 'Working on it'
+          : !ready && problem !== 'unavailable' && 'Starting the assistant'}
       </p>
       {problem && (
         <div className="mt-4 text-sm text-error" role="alert">
@@ -120,7 +123,7 @@ export function PlanAssistantConversation({
       )}
       {onNewChange && (
         <button
-          className="btn btn-primary mt-4"
+          className={`btn mt-4 ${problem === 'failed' ? 'btn-outline' : 'btn-primary'}`}
           onClick={onNewChange}
           ref={newChangeRef}
           type="button"
@@ -130,7 +133,7 @@ export function PlanAssistantConversation({
       )}
       <form
         className="mt-4"
-        hidden={Boolean(onNewChange)}
+        hidden={Boolean(onNewChange) && problem !== 'failed'}
         onSubmit={(event) => {
           event.preventDefault();
           if (canSend) {

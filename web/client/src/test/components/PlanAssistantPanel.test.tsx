@@ -21,10 +21,15 @@ import {
 // Only the library is replaced: tools run as the model would call them, with no service behind them.
 const library = vi.hoisted(() => ({
   draft: '',
+  ensureSession: vi.fn(() => Promise.resolve({})),
+  error: undefined as Error | undefined,
+  isLoading: false,
   messages: [] as AssistantMessage[],
   reset: vi.fn(),
   send: vi.fn(() => Promise.resolve()),
+  sessionError: undefined as Error | undefined,
   setDraft: vi.fn(),
+  stop: vi.fn(),
   tools: [] as readonly AssistantClientTool[],
 }));
 vi.mock('@ucdavis/caes-ai-assistant-react', () => ({
@@ -40,21 +45,26 @@ vi.mock('@ucdavis/caes-ai-assistant-react', () => ({
   },
   useAssistant: () => ({
     draft: library.draft,
-    ensureSession: () => Promise.resolve({}),
-    isLoading: false,
+    ensureSession: library.ensureSession,
+    error: library.error,
+    isLoading: library.isLoading,
     messages: library.messages,
     reset: library.reset,
     send: library.send,
     session: {},
+    sessionError: library.sessionError,
     setDraft: library.setDraft,
-    stop: vi.fn(),
+    stop: library.stop,
   }),
 }));
 
 afterEach(() => {
   cleanup();
   library.draft = '';
+  library.error = undefined;
+  library.isLoading = false;
   library.messages = [];
+  library.sessionError = undefined;
   vi.clearAllMocks();
 });
 
@@ -196,6 +206,60 @@ describe('PlanAssistantPanel', () => {
     expect(library.reset).toHaveBeenCalledTimes(1);
     expect(library.setDraft).toHaveBeenLastCalledWith('Balance it');
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveFocus();
+  });
+
+  it('offers a fresh start after a failure, and keeps the request', async () => {
+    library.draft = 'Balance it';
+    setup();
+    await userEvent.click(button('Send'));
+    library.draft = '';
+    library.error = new Error('invalid_chat_request');
+    await call('propose_changes', removeAlex);
+    expect(screen.getByRole('alert')).toHaveTextContent('Send it again');
+    screen.getByRole('textbox');
+
+    await userEvent.click(button('New change'));
+    expect(library.reset).toHaveBeenCalledTimes(1);
+    expect(library.setDraft).toHaveBeenLastCalledWith('Balance it');
+  });
+
+  it('does not bring back a request that was applied', async () => {
+    library.draft = 'Remove Alex';
+    setup();
+    await userEvent.click(button('Send'));
+    library.draft = '';
+    library.error = new Error('dropped');
+    await call('propose_changes', removeAlex);
+    await userEvent.click(button('Apply'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(button('New change'));
+    expect(library.setDraft).toHaveBeenLastCalledWith('');
+  });
+
+  it('holds Apply while the assistant is working', async () => {
+    library.isLoading = true;
+    setup();
+    await call('propose_changes', removeAlex);
+    expect(button('Apply')).toBeDisabled();
+    screen.getByText('You can apply this when the assistant finishes.');
+  });
+
+  it('returns to the text box after Stop', async () => {
+    library.isLoading = true;
+    setup();
+    await userEvent.click(button('Stop'));
+    expect(library.stop).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('textbox')).toHaveFocus();
+  });
+
+  it('returns to the text box once Try again works', async () => {
+    library.sessionError = new Error('down');
+    library.ensureSession.mockRejectedValueOnce(new Error('down'));
+    setup();
+    await userEvent.click(button('Try again'));
+    expect(button('Try again')).toHaveFocus();
+    await userEvent.click(button('Try again'));
     expect(screen.getByRole('textbox')).toHaveFocus();
   });
 

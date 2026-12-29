@@ -131,6 +131,13 @@ describe('PlanAssistantConversation', () => {
     expect(send()).toBeEnabled();
   });
 
+  it('says when it is still starting', () => {
+    setup({ ready: false });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Starting the assistant'
+    );
+  });
+
   it('sends on Enter but not on Shift+Enter, or before it is ready', async () => {
     const { onSend } = setup({ draft: 'Add a postdoc' });
     await userEvent.type(input(), '{Shift>}{Enter}{/Shift}');
@@ -163,10 +170,15 @@ describe('PlanAssistantConversation', () => {
   });
 
   it('keeps the form usable after one message fails', () => {
-    setup({ draft: 'Add a postdoc', problem: 'failed' });
+    setup({
+      draft: 'Add a postdoc',
+      onNewChange: vi.fn(),
+      problem: 'failed',
+    });
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'That did not go through. Send it again, or edit the plan by hand.'
+      'That did not go through. Send it again, or select New change to start over.'
     );
+    screen.getByRole('button', { name: 'New change' });
     expect(send()).toBeEnabled();
   });
 });

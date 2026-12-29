@@ -46,7 +46,15 @@ function Thread({
   const newChangeRef = useRef<HTMLButtonElement>(null);
   // The library refuses every message after a tool call it could not finish; this holds the refused one.
   const [unsent, setUnsent] = useState<string | null>(null);
+  const lastSent = useRef('');
   const { messages } = assistant;
+  const problem = assistant.sessionError
+    ? 'unavailable'
+    : unsent !== null
+      ? 'stuck'
+      : assistant.error && !proposal.applied
+        ? 'failed'
+        : null;
   const proposedAt = messages.findLastIndex(({ parts }) =>
     parts.some(
       (part) => part.type === 'tool-call' && part.name === 'propose_changes'
@@ -63,12 +71,16 @@ function Thread({
       newChangeRef={newChangeRef}
       onDraftChange={assistant.setDraft}
       onNewChange={
-        proposal.applied || unsent !== null
+        proposal.applied || unsent !== null || problem === 'failed'
           ? () => {
+              // An applied request must not come back, or it could be applied twice.
+              const retry = proposal.applied
+                ? ''
+                : assistant.draft || lastSent.current;
               // The text box must be back on screen before it can take focus.
               flushSync(() => {
                 assistant.reset();
-                assistant.setDraft(unsent ?? '');
+                assistant.setDraft(unsent ?? retry);
                 setUnsent(null);
                 proposal.cancel();
               });
@@ -76,22 +88,23 @@ function Thread({
             }
           : undefined
       }
-      onRetry={() => void assistant.ensureSession().catch(() => undefined)}
+      onRetry={() =>
+        void assistant
+          .ensureSession()
+          .then(() => inputRef.current?.focus())
+          .catch(() => undefined)
+      }
       onSend={() => {
         const message = assistant.draft;
+        lastSent.current = message;
         assistant.setDraft('');
         assistant.send(message).catch(() => setUnsent(message));
       }}
-      onStop={assistant.stop}
-      problem={
-        assistant.sessionError
-          ? 'unavailable'
-          : unsent !== null
-            ? 'stuck'
-            : assistant.error
-              ? 'failed'
-              : null
-      }
+      onStop={() => {
+        assistant.stop();
+        inputRef.current?.focus();
+      }}
+      problem={problem}
       ready={Boolean(assistant.session) && !assistant.sessionError}
     >
       {(proposal.edits || proposal.applied) && (
@@ -99,7 +112,13 @@ function Thread({
           {proposal.edits && (
             <div className="mt-4 rounded-lg border border-main-border p-4">
               <ProposedChanges
-                blockedReason={proposal.blockedReason}
+                blockedReason={
+                  proposal.blockedReason ??
+                  // Applying a proposal it is revising could apply both versions.
+                  (assistant.isLoading
+                    ? 'You can apply this when the assistant finishes.'
+                    : null)
+                }
                 edits={proposal.edits}
                 lookups={lookups}
                 onApply={() => {
